@@ -11,6 +11,17 @@
 
 extern uint8_t *M;
 
+/* A routine of the original not yet in C: called through the rig (rig_asm), with dword
+   arguments. ASM(addr, args...) or ASM0(addr); the result is the routine's eax. */
+/* The original's routines the C calls (until they're C too) */
+#define RAND            0x072981
+#define OBJECT_INIT_TABLE 0x08346A   /* each type's start routine */
+
+extern uint32_t (*rig_asm)(uint32_t addr, uint32_t n, const uint32_t *args);
+#define ASM(addr, ...) rig_asm((addr), sizeof((uint32_t[]){__VA_ARGS__}) / 4, \
+                               (const uint32_t[]){__VA_ARGS__})
+#define ASM0(addr) rig_asm((addr), 0, 0)
+
 #define U8(a)  (*(uint8_t  *)(M + (uint32_t)(a)))
 #define I8(a)  (*(int8_t   *)(M + (uint32_t)(a)))
 #define U16(a) (*(uint16_t *)(M + (uint32_t)(a)))
@@ -19,6 +30,7 @@ extern uint8_t *M;
 #define I32(a) (*(int32_t  *)(M + (uint32_t)(a)))
 
 /* Objects: X, enemies, shots and items are all OBJ_SIZE-byte records (see decomp/symbols.txt). */
+#define OBJECTS         0x29D418   /* the 32 objects */
 #define OBJ_SIZE        0xBF
 #define OBJ_TYPE        0x00
 #define OBJ_FLAGS       0x1B    /* 0x80 on screen, 0x40 in use */
@@ -92,6 +104,8 @@ extern uint8_t *M;
 #define HIT_FLAGS       0x092915
 #define HIT_OVERLAP_X   0x0928FD
 #define HIT_OVERLAP_Y   0x092901
+#define SPRITE_SINGLE   0x248490   /* a sprite entry outside the lists */
+#define SPRITE_SINGLE_SET 0x29F010
 #define AIM_DIRECTIONS  0x082B1A   /* 16 moves (x, y dwords) at speed 2 */
 #define RESTART_X       0x29F1E8   /* where X comes back after losing a life (a checkpoint) */
 #define RESTART_Y       0x29F1EC
@@ -139,6 +153,14 @@ extern uint8_t *M;
     X(0x022262, object_ride,        void,     (uint32_t platform, uint32_t rider)) \
     X(0x0226F5, object_hurt_player_box, uint32_t, (uint32_t obj)) \
     X(0x022ADF, object_aim_dir,     uint32_t, (uint32_t obj, int32_t x, int32_t y)) \
+    X(0x01BA58, sprite_list_0,      uint32_t, (uint32_t x, uint32_t y, uint32_t obj, uint32_t frame)) \
+    X(0x01BAB4, sprite_list_1,      uint32_t, (uint32_t x, uint32_t y, uint32_t obj, uint32_t frame)) \
+    X(0x01BBB5, sprite_list_2,      uint32_t, (uint32_t x, uint32_t y, uint32_t obj, uint32_t frame)) \
+    X(0x01BC11, sprite_list_3,      uint32_t, (uint32_t x, uint32_t y, uint32_t obj, uint32_t frame)) \
+    X(0x01BB10, sprite_single,      uint32_t, (uint32_t x, uint32_t y, uint32_t obj, uint32_t frame)) \
+    X(0x0217CB, drop_random_item,   void,     (uint32_t obj)) \
+    X(0x0230B0, object_spawn,       void,     (uint32_t parent, uint32_t type)) \
+    X(0x023197, object_draw,        void,     (uint32_t obj, uint32_t priority)) \
     X(0x022A56, map_copy_area,      void,     (int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t layer))
 
 #define DECLARE(addr, name, ret, args) ret name args;

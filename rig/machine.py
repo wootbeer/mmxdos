@@ -115,6 +115,46 @@ class Machine:
             raise Stop('did not return (eip %#x)' % uc.reg_read(UC_X86_REG_EIP))
         return uc.reg_read(UC_X86_REG_EAX)
 
+    def call_on(self, uc, addr, args, esp, limit=50_000_000):
+        """Run a routine of the original on a CPU that isn't running, with its stack below esp,
+        and put the CPU's registers back; returns eax. The C calls the original this way."""
+        regs = (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_ESI,
+                UC_X86_REG_EDI, UC_X86_REG_EBP, UC_X86_REG_ESP, UC_X86_REG_EIP, UC_X86_REG_EFLAGS)
+        saved = [uc.reg_read(r) for r in regs]
+        for a in reversed(args):
+            esp -= 4
+            self.w32(esp, a)
+        esp -= 4
+        self.w32(esp, RETURN)
+        uc.reg_write(UC_X86_REG_ESP, esp)
+        try:
+            uc.emu_start(addr, RETURN, count=limit)
+        except UcError as e:
+            raise Stop('%s at %#x, in %#x called from the C' % (e, uc.reg_read(UC_X86_REG_EIP),
+                                                                addr))
+        if uc.reg_read(UC_X86_REG_EIP) != RETURN:
+            raise Stop('%#x, called from the C, did not return' % addr)
+        eax = uc.reg_read(UC_X86_REG_EAX)
+        for r, v in zip(regs, saved):
+            uc.reg_write(r, v)
+        return eax
+
+    def asm_callback(self, uc, stack):
+        """A ctypes function for the C's rig_asm: runs the original routine on uc, with its
+        stack below stack() at the time of the call."""
+        import ctypes
+        FN = ctypes.CFUNCTYPE(ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32,
+                              ctypes.POINTER(ctypes.c_uint32))
+
+        def fn(addr, n, args):
+            try:
+                return self.call_on(uc, addr, [args[i] for i in range(n)], stack())
+            except Stop as e:           # can't raise through C: stop the run when it returns
+                self.c_error = e
+                return 0
+        self.c_error = None
+        return FN(fn)
+
     def boot(self):
         """Run the start of main: the pointers it sets before it changes the video mode."""
         main = self.sym('main')

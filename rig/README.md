@@ -115,6 +115,20 @@ Script lines: `<frame> down|up|tap <key>` (a tap holds the key 8 frames),
 such as filling X's energy) and `<frame> every <n> <until> <line>` (the line every n frames).
 `-p N` prints X's state, place and energy and the camera every N frames.
 
+### C calling the original
+
+A routine in C can call one of the original's that isn't C yet: `ASM(addr, args...)` (in
+`game/mmx.h`) goes through `rig_asm`, a function the rig gives the C. `verify.py` runs the
+original on its own CPU; `run.py` runs it on the second CPU (the one `-v` checks with, which
+`-c` now makes too), below the stack of the C's call. The second CPU does the C library and
+sound calls the rig does in Python, as the main one does; under `-v` the C's run of a call
+doesn't play its sounds a second time. Calls into drawing routines don't work this way yet:
+the second CPU doesn't have the VGA windows.
+
+`-c` charges each C call the original's average instructions, so over a long run its clock
+drifts from the original's and the game can go differently (the intro stage script ends on
+another screen with `-c`); `-v` keeps the original's time exactly.
+
 ### Finding inputs: autoplay.py
 
     python3 -I rig/autoplay.py -i tests/start_game.txt -o out.txt -f 12000

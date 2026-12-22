@@ -164,7 +164,7 @@ class Game(Machine):
         if not verify and os.path.exists(self.cost_file):
             import json
             self.costs = {k: tuple(v) for k, v in json.load(open(self.cost_file)).items()}
-        if verify:
+        if True:
             # the second CPU: code below 0x80000 its own (as now: C library traps and the moved
             # VGA, but no traps on the converted routines), the rest shared
             self.uc2 = uc2 = Uc(UC_ARCH_X86, UC_MODE_32)
@@ -173,15 +173,30 @@ class Game(Machine):
             uc2.mem_map_ptr(0x80000, MEM_SIZE - 0x80000, 7, ctypes.addressof(self.mem) + 0x80000)
 
             def outside(uc, n, _):
-                raise Stop('the original %s made an interrupt or C library call (int %02Xh): '
-                           'the -v CPU does not do those' % (self.checking, n))
+                # the C library and the sound routines the rig does in Python, as on the main CPU
+                if n == self.TRAP:
+                    addr = uc.reg_read(UC_X86_REG_EIP) - 2
+                    if addr in self.hle:
+                        main, self.uc = self.uc, uc
+                        try:
+                            self._code(uc, addr, 2, None)
+                        finally:
+                            self.uc = main
+                        return
+                raise Stop('the original %s made an interrupt (int %02Xh): the second CPU '
+                           'does not do those' % (self.checking, n))
             uc2.hook_add(UC_HOOK_INTR, outside)
             from unicorn import UC_HOOK_CODE
             self.count2 = 0
 
             def count(uc, a, size, _):
                 self.count2 += 1
-            uc2.hook_add(UC_HOOK_CODE, count)       # the original's instructions, for its time
+            if verify:
+                uc2.hook_add(UC_HOOK_CODE, count)   # the original's instructions, for its time
+            # the C's calls to the original run there too, below the stack of the C's call
+            self.c_esp = self.esp0
+            self.asm_fn = self.asm_callback(uc2, lambda: self.c_esp - 0x40)
+            lib.rig_set_asm(self.asm_fn)
         self.returns = {lib.rig_name(i).decode() for i in range(lib.rig_count())
                         if lib.rig_returns(i)}
         for i in range(lib.rig_count()):
@@ -196,8 +211,11 @@ class Game(Machine):
         esp = uc.reg_read(UC_X86_REG_ESP)
         args = [self.u32(esp + 4 + 4 * i) for i in range(8)]
         self.counts[name] += 1
+        self.c_esp = esp
         if not self.verify:
             r = self.lib.rig_call(addr, *args)
+            if self.c_error:
+                raise Stop('%s: %s' % (name, self.c_error))
             if name in self.returns:
                 uc.reg_write(UC_X86_REG_EAX, r)
             total, calls = self.costs.get(name, (0, 0))
@@ -223,9 +241,17 @@ class Game(Machine):
         if check:
             want = self.mem.raw
             ctypes.memmove(self.mem, before, MEM_SIZE)
+            import copy             # the C's run of the call mustn't play its sounds again
+            sound_g, self.sound.g = self.sound.g, None
+            sound = copy.deepcopy(self.sound)
+            self.sound.g = sound_g
+            pending = list(self.pending_callbacks)
             got_eax = self.lib.rig_call(addr, *args)
+            self.sound, self.sound.g, self.pending_callbacks = sound, sound_g, pending
             got = self.mem.raw
-            low = esp - 0x1000          # the original's own stack below the call: not compared
+            if self.c_error:
+                raise Stop('%s: %s' % (name, self.c_error))
+            low = esp - 0x2000          # the original's own stack below the call: not compared
             at = None
             if want != got:
                 for a in range(0, MEM_SIZE, 4096):

@@ -9,7 +9,7 @@ byte of the 4 MB and, for routines that return something, eax. The first differe
 """
 import argparse, ctypes, os, random, struct, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from machine import Machine, ROOT, MEM_SIZE, SCRATCH
+from machine import Machine, ROOT, MEM_SIZE, SCRATCH, Stop
 
 BUILD = os.path.join(ROOT, 'build')
 LIB = os.path.join(BUILD, 'libmmxgame.so')
@@ -247,7 +247,56 @@ def s_copy_area(m, r):
             layer]
 
 
+LISTS = {'sprite_list_0': (0x29F004, 0x10), 'sprite_list_1': (0x29F000, 0x38),
+         'sprite_list_2': (0x29EFF8, 0x38), 'sprite_list_3': (0x29EFFC, 0x60)}
+
+
+def rnd_lists(m, r):
+    for count, room in LISTS.values():
+        m.w32(count, r.choice([0, 1, room - 1, room, room + 1, r.randrange(room)]))
+    rnd_cams(m, r)
+
+
+def s_sprite_list(m, r):
+    rnd_lists(m, r)
+    obj = rnd_obj(m, r)
+    near_cam(m, r, obj, 0x25, 0x31)
+    return [m.u32(0x29F214), m.u32(0x29F204), obj, rnd_frame(m, r)]
+
+
+def s_draw(m, r):
+    rnd_lists(m, r)
+    obj = rnd_obj(m, r)
+    near_cam(m, r, obj, 0x25, 0x31)
+    m.w32(obj + 0x1D, rnd_frame(m, r))
+    return [obj, r.choice([0, 1, 2, 3, 4, 0x10002, r.randrange(1 << 32)])]
+
+
+def s_spawn(m, r):
+    for i in range(32):                             # some free, some in use
+        o = OBJECTS + i * OBJ_SIZE
+        m.write(o + 0x1B, bytes([r.choice([0, 0x40, 0xC0, 0x80])]))
+    if r.random() < 0.1:                            # none free
+        for i in range(32):
+            m.write(OBJECTS + i * OBJ_SIZE + 0x1B, bytes([0x40]))
+    m.write(0x29F1B8, bytes([r.choice([0, 0, 0, 8, 0x13])]))
+    parent = 0x2AFE67                               # X, or another object
+    if r.random() < 0.5:
+        parent = OBJECTS + r.randrange(32) * OBJ_SIZE
+    m.w32(parent + 0x1D, rnd_frame(m, r))
+    m.w32(0x143540, r.randrange(1 << 32))
+    return [parent, r.randrange(0x60)]
+
+
+def s_drop(m, r):
+    m.w32(0x143540, r.randrange(1 << 32))           # rand's seed
+    return [rnd_obj(m, r)]
+
+
 STATES = {
+    'sprite_single': s_sprite_list, 'drop_random_item': s_drop, 'object_spawn': s_spawn,
+    'sprite_list_0': s_sprite_list, 'sprite_list_1': s_sprite_list,
+    'sprite_list_2': s_sprite_list, 'sprite_list_3': s_sprite_list, 'object_draw': s_draw,
     'object_hurt_player_box': s_hurt_box, 'object_aim_dir': s_aim_dir,
     'map_copy_area': s_copy_area,
     'object_step_back': s_object, 'object_next_x': s_object, 'object_next_y': s_object,
@@ -288,6 +337,20 @@ def main():
     base = m.snapshot()
     mem = ctypes.create_string_buffer(MEM_SIZE)
     lib.rig_set_memory(mem)
+    # the C's calls to the original run on m's CPU, on m's memory: copied in and out of mem
+    def asm(addr, n, args):
+        ctypes.memmove(m.mem, mem, MEM_SIZE)
+        try:
+            eax = m.call_on(m.uc, addr, [args[i] for i in range(n)], m.esp0 - 0x100)
+        except Stop as e:
+            m.c_error = e
+            eax = 0
+        ctypes.memmove(mem, m.mem, MEM_SIZE)
+        return eax
+    m.c_error = None
+    asm_fn = ctypes.CFUNCTYPE(ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32,
+                              ctypes.POINTER(ctypes.c_uint32))(asm)
+    lib.rig_set_asm(asm_fn)
     r = random.Random(o.s)
     failed = 0
     for i in range(lib.rig_count()):
@@ -309,11 +372,16 @@ def main():
             ctypes.memmove(mem, before, MEM_SIZE)
             got_eax = lib.rig_call(addr, *(args + [0] * (8 - len(args))))
             got = mem.raw
+            if m.c_error:
+                print('%-20s the original it called stopped: %s' % (name, m.c_error))
+                m.c_error = None
+                bad = (t, args, None, want, got, eax, got_eax, before)
+                break
             at = diff(want, got)
             ret_differs = lib.rig_returns(i) and eax != got_eax
             # the stack is the original's own business
-            if at is not None and m.esp0 - 0x100 <= at < m.esp0 + 0x10:
-                at = diff(want[:m.esp0 - 0x100], got[:m.esp0 - 0x100]) or \
+            if at is not None and m.esp0 - 0x2000 <= at < m.esp0 + 0x10:
+                at = diff(want[:m.esp0 - 0x2000], got[:m.esp0 - 0x2000]) or \
                     diff(want[m.esp0 + 0x10:], got[m.esp0 + 0x10:])
             if at is not None or ret_differs:
                 bad = (t, args, at, want, got, eax, got_eax, before)

@@ -435,3 +435,6 @@
 29F1E8 restart_x          ; where X comes back after losing a life
 29F1EC restart_y
 082B1A aim_directions     ; 16 moves at speed 2, x and y dwords
+01BB10 sprite_single      ; (x, y, obj, frame): the one sprite outside the lists (248490)
+29F010 sprite_single_set
+143540 rand_seed

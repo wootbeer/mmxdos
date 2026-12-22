@@ -39,11 +39,11 @@ native program on that C with the extras.
 - [x] Sound recorded (`-A`): every sound effect and song event, by frame; the effects as a WAV
       (`-W`); C calls take the original's time, so a `-v` run's sound log is the original's
 - [ ] More test scripts, so every converted routine is called in play
-- [ ] Convert the game's routines to C (`game/`), the way mmdos-duo did. 32 routines so far:
+- [ ] Convert the game's routines to C (`game/`), the way mmdos-duo did. 40 routines so far:
       objects (frames, hitboxes, movement, aiming, spawning and removing, hurting X, riding
-      platforms, checkpoints), the
-      animation scripts' jumps, collision, the palette, the map. Next: routines that call these
-      (the C can only call C): the sprite lists, object_spawn once the object types are in C ([its CONVERTING.md](https://github.com/wootbeer/mmdos-duo/blob/main/docs/CONVERTING.md))
+      platforms, checkpoints, spawning by type, dropping items), the sprite lists, the
+      animation scripts' jumps, collision, the palette, the map. The C calls what is still assembly
+      through the rig (`ASM()`); in the port those calls go away as the routines become C ([its CONVERTING.md](https://github.com/wootbeer/mmdos-duo/blob/main/docs/CONVERTING.md))
 
 ## 4. The port
 SDL2, CMake; Windows, Linux, Steam Deck, Android. The original's look and play by default.

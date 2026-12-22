@@ -408,3 +408,53 @@ void object_ride(uint32_t platform, uint32_t rider)
     U8(platform + OBJ_FLAGS2) |= 8;
     U8(rider + OBJ_FLAGS2) |= 4;
 }
+
+/* After an enemy is beaten: one of the items 9 to 0xD, by chance, or none (more than half the
+   time). */
+void drop_random_item(uint32_t obj)
+{
+    uint32_t roll = ASM0(RAND) & 0x7F;
+    uint32_t type;
+    if (roll < 0x0E)
+        type = 9;
+    else if (roll < 0x1C)
+        type = 0xA;
+    else if (roll < 0x2A)
+        type = 0xB;
+    else if (roll < 0x38)
+        type = 0xC;
+    else if (roll == 0x38)
+        type = 0xD;
+    else
+        return;
+    object_spawn(obj, type);
+}
+
+/* A new object of a type, in the first free one of the 32, at its parent's place with its
+   frame, facing and aim; then the type's start routine (OBJECT_INIT_TABLE) sets it going.
+   Nothing while the camera is held (game flag 8), or when none is free. */
+void object_spawn(uint32_t parent, uint32_t type)
+{
+    if (U8(GAME_FLAGS) & 8)
+        return;
+    for (uint32_t obj = OBJECTS; obj < OBJECTS + 32 * OBJ_SIZE; obj += OBJ_SIZE) {
+        if (U8(obj + OBJ_FLAGS) & IN_USE)
+            continue;
+        U32(obj + OBJ_TYPE) = type;
+        U8(obj + OBJ_FACING) = U8(parent + OBJ_FACING);
+        U32(obj + OBJ_X) = U32(parent + OBJ_X);
+        U32(obj + OBJ_Y) = U32(parent + OBJ_Y);
+        U32(obj + OBJ_FRAME) = U32(parent + OBJ_FRAME);
+        U32(obj + OBJ_AIM_X) = U32(parent + OBJ_AIM_X);
+        U32(obj + OBJ_AIM_Y) = U32(parent + OBJ_AIM_Y);
+        U32(obj + OBJ_SPEED_X) = 0;
+        U32(obj + OBJ_SPEED_Y) = 0;
+        U16(obj + 0x19) = 0;
+        U16(obj + OBJ_FLAGS) = 0;
+        U16(obj + OBJ_ENERGY) = 0;
+        U16(obj + OBJ_DAMAGE) = 0;
+        U16(obj + 0x80) = 0;
+        ASM(U32(OBJECT_INIT_TABLE + 4 * type), obj);
+        return;
+    }
+}
