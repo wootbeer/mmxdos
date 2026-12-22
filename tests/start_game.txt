@@ -1,0 +1,3 @@
+# From the start to the intro stage.
+700 tap space                 # skip the intro story
+1000 tap space                # title: START GAME

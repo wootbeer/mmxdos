@@ -15,6 +15,8 @@ What the game gets from the machine:
 - DOS and DPMI calls succeed; the sound library (AIL) is stubbed: the game runs silent.
 
 Input script lines: `<frame> down|up|tap <key>` (a tap holds the key 8 frames); # comments.
+`<frame> poke|pokew <address> <value>` (hex) writes a byte or word of the game's memory.
+`<frame> every <n> <until> <line>` repeats a line every n frames until a frame.
 Keys: esc enter space tab alt ctrl lshift rshift up down left right f1-f10 letters digits.
 """
 import argparse, os, struct, sys, zlib
@@ -43,16 +45,31 @@ def read_script(path):
     events = []
     for line in open(path):
         line = line.split('#')[0].split()
-        if not line:
-            continue
+        if line:
+            events.extend(read_line(line))
+    return sorted(events, key=lambda e: e[0])
+
+
+def read_line(line):
+    events = []
+    if True:
         frame, what, key = int(line[0]), line[1], line[2].lower()
+        if what in ('poke', 'pokew'):
+            events.append((frame, (what, int(line[2], 16), int(line[3], 16)), None))
+            return events
+        if what == 'every':                 # <frame> every <n> <until> <the rest of a line>
+            n, until = int(line[2]), int(line[3])
+            sub = line[4:]
+            for f in range(frame, until, n):
+                events.extend(read_line([str(f)] + sub))
+            return events
         if what in ('down', 'tap'):
             events.append((frame, key, True))
         if what in ('up',):
             events.append((frame, key, False))
         if what == 'tap':
             events.append((frame + 8, key, False))
-    return sorted(events, key=lambda e: e[0])
+    return events
 
 
 def png(path, w, h, rgb):
@@ -419,19 +436,68 @@ class Game(Machine):
         uc.emu_start(handler, until, count=5_000_000)
         uc.context_restore(ctx)
 
-    def run(self, frames, events=(), shots=None, every=60, log=print):
-        uc = self.uc
-        esp = self.esp0
-        esp -= 4
+    def begin(self, events=()):
+        """Start main with these input events (frame, key, down), sorted by frame."""
+        esp = self.esp0 - 4
         self.w32(esp, RETURN)
-        uc.reg_write(UC_X86_REG_ESP, esp)
-        eip = self.sym('main')
-        end = frames * FRAME
-        events = list(events)
-        held = set()
-        next_tick = None
-        next_shot = every * FRAME if shots else None
+        self.uc.reg_write(UC_X86_REG_ESP, esp)
+        self.eip = self.sym('main')
+        self.events = list(events)
+        self.next_tick = None
         self.stopped = None
+
+    def save(self):
+        """The whole state of a run, for load(): memory, the CPU, the hardware and the sound."""
+        import copy
+        sound_g, self.sound.g = self.sound.g, None
+        state = dict(mem=self.mem.raw, ctx=self.uc.context_save(), eip=self.eip,
+                     vga=[b.raw for b in [self.linear, self.multi] + self.plane_bufs],
+                     sound=copy.deepcopy(self.sound), events=list(self.events),
+                     fields={k: copy.deepcopy(getattr(self, k)) for k in self.SAVED})
+        self.sound.g = sound_g
+        return state
+
+    SAVED = ('instructions', 'next_tick', 'timer', 'vectors', 'pending_callbacks', 'seq', 'seq_i',
+             'gc', 'gc_i', 'crtc', 'crtc_i', 'dac', 'dac_r', 'dac_w', 'mode', 'retrace',
+             'key_port', 'stopped')
+
+    def load(self, state):
+        import copy, ctypes
+        ctypes.memmove(self.mem, state['mem'], len(state['mem']))
+        for buf, raw in zip([self.linear, self.multi] + self.plane_bufs, state['vga']):
+            ctypes.memmove(buf, raw, len(raw))
+        for k, v in state['fields'].items():
+            setattr(self, k, copy.deepcopy(v))
+        self.sound = copy.deepcopy(state['sound'])
+        self.sound.g = self
+        self.events = list(state['events'])
+        self.mapped = None              # map the VGA window for the loaded mode and mask
+        self.uc.mem_unmap(VGA, 0x10000)
+        self.uc.mem_map(VGA, 0x10000)
+        self.mapped = ('none',)
+        self._vga_map()
+        self.uc.context_restore(state['ctx'])
+        self.eip = state['eip']
+        self.uc.ctl_flush_tb()
+
+    def run(self, frames, events=(), shots=None, every=60, log=print, report=None,
+            report_every=60):
+        self.begin(events)
+        return self.advance(frames, shots, every, log, report, report_every)
+
+    def advance(self, frames, shots=None, every=60, log=print, report=None, report_every=60):
+        """Run on to a frame. Screenshots and reports don't stop the run: they wait for a stop
+        it makes anyway (the timer's, at least 240 a second). The game's clock is the
+        instruction count at a stop, so an extra stop would change the game (when sounds end,
+        for one)."""
+        uc = self.uc
+        eip = self.eip
+        end = frames * FRAME
+        events = self.events
+        next_tick = self.next_tick
+        next_shot = (self.instructions // (every * FRAME) + 1) * every * FRAME if shots else None
+        next_report = ((self.instructions // (report_every * FRAME) + 1) * report_every * FRAME
+                       if report else None)
         while self.instructions < end and not self.stopped:
             if self.timer and self.timer[1]:
                 period = IPS // self.timer[1]
@@ -439,7 +505,7 @@ class Game(Machine):
                     next_tick = self.instructions + period
             else:
                 period, next_tick = None, None
-            stop_at = min(x for x in (end, next_tick, next_shot) if x is not None)
+            stop_at = min(x for x in (end, next_tick) if x is not None)
             if events:
                 stop_at = min(stop_at, events[0][0] * FRAME)
             due = self.sound.next_due()
@@ -459,6 +525,10 @@ class Game(Machine):
                 break
             while events and events[0][0] * FRAME <= self.instructions:
                 _, key, down = events.pop(0)
+                if isinstance(key, tuple):              # poke / pokew
+                    what, a, v = key
+                    self.write(a, v.to_bytes(1 if what == 'poke' else 2, 'little'))
+                    continue
                 code = SCAN[key]
                 handler = self.vectors.get(9)
                 if handler:
@@ -473,10 +543,14 @@ class Game(Machine):
             if next_tick is not None and self.instructions >= next_tick:
                 next_tick += period
                 self.interrupt(self.timer[0], False)
+            if report and self.instructions >= next_report:
+                report(self)
+                next_report += report_every * FRAME
             if shots and self.instructions >= next_shot:
                 f = self.instructions // FRAME
                 png(os.path.join(shots, 'f%06d.png' % f), 320, 200, self.screen())
                 next_shot += every * FRAME
+        self.eip, self.next_tick = eip, next_tick
         if self.stopped:
             log(str(self.stopped))
         if shots:
@@ -491,6 +565,7 @@ def main():
     ap.add_argument('-i', help='input script')
     ap.add_argument('-s', help='screenshot folder')
     ap.add_argument('-e', type=int, default=60, help='a screenshot every N frames')
+    ap.add_argument('-p', type=int, help="print X's state, place, energy and the camera every N frames")
     ap.add_argument('-A', help='write the sound log (sound effects and songs) to this file')
     ap.add_argument('-W', help='write the sound effects as a WAV to this file (from your files)')
     ap.add_argument('-c', action='store_true', help='the C (game/) in place of the original')
@@ -504,7 +579,14 @@ def main():
         os.makedirs(o.s, exist_ok=True)
     import time
     t = time.time()
-    f = g.run(o.f, read_script(o.i) if o.i else (), o.s, o.e)
+    def report(g):
+        P = 0x2AFE67
+        i32 = lambda a: g.u32(a) - (1 << 32) * (g.u32(a) >> 31)
+        print('frame %5d  X state %2d  x %5d y %4d  energy %2d  status %04x  camera %5d %4d' % (
+            g.instructions // FRAME, i32(P), i32(P + 0x25), i32(P + 0x31), g.u16(0x2AFE7C),
+            g.u16(0x2AFE82), i32(0x29F214), i32(0x29F204)))
+    f = g.run(o.f, read_script(o.i) if o.i else (), o.s, o.e,
+              report=report if o.p else None, report_every=o.p or 60)
     import hashlib
     print('%d frames in %.1f s; mode %#x; eip %#x; screen %s' % (
         f, time.time() - t, g.mode, g.uc.reg_read(UC_X86_REG_EIP),

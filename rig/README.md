@@ -107,13 +107,33 @@ screen: the same input always gives the same run.
 
 `tests/` has scripts: `start.txt` (the logos to the first stage), `highway.txt` (the intro
 highway: run, jump, shoot, dash), `load.txt` (the LOAD GAME screen, then back to the title and
-the intro stage: the saves in MMX.GMS here are empty).
+the intro stage: the saves in MMX.GMS here are empty), `start_game.txt` (to the intro stage) and
+`intro.txt` (the intro stage up to the motorbike near its end, past both flying mid-bosses).
+
+Script lines: `<frame> down|up|tap <key>` (a tap holds the key 8 frames),
+`<frame> poke|pokew <address> <value>` (hex: a byte or word of the game's memory, for test aids
+such as filling X's energy) and `<frame> every <n> <until> <line>` (the line every n frames).
+`-p N` prints X's state, place and energy and the camera every N frames.
+
+### Finding inputs: autoplay.py
+
+    python3 -I rig/autoplay.py -i tests/start_game.txt -o out.txt -f 12000
+
+plays on from the end of a script in 120-frame windows. For each window it tries a few input
+patterns from one saved state (run right with three jump timings, dash jumps, wait, back off,
+turn and fire either way), drops those that lose a life within 90 frames after it, and keeps
+the one that gets X furthest; when the camera is held, it fires both ways. It fills X's energy
+when it gets low. It writes an ordinary script, which plays the same with run.py: runs are
+deterministic, and screenshots and reports don't change them (they wait for a stop the run
+makes anyway). `Game.save()` and `Game.load()` hold a whole run: memory, CPU, VGA, ports,
+timer and sound.
 
 Next
 ----
 
-- More test scripts, so every converted routine is called in play: about half of them
-  (aiming, hurting X, the map writes) only come up past the intro highway. A script that plays
-  through the intro stage, or a save to load, would reach the Maverick stages.
+- Get past the intro stage's motorbike. The camera stays held until it's beaten (an event
+  object, `sub_05271A`, waits for it), and neither plain nor charged shots hurt it.
+- Five routines aren't called in play yet: `object_despawn_off_x`, `object_face_player`,
+  `object_place`, `palette_set_color`, `spawn_in_view_x`. They may come in the Maverick stages.
 - States from real play: record the arguments and memory at each call of a routine while the
   game runs, and check the C on those as well as on random ones.
