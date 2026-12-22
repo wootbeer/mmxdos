@@ -22,5 +22,8 @@ the build again, or run `python tools/gen_asm.py gamefiles/MMXRUN.EXE` yourself.
   (`gamefiles/LVL/STG0`); needs `pip install pillow`. They are your game's pictures: keep them to
   yourself
 
+- `tools/analyze.py routine ADDR` what a routine calls, who calls it, its strings; `dis ADDR` its
+  code with names; `strings PATTERN`; `unnamed` the most-called routines without a name
+
 Names go in `decomp/symbols.txt` (`ADDRESS name ; note`). After a change there, delete
 `decomp/MMXRUN.ASM` and build again.

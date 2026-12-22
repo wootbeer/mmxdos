@@ -11,7 +11,9 @@
 
 # files
 011C3B open_game_file     ; fopen(name, "rb") into game_file; on failure text mode, the name, exit(-1)
-011CA2 load_level_file    ; LVL\name, unpacked into level slot
+011CA2 load_stage_map     ; LVL\name.SCS into a layer (scs_unpack); flag 0x80 starts the stage's memory again
+011D7D load_stage_blocks  ; LVL\name.BLS into a layer (bls_unpack)
+011E89 copy_layer         ; a layer's record to another layer (shares its blocks)
 011D3A load_sprite_file   ; FRS\name, unpacked by frs_unpack
 29EFEC game_file          ; FILE * of the file being read
 29EFC0 packed_left        ; packed bytes still to read
@@ -37,11 +39,20 @@
 # VGA
 033BD3 wait_vretrace      ; waits for the start of the vertical retrace (port 3DAh)
 
-# Watcom C library
-072CEA fopen              ; ?
-073222 strcat             ; ?
-0731C7 puts               ; ? prints the file name that failed to open
-072AA2 exit               ; ?
+# Watcom C library (from how the game calls them)
+072CEA fopen
+073222 strcat
+0731C7 puts
+072AA2 exit
+072D99 fread
+072F4A fclose
+0735C5 fseek
+073718 ftell
+07374C printf
+0741C1 fprintf
+072981 rand               ; seed * 0x41C64E6D + 0x3039, bits 16-30
+072AE0 memset
+074742 __set_errno
 
 # The stages (the routine that starts each one loads its BLS, music and boss; still to find
 # their starts). STGn and BOSn are the files in LVL\.
@@ -50,3 +61,333 @@
 #   STG2 Chill Penguin (SNOW.XMI)            STG7 Spark Mandrill (POWER.XMI)
 #   STG3 Armored Armadillo (ROAD.XMI)        STG8 Sting Chameleon (FOREST.XMI)
 #   STG4 Flame Mammoth (FACTORY.XMI)         BOS0-BOS3 Sigma's fortress 1-4
+
+# Miles Audio Interface Library 3.02 (the API routines name themselves in their trace strings;
+# AIL_API_ are the routines they wrap)
+0370E6 AIL_startup
+037280 AIL_shutdown
+037318 AIL_set_preference
+03741C AIL_get_real_vect
+037507 AIL_set_real_vect
+037580 AIL_set_USE16_ISR
+03760A AIL_restore_USE16_ISR
+037691 AIL_call_driver
+037799 AIL_delay
+03780B AIL_API_read_INI
+037B64 AIL_register_timer
+037C4F AIL_set_timer_user
+037D42 AIL_set_timer_period
+037DB8 AIL_set_timer_frequency
+037E2E AIL_set_timer_divisor
+037EA4 AIL_interrupt_divisor
+037F81 AIL_start_timer
+037FEE AIL_start_all_timers
+038050 AIL_stop_timer
+0380BD AIL_stop_all_timers
+03811F AIL_release_timer_handle
+03818C AIL_release_all_timers
+0381EE AIL_get_IO_environment
+0382D3 AIL_install_driver
+0383C6 AIL_uninstall_driver
+038433 AIL_install_DIG_INI
+03851E AIL_install_DIG_driver_file
+03860B AIL_uninstall_DIG_driver
+038678 AIL_allocate_sample_handle
+03875D AIL_allocate_file_sample
+03885C AIL_release_sample_handle
+0388C9 AIL_init_sample
+038936 AIL_set_sample_file
+038A3C AIL_set_sample_address
+038ABE AIL_set_sample_type
+038B40 AIL_start_sample
+038BAD AIL_stop_sample
+038C1A AIL_resume_sample
+038C87 AIL_end_sample
+038CF4 AIL_set_sample_playback_rate
+038D6A AIL_set_sample_volume
+038DE0 AIL_set_sample_pan
+038E56 AIL_set_sample_loop_count
+038ECC AIL_sample_status
+038FB1 AIL_sample_playback_rate
+0390A2 AIL_sample_volume
+039187 AIL_sample_pan
+03926C AIL_sample_loop_count
+039351 AIL_install_DIG_driver_image
+03944A AIL_minimum_sample_buffer_size
+039543 AIL_sample_buffer_ready
+039628 AIL_load_sample_buffer
+0396B7 AIL_set_sample_position
+03972D AIL_sample_position
+039812 AIL_register_SOB_callback
+0398FF AIL_register_EOB_callback
+0399EC AIL_register_EOS_callback
+039AD9 AIL_register_EOF_callback
+039BC6 AIL_set_sample_user_data
+039C48 AIL_sample_user_data
+039D35 AIL_active_sample_count
+039E1A AIL_install_MDI_INI
+039EF1 AIL_install_MDI_driver_file
+039FDE AIL_uninstall_MDI_driver
+03A04B AIL_allocate_sequence_handle
+03A130 AIL_release_sequence_handle
+03A19D AIL_init_sequence
+03A296 AIL_start_sequence
+03A303 AIL_stop_sequence
+03A370 AIL_resume_sequence
+03A3DD AIL_end_sequence
+03A44A AIL_set_sequence_tempo
+03A4CC AIL_set_sequence_volume
+03A54E AIL_set_sequence_loop_count
+03A5C4 AIL_sequence_status
+03A6A9 AIL_sequence_tempo
+03A78E AIL_sequence_volume
+03A873 AIL_sequence_loop_count
+03A958 AIL_install_MDI_driver_image
+03AA51 AIL_set_GTL_filename_prefix
+03AABE AIL_timbre_status
+03ABB7 AIL_install_timbre
+03ACB0 AIL_protect_timbre
+03AD32 AIL_unprotect_timbre
+03ADB4 AIL_active_sequence_count
+03AE99 AIL_controller_value
+03AF92 AIL_channel_notes
+03B07F AIL_sequence_position
+03B187 AIL_branch_index
+03B1FD AIL_register_prefix_callback
+03B2EA AIL_register_trigger_callback
+03B3D7 AIL_register_sequence_callback
+03B4C4 AIL_register_event_callback
+03B5B1 AIL_register_timbre_callback
+03B69E AIL_set_sequence_user_data
+03B720 AIL_sequence_user_data
+03B80D AIL_register_ICA_array
+03B883 AIL_lock_channel
+03B968 AIL_release_channel
+03B9DE AIL_map_sequence_channel
+03BA60 AIL_true_sequence_channel
+03BB4D AIL_send_channel_voice_message
+03BBE6 AIL_send_sysex_message
+03BC5C AIL_create_wave_synthesizer
+03BD5E AIL_destroy_wave_synthesizer
+03C7A2 AIL_API_create_wave_synthesizer
+03C91A AIL_API_destroy_wave_synthesizer
+03CD61 AIL_API_allocate_file_sample
+03CE8E AIL_API_set_sample_file
+03CF66 AIL_API_register_EOF_callback
+03E1A0 AIL_API_install_DIG_driver_file
+03E220 AIL_API_install_DIG_driver_image
+03E260 AIL_API_install_DIG_INI
+03E2C0 AIL_API_uninstall_DIG_driver
+03E2D0 AIL_API_active_sample_count
+03E300 AIL_API_allocate_sample_handle
+03E370 AIL_API_release_sample_handle
+03E380 AIL_API_init_sample
+03E430 AIL_API_sample_status
+03E440 AIL_API_set_sample_address
+03E470 AIL_API_set_sample_type
+03E4A0 AIL_API_sample_playback_rate
+03E4B0 AIL_API_set_sample_playback_rate
+03E4C0 AIL_API_sample_volume
+03E4D0 AIL_API_set_sample_volume
+03E4F0 AIL_API_sample_pan
+03E500 AIL_API_set_sample_pan
+03E520 AIL_API_sample_position
+03E540 AIL_API_set_sample_position
+03E560 AIL_API_sample_loop_count
+03E580 AIL_API_set_sample_loop_count
+03E590 AIL_API_start_sample
+03E610 AIL_API_stop_sample
+03E630 AIL_API_resume_sample
+03E650 AIL_API_end_sample
+03E6A0 AIL_API_register_SOB_callback
+03E6C0 AIL_API_register_EOB_callback
+03E6E0 AIL_API_register_EOS_callback
+03E700 AIL_API_set_sample_user_data
+03E720 AIL_API_sample_user_data
+03E750 AIL_API_minimum_sample_buffer_size
+03E7F0 AIL_API_load_sample_buffer
+03E880 AIL_API_sample_buffer_ready
+040A10 AIL_API_install_MDI_driver_file
+040A90 AIL_API_install_MDI_driver_image
+040AD0 AIL_API_install_MDI_INI
+040B30 AIL_API_uninstall_MDI_driver
+040B40 AIL_API_set_GTL_filename_prefix
+040BC0 AIL_API_allocate_sequence_handle
+040C40 AIL_API_release_sequence_handle
+040C60 AIL_API_init_sequence
+041020 AIL_API_start_sequence
+041060 AIL_API_stop_sequence
+041130 AIL_API_resume_sequence
+0411C0 AIL_API_end_sequence
+0411F0 AIL_API_set_sequence_loop_count
+041200 AIL_API_set_sequence_tempo
+041270 AIL_API_set_sequence_volume
+0412F0 AIL_API_sequence_status
+041300 AIL_API_sequence_loop_count
+041320 AIL_API_sequence_tempo
+041330 AIL_API_sequence_volume
+041340 AIL_API_timbre_status
+041380 AIL_API_install_timbre
+041480 AIL_API_protect_timbre
+0414C0 AIL_API_unprotect_timbre
+041500 AIL_API_active_sequence_count
+041530 AIL_API_controller_value
+041560 AIL_API_channel_notes
+0415A0 AIL_API_sequence_position
+041610 AIL_API_branch_index
+0416A0 AIL_API_register_prefix_callback
+0416C0 AIL_API_register_trigger_callback
+0416E0 AIL_API_register_sequence_callback
+041700 AIL_API_register_event_callback
+041720 AIL_API_register_timbre_callback
+041740 AIL_API_set_sequence_user_data
+041760 AIL_API_sequence_user_data
+041780 AIL_API_register_ICA_array
+041790 AIL_API_lock_channel
+041930 AIL_API_release_channel
+041A60 AIL_API_map_sequence_channel
+041AA0 AIL_API_true_sequence_channel
+041AC0 AIL_API_send_channel_voice_message
+041B70 AIL_API_send_sysex_message
+041E66 AIL_API_API_read_INI
+042160 AIL_API_set_preference
+042179 AIL_API_install_driver
+0423B9 AIL_API_uninstall_driver
+04245C AIL_API_get_IO_environment
+0425D8 AIL_API_shutdown
+0449B1 AIL_API_get_real_vect
+0449DD AIL_API_set_real_vect
+044A59 AIL_API_set_USE16_ISR
+044C6F AIL_API_restore_USE16_ISR
+044D1F AIL_API_call_driver
+044DF9 AIL_API_delay
+044E89 AIL_API_set_timer_user
+044EB1 AIL_API_release_timer_handle
+044ED8 AIL_API_release_all_timers
+044F2C AIL_API_start_all_timers
+044F50 AIL_API_stop_timer
+044F80 AIL_API_stop_all_timers
+044FA4 AIL_API_set_timer_period
+045004 AIL_API_set_timer_divisor
+045046 AIL_API_interrupt_divisor
+
+# Memory
+02C96C mem_alloc          ; (size, &ptr) from the game's own heap, keeping the most used
+0366D1 dpmi_lock_region   ; DPMI 0600h, lock a linear range
+0121C4 wait_key_or_time   ; until a key or 200 ticks
+29F23C ticks              ; timer ticks
+09291C last_key           ; scan code of the last key
+
+# Screen and palette
+03377B screen_present     ; the frame to VGA memory, a plane at a time (mode X)
+1D80E8 palette            ; 768 bytes, 6-bit
+245110 palette_sets       ; 16-colour sets for sprites
+012BB4 palette_set_band   ; (set, band): 16 colours of a palette set into a 16-colour band; -1 black
+033BE2 palette_fade_in    ; ? through the 16 brightness levels
+033C55 palette_fade_out   ; ?
+
+# Sound and music (AIL)
+0188BD sound_load         ; RAW\name into the effects buffer as sound number n; too big: error, exit
+0189C6 sound_play         ; (n) on a free digital sample: 11025 Hz, volume 100; returns the sample used
+018C14 music_load         ; XMI\name into the song buffer
+018D32 music_play         ; (song, loops)
+018DD4 music_set_volume
+018EAA music_stop
+092918 sound_flags        ; 4: no music, 0x10: no sound effects
+283EB0 sound_table        ; per sound: address, size (0x90 of them)
+288330 song_table         ; per song: address, size
+2B0364 music_sequence     ; the AIL sequence handle
+
+# Stage maps
+03622E map_attr_at        ; (x, y, layer): the block's attribute bytes at a pixel
+03636E map_get_block      ; (x, y, layer)
+036312 map_set_block      ; (x, y, layer, block)
+035F87 layer_render       ; (dest, layer, flags)
+29F214 camera_x
+29F204 camera_y
+
+# Objects: X, enemies, shots and items are all 0xBF-byte objects
+#   +00 type  +15 energy  +17 damage it does  +1B flags (0x80 on screen, 0x40 used, 0x20 ...)
+#   +1D frame  +21/+29 hitbox left/right  +2D/+35 top/bottom  +25 x  +31 y
+#   +7F 0x80 facing left  +AA/+AB speed fractions  +AF/+B0 x/y direction  +B1 animation step
+29D418 objects            ; 32 objects
+2AFE67 player             ; X, an object too (energy +15 = 2AFE7C, x +25 = 2AFE8C)
+2AF790 upgrades           ; bit 4: body armour, half damage
+08346A object_init_table  ; the routine that starts each object type
+083626 weapon_damage      ; per enemy, a word per weapon (0x3C bytes an enemy)
+0222FE object_reset       ; (obj, parent, type, animation, energy)
+0230B0 object_spawn       ; (parent, type): a free object, placed at its parent, started by type
+022388 object_spawn_at    ; (obj, parent, dx, dy, ...): placed relative to the parent
+0121E9 object_set_frame   ; (obj, frame): the hitboxes from the frame, flipped when facing left
+0227CA object_save_box    ; keeps the hitbox and speed of the last frame
+02254A object_step        ; moves by the speed fractions
+0223B2 object_aim_at      ; (obj, x, y, ...): the directions toward a point
+04D568 object_face_player
+03617B hitbox_collide     ; (a, b): 2 if they touch (0x80: from the left); the overlap in 0x928FD/0x92901
+02266A object_hurt_player ; when X can be hurt: his energy less the object's damage (halved with the armour)
+01D12C object_take_shots  ; X's shots against an enemy: damage from weapon_damage
+0217CB drop_random_item   ; one of items 9-0xD, or none
+02280E spawn_in_view      ; a map object's position against the camera
+022903 object_despawn_off ; frees an object (and its group) once it's off the screen
+023197 object_draw        ; (obj, priority 0-3) into one of the sprite lists
+01BA58 sprite_list_0
+01BAB4 sprite_list_1
+01BBB5 sprite_list_2
+01BC11 sprite_list_3
+034C48 sprite_setup       ; an object's frame clipped to the screen; 0 when it's off
+034D1A sprite_draw
+02C944 too_many_sprites   ; "Maximum Sprites Exceeded", exit
+
+# Animation scripts: 18-byte steps; the first word an opcode (11 of them, table at 0x15BD8)
+015C04 anim_run           ; (script, obj)
+015DD1 anim_goto          ; to the step with a label
+015D92 anim_call          ; to the step with a label, keeping where it was
+
+# Screens and the game's flow
+010010 main               ; logos, options, title; called from the start-up
+0104BD game_loop          ; ?
+0292DB title_menu         ; TITLE.STS: start, load, options, exit
+02A88D options_menu       ; OPTION.STS: controls, music and sound, speed
+029080 options_load       ; MMX.OPT
+028FC2 options_save       ; MMX.OPT
+0134F0 stage_select       ; the Maverick select screen (WBOSSHED.STS)
+0165EE maverick_intro     ; ? the screen before a Maverick's stage (BLANK.STS and the boss's sprites)
+01466B status_screen      ; the system status screen: weapons, energy, sub-tanks, lives (WPNSEL.STS)
+02BEAC save_screen        ; SAVEGAME.STS: the save slots, continue or exit
+02C6BC load_screen        ; LOADGAME.STS
+02BCBE saves_read         ; MMX.GMS
+02BD3F saves_write        ; MMX.GMS
+02B126 ending
+02B838 credits            ; STAFF.XMI
+0737C8 fwrite
+
+# Stages: for each, a routine that loads the maps and blocks and one that loads the sprites, sounds
+# and music (the tables stage_load_maps and stage_load_sprites, by stage number)
+083B52 stage_load_maps    ; 13 routines
+083B86 stage_load_sprites ; 13 routines
+02C99B stage_intro_maps
+02CA81 stage_intro_sprites
+02D1B3 stage_octopus_maps
+02D2A5 stage_octopus_sprites
+02D82C stage_penguin_maps
+02D91E stage_penguin_sprites
+02DF5B stage_armadillo_maps
+02E04D stage_armadillo_sprites
+02E68A stage_mammoth_maps
+02E7B2 stage_mammoth_sprites
+02EE0A stage_eagle_maps
+02EEFC stage_eagle_sprites
+02F60C stage_kuwanger_maps
+02F6F2 stage_kuwanger_sprites
+02FD4C stage_mandrill_maps
+02FE74 stage_mandrill_sprites
+03041A stage_chameleon_maps
+030621 stage_chameleon_sprites
+030C41 stage_sigma1_maps
+030D33 stage_sigma1_sprites
+031797 stage_sigma2_maps
+031889 stage_sigma2_sprites
+031F77 stage_sigma3_maps
+032069 stage_sigma3_sprites
+032B0E stage_sigma4_maps
+032C00 stage_sigma4_sprites

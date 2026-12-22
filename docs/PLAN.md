@@ -12,15 +12,20 @@ native program on that C with the extras.
 ## 2. Map the program
 - [x] Find the rest of the code: the gaps are swept for routines nothing reaches (98.8% of the
       code is instructions, 1,525 routines; the rest is tables in the code)
-- [ ] Find the Watcom C library routines (by matching Watcom 10.0's `clib3r`) and Miles AIL 3.02;
-      name them. They don't get converted: the port has its own
+- [ ] Find the Watcom C library routines and Miles AIL 3.02 and name them. They don't get
+      converted: the port has its own. AIL done (its routines print their own names); the C
+      library routines the game calls are named, the rest of the library not yet
 - [ ] Name the game's routines and variables in `decomp/symbols.txt` (the generator reads it, so
-      the source reads as names, not addresses). Started: start-up, files, the unpacker
+      the source reads as names, not addresses). 325 of 1,525 routines so far: start-up, files,
+      the unpacker, sound and music, the screens and menus, every stage's loaders, the object
+      system (spawning, hitboxes, damage, drawing, animation scripts), the map. `tools/analyze.py`
+      lists the most-called routines still unnamed
 - [x] The unpacker for the packed files (`tools/unpack.py`), full screens to PNG (`tools/show.py`)
 - [x] Sprites (FRS) and stages (BLS, SCS) in `tools/show.py` ([FORMATS.md](FORMATS.md))
 - [ ] The objects list in layer 1's map, the block attributes (collision), the extra BLS tables
-- [ ] The names from the manual and the game (the Mavericks, weapons, items, screens) in
-      `decomp/symbols.txt`; the routine that starts each stage
+- [x] The names from the manual and the game (the Mavericks, weapons, items, screens); the
+      routines that load each stage
+- [ ] The object types (enemies, bosses, X's weapons, items): `object_init_table` by type
 
 ## 3. The game as C
 - [ ] A test rig that runs the original code (a 386 flat-model interpreter with the DOS/4GW,
