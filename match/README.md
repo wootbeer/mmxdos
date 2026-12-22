@@ -12,7 +12,9 @@ names in `decomp/symbols.txt`; how the game was compiled is in its first comment
 
 The game's structures use bitfields, and the code shows it: a one-bit test compiles to a byte
 `test`, which neither a `char` nor a `short` does (`mmx.h` has `struct object_flags`,
-`struct upgrades`; `struct keys` in `player.c` is a one-byte parameter of bits).
+`struct upgrades`; `struct keys` is a one-byte parameter of bits). A test of several bits at
+once (`test word [x], 0x210`, `test byte [x], 0x82`) comes from reading a 16-bit word as an
+int: `AS_INT` in `mmx.h`.
 
 One file here is one of the game's source files, its routines in the order the game has them,
 so that the compiler lays them out as the original (it shares code between neighbours: a
@@ -22,5 +24,5 @@ routines: each is checked at its own address.
 | File | Routines | Addresses | |
 |---|---|---|---|
 | `sound.c` | 17: start-up, loading, effects, music | 0186B7-018F8D | the whole file, and its strings |
-| `player.c` | 4: rubble, the buster's charge and its sound, X hurt | 018F8E-019409 | the start of X's file; `player_climb` (01940A) is close, not yet matching |
+| `player.c` | 4: rubble, the buster's charge and its sound, X hurt | 018F8E-019409 | the start of X's file; `player_climb` (01940A, the right size) and `player_air` (019798, four instructions off) are written but not yet matching |
 | `ship.c` | 1: the battleship's engine sound | 05268E | |

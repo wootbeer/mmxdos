@@ -509,7 +509,9 @@
 29F244 push_y             ; how far up or down X is moved this frame
 290718 x_frames           ; X's frames' records, 0x58 bytes each
 28A1B0 climb_frames       ; (6 pointers) X on a ladder, by step / 4
+019798 player_air         ; (keys) X in the air: wall slide, wall kick, grabbing a ladder
 01940A player_climb       ; (keys) X on a ladder: on, up and down, shooting, off
+29F1A0 shooting           ; X holds the shooting pose (his frames + 7)
 29F240 push_x             ; how far a platform moved its rider
 2AFEE0 hurt_time
 2AFEB0 buster_x           ; where X's shots start; y at 2AFEB4

@@ -86,11 +86,11 @@ void buster_charge(struct keys keys)
         palette_set_band(data_082AF2[weapon], 8, 3);
         word_2B037E = 0;
         if (dword_29F1BC) {
-            if (keys.left)
+            if (keys.right)
                 player.facing.all = 0;
-            else if (keys.right)
+            else if (keys.left)
                 player.facing.all = 0x80;
-            dword_29F1A0 = 9;
+            shooting = 9;
         }
         player.status.all &= ~0xC0;
     }
@@ -110,7 +110,7 @@ void player_hurt(void)
         player_speed_limit[0] = -3;
         player_speed_limit[1] = 3;
         player.status.all &= 0xC0;
-        dword_29F1A0 = 0;
+        shooting = 0;
         word_2B037C = 0;
         player.count = 0x40;
         object_set_frame(&player, upgrades.body ? &x_frames[69 + 0] : &x_frames[69 + 3]);
@@ -139,17 +139,20 @@ extern void sub_01B5B0(void);
 
 /* X on a ladder: getting on at the top or the bottom, climbing with up and down, shooting
  * from it, getting off at either end or by jumping.
- * NOT YET MATCHING. All but two things match: the first attribute is stored after the call's
- * `add esp` (the original stores it before), and the climbing-down branch's frame lookup is
- * merged with the others here (the original's stands alone, as sar/shl/[ebx+table]). */
+ * NOT YET MATCHING, though the size is right. What differs: the attributes above and at X are
+ * stored after the call's `add esp` (the original stores them before, which a union-valued
+ * assignment does, but then the two-bit test 0x82 is no longer one byte test), their two stack
+ * slots are swapped, the attribute below is copied to ebx, and the climbing-down branch's frame
+ * lookup is merged with the others here (the original's stands alone, as sar/shl/[ebx+table]). */
 void player_climb(struct keys keys)
 {
-    union attrs above, at, below;
+    union attr above, at;
+    union attr below;
     struct frame *frame;
 
-    above.a = map_attr_at(player.x, player.top - 2, 1);
-    at.a = map_attr_at(player.x, player.y, 1);
-    below.a = map_attr_at(player.x, player.bottom, 1);
+    above = map_attr_at(player.x, player.top - 2, 1);
+    at = map_attr_at(player.x, player.y, 1);
+    below = map_attr_at(player.x, player.bottom, 1);
     player_speed_limit[0] = -3;
     player_speed_limit[1] = 3;
     player.speed_y = 0;
@@ -164,7 +167,7 @@ void player_climb(struct keys keys)
                 player.status.all &= ~0xC00;
                 player.steps = 0;
                 push_y = player.bottom - player.y;
-                frame = dword_29F1A0 ? &x_frames[59] : climb_frames[0];
+                frame = shooting ? &x_frames[59] : climb_frames[0];
             }
         } else if (word_2B0380) {
             player.steps++;
@@ -186,22 +189,22 @@ void player_climb(struct keys keys)
             } else {
                 player.status.all &= ~0x400;
                 player.steps = 0;
-                frame = dword_29F1A0 ? &x_frames[59] : climb_frames[0];
+                frame = shooting ? &x_frames[59] : climb_frames[0];
             }
         }
-    } else if (at.a.b.ladder) {
+    } else if (AS_INT(at) & 0x100) {
         if (keys.k7) {
-            if (keys.left)
+            if (keys.right)
                 player.facing.all = 0;
-            else if (keys.right)
+            else if (keys.left)
                 player.facing.all = 0x80;
             player.status.all |= 0x80;
             sub_01B5B0();
             frame = &x_frames[59];
-        } else if (dword_29F1A0) {
+        } else if (shooting) {
             frame = &x_frames[59];
         } else if (keys.up) {
-            if (!(above.i & 0x82) || (above.i & 0x100)) {
+            if (!(AS_INT(above) & 0x82) || (AS_INT(above) & 0x100)) {
                 push_y = -2;
                 player.steps++;
             }
@@ -211,7 +214,7 @@ void player_climb(struct keys keys)
                 player.steps = 0;
             frame = climb_frames[player.steps >> 2];
         } else if (keys.down) {
-            if ((below.i & 0x81) && !(below.i & 0x100)) {
+            if (((int)below.all & 0x81) && !below.b.ladder) {
                 player.status.all &= ~0xA00;
                 player.steps = 0;
                 player.timer = 0;
@@ -235,18 +238,252 @@ void player_climb(struct keys keys)
         if (keys.jump) {
             player.status.all &= 0xC0;
             player.status.all |= 0x10;
-            frame = dword_29F1A0 ? &x_frames[38] : &x_frames[31];
+            frame = shooting ? &x_frames[38] : &x_frames[31];
         }
-    } else if ((below.i & 0x100)) {
+    } else if (below.b.ladder) {
         word_2B0380 = 1;
         player.status.all |= 0x400;
         player.steps = 0;
         push_y = ((player.y + 0x10) & ~0xF) - player.bottom;
         frame = &x_frames[57];
-    } else if ((above.i & 0x100)) {
+    } else if (AS_INT(above) & 0x100) {
         player.status.all &= 0xC0;
         player.status.all |= 0x10;
-        frame = dword_29F1A0 ? &x_frames[38] : &x_frames[31];
+        frame = shooting ? &x_frames[38] : &x_frames[31];
+    }
+    object_set_frame(&player, frame);
+}
+
+extern unsigned char last_key, byte_09291F, byte_092920, byte_2AFFE6;
+extern int dword_2B0374, dword_2B0378;
+extern short word_2B037C;
+extern struct frame data_2885D8[];
+
+#define BREAK_BLOCK(x, y) \
+    (map_set_block(x, y, 1, map_get_block(x, y, 1) + 1), rubble_throw(x, y), sound_play(0x28))
+
+/* X in the air: the frames by his speed, sliding down a wall and the dust it raises, grabbing
+ * a ladder, the jump held, and kicking off a wall (breaking blocks with the helmet).
+ * NOT YET MATCHING by four instructions: in the second and third block tests the original
+ * keeps right + 3 in edx, this in edi (the register allocator's choice; the order the locals are
+ * declared in moves it, and this order is the closest found). */
+void player_air(unsigned keys)
+{
+    struct object dust;
+    struct frame *frame;
+    unsigned short wall_r, wall_l;
+    union { short all; struct { unsigned short b0:1, b1:1, b2:14; } b; } t;
+
+    if (keys & 0x80) {
+        player.status.all |= 0x80;
+        sub_01B5B0();
+    }
+    if (word_2B037C) {
+        if (word_2B037C < (short)5)
+            frame = shooting ? &x_frames[50] : &x_frames[48];
+        else
+            frame = shooting ? &x_frames[51] : &x_frames[49];
+    } else if (!player.status.b.sliding) {
+        if (player.speed_y < -12)
+            frame = shooting ? &x_frames[35] : &x_frames[28];
+        else if (player.speed_y < -8)
+            frame = shooting ? &x_frames[36] : &x_frames[29];
+        else if (player.speed_y <= 0)
+            frame = shooting ? &x_frames[37] : &x_frames[30];
+        else if (player.speed_y <= 2)
+            frame = shooting ? &x_frames[37] : &x_frames[31];
+        else
+            frame = shooting ? &x_frames[39] : &x_frames[32];
+    }
+    if (keys & 3) {
+        if (keys & 1) {
+            wall_r = map_attr_at(player.right + 1, player.y, 1).all;
+            wall_r |= sub_01B55A(player.right + 1, player.y);
+            wall_r |= map_attr_at(player.right + 1, player.bottom - 1, 1).all;
+            wall_r |= sub_01B55A(player.right + 1, player.bottom - 1);
+            wall_r &= 0x80;
+            push_x = 1;
+        } else {
+            wall_r = map_attr_at(player.left - 1, player.y, 1).all;
+            wall_r |= sub_01B55A(player.left - 1, player.y);
+            wall_r |= map_attr_at(player.left - 1, player.bottom - 1, 1).all;
+            wall_r |= sub_01B55A(player.left - 1, player.bottom - 1);
+            wall_r &= 0x80;
+            push_x = -1;
+        }
+        if (wall_r && player.status.b.air && !word_2B037C) {
+            if (!player.status.b.sliding) {
+                player_speed_limit[0] = -3;
+                player_speed_limit[1] = 3;
+                player.status.all |= 0x100;
+                player.timer = 0;
+                player.steps = 0;
+                player.speed_y = 0;
+                frame = shooting ? &x_frames[45] : &x_frames[42];
+                sound_play(0x17);
+            } else if (player.timer < (short)4) {
+                player.speed_y = 0;
+                player.timer++;
+                if (keys & 1)
+                    player.facing.all = 0x80;
+                else
+                    player.facing.all = 0;
+                frame = shooting ? &x_frames[46] : &x_frames[43];
+            } else {
+                if (player.speed_y > 2)
+                    player.speed_y = 2;
+                if (keys & 1)
+                    player.facing.all = 0x80;
+                else
+                    player.facing.all = 0;
+                frame = shooting ? &x_frames[47] : &x_frames[44];
+                t.all = player.steps; player.steps = t.all + 1; if (t.b.b1) {
+                    dust.x = (keys & 1) ? player.right + 8 : player.left - 8;
+                    dust.y = player.bottom - 8;
+                    dust.aim_x = 0;
+                    dust.aim_y = 0;
+                    object_spawn(&dust, 4);
+                }
+            }
+        } else {
+            if (player.status.b.sliding) {
+                player.status.all &= ~0x100;
+                player.timer = 0;
+                player.steps = 0;
+                frame = shooting ? &x_frames[39] : &x_frames[32];
+            }
+            if (keys & 1)
+                player.facing.all = 0;
+            else
+                player.facing.all = 0x80;
+        }
+    } else if (player.status.b.sliding) {
+        player.status.all &= ~0x100;
+        player.timer = 0;
+        player.steps = 0;
+        frame = shooting ? &x_frames[39] : &x_frames[32];
+    }
+    if ((keys & 8) && map_attr_at(player.x, player.y, 1).b.ladder) {
+        player.status.all &= 0xC0;
+        player.status.all |= 0x600;
+        player.steps = 0;
+        player.speed_x = 0;
+        player.speed_y = 0;
+        push_x = 0;
+        push_y = 0;
+        player.x = (player.x & ~0xF) + 8;
+        frame = &x_frames[52];
+    }
+    if (keys & 0x10) {
+        if (!player.status.b.air) {
+            player.status.all++;
+        } else if (word_2B037C) {
+            word_2B037C++;
+            if (word_2B037C == (short)2) {
+                push_x = dword_2B0378;
+                push_y = dword_2B0374;
+            } else if (word_2B037C > (short)6) {
+                word_2B037C = 0;
+            }
+        }
+    } else if (word_2B037C || !(AS_INT(player.status.all) & 0x210)) {
+        player.status.all &= 0xC0;
+        player.status.all |= 0x10;
+        player.speed_y = 0;
+        if (word_2B037C) {
+            if (word_2B037C == (short)1) {
+                push_x = dword_2B0378;
+                push_y = dword_2B0374;
+            }
+            word_2B037C = 0;
+        }
+    }
+    if (keys & 0x40) {
+        last_key &= ~0x40;
+        byte_09291F &= ~0x40;
+        byte_092920 &= ~0x40;
+        byte_2AFFE6 &= 0xC0;
+        wall_r = map_attr_at(player.right + 3, player.top, 1).all;
+        wall_r |= map_attr_at(player.right + 3, player.y, 1).all;
+        wall_r |= map_attr_at(player.right + 3, player.y + 8, 1).all;
+        wall_r |= map_attr_at(player.right + 3, player.bottom - 1, 1).all;
+        wall_r |= sub_01B55A(player.right + 3, player.top);
+        wall_r |= sub_01B55A(player.right + 3, player.y - 6);
+        wall_r |= sub_01B55A(player.right + 3, player.y);
+        wall_r |= sub_01B55A(player.right + 3, player.y + 6);
+        wall_r |= sub_01B55A(player.right + 3, player.y + 12);
+        wall_r |= sub_01B55A(player.right + 3, player.bottom - 1);
+        wall_r &= 0x80;
+        wall_l = map_attr_at(player.left - 3, player.top, 1).all;
+        wall_l |= map_attr_at(player.left - 3, player.y, 1).all;
+        wall_l |= map_attr_at(player.left - 3, player.y + 8, 1).all;
+        wall_l |= map_attr_at(player.left - 3, player.bottom - 1, 1).all;
+        wall_l |= sub_01B55A(player.left - 3, player.top);
+        wall_l |= sub_01B55A(player.left - 3, player.y - 6);
+        wall_l |= sub_01B55A(player.left - 3, player.y);
+        wall_l |= sub_01B55A(player.left - 3, player.y + 6);
+        wall_l |= sub_01B55A(player.left - 3, player.y + 12);
+        wall_l |= sub_01B55A(player.left - 3, player.bottom - 1);
+        wall_l &= 0x80;
+        if (wall_r || wall_l) {
+            if ((wall_r && (keys & 2) || wall_l && (keys & 1)) && upgrades.legs) {
+                player_speed_limit[0] = -7;
+                player_speed_limit[1] = 7;
+            } else {
+                player_speed_limit[0] = -3;
+                player_speed_limit[1] = 3;
+            }
+            player.status.all &= ~0x100;
+            word_2B037C = 1;
+            dword_2B0374 = -13;
+            if (wall_r) {
+                if ((keys & 2) && upgrades.legs)
+                    dword_2B0378 = -6;
+                else
+                    dword_2B0378 = -3;
+                player.facing.all = 0;
+                if (upgrades.helmet) {
+                    if (map_attr_at(player.right + 3, player.y, 1).b.breakable)
+                        BREAK_BLOCK(player.right + 3, player.y);
+                    else if (map_attr_at(player.right + 3, player.bottom - 9, 1).b.breakable)
+                        BREAK_BLOCK(player.right + 3, player.bottom - 9);
+                    else if (map_attr_at(player.right + 3, player.top + 8, 1).b.breakable)
+                        BREAK_BLOCK(player.right + 3, player.top + 8);
+                }
+            } else {
+                if ((keys & 1) && upgrades.legs)
+                    dword_2B0378 = 6;
+                else
+                    dword_2B0378 = 3;
+                player.facing.all = 0x80;
+                if (upgrades.helmet) {
+                    if (map_attr_at(player.left - 3, player.y, 1).b.breakable)
+                        BREAK_BLOCK(player.left - 3, player.y);
+                    else if (map_attr_at(player.left - 3, player.bottom - 9, 1).b.breakable)
+                        BREAK_BLOCK(player.left - 3, player.bottom - 9);
+                    else if (map_attr_at(player.left - 3, player.top + 8, 1).b.breakable)
+                        BREAK_BLOCK(player.left - 3, player.top + 8);
+                }
+            }
+            player.steps = 0;
+            player.speed_y = 0;
+            object_set_frame(&player, frame = shooting ? &x_frames[50] : &x_frames[48]);
+            dust.x = wall_r ? player.right : player.left;
+            dust.y = player.bottom;
+            dust.facing.all = 0;
+            object_set_frame(&dust, data_2885D8);
+            sprite_list_1(camera_x, camera_y, &dust, dust.frame);
+            sound_play(0x16);
+        } else if (AS_INT(player.state) & 0x40) {
+            byte_2AFFE6 &= 0xC0;
+            push_y = -11;
+            player.speed_y = 0;
+            player.steps = 0;
+            player.status.all &= 0xC0;
+            player.status.all |= 1;
+            frame = shooting ? &x_frames[35] : &x_frames[28];
+            sound_play(0x16);
+        }
     }
     object_set_frame(&player, frame);
 }

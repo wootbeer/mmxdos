@@ -111,8 +111,8 @@ struct object {
     union {                             /* X: the charge in 0xC0 (see CHARGE); climbing */
         unsigned short all;
         struct {
-            unsigned short s0:4, on_ladder:1, s5:1, s6:2;
-            unsigned short s8:1, s9:1, getting_on:1, getting_off:1, s12:4;
+            unsigned short s0:4, air:1, s5:1, s6:2;
+            unsigned short sliding:1, ladder:1, getting_on:1, getting_off:1, s12:4;
         } b;
     } status;
     int speed_x, speed_y;
@@ -128,6 +128,10 @@ struct object {
 typedef char object_is_0xBF_bytes[sizeof(struct object) == 0xBF ? 1 : -1];
 
 extern struct object player;            /* X */
+/* Some tests read a 16-bit word as an int, so that a mask of bits in both bytes compiles to
+ * one word test (as `test word [x], 0x210`). */
+#define AS_INT(w) (*(int *)&(w))
+
 /* X's charge: 0x40 charging, 0x80 ready, 0xC0 full; compared as 16 bits */
 #define CHARGE(c) ((unsigned short)(player.status.all & 0xC0) == (unsigned short)(c))
 extern struct object spawner;           /* the object others are spawned from */
@@ -139,7 +143,9 @@ extern void palette_set_band(int band, int count, int set);
 /* X */
 extern int weapon;                      /* X's weapon */
 struct upgrades {
-    unsigned short part0:1, part1:1, body:1, arms:1;   /* body: hurt frames of the armour;
+    unsigned short helmet:1, legs:1, body:1, arms:1;   /* helmet: a wall kick breaks blocks;
+                                                           legs: faster dash and wall kick;
+                                                           body: hurt frames of the armour;
                                                            arms: special weapons charge too */
     unsigned short u4:12;
 };
@@ -151,27 +157,30 @@ extern struct frame x_frames[];         /* X's frames */
 extern struct frame *climb_frames[6];   /* X on a ladder, by step / 4 */
 extern int push_y;                      /* how far up or down X is moved this frame */
 extern short word_2B0380;
-extern int dword_29F1A0;
+extern int shooting;                    /* X holds the shooting pose (his frames + 7) */
 extern short word_2B037C;
 
 /* the keys held, as the player code has them */
 struct keys {
-    unsigned char left:1, right:1, down:1, up:1, k4:1, fire:1, jump:1, k7:1;
+    unsigned char right:1, left:1, down:1, up:1, k4:1, fire:1, jump:1, k7:1;
 };
 
 /* the map */
-/* a block's attributes: 1 solid from above, 2 from below, 0x80 both, 0x100 a ladder */
+/* a block's attributes: 1 solid from above, 2 from below, 0x80 both (a wall), 0x100 a ladder,
+ * 0x200 breakable */
 union attr {
     unsigned short all;
-    struct { unsigned short solid:8, ladder:1, a9:7; } b;
+    struct { unsigned short solid:8, ladder:1, breakable:1, a10:6; } b;
 };
+/* returned as a union: callers OR the words together, or test a bit of the result; a test of
+ * two bits reads the word as an int (AS_INT) */
 extern union attr map_attr_at(int x, int y, int layer);
-/* as the player code holds them: the word, tested as an int (a byte test of its low bits) */
-/* as player_climb holds them: the union, and its word tested as an int (a byte test) */
-union attrs {
-    union attr a;
-    unsigned i;
-};
+
+extern int sub_01B55A(int x, int y);    /* what is at a pixel besides the map's blocks */
+extern unsigned short map_get_block(int x, int y, int layer);
+extern void map_set_block(int x, int y, int layer, unsigned short block);
+extern int camera_x, camera_y;
+extern void sprite_list_1(int camera_x, int camera_y, struct object *obj, struct frame *frame);
 
 /* the game */
 extern int frame_parity;                /* bit 1 flips every frame */
