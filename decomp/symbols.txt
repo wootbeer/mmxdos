@@ -24,10 +24,29 @@
 033F6E lzss_copy          ; unpacks to edi until edx
 033F7C lzss_packed_byte   ; next packed byte; past the end, error 4
 150788 lzss_window        ; 4096 bytes
-034AD3 frs_unpack         ; a sprite file: its frames' headers and pixels
+034AD3 frs_unpack         ; a sprite file (FRS): its frames' headers and pixels
+033B3C frs_expand_frame   ; a frame's 9 bytes per 8 pixels (mask + colours) to the form it's drawn from
+033BC1 palette_unpack     ; a palette chunk (first byte, bytes, 6-bit values) to edi
+033FA0 bls_unpack         ; a stage layer's blocks (BLS): 16x16 blocks, attribute tables, palette
+03491F scs_unpack         ; a stage layer's map (SCS): width, height, a row of block numbers at a time
+034A0F scs_objects        ; the enemies and objects listed after layer 1's map
+033B24 scs_copy_row       ; a map row from the unpack buffer to the layer
+092A38 unpack_buffer      ; a block, a map row
+1376AF layer_table        ; pointers to the stage layers' records (by layer number)
+
+# VGA
+033BD3 wait_vretrace      ; waits for the start of the vertical retrace (port 3DAh)
 
 # Watcom C library
 072CEA fopen              ; ?
 073222 strcat             ; ?
 0731C7 puts               ; ? prints the file name that failed to open
 072AA2 exit               ; ?
+
+# The stages (the routine that starts each one loads its BLS, music and boss; still to find
+# their starts). STGn and BOSn are the files in LVL\.
+#   STG0 intro highway (OPENING.XMI; Vile)   STG5 Storm Eagle (SKY.XMI)
+#   STG1 Launch Octopus (OCEAN.XMI)          STG6 Boomer Kuwanger (TOWER.XMI)
+#   STG2 Chill Penguin (SNOW.XMI)            STG7 Spark Mandrill (POWER.XMI)
+#   STG3 Armored Armadillo (ROAD.XMI)        STG8 Sting Chameleon (FOREST.XMI)
+#   STG4 Flame Mammoth (FACTORY.XMI)         BOS0-BOS3 Sigma's fortress 1-4

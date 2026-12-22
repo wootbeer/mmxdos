@@ -18,7 +18,9 @@ the build again, or run `python tools/gen_asm.py gamefiles/MMXRUN.EXE` yourself.
 - `tools/gen_asm.py EXE` makes `decomp/MMXRUN.ASM`
 - `tools/build.py` builds and checks `build/MMXRUN.EXE`
 - `tools/unpack.py FILE...` unpacks the game's packed files (FRS, BLS, SCS, STS, OVS)
-- `tools/show.py FILE.STS...` a full screen as PNG (needs `pip install pillow`)
+- `tools/show.py FILE...` PNGs of screens (STS), sprites (FRS), blocks (BLS) and whole stages
+  (`gamefiles/LVL/STG0`); needs `pip install pillow`. They are your game's pictures: keep them to
+  yourself
 
 Names go in `decomp/symbols.txt` (`ADDRESS name ; note`). After a change there, delete
 `decomp/MMXRUN.ASM` and build again.

@@ -17,7 +17,10 @@ native program on that C with the extras.
 - [ ] Name the game's routines and variables in `decomp/symbols.txt` (the generator reads it, so
       the source reads as names, not addresses). Started: start-up, files, the unpacker
 - [x] The unpacker for the packed files (`tools/unpack.py`), full screens to PNG (`tools/show.py`)
-- [ ] Sprites (FRS) and stages (BLS, SCS) in `tools/show.py` ([FORMATS.md](FORMATS.md))
+- [x] Sprites (FRS) and stages (BLS, SCS) in `tools/show.py` ([FORMATS.md](FORMATS.md))
+- [ ] The objects list in layer 1's map, the block attributes (collision), the extra BLS tables
+- [ ] The names from the manual and the game (the Mavericks, weapons, items, screens) in
+      `decomp/symbols.txt`; the routine that starts each stage
 
 ## 3. The game as C
 - [ ] A test rig that runs the original code (a 386 flat-model interpreter with the DOS/4GW,
