@@ -31,10 +31,72 @@ SDL2, CMake; Windows, Linux, Steam Deck, Android. The original's look and play b
 - [ ] Sound: the RAW effects and XMI music without AIL (an OPL/General MIDI synth, soundfont)
 - [ ] Saves in `MMX.GMS` as the original, settings in an ini, portable mode
 
-## 5. Extras (off by default)
-Ideas from our other ports; pick and order them:
-- Widescreen (more of the stage on each side), integer scaling, CRT / LCD / scanline filters
-- Save states, rewind, quick restart of a stage
-- Higher frame rate with interpolation, game speed
-- Replacement packs for sprites and music, custom music per stage
-- Cheats and a stage select; fixes for the original's bugs, each a setting
+## 5. Extras
+Taken from [mmdos-duo](https://github.com/wootbeer/mmdos-duo) and
+[opcarnagedecomp](https://github.com/wootbeer/opcarnagedecomp). Every one is off by default and
+in the settings, so the game looks, sounds and plays like the original until you turn it on.
+Settings in `mmxdos.ini`, every setting also on the command line (`--widescreen 1`), portable
+mode with `portable.txt`.
+
+### Settings menu
+- F12, Back/Select on a gamepad, Android's Back or MENU on touch. The game waits while it's open
+- Pages: Game, Display, Enhanced video, Sound, Effects, Controls, Save states, Cheats, About
+
+### Display
+- 4:3, Stretch or Integer scaling; full screen (F11, Alt+Enter)
+- Screen filters: LCD, CRT, CRT curved, Scanlines, Smooth (xBR)
+- Colour looks (Vivid, Warm, Cool, Cinematic, Muted, one for each stage), brightness
+- Frame rate counter
+
+### Enhanced video
+- A renderer that rebuilds the picture from the game's tiles, map and sprites, so it can draw
+  more than the original; screens it can't rebuild stay as the original draws them
+- Widescreen: Dimmed sides (more of the stage shown, play unchanged) or Wide (**changes play**:
+  enemies and shots active out to the edges; boss rooms stay Dimmed sides)
+- HUD: Default, Edge (the energy bars at the widescreen edges) or Minimal
+- Interpolation for 120/144 Hz displays and slow game speeds
+- Upscale 2x-4x (Scale2x/3x or nearest) before the filter
+- Replacement packs: PNGs named by the hash of each tile and sprite, with a dump mode to paint over
+
+### Game
+- Game speed 50%-120%, music and sound together at the same pitch
+- Skip waits: any key, button or tap skips the logos, the intro and screen waits
+- Stage select on the stage select screen, the Sigma stages too
+- Fixes for the original's bugs, each listed in the changelog
+
+### Save states
+- Save and load (F5, F7; stick clicks on a gamepad), slots (F6, F8)
+- Restart the stage (F3)
+- Rewind while held (Backspace, left shoulder); about 1 MB of memory a second
+
+### Sound
+- Music the way the original played it on each card: OPL (AdLib/Sound Blaster), General MIDI
+  with a soundfont (Sound Canvas), MT-32 (with your own ROMs), the three `run.bat` offers
+- Volume, and a level each for Music, Sound effects, X's weapons, Explosions and Voices
+- More channels, so sounds don't cut each other off; positional stereo
+- Reverb, bass boost, sound variety
+- Custom music: your own OGG/MP3/FLAC/WAV for each screen, stage and boss (named by stage or
+  Maverick: `chillpenguin`, `sparkmandrill`, ...; `sigma.1` to `sigma.4`), with loop points,
+  music ducking under sound effects
+
+### Effects (opcarnage style, all off by default)
+- Screen shake, rumble, damage flash, hit flash
+- Muzzle flash on the X-Buster, sparks, bigger explosions
+- Lighting from shots and charge, bloom on bright colours, shadows
+- Accessibility: Reduce flashing, Reduce motion
+
+### Controls
+- Gamepad on every screen: A jump, B/X fire (hold to charge), dash on a button of its own (the
+  original's "press forward twice" kept too), shoulders to cycle weapons, Y the status screen,
+  Start pause, Back the settings. In menus A/Start confirm and B goes back
+- Remappable keys and buttons, stick dead zone
+- Touch controls on Android (Auto/Always/Off, size and opacity), screen rate for 90/120 Hz phones
+
+### Cheats
+God mode, infinite lives, unlimited weapon energy, all weapons, all armour parts, all Heart
+Tanks and Sub-Tanks, Hadouken whenever. All off by default.
+
+### Platforms and release
+- Windows, Linux, Steam Deck (Steam Runtime build), Android APK with the folder picker launcher,
+  Obtainium updates
+- About page with credits; Share log on Android
