@@ -545,12 +545,14 @@
 05504C enemy_02_update    ; a car of nine objects
 05310F enemy_11_update    ; the roller's rider on foot; mounts it (becomes 0x12)
 0587D9 enemy_05_update    ; a crane on a beam; drops the crusher where it lines up
+04BF13 enemy_1A_update    ; a wall cannon (also 0x67, in a wall that opens when it's destroyed)
 054748 enemy_01_update    ; an armoured car: turns when X gets behind; its gunner fires
 05AEF8 enemy_0D_update    ; a floor that breaks under X and falls
 13CEA4 rider_script
 011B92 object_clear       ; (obj): all 0xBF bytes zero
 29F134 crusher_set
 29F15C swooper_set
+13AFB8 cannon_script      ; the wall cannon's animation script
 13D048 gunner_steps       ; 6: the armoured car's gunner's frames
 13D844 cracks_left        ; 12 pairs: a floor block, the block it cracks to
 13D874 cracks_right

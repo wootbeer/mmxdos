@@ -830,6 +830,77 @@ def s_armoured_car(m, r):
     return [obj]
 
 
+def s_wall_cannon(m, r):
+    """A wall cannon of four objects (type 0x1A, or 0x67 in a wall that opens): appearing,
+    rising, the hatch opening and shutting, recoiling, settling, at any step of its script
+    (0-17), destroyed, and the wall opening at any of its steps."""
+    src, = s_walker(m, r)
+    obj = OBJECTS + r.randrange(0, 27) * OBJ_SIZE
+    body, barrel, recoil = obj + OBJ_SIZE, obj + 2 * OBJ_SIZE, obj + 3 * OBJ_SIZE
+    m.write(body, bytes(m.read(src, OBJ_SIZE)))
+    for p in (obj, barrel, recoil):
+        m.write(p, bytes(m.read(src, OBJ_SIZE)))
+        m.write(p + 0x7B, bytes(r.randrange(256) for _ in range(4)))
+    m.w32(obj, r.choice([0x1A, 0x67]))
+    m.w32(body, 0x1A)
+    cx, cy = m.u32(0x29F214), m.u32(0x29F204)
+    for f, base in ((0x3D, cx), (0x45, cy), (0x04, cx), (0x08, cy), (0x6D, cx), (0x75, cy),
+                    (0x39, cx)):
+        m.w32(obj + f, (base + r.randrange(0, 0xC0)) & 0xFFFFFFFF)
+    m.w32(obj + 0x21, (cx + r.randrange(0x20, 0xC0)) & 0xFFFFFFFF)
+    m.w32(obj + 0x29, (cx + r.randrange(0x20, 0xC0)) & 0xFFFFFFFF)
+    m.w32(obj + 0x2D, (cy + r.randrange(0, 0x60)) & 0xFFFFFFFF)
+    m.w32(obj + 0xA2, r.randrange(1, 4))
+    m.write(obj + 0x1B, bytes([r.choice([0x40, 0x48, 0xC8, 0, r.randrange(256)])]))
+    m.write(body + 0x1B, bytes([r.choice([0, 0x8A, 0x8A, 0x8A, 0x8A, 0x88, 0x80, r.randrange(256)])]))
+    m.write(body + 0x15, struct.pack('<h', r.choice([0, 1, 0x10, 0x10, 0x10, -1])))
+    m.write(body + 0x19, bytes([r.choice([0, 0, 0, 0, 0, 0, 1, 2, 4, 8, 0x10, 0x12,
+                                          r.randrange(256)])]))
+    m.write(body + 0x7B, struct.pack('<h', r.choice([0, 2, 3, 5, 6, r.randrange(-2, 8)])))
+    m.write(body + 0x7D, struct.pack('<h', r.choice([0, 3, 4, 5, r.randrange(-2, 8)])))
+    m.write(obj + 0x7B, struct.pack('<h', r.choice([0, 1, 2])))
+    m.write(obj + 0x7D, struct.pack('<h', r.choice([0, 1, 3, 4, 5, -1, 27, 31, 35,
+                                                   4 * r.randrange(9) + r.randrange(4),
+                                                   4 * r.randrange(9) + r.randrange(4)])))
+    m.write(barrel + 0x7D, struct.pack('<h', r.choice([0, 2, 3, 4, 5, 6, -1])))
+    m.write(recoil + 0x7D, struct.pack('<h', r.choice([0, 1, 2, -1])))
+    m.w32(obj + 0xB1, r.randrange(18))           # a step of its script
+    m.write(obj + 0xB9, bytes([r.choice([0, 0, 1, r.randrange(4)]), 0]))
+    m.w32(0x29F188, r.randrange(0, 40))
+    # half the time, one of its states just as it's about to end
+    mode = r.choice(['rise', 'open', 'shut', 'recoil', 'settle', 'shake', 'wall', None, None])
+    if mode is None:
+        return [obj]
+    m.write(body + 0x1B, bytes([0x8A]))
+    m.write(body + 0x15, struct.pack('<h', 0x10))
+    w16 = lambda a, *v: m.write(a, struct.pack('<h', r.choice(v)))
+    if mode == 'rise':
+        m.write(body + 0x19, bytes([1]))
+        w16(body + 0x7D, 3, 4, 5)
+    elif mode in ('open', 'shut'):
+        m.write(body + 0x19, bytes([2 if mode == 'open' else 0x10]))
+        w16(obj + 0x7D, 3, 4, 5) if mode == 'open' else w16(obj + 0x7D, -1, 0, 1)
+    elif mode == 'recoil':
+        m.write(body + 0x19, bytes([4]))
+        w16(barrel + 0x7D, 2, 3, 4, 5, 6)
+    elif mode == 'settle':
+        m.write(body + 0x19, bytes([8]))
+        w16(barrel + 0x7D, -1, 0, 1)
+        w16(recoil + 0x7D, -1, 0, 1)
+    elif mode == 'shake':                         # the script's command 8 (step 8 or 12)
+        m.write(body + 0x19, bytes([0]))
+        m.w32(obj + 0xB1, r.choice([8, 12]))
+        m.write(obj + 0xB9, bytes([0, 0]))
+        w16(body + 0x7B, 2, 3, 4, 5, 6)
+    else:                                         # the wall opening, at a step where it widens
+        m.w32(obj, 0x67)
+        m.write(body + 0x15, struct.pack('<h', 0))
+        m.write(body + 0x1B, bytes([r.choice([0x80, 0x88])]))
+        m.write(obj + 0x1B, bytes([0x40]))
+        w16(obj + 0x7D, *[4 * k - 1 for k in range(10)])
+    return [obj]
+
+
 def s_breaking_floor(m, r):
     """A breaking floor: waiting for X (him about its range and its top), puffing, crumbling,
     breaking out of the map or falling; its blocks and edge blocks seeded where it looks."""
@@ -898,7 +969,7 @@ STATES = {
     'enemy_02_update': s_car, 'enemy_06_update': s_crusher, 'enemy_0E_update': s_swooper, 'enemy_0B_update': s_falling_block, 'enemy_12_update': s_roller,
     'enemy_11_update': s_foot_rider,
     'enemy_05_update': s_crane, 'enemy_0D_update': s_breaking_floor,
-    'enemy_01_update': s_armoured_car, 'enemy_0F_update': s_bomber,
+    'enemy_01_update': s_armoured_car, 'enemy_1A_update': s_wall_cannon, 'enemy_0F_update': s_bomber,
     'type_14_update': s_grenade, 'type_24_update': s_type,
     'type_33_update': s_breaking_shot, 'type_30_update': s_missile,
     'type_34_update': s_breaking_shot, 'type_35_update': s_shot_at_x,
@@ -996,6 +1067,11 @@ def main():
             seed = m.__dict__.pop('seed', None)     # a state maker can ask for one
             m.w32(RAND_SEED, r.getrandbits(32) if seed is None else seed)  # rand varies by state
             before = m.snapshot()
+            if os.environ.get('RIG_TRACE') == str(t):      # the original's path, for debugging
+                from unicorn import UC_HOOK_CODE
+                seen = []
+                m.uc.hook_add(UC_HOOK_CODE, lambda uc, a, sz, ud: seen.append(a),
+                              begin=addr, end=addr + 0x1000)
             try:
                 eax = m.call(addr, *args)
             except Stop as e:       # a state the game never makes: the original can't run it
@@ -1004,6 +1080,8 @@ def main():
                 skipped += 1
                 continue
             want = m.snapshot()
+            if os.environ.get('RIG_TRACE') == str(t):
+                print('    the original ran:', ' '.join('%06X' % a for a in sorted(set(seen))))
             ctypes.memmove(mem, before, MEM_SIZE)
             stack.value = m.esp0 - 4 * (len(args) + 1)   # m.call's: the return address there
             got_eax = lib.rig_call(addr, *(args + [0] * (8 - len(args))))

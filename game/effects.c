@@ -233,7 +233,6 @@ void type_07_update(uint32_t obj) { effect_at(obj, 7, stage_frames(EFFECT_SET, 0
 void type_08_update(uint32_t obj) { effect_at(obj, 8, COMMON_FRAMES + 9 * FRAME_SIZE, 0, 3, 2, 0); }
 void type_0E_update(uint32_t obj) { effect_at(obj, 0xE, stage_frames(0x29F160, 0x10), 1, 0xA, 1, 1); }
 
-#define SHOT_SET    0x29F188     /* the stage's first frames for enemy shots */
 #define SHOT_SET2   0x29F090
 #define SHOT_SET3   0x29F088
 #define LAST_MAP_HIT 0x2AF794    /* (word) type 0x11's last layer_render answer */

@@ -144,6 +144,7 @@ extern uint32_t rig_stack;
 #define PALETTE_TYPE    0x29EFD4   /* the type whose palette band is set */
 #define TYPE_BANDS      0x082B9E   /* per type, two words: palette_set_band's arguments */
 #define FRAME_SIZE      0x58
+#define SHOT_SET    0x29F188     /* the stage's first frames for enemy shots */
 #define EFFECT_SET      0x29F168    /* the stage's first effect frame, in FRAME_SIZE units */
 #define PIECE_SET       0x29F198    /* the stage's first frame for thrown pieces */
 #define EFFECT_FRAMES   0x28A1C8   /* the stage's frames (FRAME_SIZE each) */
@@ -290,6 +291,7 @@ extern uint32_t rig_stack;
     X(0x05504C, enemy_02_update,    void,     (uint32_t obj)) \
     X(0x05310F, enemy_11_update,    void,     (uint32_t obj)) \
     X(0x0587D9, enemy_05_update,    void,     (uint32_t obj)) \
+    X(0x04BF13, enemy_1A_update,    void,     (uint32_t obj)) \
     X(0x054748, enemy_01_update,    void,     (uint32_t obj)) \
     X(0x05AEF8, enemy_0D_update,    void,     (uint32_t obj)) \
     X(0x0232A1, type_01_update,     void,     (uint32_t obj)) \

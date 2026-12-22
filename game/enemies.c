@@ -1699,3 +1699,219 @@ void enemy_01_update(uint32_t obj)
         }
     }
 }
+
+#define CANNON_SCRIPT   0x13AFB8    /* the wall cannon's animation script */
+
+/* The wall cannon's shots: from one of its four muzzles (pairs of x, y at +0x49), facing left. */
+static void cannon_fire(uint32_t body, int muzzle, uint32_t type)
+{
+    I32(SPAWNER + OBJ_X) = I32(body + 0x49 + 8 * muzzle);
+    I32(SPAWNER + OBJ_Y) = I32(body + 0x4D + 8 * muzzle);
+    U8(SPAWNER + OBJ_FACING) = 0x80;
+    object_spawn(SPAWNER, type);
+}
+
+/* Enemy 0x1A (and 0x67, the same in a wall that opens): a cannon of four objects: a hatch (the
+   first), the cannon (+1, hit and hurting), its barrel (+2) and its recoil (+3). Its script says
+   when it rises out of the hatch (state 1), opens it (2) or shuts it (0x10), recoils (4) and
+   settles (8), and fires: a shell (0x10) from a muzzle at random, or two bombs (0x11).
+   Destroyed (16 hits), it bursts and maybe drops an item; as 0x67 the wall around it then
+   opens, 0x10 to 0x30 blocks wider every 4 frames, with smoke at its edges. */
+void enemy_1A_update(uint32_t obj)
+{
+    uint32_t body = obj + OBJ_SIZE, barrel = obj + 2 * OBJ_SIZE, recoil = obj + 3 * OBJ_SIZE;
+    if (I16(body + OBJ_HITS) > 0 && (object_despawn_off(body, obj) & 0xFFFF)) {
+        U8(obj + OBJ_FLAGS) |= 0x40;
+        return;
+    }
+    if (!(U8(body + OBJ_FLAGS) & ON_SCREEN)) {
+        if (!(spawn_in_view(obj) & 0xFFFF))
+            return;
+        U32(PALETTE_TYPE) = U32(obj + OBJ_TYPE);
+        set_type_band(obj);
+        uint32_t type = U32(PALETTE_TYPE);
+        object_reset(body, obj, type, stage_frames(SHOT_SET, 0), 0x10);
+        object_reset(obj, obj, type, stage_frames(SHOT_SET, 1), 0);
+        object_reset(barrel, obj, type, stage_frames(SHOT_SET, 6), 0);
+        object_reset(recoil, obj, type, stage_frames(SHOT_SET, 0xA), 0);
+        U8(body + OBJ_FLAGS) |= ON_SCREEN | 8 | 2;
+        U8(obj + OBJ_FLAGS) |= 8;
+        U8(barrel + OBJ_FLAGS) |= 8;
+        U16(body + OBJ_WEAPON) = 3;
+        U16(body + OBJ_DAMAGE) = 3;
+        return;
+    }
+    if (I16(body + OBJ_HITS) > 0) {
+        uint8_t st = U8(body + OBJ_STATE);
+        if (st & 1) {                                   /* rising out of the hatch */
+            I32(body + OBJ_X) = I32(obj + 0x3D);
+            I32(body + OBJ_Y) = I32(obj + 0x45) + I16(body + OBJ_STEPS);
+            object_set_frame(body, stage_frames(SHOT_SET, 0));
+            object_spawn_at(barrel, body, 0, 0, stage_frames(SHOT_SET, 6));
+            object_spawn_at(recoil, body, 0, 0, U32(recoil + OBJ_FRAME));
+            U16(body + OBJ_STEPS)++;
+            if (I16(body + OBJ_STEPS) > 4)
+                U8(body + OBJ_STATE) &= 0xFE;
+        } else if (st & 0x12) {                         /* the hatch opening, or shutting */
+            int16_t s = I16(obj + OBJ_STEPS);
+            U16(obj + OBJ_STEPS) += (st & 2) ? 1 : -1;
+            object_set_frame(obj, stage_frames(SHOT_SET, 1 + s));
+            I32(body + OBJ_X) = I32(obj + 0x3D);
+            I32(body + OBJ_Y) = I32(obj + 0x45);
+            object_set_frame(body, U32(body + OBJ_FRAME));
+            object_spawn_at(barrel, body, 0, 0, stage_frames(SHOT_SET, 6));
+            object_spawn_at(recoil, body, 0, 0, U32(recoil + OBJ_FRAME));
+            if (st & 2) {
+                if (I16(obj + OBJ_STEPS) > 4)
+                    U8(body + OBJ_STATE) &= 0xFD;
+            } else if (I16(obj + OBJ_STEPS) < 0)
+                U8(body + OBJ_STATE) &= 0xEF;
+        } else if (st & 4) {                            /* recoiling */
+            int16_t s = I16(barrel + OBJ_STEPS);
+            U16(barrel + OBJ_STEPS)++;
+            I32(body + OBJ_X) += s < 3 ? -1 : 1;
+            U16(barrel + OBJ_STEPS)++;
+            object_set_frame(body, U32(body + OBJ_FRAME));
+            int16_t b = I16(barrel + OBJ_STEPS);
+            object_spawn_at(barrel, body, 0, 0, stage_frames(SHOT_SET, 6 + (b >> 1)));
+            if (b < 6) {
+                object_spawn_at(recoil, body, 0, 0, stage_frames(SHOT_SET, 0xA + (b >> 1)));
+                U8(recoil + OBJ_FLAGS) |= 8;
+            } else
+                object_spawn_at(recoil, body, 0, 0, stage_frames(SHOT_SET, 0xC));
+            if (I16(barrel + OBJ_STEPS) > 5)
+                U8(body + OBJ_STATE) &= 0xFB;
+        } else if (st & 8) {                            /* settling */
+            int16_t s = I16(barrel + OBJ_STEPS);
+            U16(barrel + OBJ_STEPS)--;
+            object_set_frame(barrel, stage_frames(SHOT_SET, 6 + s));
+            if (I16(barrel + OBJ_STEPS) < 0)
+                U8(body + OBJ_STATE) &= 0xF7;
+            if (I16(recoil + OBJ_STEPS) >= 0) {
+                int16_t r = I16(recoil + OBJ_STEPS);
+                U16(recoil + OBJ_STEPS) = r - 1;
+                object_set_frame(recoil, stage_frames(SHOT_SET, 0xA + r));
+            } else
+                U8(recoil + OBJ_FLAGS) &= 0xF7;
+        } else {
+            ASM(ANIM_RUN, CANNON_SCRIPT, obj);
+            switch (U16(ANIM_CMD)) {
+            case 1:                                     /* rise, the hatch's count of times */
+                if (U16(obj + OBJ_TIMER)--) {
+                    U16(body + OBJ_STEPS) = 0;
+                    U8(body + OBJ_STATE) |= 1;
+                } else
+                    U32(obj + OBJ_ANIM_STEP)++;
+                break;
+            case 2:
+                U8(body + OBJ_STATE) |= 2;
+                U16(obj + OBJ_STEPS) = 0;
+                break;
+            case 3:                                     /* recoil, with a flash */
+                U8(body + OBJ_STATE) |= 4;
+                U16(barrel + OBJ_STEPS) = 0;
+                U16(recoil + OBJ_STEPS) = 0;
+                object_spawn(body, 0x1D);
+                break;
+            case 4:
+                U8(body + OBJ_STATE) |= 8;
+                U16(barrel + OBJ_STEPS) = 3;
+                U16(recoil + OBJ_STEPS) = 2;
+                break;
+            case 5:
+                U8(body + OBJ_STATE) |= 0x10;
+                U16(obj + OBJ_STEPS) = 4;
+                break;
+            case 6:                                     /* a shell, or two bombs */
+                if (ASM0(RAND) & 1)
+                    cannon_fire(body, ASM0(RAND) & 3, 0x10);
+                else {
+                    cannon_fire(body, 1, 0x11);
+                    cannon_fire(body, 3, 0x11);
+                    anim_goto(CANNON_SCRIPT, obj, 0x8001);
+                }
+                U16(body + OBJ_TIMER) = 0;
+                break;
+            case 7:
+                cannon_fire(body, ASM0(RAND) & 3, 0x10);
+                U16(body + OBJ_TIMER) = 0;
+                break;
+            case 8:                                     /* shaking */
+                I32(body + OBJ_X) += I16(body + OBJ_TIMER) < 3 ? 1 : -1;
+                object_set_frame(body, U32(body + OBJ_FRAME));
+                object_spawn_at(barrel, body, 0, 0, U32(barrel + OBJ_FRAME));
+                U16(body + OBJ_TIMER)++;
+                if (I16(body + OBJ_TIMER) > 5) {
+                    object_spawn_at(recoil, body, 0, 0, stage_frames(SHOT_SET, 0xC));
+                    U32(obj + OBJ_ANIM_STEP)++;
+                } else
+                    object_spawn_at(recoil, body, 0, 0, stage_frames(SHOT_SET, 0xA));
+                break;
+            }
+        }
+        object_hurt_player(body);
+        return;
+    }
+    int cannon = U32(obj + OBJ_TYPE) == 0x1A;            /* (the item can take this slot) */
+    if (cannon || (U8(body + OBJ_FLAGS) & 8)) {          /* destroyed */
+        object_spawn(body, 0);
+        drop_random_item(body);
+        for (uint32_t i = 0, p = obj; (int32_t)i < I32(TYPE_SLOTS + 4 * U32(obj + OBJ_TYPE));
+             i++, p += OBJ_SIZE) {
+            U16(p + OBJ_FLAGS) = 0;
+            U16(p + OBJ_STATE) = 0;
+        }
+        if (cannon)
+            return;
+        U8(obj + OBJ_FLAGS) |= 0x40;                    /* the wall: its opening, 0x10 wide */
+        I32(obj + OBJ_LEFT) = I32(obj + OBJ_SPAWN_X) - 0x10;
+        I32(obj + OBJ_RIGHT) = I32(obj + OBJ_SPAWN_X);
+        I32(obj + 0x39) = I32(obj + OBJ_RANGE_LEFT) + 0xE8;   /* where the open wall's blocks */
+        I32(obj + 0x3D) = I32(obj + OBJ_RANGE_LEFT) + 0xF8;   /* are copied from */
+        I32(obj + OBJ_TOP) = I32(obj + OBJ_SPAWN_Y) - 0x60;
+        I32(obj + OBJ_AIM_X) = 1;
+        U16(obj + OBJ_STEPS) = 0;
+        U8(body + OBJ_FLAGS) |= ON_SCREEN;
+        I32(SPAWNER + OBJ_X) = I32(obj + OBJ_LEFT) + 8;
+        I32(SPAWNER + OBJ_Y) = I32(obj + OBJ_TOP);
+        U8(SPAWNER + OBJ_FACING) = 0;
+        object_spawn(SPAWNER, 0x55);
+    }
+    U16(obj + OBJ_STEPS)++;
+    if (U8(obj + OBJ_STEPS) & 3) {
+        if ((U8(obj + OBJ_STEPS) & 3) == 1)
+            ASM(SOUND_PLAY, 0x27);
+        return;
+    }
+    int32_t w = I32(obj + OBJ_AIM_X), sy = I32(obj + 0x75);
+    for (int layer = 1; layer <= 2; layer++) {
+        map_copy_area(I32(obj + 0x39), sy, w, 6, I32(obj + OBJ_LEFT), I32(obj + OBJ_TOP), layer);
+        map_copy_area(I32(obj + 0x3D), sy, w, 6, I32(obj + OBJ_RIGHT), I32(obj + OBJ_TOP), layer);
+    }
+    int32_t k = I16(obj + OBJ_STEPS) >> 2, dl, dr;
+    if (k >= 8) {
+        U16(obj + OBJ_FLAGS) = 0;
+        U16(body + OBJ_FLAGS) = 0;
+    } else {
+        dl = k < 7 ? 0x20 : 0x30;
+        dr = k < 2 ? 0x10 : 0x20;
+        I32(obj + OBJ_LEFT) -= dl;
+        I32(obj + OBJ_RIGHT) += dr;
+        I32(obj + 0x39) -= dl;
+        I32(obj + 0x3D) += dr;
+        if (k < 2)
+            I32(obj + OBJ_AIM_X) = 2;
+        else if (k == 7)
+            I32(obj + OBJ_AIM_X) = 3;
+    }
+    if (!(U8(obj + OBJ_FLAGS) & 0x40))
+        return;
+    I32(SPAWNER + OBJ_X) = I32(obj + OBJ_LEFT) + 8;
+    I32(SPAWNER + OBJ_Y) = I32(obj + OBJ_TOP);
+    U8(SPAWNER + OBJ_FACING) = 0;
+    object_spawn(SPAWNER, 0x55);
+    I32(SPAWNER + OBJ_X) = I32(obj + OBJ_RIGHT) + 8;
+    I32(SPAWNER + OBJ_Y) = I32(obj + OBJ_TOP);
+    U8(SPAWNER + OBJ_FACING) = 0;
+    object_spawn(SPAWNER, 0x55);
+}
