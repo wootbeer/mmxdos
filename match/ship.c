@@ -5,9 +5,9 @@ extern int ship_sample;                 /* the sample its engine sound is on; 8 
 
 /* The battleship's engine: its sound (0x37) again each time it ends, while X is there (type 3
  * or 0x14); else the sample is let go. */
-void GAME ship_engine(int sample)
+void ship_engine(int sample)
 {
-    if (word_082ABC && ship_sample < 8 && (player == 3 || player == 0x14)) {
+    if (sound_effects_on && ship_sample < 8 && (player == 3 || player == 0x14)) {
         sound_replay(sample, 0x37, ship_engine);
         return;
     }

@@ -5,6 +5,7 @@
   python3 tools/analyze.py [EXE] ail               the Miles AIL routines, named by their trace strings
   python3 tools/analyze.py [EXE] unnamed [N]       the unnamed routines most called, with a hint each
   python3 tools/analyze.py [EXE] dis ADDR...       the code of routines, with names and strings
+  python3 tools/analyze.py [EXE] list FROM TO      the routines from one address to another, in order
 
 A routine is taken to run from its start to the next routine's start.
 """
@@ -118,6 +119,12 @@ def main():
                     continue
                 print('  %06X  %s' % (va, p.pretty(ins)))
                 va += ins.size
+    elif cmd == 'list':
+        lo, hi = int(args[1], 16), int(args[2], 16)
+        for f in p.starts:
+            if lo <= f < hi:
+                print('%06X %5d bytes %3d callers  %s' % (f, p.end(f) - f,
+                                                       len(p.callers.get(f, ())), p.name(f)))
     elif cmd == 'ail':
         for f, n in sorted(ail_names(p).items()):
             print('%06X %s' % (f, n))

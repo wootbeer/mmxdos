@@ -8,10 +8,14 @@ python3 tools/wmatch.py match/*.c
 ```
 
 See [BUILDING.md](../BUILDING.md) for what it needs. `mmx.h` declares what they use, by the
-names in `decomp/symbols.txt`; the conventions are in its first comment.
+names in `decomp/symbols.txt`; how the game was compiled is in its first comment.
 
-| Routine | Address | File |
-|---|---|---|
-| `sound_play_then` | 018AB5 | `sound.c` |
-| `sound_replay` | 018AE7 | `sound.c` |
-| `ship_engine` | 05268E | `ship.c` |
+One file here is one of the game's source files, its routines in the order the game has them,
+so that the compiler lays them out as the original (it shares code between neighbours: a
+routine can end by jumping into the one before). A file can be started with some of its
+routines: each is checked at its own address.
+
+| File | Routines | Addresses | |
+|---|---|---|---|
+| `sound.c` | 17: start-up, loading, effects, music | 0186B7-018F8D | the whole file, and its strings |
+| `ship.c` | 1: the battleship's engine sound | 05268E | |

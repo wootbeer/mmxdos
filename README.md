@@ -29,9 +29,10 @@ Early. See [docs/PLAN.md](docs/PLAN.md).
   call the original's routines it needs that aren't C yet (`ASM()` in `game/mmx.h`).
 - **Done:** the rig records the game's sound: every effect and song by frame, and the effects as
   a WAV. With the C in, the sound log is the same as the original's.
-- **Done:** the game's compiler found and run: Watcom C/C++ 10.0a (`wcc386 -3r -s -d1+`), in
+- **Done:** the game's compiler found and run: Watcom C/C++ 10.0a (`wcc386 -3s -s -ols`), in
   DOSBox. C written in `match/` compiles to the original byte for byte (`tools/wmatch.py`, see
-  [BUILDING.md](BUILDING.md)): 3 routines so far.
+  [BUILDING.md](BUILDING.md)): 18 routines so far, among them the whole of the sound source file
+  (start-up, loading, effects, music) and its strings.
 - **Next:** more routines to C; then the port.
 
 ## Game Files

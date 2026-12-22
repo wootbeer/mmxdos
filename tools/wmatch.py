@@ -1,6 +1,6 @@
 """Compile C with Watcom C/C++ 10.0a, the game's own compiler, and check it byte for byte.
 
-  python3 tools/wmatch.py match/sound.c [match/ship.c ...] [-o "-3r -s -d1+"] [-v]
+  python3 tools/wmatch.py match/sound.c [match/ship.c ...] [-o "-3s -s -ols"] [-v]
 
 Each file is compiled with wcc386 in DOSBox. Every function in the object is then looked up by
 name in decomp/symbols.txt (sub_XXXXXX and data_, byte_, word_, dword_XXXXXX names are their own address), and its bytes are compared
@@ -12,16 +12,18 @@ BINB, BIN and H (on the 10.0a CD it is WATCOM). Say where it is with WATCOM_DIR,
 watcom/ in the repo (it is not committed). The DOS-hosted compiler (BINB\\WCC386.EXE) is used,
 under DOS/4GW from BIN.
 
-How the game was compiled, as far as the matches show: wcc386 -3r -s -d1+ (register calling by
-default, no stack checks, line numbers with stack frames), the game's own routines declared
-__syscall (arguments on the stack, the caller pops them, ebx/esi/edi kept) and the Miles sound
-library's AIL_ routines __cdecl (they may change ebx). See match/mmx.h.
+How the game was compiled, as far as the matches show: wcc386 -3s -s -ols (stack calling, no
+stack checks, loop optimization, for size: the size option is what gives the stack
+frames, ebp being the shorter way to the arguments, and enter). No instruction scheduling (-or)
+and no debug information (-d1+ turns the loop optimization off). Whether -oi, -oe and -om were
+on isn't settled: no routine so far compiles differently with them. The Miles sound library's
+AIL_ routines are __cdecl (they may change ebx). See match/mmx.h.
 """
 import argparse, os, re, shutil, struct, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gen_asm import Image, load_symbols, ROOT
 
-OPTS = '-3r -s -d1+'
+OPTS = '-3s -s -ols'
 EXE = os.path.join(ROOT, 'gamefiles', 'MMXRUN.EXE')
 
 
@@ -178,66 +180,94 @@ def check(path, opts, syms, img, verbose):
             if m:
                 return int(m.group(1), 16)
         return None
-    # where each segment of the object is in the game: from a public in it that has a name
+    text = next(s for s, n in enumerate(o.segs) if n == '_TEXT')
+    code = bytearray(o.data.get(text, b''))
+    # each routine goes where symbols.txt has it, so a file can hold some of the routines of a
+    # source file; the other segments go where a public in them with a name puts them
+    funcs = sorted((off, n, address(n)) for n, seg, off in o.pubs if seg == text)
     base = {}
     for n, seg, off in o.pubs:
         va = address(n)
-        if va is not None and seg not in base:
+        if va is not None and seg != text and seg not in base:
             base[seg] = va - off
-    funcs = sorted((off, n) for n, seg, off in o.pubs if o.segs[seg] == '_TEXT')
-    text = next(s for s, n in enumerate(o.segs) if n == '_TEXT')
-    code = bytearray(o.data.get(text, b''))
+
+    def text_va(x):
+        at = [f for f in funcs if f[0] <= x]
+        if not at or at[-1][2] is None:
+            return None
+        return at[-1][2] + x - at[-1][0]
+    spread = len({va - off for off, _, va in funcs if va is not None}) > 1
     unknown = set()
     wild = set()
+    placed = []
     for seg, off, rel, kind, tm, ti, disp in o.fixups:
         if seg != text:
             continue
+        size = 4 if kind in (9, 13) else 2 if kind in (1, 5) else 1 if kind == 0 else None
+        addend = int.from_bytes(code[off:off + (size or 4)], 'little')
+        site = text_va(off)
         if tm == 2:                                               # an external, by name
             n = o.exts[ti]
             tgt = address(n)
-        elif tm == 0:                                             # a segment of this object
+            tgt = None if tgt is None else tgt + disp + addend
+        elif tm == 0 and ti == text:                              # a routine of this file
+            n = 'a routine of this file'
+            tgt = text_va(disp + addend)
+        elif tm == 0:                                             # another segment of it
             n = o.segs[ti]
-            tgt = base.get(ti)
+            if ti not in base and not rel and size == 4 and site is not None:
+                # no name in it (strings, say): placed by the game's own reference to it here
+                base[ti] = img.u32(site) - disp - addend
+                placed.append(ti)
+            tgt = None if ti not in base else base[ti] + disp + addend
         else:
             n, tgt = 'group %d' % ti, None
-        size = 4 if kind in (9, 13) else 2 if kind in (1, 5) else 1 if kind == 0 else None
-        if tgt is None or size is None:
+        if tgt is None or size is None or site is None:
             unknown.add(n)
             wild.update(range(off, off + (size or 4)))
             continue
-        addend = int.from_bytes(code[off:off + size], 'little')
-        v = tgt + disp + addend
-        if rel:
-            v -= base[text] + off + size
+        v = tgt - (site + size) if rel else tgt
         code[off:off + size] = (v & ((1 << 8 * size) - 1)).to_bytes(size, 'little')
     ok = True
-    for k, (off, n) in enumerate(funcs):
+    for k, (off, n, va) in enumerate(funcs):
         end = funcs[k + 1][0] if k + 1 < len(funcs) else len(code)
         mine = code[off:end]
-        va = base[text] + off
+        if va is None:
+            print('  %-24s not in symbols.txt' % n)
+            ok = False
+            continue
         theirs = img.code[va - img.code_base:va - img.code_base + len(mine)]
         diff = [j for j in range(len(mine)) if mine[j] != theirs[j] and off + j not in wild]
-        where = address(n)
-        if where != va:
-            print('  %-24s at %06X here, symbols.txt has %s' % (
-                n, va, '%06X' % where if where else 'no such name'))
-            ok = False
-        elif diff:
+        if diff:
             print('  %-24s %06X  %d bytes: DIFFERS at +%#x' % (n, va, len(mine), diff[0]))
             ok = False
             if verbose:
                 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
                 md = Cs(CS_ARCH_X86, CS_MODE_32)
-                for title, b in (('compiled', mine), ('original', theirs)):
-                    print('    ' + title)
-                    for ins in md.disasm(bytes(b), va):
-                        print('      %06X  %-24s %s %s' % (ins.address, ins.bytes.hex(' '),
-                                                       ins.mnemonic, ins.op_str))
+                cols = [['%06X %s %s' % (i.address, i.mnemonic, i.op_str)
+                         for i in md.disasm(bytes(b), va)] for b in (mine, theirs)]
+                print('    %-50s %s' % ('compiled', 'original'))
+                for k in range(max(map(len, cols))):
+                    a, b = (c[k] if k < len(c) else '' for c in cols)
+                    print('    %-50s %s %s' % (a[:50], '  ' if a == b else '<>', b))
         else:
             print('  %-24s %06X  %d bytes  match%s' % (
                 n, va, len(mine), ' (%d relocation bytes unchecked)' % len(
                     [j for j in wild if off <= j < end]) if any(off <= j < end for j in wild)
                 else ''))
+    for seg in placed:                  # its bytes (strings, say) as the game's
+        data = o.data.get(seg, b'')
+        try:
+            theirs = bytes(img.data[base[seg] - img.data_base:base[seg] - img.data_base + len(data)])
+        except Exception:
+            theirs = b''
+        same = theirs == bytes(data)
+        print('  %-24s %06X  %d bytes  %s' % ('(%s)' % o.segs[seg], base[seg], len(data),
+                                          'match' if same else 'DIFFERS'))
+        ok &= same
+    if spread:
+        print('  (the routines are not side by side in the game as here: a jump from one to '
+              'another, which has no relocation, can differ)')
     if unknown:
         print('  names not in symbols.txt (their relocations unchecked): ' +
               ', '.join(sorted(unknown)))

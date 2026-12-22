@@ -287,10 +287,25 @@
 033C55 palette_fade_out   ; ?
 
 # Sound and music (AIL)
+0186B7 sound_tables_clear ; nothing loaded, no drivers
+01871C sound_init         ; AIL started, the drivers installed again (INI files): samples, a sequence
+018881 sound_shutdown     ; the song stopped, AIL shut down
+2B0370 sound_started      ; (word) AIL started
+29EFE4 digital_driver     ; the digital (effects) driver, 0 if none
+29EFD8 midi_driver        ; the MIDI (music) driver, 0 if none
+082ABC sound_effects_on   ; (word) effects wanted
+2B0360 sound_file         ; FILE * of the sound or song being loaded
+295F18 song_buffer        ; the songs, loaded one after another
+082A74 song_buffer_peak   ; the most of song_buffer used
 0188BD sound_load         ; RAW\name into the effects buffer as sound number n; too big: error, exit
 0189C6 sound_play         ; (n) on a free digital sample: 11025 Hz, volume 100; returns the sample used
 018C14 music_load         ; XMI\name into the song buffer
 018D32 music_play         ; (song, loops)
+018E14 music_fade         ; (volume, ms) the song's volume to another, the old one kept
+018E67 music_unfade       ; (ms) the song's volume back to the one kept
+018EE0 music_ended        ; 1 if no song is playing
+018F11 music_toggle       ; music off (paused) or on again
+2B0368 music_saved_volume ; the song's volume before music_fade
 018DD4 music_set_volume
 018EAA music_stop
 092918 sound_flags        ; 4: no music, 0x10: no sound effects
@@ -393,7 +408,6 @@
 032C00 stage_sigma4_sprites
 032EFC load_common_assets ; X, his shots and the common sounds, once at start-up; sets effects_end
 29EFD0 effects_end        ; where the stage's own sound effects start loading
-0186B7 sound_tables_clear
 0363D8 fatal_error        ; text mode, the message for error number [0x138CA4], a key, exit
 
 # Timer and keyboard
@@ -581,6 +595,8 @@
 13CEA0 ship_sample        ; the sample its engine sound is on; 8 or more: none
 05268E ship_engine        ; its engine sound, again each time it ends while X is there
 018AB5 sound_play_then    ; (sound, routine): plays a sound, the routine called when it ends; returns the sample
+018B66 sound_stop         ; (sample) stops it
+018B90 sound_effects_toggle ; sound effects off (stopping what plays) or on again
 018AE7 sound_replay       ; (sample, sound, routine): the sound on that sample, the routine called when it ends
 29F1A8 layer2_x           ; where the second layer is drawn from
 29F1A4 layer2_y
