@@ -1,6 +1,7 @@
 /* The enemies and their weapons: a routine per object type, run each frame. */
 #include "mmx.h"
 
+#define SHAKE           0x082AE6    /* the screen shakes this many frames */
 #define ENEMY_SET       0x29F164    /* the stage's first enemy frame, in FRAME_SIZE units */
 #define WALKER_SET      0x29F14C    /* enemy 0's */
 
@@ -324,7 +325,6 @@ void enemy_00_update(uint32_t obj)
 #define PLAYER_DISTANCE 0x29EFDC    /* how far X is across from the last enemy that looked */
 #define BLOCK_PARTS     14
 #define SPAWNER         0x2AF92E    /* an object the enemies spawn others from */
-#define SHAKE           0x082AE6    /* the screen shakes this many frames */
 #define RUBBLE_SPOT     0x2B261C    /* (word) which of RUBBLE_SPOTS the block lands on */
 #define RUBBLE_SPOTS    0x13BCFC    /* 0x44 each: x, y of the rubble the map takes */
 #define RUBBLE_BLOCKS   0x13BD68    /* the rubble's blocks (words) */
@@ -530,11 +530,13 @@ void enemy_0F_update(uint32_t obj)
    object, which is what's hit and what hurts). A script (anim_run) idles it until it says
    roll (6) or turn (7). Rolling, it turns its wheel, a push every eight frames, until a wall
    or its range's end, and if the ground goes it's gone. Turning takes 16 frames. */
-static void roller_gone(uint32_t obj)
+/* Both gone (the roller's type left as the one to come back as: 0x11, on foot, when its state's
+   high bit says it was; for the rider on foot, 0x12 unless it does). */
+static void roller_gone(uint32_t obj, uint32_t other)
 {
     uint32_t rider = obj + OBJ_SIZE;
-    if (U8(obj + OBJ_STATE + 1) & 0x80)
-        U32(obj + OBJ_TYPE) = 0x11;
+    if (!(U8(obj + OBJ_STATE + 1) & 0x80) == (other == 0x12))
+        U32(obj + OBJ_TYPE) = other;
     U16(obj + OBJ_FLAGS) = 0;
     U16(rider + OBJ_FLAGS) = 0;
     U16(rider + OBJ_STATE) = 0;
@@ -543,13 +545,19 @@ static void roller_gone(uint32_t obj)
     U16(obj + OBJ_STATE) = 0;
 }
 
-static void roller_carry(uint32_t obj, int32_t frame)
+/* The rider where the roller's frame seats him. */
+static void roller_carry_frame(uint32_t obj, int32_t frame)
 {
     uint32_t rider = obj + OBJ_SIZE;
-    U8(rider + OBJ_FACING) = U8(obj + OBJ_FACING);
     U32(rider + OBJ_X) = U32(obj + OBJ_MOUNT_X);
     U32(rider + OBJ_Y) = U32(obj + OBJ_MOUNT_Y);
     object_set_frame(rider, stage_frames(ROLLER_SET, frame));
+}
+
+static void roller_carry(uint32_t obj, int32_t frame)
+{
+    U8(obj + OBJ_SIZE + OBJ_FACING) = U8(obj + OBJ_FACING);
+    roller_carry_frame(obj, frame);
 }
 
 void enemy_12_update(uint32_t obj)
@@ -562,7 +570,7 @@ void enemy_12_update(uint32_t obj)
     I32(PUSH_X) = 0;
     I32(PUSH_Y) = 0;
     if (object_despawn_off(obj, 0) & 0xFFFF) {
-        roller_gone(obj);
+        roller_gone(obj, 0x11);
         return;
     }
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
@@ -585,7 +593,7 @@ void enemy_12_update(uint32_t obj)
     if (I16(rider + OBJ_HITS) <= 0) {
         object_spawn(rider, 0);
         drop_random_item(rider);
-        roller_gone(obj);
+        roller_gone(obj, 0x11);
         return;
     }
     if (U8(obj + OBJ_STATE) & 0x20) {                   /* rolling */
@@ -607,7 +615,7 @@ void enemy_12_update(uint32_t obj)
         U32(obj + OBJ_LAST_LEFT) = U32(obj + OBJ_EDGE);
         int left = U8(obj + OBJ_FACING) & 0x80;
         if (!(hit & 4)) {
-            roller_gone(obj);
+            roller_gone(obj, 0x11);
         } else if ((hit & 0x18) ||
                    (I32(obj + OBJ_LEFT) < I32(obj + OBJ_RANGE_LEFT) && left) ||
                    (I32(obj + OBJ_RIGHT) > I32(obj + OBJ_RANGE_RIGHT) && !left)) {
@@ -636,6 +644,524 @@ void enemy_12_update(uint32_t obj)
         if (cmd == 6 || cmd == 7) {
             U8(obj + OBJ_STATE) |= cmd == 6 ? 0x20 : 0x40;
             U16(obj + OBJ_STEPS) = 0;
+        }
+    }
+    object_hurt_player(rider);
+}
+
+#define CRUSHER_SET     0x29F134    /* enemy 6's frames */
+#define CRACKS_LEFT     0x13D844    /* 12 pairs of words: a floor block, the block it cracks to */
+#define CRACKS_RIGHT    0x13D874
+
+/* The block a crack table turns this one into (the last match), or 0. */
+static uint16_t crack_of(uint32_t table, uint16_t block)
+{
+    uint16_t to = 0;
+    for (int i = 0; i < 12; i++)
+        if (U16(table + 4 * i) == block)
+            to = U16(table + 4 * i + 2);
+    return to;
+}
+
+static int one_of(uint16_t v, uint16_t a, uint16_t b, uint16_t c, uint16_t d)
+{
+    return v == a || v == b || v == c || v == d;
+}
+
+/* The floor cracks under one side of it (x the side's edge, out 0x10 further out, step -1 the
+   left side, 1 the right), and the block above that edge too. */
+static void crack_side(uint32_t obj, int32_t x, int32_t out, uint32_t table, int step)
+{
+    int32_t under = I32(obj + OBJ_BOTTOM) + 1;
+    uint16_t to = crack_of(table, (uint16_t)map_get_block(x, under, 1));
+    uint16_t beyond = (uint16_t)map_get_block(out, under, 1);
+    if (to) {
+        int joins = step < 0
+            ? one_of(to, 0x239, 0x23C, 0x23F, 0x242) && one_of(beyond, 0x23B, 0x23E, 0x241, 0x244)
+            : one_of(to, 0x23B, 0x23E, 0x241, 0x244) && one_of(beyond, 0x239, 0x23C, 0x23F, 0x242);
+        if (joins) {                                    /* the crack runs on into the next block */
+            to -= step;
+            map_set_block(out, under, 1, (uint16_t)(beyond + step));
+        }
+        map_set_block(x, under, 1, to);
+    }
+    uint16_t above = (uint16_t)map_get_block(x, I32(obj + OBJ_BOTTOM) - 0xF, 1);
+    if (above >= 0x239 && above <= 0x23B)
+        map_set_block(x, I32(obj + OBJ_BOTTOM) - 0xF, 1, (uint16_t)(above + 3));
+    else if (above >= 0x242 && above <= 0x244)
+        map_set_block(x, I32(obj + OBJ_BOTTOM) - 0xF, 1, (uint16_t)(above - 3));
+}
+
+/* Enemy 6: a crusher on a column of eight pieces (the eight objects before it), with a body
+   (the next object) that takes the hits. It drops (its speed, or the map's fall) and on landing
+   the screen shakes, the floor cracks under both its edges and four pieces fly (type 1); half
+   the time it goes on falling. Beaten, it explodes, then the column goes a piece a frame (type
+   5, rising), and it's gone. It hurts X. */
+void enemy_06_update(uint32_t obj)
+{
+    uint32_t body = obj + OBJ_SIZE;
+    I32(PROBE_W) = 6;
+    I32(PROBE_DX) = -0x10;
+    I32(PROBE_H) = 3;
+    I32(PROBE_DY) = -3;
+    I32(PUSH_X) = 0;
+    I32(PUSH_Y) = 0;
+    if (!(U8(body + OBJ_FLAGS) & ON_SCREEN) && (object_despawn_off(body, 0) & 0xFFFF)) {
+        U16(obj + OBJ_STATE) = 0;
+        U16(obj + OBJ_FLAGS) = 0;
+        return;
+    }
+    uint32_t tmp = LOCALS(0xF8);             /* where the original's is: 0xE8 below its frame */
+    uint32_t vy = U32(obj + OBJ_SPEED_Y);
+    if (I16(obj + OBJ_HITS) > 0) {
+        int flags = 3;
+        if (U8(obj + OBJ_STATE) & 1) {
+            I32(PUSH_Y) = (int32_t)vy;
+            flags = 0;
+        }
+        uint16_t hit = (uint16_t)ASM(LAYER_RENDER, obj, 1, flags);
+        I32(obj + OBJ_Y) += I32(PUSH_Y);
+        object_set_frame(obj, stage_frames(CRUSHER_SET, 6));
+        if (hit & 4) {
+            ASM(SOUND_PLAY, 0x28);
+            U32(obj + OBJ_SPEED_Y) = vy;
+            U32(SHAKE) = 0xF;
+            if ((int32_t)ASM0(RAND) % 2)
+                U8(obj + OBJ_STATE) |= 1;
+            crack_side(obj, I32(obj + OBJ_LEFT), I32(obj + OBJ_LEFT) - 0x10, CRACKS_LEFT, -1);
+            crack_side(obj, I32(obj + OBJ_RIGHT), I32(obj + OBJ_RIGHT) + 0x10, CRACKS_RIGHT, 1);
+            for (int i = 0; i < 4; i++) {
+                I32(tmp + OBJ_X) = I32(obj + OBJ_X);
+                I32(tmp + OBJ_Y) = I32(obj + OBJ_Y);
+                U8(tmp + OBJ_FACING) = U8(obj + OBJ_FACING);
+                U32(tmp + OBJ_FRAME) = stage_frames(CRUSHER_SET, 8 + (int32_t)ASM0(RAND) % 3);
+                I32(tmp + OBJ_AIM_X) = (int32_t)ASM0(RAND) % 0x21 - 0x10;
+                I32(tmp + OBJ_AIM_Y) = -8;
+                object_spawn(tmp, 1);
+            }
+            if (I16(body + OBJ_HITS) <= 0)
+                U8(obj + OBJ_FLAGS) &= 0xB7;
+        }
+        object_hurt_player(obj);
+    } else if (U8(obj + OBJ_STATE) & 8) {
+        U16(obj + OBJ_STATE) = 0;
+        U16(obj + OBJ_FLAGS) = 0;
+        U16(body + OBJ_HITS) = 0;
+    } else if (U8(obj + OBJ_FLAGS) & 8) {
+        object_spawn(obj, 0);
+        U16(obj + OBJ_FLAGS) = 0;
+        U32(obj + OBJ_LAST_TOP) = U32(obj + OBJ_Y);
+        U8(obj + OBJ_FLAGS) |= 0xC0;
+    } else {
+        int k;
+        for (k = 7; k >= 0; k--) {
+            uint32_t piece = obj - (8 - k) * OBJ_SIZE;
+            if (U8(piece + OBJ_FLAGS) & 8) {
+                I32(tmp + OBJ_X) = I32(obj + OBJ_X);
+                I32(tmp + OBJ_Y) = I32(obj + OBJ_LAST_TOP);
+                object_spawn(tmp, 5);
+                I32(obj + OBJ_LAST_TOP) -= 8;
+                U16(piece + OBJ_FLAGS) = 0;
+                break;
+            }
+        }
+        if (k < 0)
+            U8(obj + OBJ_STATE) |= 8;
+    }
+    FREE(0xF8);
+}
+
+#define SWOOPER_SET     0x29F15C    /* enemy 0xE's frames */
+
+/* Enemy 0xE: a swooper, its wings (the anchor) on its body (the next object, hit and hurting).
+   It aims at a spot beside X (0x18 out, a little above), fast (4) the first time, and dives
+   (state 2) or, after, climbs at him (4); then it backs off (8), and rises (0x10), hovers
+   flapping (1) and aims again. Touching X it rises and starts over. Out of its range (+0x69,
+   +0x6D) it flies up and away. Its energy: 2. */
+void enemy_0E_update(uint32_t obj)
+{
+    uint32_t body = obj + OBJ_SIZE;
+    if (object_despawn_off(body, obj) & 0xFFFF) {
+        U8(obj + OBJ_FLAGS) |= 0x40;
+        return;
+    }
+    if (!(U8(body + OBJ_FLAGS) & ON_SCREEN)) {
+        if (!(spawn_in_view(obj) & 0xFFFF))
+            return;
+        U32(PALETTE_TYPE) = U32(obj + OBJ_TYPE);
+        set_type_band(obj);
+        U8(body + OBJ_FLAGS) |= ON_SCREEN | 8 | 2;
+        U16(body + OBJ_WEAPON) = 3;
+        U16(body + OBJ_HITS) = 2;
+        U16(body + OBJ_DAMAGE) = 1;
+        U16(body + OBJ_GIVE) = 0;
+        U16(body + OBJ_STATE) = 0;
+        U8(body + OBJ_STATE) |= 0x40;
+        U8(body + OBJ_FACING) = U8(obj + OBJ_SPAWN_FACING);
+        U32(body + OBJ_X) = U32(obj + OBJ_SPAWN_X);
+        U32(body + OBJ_Y) = U32(obj + OBJ_SPAWN_Y);
+        U16(body + OBJ_TIMER) = 0;
+        U16(body + OBJ_STEPS) = 0;
+        object_set_frame(body, stage_frames(SWOOPER_SET, 0));
+        U8(obj + OBJ_FLAGS) |= 8;
+        U16(obj + OBJ_HITS) = 2;
+        U16(obj + OBJ_GIVE) = 0;
+        U16(obj + OBJ_STATE) = 0;
+        U8(obj + OBJ_FACING) = U8(obj + OBJ_SPAWN_FACING);
+        U32(obj + OBJ_X) = U32(obj + OBJ_SPAWN_X);
+        U32(obj + OBJ_Y) = U32(obj + OBJ_SPAWN_Y);
+        U16(obj + OBJ_TIMER) = 0;
+        U16(obj + OBJ_STEPS) = 0;
+        object_set_frame(obj, stage_frames(SWOOPER_SET, 3));
+        return;
+    }
+    if (I16(body + OBJ_HITS) <= 0) {
+        object_spawn(body, 0);
+        drop_random_item(body);
+        U16(body + OBJ_FLAGS) = 0;
+        U8(body + OBJ_FLAGS) |= 0x40;
+        U16(obj + OBJ_FLAGS) = 0;
+        return;
+    }
+    uint8_t st = U8(body + OBJ_STATE);
+    int32_t frame = -1;                                 /* the body's frame, if it's set */
+    int32_t away = I32(body + OBJ_AIM_X) > 0 ? -1 : 1;  /* back from where it went */
+    if (st & 0x20) {                                    /* leaving */
+        I32(body + OBJ_Y) -= 4;
+        frame = 0;
+    } else if (I32(body + OBJ_X) < I32(obj + OBJ_RANGE_LEFT) ||
+               I32(body + OBJ_X) > I32(obj + OBJ_RANGE_RIGHT)) {
+        U8(body + OBJ_STATE) |= 0x20;
+    } else if (st & 2) {                                /* diving, wavering */
+        I32(body + OBJ_X) += I32(body + OBJ_AIM_X);
+        I32(body + OBJ_Y) += I32(body + OBJ_AIM_Y) + ((U8(body + OBJ_STEPS) & 1) ? -1 : 1);
+        object_step(body);
+        object_set_frame(body, stage_frames(SWOOPER_SET, 0));
+        if (U16(body + OBJ_STEPS)-- == 0) {
+            U16(body + OBJ_STEPS) = 0;
+            U8(body + OBJ_STATE) = (U8(body + OBJ_STATE) & 0xB5) | 8;
+        }
+    } else if (st & 4) {                                /* climbing at him */
+        I32(body + OBJ_X) += I32(body + OBJ_AIM_X);
+        I32(body + OBJ_Y) += I32(body + OBJ_AIM_Y) + ((U8(body + OBJ_STEPS) & 1) ? 1 : -1);
+        object_step(body);
+        U16(body + OBJ_STEPS)++;
+        frame = 0;
+    } else if (st & 8) {                                /* backing off */
+        I32(body + OBJ_X) += 2 * away;
+        I32(body + OBJ_Y) -= 1;
+        U16(body + OBJ_STEPS)++;
+        object_set_frame(body, stage_frames(SWOOPER_SET, 0));
+        if (I16(body + OBJ_STEPS) > 4) {
+            U8(body + OBJ_STATE) &= 0xF7;
+            U16(body + OBJ_TIMER) = 0x14;
+        }
+    } else if (st & 0x10) {                             /* rising */
+        I32(body + OBJ_X) += away;
+        I32(body + OBJ_Y) -= 4;
+        U16(body + OBJ_STEPS)++;
+        object_set_frame(body, stage_frames(SWOOPER_SET, 0));
+        if (I16(body + OBJ_STEPS) > 8) {
+            U8(body + OBJ_STATE) = (U8(body + OBJ_STATE) & 0xEE) | 1;
+            U16(body + OBJ_STEPS) = 0;
+        }
+    } else if (st & 1) {                                /* hovering: a flap, 2 frames a pose */
+        static const int8_t flap[8] = { 1, 2, 1, 0, 1, 2, 1, 0 };
+        int32_t e = I16(body + OBJ_STEPS) >> 1;
+        U16(body + OBJ_STEPS)++;
+        if (e >= 0 && e < 8) {
+            frame = flap[e];
+        } else {
+            U8(body + OBJ_STATE) &= 0xFE;
+            U16(body + OBJ_TIMER) = 0x14;
+            U16(body + OBJ_STEPS) = 0;
+        }
+    } else {                                            /* aiming */
+        int fast = st & 0x40;
+        int32_t tx = I32(PLAYER + OBJ_X) + ((U8(body + OBJ_FACING) & 0x80) ? 0x18 : -0x18);
+        object_aim_at(body, tx, I32(PLAYER + OBJ_Y) - 8, fast ? 4 : 2);
+        I32(body + OBJ_X) += I32(body + OBJ_AIM_X);
+        I32(body + OBJ_Y) += I32(body + OBJ_AIM_Y);
+        object_step(body);
+        U16(body + OBJ_STATE) |= fast ? 2 : 4;
+        frame = 0;
+    }
+    if (frame >= 0)
+        object_set_frame(body, stage_frames(SWOOPER_SET, frame));
+    if ((object_hurt_player(body) & 0xFFFF) && (U8(body + OBJ_STATE) & 0xE)) {
+        U8(body + OBJ_STATE) = (U8(body + OBJ_STATE) & 0xA1) | 0x50;
+        U16(body + OBJ_STEPS) = 0;
+    }
+    U32(obj + OBJ_X) = U32(body + OBJ_X);
+    U32(obj + OBJ_Y) = U32(body + OBJ_Y);
+    object_set_frame(obj, stage_frames(SWOOPER_SET, 3 + I16(obj + OBJ_STEPS)));
+    U16(obj + OBJ_STEPS) += (U8(obj + OBJ_STATE) & 1) ? 1 : 2;
+    if (I16(obj + OBJ_STEPS) > 4)
+        U16(obj + OBJ_STEPS) -= 5;
+}
+
+/* An object made all zeroes (the original's helper is a memset). */
+static void object_clear(uint32_t obj)
+{
+    for (int i = 0; i < OBJ_SIZE; i++)
+        U8(obj + i) = 0;
+}
+
+#define OBJ_WRECK_TIME  0x0F        /* (dword, the car) frames since it was wrecked */
+
+/* Enemy 2: a car, nine objects: a part (the first), another (+1), two wheels (+2, +3), the car
+   (+4, hit and hurting), three more (+5 to +7) and the one its wreck is thrown from (+8). It
+   drives on the way it faces, a pixel a frame (the map's push), and bounces (state 8); its
+   parts ride along. Driven off, it's gone; wrecked (4 hits), it bursts into five pieces
+   (type 2) and after 12 frames turns into the next type. It hurts X when he's no higher. */
+void enemy_02_update(uint32_t obj)
+{
+    uint32_t a = obj + OBJ_SIZE, w1 = obj + 2 * OBJ_SIZE, w2 = obj + 3 * OBJ_SIZE;
+    uint32_t car = obj + 4 * OBJ_SIZE, wreck = obj + 8 * OBJ_SIZE;
+    I32(PROBE_W) = 6;
+    I32(PROBE_DX) = -0x10;
+    I32(PROBE_H) = 3;
+    I32(PROBE_DY) = -3;
+    I32(PUSH_X) = 0;
+    I32(PUSH_Y) = 0;
+    if (!(U8(obj + OBJ_STATE) & 4)) {
+        if (object_despawn_off(car, obj) & 0xFFFF) {
+            U8(obj + OBJ_FLAGS) |= 0x40;
+            U32(obj + OBJ_TYPE) = 1;
+            return;
+        }
+    } else if (object_despawn_off(car, obj) & 0xFFFF) {
+        object_clear(car);
+        for (int i = 0; i < 4; i++)
+            object_clear(obj + i * OBJ_SIZE);
+        object_clear(obj + 5 * OBJ_SIZE);
+        object_clear(obj + 6 * OBJ_SIZE);
+        object_clear(wreck);
+        U8(obj + OBJ_STATE + 1) |= 0x80;
+        return;
+    }
+    if (!(U8(car + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(car + OBJ_FLAGS) |= ON_SCREEN | 8 | 2 | 1;
+        U32(car + OBJ_TYPE) = 2;
+        U8(car + OBJ_STATE) &= 0xDF;
+        U16(car + OBJ_HITS) = 4;
+        U16(car + OBJ_TIMER) = 0;
+        U16(car + OBJ_STEPS) = 0;
+        return;
+    }
+    if (I16(car + OBJ_HITS) > 0) {
+        I32(PUSH_X) = (U8(car + OBJ_FACING) & 0x80) ? -1 : 1;
+        object_save_box(car);
+        int32_t dy;
+        if (U8(car + OBJ_STATE) & 8) {                  /* bouncing: its body sinks, then rises */
+            if (I16(car + OBJ_STEPS) == 6) {
+                I32(car + OBJ_Y) -= 2;
+                U16(car + OBJ_STEPS)++;
+            }
+            object_set_frame(car, stage_frames(PIECE_SET, 3));
+            I32(PUSH_Y) = 2;
+            int16_t s = I16(car + OBJ_STEPS);
+            if (s >= 0 && s <= 2) {
+                dy = -2;
+                U16(car + OBJ_STEPS)++;
+            } else if (s >= 3 && s <= 5) {
+                dy = -4;
+                U16(car + OBJ_STEPS)++;
+            } else
+                dy = -2;
+            I32(car + OBJ_BOTTOM) += dy;
+        } else {
+            if (I16(car + OBJ_STEPS))
+                I32(car + OBJ_Y) -= 2;
+            object_set_frame(car, stage_frames(PIECE_SET, 3));
+            dy = 0;
+            U16(car + OBJ_STEPS) = 0;
+        }
+        if (U8(car + OBJ_FLAGS) & 0x20) {
+            U8(car + OBJ_STATE) &= 0xDF;
+            int32_t vx = I32(car + OBJ_SPEED_X);
+            if (!(U8(car + OBJ_STATE) & 7)) {
+                if (vx < -1)
+                    I32(car + OBJ_SPEED_X) = -1;
+                else if (vx > 1)
+                    I32(car + OBJ_SPEED_X) = 1;
+            }
+        }
+        ASM(LAYER_RENDER, car, 1, 3);
+        I32(car + OBJ_X) += I32(PUSH_X);
+        I32(car + OBJ_Y) += I32(PUSH_Y);
+        object_set_frame(car, U32(car + OBJ_FRAME));
+        if (I32(PLAYER + OBJ_BOTTOM) >= I32(car + OBJ_BOTTOM))
+            object_hurt_player(car);
+        object_set_frame(car, stage_frames(PIECE_SET, 3));
+        object_spawn_at(w1, car, 0, dy, stage_frames(PIECE_SET, 0xE + I16(w1 + OBJ_TIMER)));
+        U8(w1 + OBJ_TIMER) ^= 1;
+        object_spawn_at(w2, car, 0, dy, stage_frames(PIECE_SET, 0xC + I16(w2 + OBJ_TIMER)));
+        U8(w2 + OBJ_TIMER) ^= 1;
+        object_spawn_at(obj, car, 0, dy, stage_frames(PIECE_SET, 0x10));
+        object_spawn_at(a, car, 0, dy, stage_frames(PIECE_SET, 0x11));
+    } else if (!(U8(car + OBJ_STATE) & 0x20)) {         /* wrecked */
+        object_set_frame(car, stage_frames(PIECE_SET, 4));
+        object_spawn_at(w1, car, 0, 0, stage_frames(PIECE_SET, 0xE));
+        object_spawn_at(w2, car, 0, 0, stage_frames(PIECE_SET, 0xC));
+        object_spawn(car, 0);
+        U8(car + OBJ_STATE) |= 0x20;
+        U32(car + OBJ_WRECK_TIME) = 0;
+        I32(wreck + OBJ_AIM_X) = 0;
+        I32(wreck + OBJ_AIM_Y) = -10;
+        object_spawn_at(wreck, car, 0, 0, stage_frames(PIECE_SET, 0x19));
+        object_spawn(wreck, 2);
+        I32(wreck + OBJ_AIM_X) = I32(car + OBJ_SPEED_X) + 2;
+        I32(wreck + OBJ_AIM_Y) = 0;
+        object_spawn_at(wreck, car, 0, 0, stage_frames(PIECE_SET, 0x1A));
+        object_spawn(wreck, 2);
+        for (int i = 0; i < 3; i++) {
+            I32(wreck + OBJ_AIM_X) = (int32_t)ASM0(RAND) % 0x11 - 8;
+            I32(wreck + OBJ_AIM_Y) = -10;
+            object_spawn_at(wreck, car, 0, 0, stage_frames(PIECE_SET, 0x1F));
+            object_spawn(wreck, 2);
+        }
+    } else {
+        U32(car + OBJ_WRECK_TIME)++;
+        if (I32(car + OBJ_WRECK_TIME) > 0xB) {
+            U32(obj + OBJ_TYPE)++;
+            U8(car + OBJ_FLAGS) &= 0x7C;
+            U8(a + OBJ_FLAGS) &= 0xF7;
+            U8(obj + OBJ_FLAGS) &= 0xF7;
+            U8(w1 + OBJ_FLAGS) &= 0xF7;
+            U8(w2 + OBJ_FLAGS) &= 0xF7;
+        }
+    }
+}
+
+#define RIDER_SCRIPT    0x13CEA4
+
+/* Enemy 0x11: the roller's rider on foot (the next object; the first is the roller, here only
+   a frame he climbs into). A script (anim_run) says: drop (1), walk (2, 0x20 frames, two
+   pixels a frame), mount (3: the roller shows), settle (4, 5); then it's a roller (0x12).
+   Off the ground, he's gone. */
+void enemy_11_update(uint32_t obj)
+{
+    uint32_t rider = obj + OBJ_SIZE;
+    I32(PROBE_DX) = -0x10;
+    I32(PROBE_W) = 6;
+    I32(PROBE_H) = 0x10;
+    I32(PROBE_DY) = -0x10;
+    I32(PUSH_X) = 0;
+    I32(PUSH_Y) = 0;
+    if (object_despawn_off(obj, 0) & 0xFFFF) {
+        roller_gone(obj, 0x12);
+        return;
+    }
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        if (!(U8(obj + OBJ_STATE + 1) & 0x40) && !(spawn_in_view(obj) & 0xFFFF))
+            return;
+        U32(PALETTE_TYPE) = U32(obj + OBJ_TYPE);
+        set_type_band(obj);
+        object_reset(obj, obj, 0x11, stage_frames(ROLLER_SET, 0x16), 0);
+        U8(obj + OBJ_STATE + 1) |= 0x80;
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN;
+        object_reset(rider, obj, 0x11, stage_frames(ROLLER_SET, 3), 4);
+        U16(rider + OBJ_FLAGS) = 0;
+        U8(rider + OBJ_FLAGS) |= ON_SCREEN | 8 | 2;
+        U16(rider + OBJ_STATE) = 0;
+        U32(rider + OBJ_SPEED_X) = 0;
+        U32(rider + OBJ_SPEED_Y) = 0;
+        U16(rider + OBJ_WEAPON) = 1;
+        U16(rider + OBJ_DAMAGE) = 1;
+        return;
+    }
+    if (I16(rider + OBJ_HITS) <= 0) {
+        object_spawn(rider, 0);
+        drop_random_item(rider);
+        roller_gone(obj, 0x12);
+        return;
+    }
+    uint8_t st = U8(obj + OBJ_STATE);
+    if (st & 1) {                                       /* dropping */
+        U32(rider + OBJ_SPEED_X) = 0;
+        uint16_t hit = (uint16_t)ASM(LAYER_RENDER, rider, 1, 3);
+        I32(rider + OBJ_Y) += I32(PUSH_Y);
+        object_set_frame(rider, stage_frames(ROLLER_SET, 3));
+        U32(obj + OBJ_X) = U32(rider + OBJ_X);
+        U32(obj + OBJ_Y) = U32(rider + OBJ_Y);
+        if (hit & 4) {
+            U8(obj + OBJ_STATE) &= 0xFE;
+            U32(obj + OBJ_ANIM_STEP)++;
+        }
+    } else if (st & 2) {                                /* walking */
+        I32(PUSH_X) = (U8(rider + OBJ_FACING) & 0x80) ? -2 : 2;
+        U32(rider + OBJ_SPEED_X) = 0;
+        uint16_t hit = (uint16_t)ASM(LAYER_RENDER, rider, 1, 3);
+        I32(rider + OBJ_X) += I32(PUSH_X);
+        I32(rider + OBJ_Y) += I32(PUSH_Y);
+        object_set_frame(rider, stage_frames(ROLLER_SET, (I16(rider + OBJ_STEPS) >> 2) & 3));
+        U32(obj + OBJ_X) = U32(rider + OBJ_X);
+        U32(obj + OBJ_Y) = U32(rider + OBJ_Y);
+        U16(rider + OBJ_STEPS)++;
+        if (!(hit & 4))
+            roller_gone(obj, 0x12);
+        else if (I16(rider + OBJ_STEPS) > 0x1F) {
+            U8(obj + OBJ_STATE) &= 0xFD;
+            U32(obj + OBJ_ANIM_STEP)++;
+        }
+    } else if (st & 0x1C) {                             /* mounting, settling */
+        static const uint8_t first[3] = { 8, 0x12, 0x15 }, last[3] = { 0x27, 0xF, 0xF };
+        int k = (st & 4) ? 0 : (st & 8) ? 1 : 2;
+        U32(obj + OBJ_SPEED_X) = 0;
+        uint16_t hit = (uint16_t)ASM(LAYER_RENDER, obj, 1, 3);
+        I32(obj + OBJ_Y) += I32(PUSH_Y);
+        int16_t s = I16(obj + OBJ_STEPS);
+        object_set_frame(obj, stage_frames(ROLLER_SET, k == 2 ? 0x15 : first[k] + (s >> 2)));
+        int32_t rf = 4;
+        if (k == 2 && s >= 4 && s <= 0xF)
+            rf = (s < 8 || s > 0xB) ? 5 : 6;
+        roller_carry_frame(obj, rf);
+        U16(obj + OBJ_STEPS)++;
+        if (!(hit & 4))
+            roller_gone(obj, 0x12);
+        else if (I16(obj + OBJ_STEPS) > last[k]) {
+            if (k < 2) {
+                U8(obj + OBJ_STATE) &= k ? 0xF7 : 0xFB;
+                U32(obj + OBJ_ANIM_STEP)++;
+            } else {                                    /* a roller now */
+                U8(obj + OBJ_STATE) &= 0xEF;
+                U32(obj + OBJ_TYPE) = 0x12;
+                U32(obj + OBJ_ANIM_STEP) = 0;
+                U16(obj + OBJ_STEPS) = 0;
+                U32(obj + OBJ_LAST_LEFT) = U32(obj + OBJ_EDGE);
+            }
+        }
+    } else {
+        ASM(ANIM_RUN, RIDER_SCRIPT, obj);
+        switch ((uint16_t)(U16(ANIM_CMD) - 1)) {
+        case 0:
+            U8(obj + OBJ_FLAGS) &= 0xF7;
+            U8(obj + OBJ_STATE) |= 1;
+            U32(rider + OBJ_SPEED_Y) = 0;
+            break;
+        case 1:
+            U8(obj + OBJ_STATE) |= 2;
+            U16(rider + OBJ_STEPS) = 0;
+            break;
+        case 2:
+            U8(obj + OBJ_FLAGS) |= 8;
+            U8(obj + OBJ_FACING) = U8(rider + OBJ_FACING);
+            U32(obj + OBJ_X) = U32(rider + OBJ_MOUNT_X);
+            U32(obj + OBJ_Y) = U32(rider + OBJ_MOUNT_Y);
+            U16(obj + OBJ_STEPS) = 0;
+            object_set_frame(obj, stage_frames(ROLLER_SET, 8));
+            roller_carry_frame(obj, 4);
+            U8(obj + OBJ_STATE) |= 4;
+            break;
+        case 3:
+            U16(obj + OBJ_STEPS) = 0;
+            U8(obj + OBJ_STATE) |= 8;
+            break;
+        case 4:
+            U16(obj + OBJ_STEPS) = 0;
+            U8(obj + OBJ_STATE) |= 0x10;
+            break;
         }
     }
     object_hurt_player(rider);

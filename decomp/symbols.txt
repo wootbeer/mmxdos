@@ -540,6 +540,16 @@
 13BD68 rubble_blocks
 13BDB8 rubble_pieces
 13CF22 roller_script
+058E4F enemy_06_update    ; a crusher on a column; cracks the floor it lands on
+053AE9 enemy_0E_update    ; a swooper diving at X
+05504C enemy_02_update    ; a car of nine objects
+05310F enemy_11_update    ; the roller's rider on foot; mounts it (becomes 0x12)
+13CEA4 rider_script
+011B92 object_clear       ; (obj): all 0xBF bytes zero
+29F134 crusher_set
+29F15C swooper_set
+13D844 cracks_left        ; 12 pairs: a floor block, the block it cracks to
+13D874 cracks_right
 0911C0 zigzag_frames
 29F266 enemies            ; the enemies' table (objects); count at 29F00C
 29F00C enemy_count
