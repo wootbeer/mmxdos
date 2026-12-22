@@ -1,0 +1,242 @@
+"""The original program on an emulated 386 (Unicorn), for the test rig.
+
+The game's two objects are put at their own addresses (code 0x10000, data 0x80000), fixups
+applied, the bss zero, so memory addresses are the ones in the decomp and decomp/symbols.txt.
+Code runs flat (all segments base 0), as under DOS/4GW.
+
+The Watcom C library routines the game calls are not run: they are done here in Python
+(HLE), at their entry points, with the game's stack calling convention (arguments pushed, result
+in eax). Files are opened in the game folder, in any letter case. Interrupts and ports are
+logged and otherwise ignored for now.
+"""
+import os, struct, sys
+from unicorn import Uc, UcError, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE, UC_HOOK_INTR, \
+    UC_HOOK_INSN, UC_HOOK_MEM_INVALID
+from unicorn.x86_const import *
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+from le import LE
+import gen_asm
+
+MEM_SIZE = 0x00400000          # 4 MB: code, data, bss, the stack, our own bits at the top
+RETURN = 0x003FF000            # a call into the game returns here (hlt)
+FILES = 0x003F0000             # FILE * handles the HLE fopen gives out
+SCRATCH = 0x003E0000           # strings and buffers the rig passes in
+
+
+class Stop(Exception):
+    pass
+
+
+class Machine:
+    def __init__(self, exe=None, gamedir=None):
+        exe = exe or os.path.join(ROOT, 'gamefiles', 'MMXRUN.EXE')
+        self.gamedir = gamedir or os.path.dirname(os.path.abspath(exe))
+        img = gen_asm.Image(exe)           # code and data with the fixups applied
+        self.img = img
+        self.symbols = gen_asm.load_symbols()
+        self.addr = {name: va for va, (name, _) in self.symbols.items()}
+        self.uc = uc = Uc(UC_ARCH_X86, UC_MODE_32)
+        uc.mem_map(0, MEM_SIZE)
+        uc.mem_write(img.code_base, bytes(img.code))
+        uc.mem_write(img.data_base, bytes(img.data))
+        uc.mem_write(RETURN, b'\xf4')      # hlt
+        self.esp0 = img.data_base + img.data_vsize - 0x10
+        self.files = {}
+        self.log = []
+        self.trace_io = bool(os.environ.get('RIG_TRACE'))
+        self.hle = {}
+        for name, fn in HLE.items():
+            if name in self.addr:
+                self.hle[self.addr[name]] = fn
+        for a in self.hle:                 # only at the C library's entry points: fast
+            uc.hook_add(UC_HOOK_CODE, self._code, begin=a, end=a)
+        uc.hook_add(UC_HOOK_INTR, self._intr)
+        uc.hook_add(UC_HOOK_INSN, self._in, None, 1, 0, UC_X86_INS_IN)
+        uc.hook_add(UC_HOOK_INSN, self._out, None, 1, 0, UC_X86_INS_OUT)
+        self.ports = {}
+
+    # ------------------------------------------------------------ memory
+    def read(self, a, n):
+        return bytes(self.uc.mem_read(a, n))
+
+    def write(self, a, data):
+        self.uc.mem_write(a, bytes(data))
+
+    def u8(self, a): return self.read(a, 1)[0]
+    def u16(self, a): return struct.unpack('<H', self.read(a, 2))[0]
+    def u32(self, a): return struct.unpack('<I', self.read(a, 4))[0]
+    def w32(self, a, v): self.write(a, struct.pack('<I', v & 0xFFFFFFFF))
+
+    def cstr(self, a, n=260):
+        b = self.read(a, n)
+        return b[:b.index(0)].decode('latin-1') if 0 in b else b.decode('latin-1')
+
+    def sym(self, name):
+        return self.addr[name] if isinstance(name, str) else name
+
+    def snapshot(self):
+        return self.read(0, MEM_SIZE)
+
+    def restore(self, snap):
+        self.write(0, snap)
+
+    # ------------------------------------------------------------ running
+    def call(self, routine, *args, limit=200_000_000):
+        """Run a routine of the game with these arguments pushed; returns eax."""
+        uc = self.uc
+        esp = self.esp0
+        for a in reversed(args):
+            esp -= 4
+            self.w32(esp, a)
+        esp -= 4
+        self.w32(esp, RETURN)
+        uc.reg_write(UC_X86_REG_ESP, esp)
+        uc.reg_write(UC_X86_REG_EBP, self.esp0)
+        self.stopped = None
+        uc.ctl_flush_tb()                  # Unicorn can keep stale translated code otherwise
+        try:
+            uc.emu_start(self.sym(routine), RETURN, count=limit)
+        except UcError as e:
+            raise Stop('%s at %#x' % (e, uc.reg_read(UC_X86_REG_EIP)))
+        if self.stopped:
+            raise self.stopped
+        if uc.reg_read(UC_X86_REG_EIP) != RETURN:
+            raise Stop('did not return (eip %#x)' % uc.reg_read(UC_X86_REG_EIP))
+        return uc.reg_read(UC_X86_REG_EAX)
+
+    def boot(self):
+        """Run the start of main: the pointers it sets before it changes the video mode."""
+        main = self.sym('main')
+        stop = main
+        while self.read(stop, 1) != b'\xe8':      # up to its first call (set_mode_13h)
+            stop += 1
+        self.uc.reg_write(UC_X86_REG_ESP, self.esp0)
+        self.uc.emu_start(main, stop)
+        self.call('sound_tables_clear')
+        self.call('load_common_assets')   # X's sprites and the shared sounds, as main does
+        return self
+
+    def arg(self, n):
+        """The nth argument (0-based) of the routine just entered."""
+        return self.u32(self.uc.reg_read(UC_X86_REG_ESP) + 4 + 4 * n)
+
+    def _code(self, uc, address, size, _):
+        fn = self.hle.get(address)
+        if fn is None:
+            return
+        result = fn(self)
+        if isinstance(result, Stop):
+            uc.emu_stop()
+            self.stopped = result
+            return
+        if result is not None:
+            uc.reg_write(UC_X86_REG_EAX, result & 0xFFFFFFFF)
+        esp = uc.reg_read(UC_X86_REG_ESP)
+        uc.reg_write(UC_X86_REG_EIP, self.u32(esp))
+        uc.reg_write(UC_X86_REG_ESP, esp + 4)
+
+    def _intr(self, uc, n, _):
+        ax = uc.reg_read(UC_X86_REG_EAX) & 0xFFFF
+        if self.trace_io:
+            print('int %02Xh ax=%04X at %#x' % (n, ax, uc.reg_read(UC_X86_REG_EIP)))
+        self.log.append(('int', n, ax))
+
+    def _in(self, uc, port, size, _):
+        if port == 0x3DA:                  # VGA status: flip the retrace bit so waits end
+            v = self.ports.get(port, 0) ^ 8
+            self.ports[port] = v
+            return v
+        return 0
+
+    def _out(self, uc, port, size, value, _):
+        self.log.append(('out', port, value))
+
+    # ------------------------------------------------------------ files
+    def find(self, name):
+        path = self.gamedir
+        for part in name.replace('\\', '/').split('/'):
+            hit = None
+            if os.path.isdir(path):
+                for c in os.listdir(path):
+                    if c.lower() == part.lower():
+                        hit = c
+                        break
+            path = os.path.join(path, hit or part)
+        return path
+
+
+# ---------------------------------------------------------------- the C library, in Python
+def _fopen(m):
+    name, mode = m.cstr(m.arg(0)), m.cstr(m.arg(1))
+    path = m.find(name)
+    try:
+        f = open(path, mode.replace('t', '') if 'b' in mode else mode + 'b')
+    except OSError:
+        return 0
+    h = FILES + 0x40 * (len(m.files) + 1)
+    m.files[h] = f
+    return h
+
+
+def _fclose(m):
+    f = m.files.pop(m.arg(0), None)
+    if f:
+        f.close()
+    return 0
+
+
+def _fread(m):
+    buf, size, n, h = m.arg(0), m.arg(1), m.arg(2), m.arg(3)
+    data = m.files[h].read(size * n)
+    m.write(buf, data)
+    return len(data) // size if size else 0
+
+
+def _fwrite(m):
+    buf, size, n, h = m.arg(0), m.arg(1), m.arg(2), m.arg(3)
+    m.files[h].write(m.read(buf, size * n))
+    return n
+
+
+def _fseek(m):
+    h, off, whence = m.arg(0), struct.unpack('<i', struct.pack('<I', m.arg(1)))[0], m.arg(2)
+    m.files[h].seek(off, whence)
+    return 0
+
+
+def _ftell(m):
+    return m.files[m.arg(0)].tell()
+
+
+def _strcat(m):
+    d, s = m.arg(0), m.arg(1)
+    a, b = m.cstr(d), m.cstr(s)
+    m.write(d + len(a), b.encode('latin-1') + b'\0')
+    return d
+
+
+def _memset(m):
+    d, c, n = m.arg(0), m.arg(1), m.arg(2)
+    m.write(d, bytes([c & 0xFF]) * n)
+    return d
+
+
+def _puts(m):
+    print('[game] ' + m.cstr(m.arg(0)))
+    return 0
+
+
+def _printf(m):
+    print('[game] ' + m.cstr(m.arg(0)).rstrip())
+    return 0
+
+
+def _exit(m):
+    return Stop('the game exited with %d' % m.arg(0))
+
+
+HLE = {'fopen': _fopen, 'fclose': _fclose, 'fread': _fread, 'fwrite': _fwrite, 'fseek': _fseek,
+       'ftell': _ftell, 'strcat': _strcat, 'memset': _memset, 'puts': _puts, 'printf': _printf,
+       'exit': _exit}

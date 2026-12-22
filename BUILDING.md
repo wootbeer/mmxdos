@@ -27,3 +27,16 @@ the build again, or run `python tools/gen_asm.py gamefiles/MMXRUN.EXE` yourself.
 
 Names go in `decomp/symbols.txt` (`ADDRESS name ; note`). After a change there, delete
 `decomp/MMXRUN.ASM` and build again.
+
+Test rig and C
+--------------
+
+Needs Python 3, gcc and `pip install unicorn`.
+
+```
+python3 rig/verify.py
+```
+
+builds `game/*.c` and checks every converted routine against the original (see
+[rig/README.md](rig/README.md)). To convert a routine: write it in `game/`, add it to the
+`ROUTINES` list in `game/mmx.h`, add a state maker for it in `rig/verify.py`, and run the check.

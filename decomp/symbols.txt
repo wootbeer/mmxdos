@@ -272,7 +272,7 @@
 045046 AIL_API_interrupt_divisor
 
 # Memory
-02C96C mem_alloc          ; (size, &ptr) from the game's own heap, keeping the most used
+02C96C slot_alloc         ; (count, &first): reserves sprite-frame slots, keeping the most used
 0366D1 dpmi_lock_region   ; DPMI 0600h, lock a linear range
 0121C4 wait_key_or_time   ; until a key or 200 ticks
 29F23C ticks              ; timer ticks
@@ -391,3 +391,7 @@
 032069 stage_sigma3_sprites
 032B0E stage_sigma4_maps
 032C00 stage_sigma4_sprites
+032EFC load_common_assets ; X, his shots and the common sounds, once at start-up; sets effects_end
+29EFD0 effects_end        ; where the stage's own sound effects start loading
+0186B7 sound_tables_clear
+0363D8 fatal_error        ; text mode, the message for error number [0x138CA4], a key, exit

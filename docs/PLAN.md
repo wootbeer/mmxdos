@@ -28,9 +28,14 @@ native program on that C with the extras.
 - [ ] The object types (enemies, bosses, X's weapons, items): `object_init_table` by type
 
 ## 3. The game as C
-- [ ] A test rig that runs the original code (a 386 flat-model interpreter with the DOS/4GW,
-      VGA, keyboard, timer and AIL calls it makes) and checks a C routine call by call against it
-- [ ] Convert the game's routines to C, the way mmdos-duo did ([its CONVERTING.md](https://github.com/wootbeer/mmdos-duo/blob/main/docs/CONVERTING.md))
+- [x] A test rig that runs the original code and checks C routines against it (`rig/`): the
+      game's code on an emulated 386 (Unicorn), its C library calls done in Python; every stage
+      loads with the game's own loaders; each converted routine is run both ways from the same
+      states and all of memory compared
+- [ ] The rig runs whole frames: timer, keyboard, VGA and AIL, input scripts, screenshots;
+      states recorded from real play for the checks
+- [ ] Convert the game's routines to C (`game/`), the way mmdos-duo did. Started: 9 routines
+      (objects' frames, hitboxes and movement, collision, the palette, the map) ([its CONVERTING.md](https://github.com/wootbeer/mmdos-duo/blob/main/docs/CONVERTING.md))
 
 ## 4. The port
 SDL2, CMake; Windows, Linux, Steam Deck, Android. The original's look and play by default.

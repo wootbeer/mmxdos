@@ -13,7 +13,10 @@ Early. See [docs/PLAN.md](docs/PLAN.md).
 
 - **Done:** the whole of `MMXRUN.EXE` builds from NASM source back to the original, byte for
   byte (SHA-1 match), with every relocation made from the source.
-- **Next:** name the routines and data, convert the game's routines to C, then the port.
+- **Done:** 330 routines named (`decomp/symbols.txt`). A test rig (`rig/`) runs the original
+  code on an emulated 386 and checks C routines against it: every stage loads with the game's
+  own code, and the first 9 C routines (`game/`) match the original on every check.
+- **Next:** the rig running whole frames; more routines to C; then the port.
 
 ## Game Files
 Copy your installed `MMX` folder into `gamefiles/` (or just `MMXRUN.EXE` for the decomp).
