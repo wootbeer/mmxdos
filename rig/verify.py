@@ -997,6 +997,90 @@ def s_midboss(m, r):
     return [obj]
 
 
+def s_battleship(m, r):
+    """The battleship (enemy 0x13, its group of 37): X before or past its spot, the camera
+    sliding there, loading, rising, sinking, afloat, keeping up with X, its hatch in each
+    state, each step of its script, the cars and Vile in and out of use; its timer hook
+    there or not."""
+    rnd_cams(m, r)
+    obj = OBJECTS + r.randrange(0, 4) * OBJ_SIZE
+    ship, hatch, deck = obj, obj + OBJ_SIZE, obj + 2 * OBJ_SIZE
+    m.write(obj, bytes(r.randrange(256) for _ in range(3 * OBJ_SIZE)))
+    m.w32(obj, 0x13)
+    cx, cy = m.u32(0x29F214), m.u32(0x29F204)
+    sx = cx + r.randrange(-0x40, 0x100)
+    m.w32(ship + 4, sx & 0xFFFFFFFF)
+    m.w32(0x2AFE8C, (sx + r.choice([-1, 0, 1, 0x20, -0x20])) & 0xFFFFFFFF)
+    m.w32(0x29F214, (sx + r.choice([-1, 0, 1, -0x20])) & 0xFFFFFFFF)
+    m.write(0x82AD4, struct.pack('<h', r.choice([0, 0, 1])))
+    m.write(ship + 0x1B, bytes([r.choice([0, 0x80, 0x80, 0x80, 0xC0, r.randrange(256)])]))
+    m.write(ship + 0x19, bytes([r.choice([0, 0, 0, 1, 2, 4, 4, 8, 0x44, 0x84, 0xC4,
+                                          r.randrange(256)])]))
+    m.write(ship + 0x1A, bytes([r.choice([0, 1, 0x80])]))
+    m.write(ship + 0x7B, struct.pack('<h', r.choice([0, 0, 1, 2, 3])))
+    m.write(ship + 0x7D, struct.pack('<h', r.choice([0, 1, 0xE, 0xF, 0x10])))
+    m.w32(ship + 0x31, r.choice([0, 1, 0x4E, 0x4F, 0x50, 0x51, -1]) & 0xFFFFFFFF)
+    m.w32(ship + 0x25, (cx + r.choice([-9, -8, 0, 7, 8, 9, r.randrange(-0x200, 0x200)]))
+          & 0xFFFFFFFF)
+    m.w32(ship + 0xA2, r.choice([-4, -3, 0, 3, 4]) & 0xFFFFFFFF)
+    m.w32(ship + 0xB1, r.randrange(39))          # a step of its script
+    m.write(ship + 0xB9, bytes([0, 0]))
+    m.write(hatch + 0x19, bytes([r.choice([0, 0, 0, 1, 2, 4, 8, 0x10, 0x20, r.randrange(256)])]))
+    m.write(hatch + 0x1C, bytes([r.choice([0, 8])]))
+    for p in (hatch, deck):
+        m.w32(p + 0xA6, r.choice([-1, 0, 1, 0x2F, 0x30, 0x31, 0x3F, 0x40, 0x41]) & 0xFFFFFFFF)
+    car_size = m.u32(0x83086)
+    m.w32(0x2B262C, r.randrange(3))
+    for i in range(3):
+        c = obj + (3 + i * car_size) * OBJ_SIZE
+        m.write(c + 0x19, bytes([r.choice([0, 2, 4, r.randrange(256)])]))
+        m.write(c + 0x1A, bytes([r.choice([0, 0x80])]))
+        m.write(c + 0x1B, bytes([r.choice([0, 0x40])]))
+    vile = obj + (3 + 3 * car_size) * OBJ_SIZE
+    ride = vile + m.u32(0x830DE) * OBJ_SIZE
+    for p in (vile, ride):
+        m.write(p + 0x19, bytes([r.randrange(256)]))
+        m.write(p + 0x80, bytes([r.randrange(256)]))
+    m.write(0x13CE9E, struct.pack('<h', r.choice([0, 1])))
+    m.w32(0x13CEA0, r.choice([0, 7, 8, 9]))
+    m.w32(0x29F154, r.randrange(0, 40))
+    mode = r.choice(['script', 'script', 'script', 'slide', 'hatch', None, None])
+    if mode == 'script':                         # a step of its script, nothing else going
+        if r.random() < 0.5:                     # a step for each of its 17 commands
+            m.w32(ship + 0xB1, r.choice([32, 7, 9, 0, 15, 17, 18, 8, 8, 8, 3, 16, 19, 22, 23,
+                                         12, 26, 28, 6]))
+        m.write(ship + 0x1B, bytes([0x80]))
+        m.write(ship + 0x19, bytes([r.choice([0, 4, 0x40, 0x80])]))
+        m.write(hatch + 0x19, bytes([0]))
+        m.write(0x82AD4, struct.pack('<h', r.choice([0, 0, 1])))
+        m.w32(ship + 0x25, (m.u32(0x29F214) + r.choice([-9, -8, -1, 0, 1, 7, 8, 9])) & 0xFFFFFFFF)
+        for p in (vile, ride):
+            m.write(p + 0x80, bytes([r.choice([0, 1, 4, 5, 0xFF])]))
+        for i in range(3):
+            c = obj + (3 + i * car_size) * OBJ_SIZE
+            m.write(c + 0x1A, bytes([r.choice([0, 0, 0x80])]))
+            m.write(c + 0x1B, bytes([r.choice([0, 0, 0x40])]))
+        if m.u32(ship + 0xB1) == 8:              # command 8: to the camera, just about there
+            m.write(0x82AD4, struct.pack('<h', 0))
+            m.w32(ship + 0xA2, 0)                # (it moves before its script runs)
+            m.w32(ship + 0x25, (m.u32(0x29F214) + r.choice([-9, -8, -7, 7, 8, 9])) & 0xFFFFFFFF)
+    elif mode == 'hatch':                        # the hatch at the end of a move
+        m.write(ship + 0x1B, bytes([0x80]))
+        m.write(ship + 0x19, bytes([r.choice([0, 4, 0x40, 0x80])]))
+        hs = r.choice([1, 2, 4, 8, 0x10, 0x20])
+        m.write(hatch + 0x19, bytes([hs]))
+        aim = {1: [0x2F, 0x30], 2: [0, 1], 0x10: [0x3F, 0x40], 0x20: [0x30, 0x31]}.get(hs, [0])
+        m.w32(hatch + 0xA6, r.choice(aim))
+        m.w32(deck + 0xA6, r.choice(aim))
+    elif mode == 'slide':                        # the camera sliding to it: the screen shakes
+        m.write(ship + 0x1B, bytes([0]))
+        m.write(ship + 0x19, bytes([1]))
+        m.write(0x82AD4, struct.pack('<h', 1))
+        m.w32(0x2AFE8C, (sx + 1) & 0xFFFFFFFF)
+        m.write(ship + 0x7D, struct.pack('<h', r.choice([0, 0, 1, 0xF])))
+    return [obj]
+
+
 def s_breaking_floor(m, r):
     """A breaking floor: waiting for X (him about its range and its top), puffing, crumbling,
     breaking out of the map or falling; its blocks and edge blocks seeded where it looks."""
@@ -1066,7 +1150,7 @@ STATES = {
     'enemy_11_update': s_foot_rider,
     'enemy_05_update': s_crane, 'enemy_0D_update': s_breaking_floor,
     'enemy_01_update': s_armoured_car, 'enemy_1A_update': s_wall_cannon,
-    'enemy_07_update': s_midboss, 'enemy_0F_update': s_bomber,
+    'enemy_07_update': s_midboss, 'enemy_13_update': s_battleship, 'enemy_0F_update': s_bomber,
     'type_14_update': s_grenade, 'type_24_update': s_type,
     'type_33_update': s_breaking_shot, 'type_30_update': s_missile,
     'type_34_update': s_breaking_shot, 'type_35_update': s_shot_at_x,

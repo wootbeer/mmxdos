@@ -2195,3 +2195,327 @@ void enemy_07_update(uint32_t obj)
     I32(body + OBJ_AIM_Y) = I32(PUSH_Y);
     effect_rider_update(obj);
 }
+
+#define LOAD_STAGE_BLOCKS 0x011D7D  /* (name, layer, ?, dest): LVL\name.BLS into a layer */
+#define LOAD_STAGE_MAP  0x011CA2    /* (name, layer, flags): LVL\name.SCS into a layer */
+#define MUSIC_PLAY      0x018D32    /* (song, loops) */
+#define MUSIC_SET_VOLUME 0x018DD4
+#define TIMER_HOOK      0x018AB5    /* (rate, routine): a routine run from the timer; its id */
+#define LAYER2_SETUP    0x02CF3C
+#define SHIP_SCRIPT     0x13CA9C    /* the battleship's animation script */
+#define SHIP_CAR        0x2B262C    /* which of its three armoured cars it lets out next */
+#define SHIP_ROCKING    0x13CE9E    /* (word) its rocking on the timer (SHIP_ROCK), wanted */
+#define SHIP_TIMER_ID   0x13CEA0    /* the timer hook's id; 8 or more: none */
+#define SHIP_ROCK       0x05268E    /* the timer routine that rocks it */
+#define LAYER2_X        0x29F1A8    /* where the second layer (the ship) is drawn from */
+#define LAYER2_Y        0x29F1A4
+#define SHIP_SET        0x29F154    /* the stage's first frames for the ship's parts */
+#define STAGE_DONE      0x29F1C8    /* 1: the stage is over */
+
+static inline void ship_rock(uint32_t ship)          /* up and down a pixel a frame */
+{
+    int16_t s = I16(ship + OBJ_STEPS);
+    U16(ship + OBJ_STEPS)++;
+    I32(ship + OBJ_Y) += (s & 1) ? -1 : 1;
+}
+
+/* The battleship's hatch (its state), else a step of its script. */
+static void ship_hatch(uint32_t ship, uint32_t hatch, uint32_t deck, uint32_t car,
+                       uint32_t vile, uint32_t ride, const uint32_t *cars)
+{
+    uint8_t hs = U8(hatch + OBJ_STATE);
+    if (hs & 2) {                                       /* lowering */
+        if (I32(hatch + OBJ_AIM_Y) > 0) {
+            I32(hatch + OBJ_AIM_Y)--;
+            I32(deck + OBJ_AIM_Y)--;
+        } else
+            U8(hatch + OBJ_STATE) &= 0xFD;
+    } else if (hs & 4) {                                /* the car drives out */
+        if (!(U8(car + OBJ_STATE) & 2))
+            U8(car + OBJ_STATE) |= 2;
+        if (!(U8(hatch + OBJ_FLAGS + 1) & 8))
+            U8(hatch + OBJ_STATE) &= 0xFB;
+    } else if (hs & 8) {                                /* Vile comes out */
+        if (U8(vile + OBJ_STATE) & 1)
+            U8(vile + OBJ_STATE) &= 0xFE;
+        if (!(U8(hatch + OBJ_FLAGS + 1) & 8))
+            U8(hatch + OBJ_STATE) &= 0xF7;
+    } else if (hs & 0x10) {
+        if (I32(hatch + OBJ_AIM_Y) < 0x40)
+            I32(hatch + OBJ_AIM_Y)++;
+        else
+            U8(hatch + OBJ_STATE) &= 0xEF;
+    } else if (hs & 0x20) {
+        if (I32(hatch + OBJ_AIM_Y) > 0x30)
+            I32(hatch + OBJ_AIM_Y)--;
+        else
+            U8(hatch + OBJ_STATE) &= 0xDF;
+    } else if (hs & 1) {                                /* raising, with what it lets out */
+        if (U8(ship + OBJ_STATE) & 0x40) {
+            for (int i = 0; i < 9; i++)
+                I32(car + i * OBJ_SIZE + OBJ_LAST_BOTTOM) = I32(hatch + OBJ_TOP);
+            U32(car + OBJ_TYPE) = 1;
+            I32(car + OBJ_SPAWN_X) = I32(hatch + OBJ_X) + 0x20;
+            I32(car + OBJ_SPAWN_Y) = I32(hatch + OBJ_TOP) + 4;
+            U8(car + OBJ_SPAWN_FACING) = 0x80;
+            U8(car + OBJ_FLAGS) |= 0x40;
+            U8(car + OBJ_STATE) |= 5;
+            U8(ship + OBJ_STATE) &= 0xBF;
+        } else if (U8(ship + OBJ_STATE) & 0x80) {
+            U32(vile + OBJ_TYPE) = 0x17;
+            I32(vile + OBJ_SPAWN_X) = I32(hatch + OBJ_X) + 0x20;
+            I32(vile + OBJ_SPAWN_Y) = I32(hatch + OBJ_TOP);
+            U8(vile + OBJ_SPAWN_FACING) = 0x80;
+            U8(vile + OBJ_FLAGS) |= 0x40;
+            U8(vile + OBJ_STATE) |= 1;
+            U8(ship + OBJ_STATE) &= 0x7F;
+        }
+        if (I32(deck + OBJ_AIM_Y) < 0x30) {
+            I32(deck + OBJ_AIM_Y)++;
+            I32(hatch + OBJ_AIM_Y)++;
+        } else
+            U8(hatch + OBJ_STATE) &= 0xFE;
+    } else {
+        ASM(ANIM_RUN, SHIP_SCRIPT, ship);
+        uint32_t scroll = U32(STAGE_SCROLL);
+        switch (U16(ANIM_CMD)) {
+        case 1:                                         /* a car next */
+            U8(ship + OBJ_STATE) |= 0x40;
+            break;
+        case 2:                                         /* Vile next; X held */
+            U8(ship + OBJ_STATE) |= 0x80;
+            U32(PLAYER + OBJ_TYPE) = 4;
+            U16(CAMERA_SLIDING) = 1;
+            I32(CAMERA_TARGET_X) = (I32(PLAYER + OBJ_X) - 0x20) & ~0xF;
+            I32(scroll + 0x18) = I32(CAMERA_TARGET_X);
+            I32(scroll + 0x1C) = I32(CAMERA_TARGET_X) + 0x140;
+            break;
+        case 3:
+            U16(hatch + OBJ_STATE) |= U16(ANIM_PART);
+            break;
+        case 4:
+            I32(SHIP_CAR) = I16(ANIM_PART);
+            break;
+        case 5:
+            U16(ship + OBJ_STATE) |= U16(ANIM_PART);
+            if (U16(ANIM_PART) == 8)                    /* sinking: the music fades */
+                ASM(MUSIC_SET_VOLUME, 0, 0x7D0);
+            break;
+        case 6:                                         /* Vile's ride comes */
+            if (U8(vile + 0x80) & 1) {
+                U8(ride + OBJ_FLAGS) |= 0x40;
+                U32(ride + OBJ_TYPE) = 0x18;
+                I32(ride + OBJ_SPAWN_X) = I32(CAMERA_X) - 0x20;
+                I32(ride + OBJ_SPAWN_Y) = I32(vile + OBJ_SIZE + OBJ_BOTTOM);
+                U8(ride + OBJ_SPAWN_FACING) = 0;
+                U32(ship + OBJ_ANIM_STEP)++;
+                U8(vile + 0x80) &= 0xFE;
+            }
+            break;
+        case 7:                                         /* and goes for X */
+            if (U8(vile + 0x80) & 4) {
+                U8(vile + 0x80) &= 0xFB;
+                U8(ride + OBJ_STATE) |= 8;
+                uint32_t r1 = ride + OBJ_SIZE;
+                int32_t d = I32(r1 + OBJ_X) - (I32(PLAYER + OBJ_X) + 0x20);
+                U16(r1 + OBJ_STEPS) = (uint16_t)((d < 0 ? -d : d) >> 3);
+                I32(r1 + OBJ_AIM_X) = 8;
+                U32(ship + OBJ_ANIM_STEP)++;
+            }
+            break;
+        case 8:                                         /* to the camera */
+            if (U16(CAMERA_SLIDING))
+                break;
+            if (I32(CAMERA_X) - 8 < I32(ship + OBJ_X) && I32(CAMERA_X) + 8 > I32(ship + OBJ_X)) {
+                I32(ship + OBJ_X) = I32(CAMERA_X);
+                I32(ship + OBJ_AIM_X) = 0;
+                U32(ship + OBJ_ANIM_STEP)++;
+            } else if (I32(ship + OBJ_X) < I32(CAMERA_X))
+                I32(ship + OBJ_AIM_X) = 4;
+            else if (I32(ship + OBJ_X) > I32(CAMERA_X))
+                I32(ship + OBJ_AIM_X) = -4;
+            break;
+        case 9: {                                       /* a car wrecked: its part of the script */
+            int i;
+            for (i = 0; i < 3; i++)
+                if (U8(cars[i] + OBJ_STATE + 1) & 0x80) {
+                    U8(cars[i] + OBJ_STATE + 1) &= 0x7F;
+                    anim_call(SHIP_SCRIPT, ship, 0x8000 + i);
+                    break;
+                }
+            if (i == 3 && !(U8(cars[0] + OBJ_FLAGS) & 0x40) && !(U8(cars[1] + OBJ_FLAGS) & 0x40) &&
+                !(U8(cars[2] + OBJ_FLAGS) & 0x40))
+                U32(ship + OBJ_ANIM_STEP) += I16(ANIM_PART);
+            break;
+        }
+        case 10:                                        /* Vile's music */
+            U8(vile + 0x80) |= 8;
+            I32(ship + OBJ_Y) = 0;
+            U8(ship + OBJ_X) &= 0xF0;
+            U16(SHIP_ROCKING) = 0;
+            ASM(MUSIC_PLAY, 7, 0);
+            break;
+        case 11:
+            if (U8(ride + 0x80) & 1) {
+                U8(ride + 0x80) &= 0xFE;
+                U8(ship + OBJ_STATE) |= 2;
+                I32(ship + OBJ_X) = I32(CAMERA_X);
+                U16(SHIP_ROCKING) = 1;
+                U32(ship + OBJ_ANIM_STEP)++;
+            }
+            break;
+        case 12:
+            U8(vile + 0x80) |= 0x80;
+            U8(ride + 0x80) |= 2;
+            break;
+        case 13:
+            if (U8(hatch + OBJ_FLAGS + 1) & 8)
+                U32(ship + OBJ_ANIM_STEP)++;
+            break;
+        case 14:
+            U8(hatch + OBJ_FLAGS) &= 0xFE;
+            break;
+        case 15:
+            U8(vile + OBJ_STATE) &= 0xDF;
+            break;
+        case 16:                                        /* gone: the stage is over */
+            U32(ride + OBJ_ANIM_STEP)++;
+            I32(scroll + 0x18) = 0;
+            I32(scroll + 0x1C) = I32(scroll) << 4;
+            I32(ship + OBJ_Y) = 0;
+            U8(ship + OBJ_X) &= 0xF0;
+            U8(STAGE_DONE) |= 1;
+            U16(SHIP_ROCKING) = 0;
+            break;
+        case 17:
+            U8(ship + OBJ_STATE + 1) &= 0xFE;
+            ASM(MUSIC_PLAY, 3, 0);
+            break;
+        }
+    }
+}
+
+/* Enemy 0x13: the battleship that ends the intro, drawn as the map's second layer (SENK.BLS,
+   SENK.SCS) and moved by its position (+0x25, +0x31). The first object is the ship, +1 its
+   hull's hatch (hit, hurting), +2 its deck; after them three armoured cars (type 1, nine each)
+   it lets out, a group of 0x17 and one of 0x18 (Vile and his ride). Once X passes its spot the
+   camera slides there and the screen shakes; then it loads and rises, rocking, and its script
+   runs it: opening the hatch, sending the cars and the rest, following X, sinking when done.
+   Every frame its deck and hatch follow it, and the layer is drawn where it is. */
+void enemy_13_update(uint32_t obj)
+{
+    uint32_t ship = obj, hatch = obj + OBJ_SIZE, deck = obj + 2 * OBJ_SIZE;
+    int32_t car_size = I32(TYPE_SLOTS + 4 * 1);
+    uint32_t cars[3];
+    for (int i = 0; i < 3; i++)
+        cars[i] = obj + 3 * OBJ_SIZE + i * car_size * OBJ_SIZE;
+    uint32_t vile = obj + 3 * OBJ_SIZE + 3 * car_size * OBJ_SIZE;     /* type 0x17's group */
+    uint32_t ride = vile + I32(TYPE_SLOTS + 4 * 0x17) * OBJ_SIZE;     /* and 0x18's */
+    uint32_t car = cars[I32(SHIP_CAR)];
+    if (!(U8(ship + OBJ_FLAGS) & ON_SCREEN) && I32(PLAYER + OBJ_X) > I32(ship + OBJ_SPAWN_X)) {
+        int32_t sx = I32(ship + OBJ_SPAWN_X) & ~0xF;
+        if (I32(CAMERA_X) < I32(ship + OBJ_SPAWN_X) && !(U8(ship + OBJ_STATE) & 1)) {
+            U16(CAMERA_FREE) = 0;                       /* X has passed: hold the camera */
+            uint32_t scroll = U32(STAGE_SCROLL);
+            I32(scroll + 0x18) = sx;
+            I32(scroll + 0x1C) = sx + 0x280;
+            U8(ship + OBJ_FLAGS + 1) = 0;
+            U8(ship + OBJ_FLAGS) &= 0x40;
+            U16(ship + OBJ_STATE) = 0;
+            U8(ship + OBJ_STATE) |= 1;
+            U16(ship + OBJ_TIMER) = 0;
+            U16(SHIP_ROCKING) = 0;
+            U16(CAMERA_SLIDING) = 1;
+            I32(CAMERA_TARGET_X) = sx;
+        } else if (U16(CAMERA_SLIDING) && (U8(ship + OBJ_STATE) & 1)) {
+            if (U16(ship + OBJ_STEPS)++ == 0)           /* the screen shakes as it comes */
+                U32(SHAKE) = 0xF;
+            if (I16(ship + OBJ_STEPS) > 0xF)
+                U16(ship + OBJ_STEPS) = 0;
+        } else if (I16(ship + OBJ_TIMER) == 0) {        /* there: it loads */
+            ASM(LOAD_STAGE_BLOCKS, 0x082748, 2, 1, 0x245A10);  /* "SENK.BLS" */
+            ASM(LOAD_STAGE_MAP, 0x082751, 2, 0);               /* "SENK.SCS" */
+            U32(0x29F1B4) = ASM0(LAYER2_SETUP);
+            palette_set_band(0x38, 6);
+            palette_set_band(0x39, 4);
+            palette_set_band(0x3A, 1);
+            U32(PALETTE_TYPE) = U32(obj + OBJ_TYPE);
+            set_type_band(obj);
+            U8(ship + OBJ_FLAGS) |= ON_SCREEN;
+            U16(ship + OBJ_STATE) |= 0x102;
+            U32(ship + OBJ_ANIM_STEP) = 0;
+            I32(ship + OBJ_X) = I32(obj + OBJ_SPAWN_X);
+            I32(ship + OBJ_Y) = 0;
+            U16(ship + OBJ_STEPS) = 0;
+            U16(ship + OBJ_TIMER) = 0;
+            I32(ship + OBJ_AIM_X) = -4;
+            U8(GAME_FLAGS) |= 1;
+            U16(CAMERA_FREE) = 1;
+            I32(deck + OBJ_AIM_X) = 0;
+            I32(deck + OBJ_AIM_Y) = 0;
+            I32(hatch + OBJ_AIM_X) = 0;
+            I32(hatch + OBJ_AIM_Y) = 0;
+            U16(SHIP_ROCKING) = 1;
+        }
+    } else if (U8(ship + OBJ_FLAGS) & ON_SCREEN) {
+        object_save_box(hatch);
+        uint8_t st = U8(ship + OBJ_STATE);
+        if (st & 2) {                                   /* rising */
+            if (I16(ship + OBJ_STEPS) == 0 && I16(ship + OBJ_TIMER) < 3)
+                U32(SHAKE) = 0xF;
+            if (I32(ship + OBJ_Y) < 0x4F) {
+                I32(ship + OBJ_Y)++;
+                ship_rock(ship);
+            } else {
+                U8(ship + OBJ_STATE) = (st & 0xF9) | 4;
+                U8(deck + OBJ_FLAGS) |= 8;
+                U8(hatch + OBJ_FLAGS) |= 9;
+                U32(hatch + OBJ_TYPE) = 0x13;
+                U16(ship + OBJ_TIMER) = 0;
+            }
+            if (I16(ship + OBJ_STEPS) == 0xF) {
+                U16(ship + OBJ_STEPS) = 0;
+                U16(ship + OBJ_TIMER)++;
+            }
+        } else if (st & 8) {                            /* sinking */
+            if (U8(hatch + OBJ_FLAGS) & 8) {
+                U8(deck + OBJ_FLAGS) &= 0xF7;
+                U8(hatch + OBJ_FLAGS) &= 0xF6;
+            }
+            if (I32(ship + OBJ_Y) > 0) {
+                I32(ship + OBJ_Y)--;
+                ship_rock(ship);
+            } else {
+                U8(ship + OBJ_STATE) &= 0xF3;
+                I32(ship + OBJ_Y) = 0;
+            }
+        } else {
+            if (st & 4) {                               /* afloat */
+                ship_rock(ship);
+                if (I32(ship + OBJ_Y) > 0x50)
+                    I32(ship + OBJ_Y) = 0x50;
+                I32(ship + OBJ_X) += I32(ship + OBJ_AIM_X);
+            }
+            if (U8(ship + OBJ_STATE + 1) & 1) {         /* keeping up with X */
+                if (I32(ship + OBJ_X) + 0x140 < I32(PLAYER + OBJ_X))
+                    I32(ship + OBJ_AIM_X) = 3;
+                else if (I32(ship + OBJ_X) > I32(PLAYER + OBJ_X))
+                    I32(ship + OBJ_AIM_X) = -3;
+            }
+            I32(hatch + 0x9A) = I32(ship + OBJ_AIM_X);
+            ship_hatch(ship, hatch, deck, car, vile, ride, cars);
+        }
+    }
+    I32(deck + OBJ_X) = I32(ship + OBJ_X) + 0xF0;       /* its parts follow it */
+    I32(deck + OBJ_Y) = I32(CAMERA_Y) + 0x20 + I32(deck + OBJ_AIM_Y);
+    object_set_frame(deck, stage_frames(SHIP_SET, 0));
+    I32(hatch + OBJ_X) = I32(ship + OBJ_X) + 0xF0;
+    I32(hatch + OBJ_Y) = I32(CAMERA_Y) + 0x20 + I32(hatch + OBJ_AIM_Y);
+    object_set_frame(hatch, stage_frames(SHIP_SET, 1));
+    I32(LAYER2_X) = I32(CAMERA_X) - I32(ship + OBJ_X) + 0x280;
+    I32(LAYER2_Y) = I32(CAMERA_Y) - I32(ship + OBJ_Y) + 0x50;
+    if (U16(SHIP_ROCKING) && I32(SHIP_TIMER_ID) >= 8)
+        U32(SHIP_TIMER_ID) = ASM(TIMER_HOOK, 0x36, SHIP_ROCK);
+    else if (!U16(SHIP_ROCKING) && I32(SHIP_TIMER_ID) < 8)
+        U32(SHIP_TIMER_ID) = 8;
+}

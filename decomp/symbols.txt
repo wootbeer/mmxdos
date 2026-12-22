@@ -545,6 +545,7 @@
 05504C enemy_02_update    ; a car of nine objects
 05310F enemy_11_update    ; the roller's rider on foot; mounts it (becomes 0x12)
 0587D9 enemy_05_update    ; a crane on a beam; drops the crusher where it lines up
+05271A enemy_13_update    ; the battleship that ends the intro: the map's second layer; lets out cars and Vile
 04EB07 enemy_07_update    ; the intro's mid-boss (7 and 8, by arena): holds the camera, crashes through the floor
 04BF13 enemy_1A_update    ; a wall cannon (also 0x67, in a wall that opens when it's destroyed)
 054748 enemy_01_update    ; an armoured car: turns when X gets behind; its gunner fires
@@ -574,3 +575,13 @@
 082AD4 camera_sliding     ; (word) set while it slides there
 082AD0 camera_free        ; (word) 0 while a fight holds the camera
 1D98D4 stage_scroll       ; -> the stage's scroll: +0x18 its left, +0x1C its right
+13CA9C ship_script        ; the battleship's animation script
+2B262C ship_car           ; which of its three cars it lets out next
+13CE9E ship_rocking       ; (word) its rocking on the timer wanted
+13CEA0 ship_timer_id      ; the timer hook's id; 8 or more: none
+05268E ship_rock          ; the timer routine that rocks it
+018AB5 timer_hook         ; (rate, routine): runs a routine from the timer; returns its id
+29F1A8 layer2_x           ; where the second layer is drawn from
+29F1A4 layer2_y
+29F154 ship_set           ; the stage's first frames for the battleship's parts
+29F1C8 stage_done         ; 1: the stage is over

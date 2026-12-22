@@ -26,6 +26,8 @@ from unicorn import UcError, UC_HOOK_MEM_WRITE
 from unicorn.x86_const import *
 
 SLED = 0x3C0000                  # 64K nops and a ret: a C call takes the original's time here
+SLED_LOOP = SLED + 0x10010       # for longer calls: a loop of dec ecx / jnz, then into the nops
+SLED_COUNT, SLED_JUMP = SLED + 0x10040, SLED + 0x10044
 VGA = 0x3A0000                   # the VGA window, moved: the game's data covers 0xA0000 here
 IPS = 25_000_000                 # instructions a second (a fast 486)
 FRAME = IPS // 60
@@ -122,6 +124,9 @@ class Game(Machine):
         self.move_vga()
         self._vga_setup()
         self.write(SLED, b'\x90' * 0x10000 + b'\xc3')
+        # push ecx; mov ecx, [count]; L: dec ecx; jnz L; pop ecx; jmp [where in the nops]
+        self.write(SLED_LOOP, b'\x51\x8b\x0d' + SLED_COUNT.to_bytes(4, 'little') +
+                   b'\x49\x75\xfd\x59\xff\x25' + SLED_JUMP.to_bytes(4, 'little'))
 
     def hook_hle(self, name, fn):
         a = self.sym(name)
@@ -288,8 +293,17 @@ class Game(Machine):
         """Leaves a C call through the sled: n - 2 nops and a ret, so the call takes the n
         instructions the original took (the trap is one, the ret one) and the rig's clock,
         which counts instructions, stays with the original's."""
-        n = max(2, min(n, 0x10000 + 1))
-        self.uc.reg_write(UC_X86_REG_EIP, SLED + 0x10000 - (n - 2))
+        n = max(2, n)
+        if n <= 0x10000 + 1:
+            self.uc.reg_write(UC_X86_REG_EIP, SLED + 0x10000 - (n - 2))
+            return JUMPED
+        # longer (a stage loading, say): the loop, k times round (2 each), then r nops; with
+        # push, mov, pop, jmp and the ret that is 2k + r + 5 after the trap
+        k = (n - 6 - 0x100) // 2
+        r = n - 6 - 2 * k
+        self.w32(SLED_COUNT, k)
+        self.w32(SLED_JUMP, SLED + 0x10000 - r)
+        self.uc.reg_write(UC_X86_REG_EIP, SLED_LOOP)
         return JUMPED
 
     # ---------------------------------------------------------- HLE: vectors, AIL
