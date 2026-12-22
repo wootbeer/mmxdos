@@ -1,0 +1,33 @@
+# Names for MMXRUN.EXE, read by tools/gen_asm.py. One per line:
+#   ADDRESS name  ; what it is
+# The address is where the program has it (code from 0x10000, data from 0x80000). Names are ours:
+# the EXE has none. A name with a ? in the comment is a guess to check.
+
+# start-up and exit
+073290 cstart_            ; Watcom start-up, the program's entry point
+011B65 game_exit          ; puts the keyboard handler back and exits with the code given
+033772 set_text_mode      ; int 10h mode 3
+03365C set_mode_13h       ; int 10h mode 13h, 320x200 256 colours
+
+# files
+011C3B open_game_file     ; fopen(name, "rb") into game_file; on failure text mode, the name, exit(-1)
+011CA2 load_level_file    ; LVL\name, unpacked into level slot
+011D3A load_sprite_file   ; FRS\name, unpacked by frs_unpack
+29EFEC game_file          ; FILE * of the file being read
+29EFC0 packed_left        ; packed bytes still to read
+143988 packed_buffer      ; the file as read: a type byte (03), then the LZSS data
+
+# LZSS unpacker (tools/unpack.py does the same)
+033E4B lzss_init          ; window cleared, written from 0xFEE, input from packed_buffer + 1
+033E81 lzss_byte          ; next unpacked byte in eax
+033F59 lzss_word          ; next unpacked word in ax, low byte first
+033F6E lzss_copy          ; unpacks to edi until edx
+033F7C lzss_packed_byte   ; next packed byte; past the end, error 4
+150788 lzss_window        ; 4096 bytes
+034AD3 frs_unpack         ; a sprite file: its frames' headers and pixels
+
+# Watcom C library
+072CEA fopen              ; ?
+073222 strcat             ; ?
+0731C7 puts               ; ? prints the file name that failed to open
+072AA2 exit               ; ?

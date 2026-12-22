@@ -52,6 +52,9 @@ Every dword that moves with an object is a fixup to that object, and that set ha
 original's. The DOS/4GW stub and the LE header and tables come from your EXE; the fixup records
 are written again from the source's fixups, in the order the original linker put them.
 
-Right now about 92% of the code is decoded as instructions (947 routines found by flow). The rest
-is routines only reached in ways the tracer doesn't follow yet, and data in the code; those stay
-bytes until they're found.
+After the flow, the gaps are tried from their start (past the padding between routines) as
+routines of their own; one is kept when it decodes cleanly inside its gap (or jumps into a known
+routine's tail). 98.8% of the code is decoded as instructions, 1,525 routines; the rest is data
+in the code (tables), kept as bytes.
+
+Names come from `decomp/symbols.txt`; everything else is named by its address.

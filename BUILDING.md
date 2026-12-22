@@ -17,3 +17,8 @@ the build again, or run `python tools/gen_asm.py gamefiles/MMXRUN.EXE` yourself.
 - `tools/le.py EXE` prints the LE header, the objects and the fixups of the EXE
 - `tools/gen_asm.py EXE` makes `decomp/MMXRUN.ASM`
 - `tools/build.py` builds and checks `build/MMXRUN.EXE`
+- `tools/unpack.py FILE...` unpacks the game's packed files (FRS, BLS, SCS, STS, OVS)
+- `tools/show.py FILE.STS...` a full screen as PNG (needs `pip install pillow`)
+
+Names go in `decomp/symbols.txt` (`ADDRESS name ; note`). After a change there, delete
+`decomp/MMXRUN.ASM` and build again.

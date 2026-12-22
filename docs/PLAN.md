@@ -10,14 +10,14 @@ native program on that C with the extras.
 - [x] Build `MMXRUN.EXE` back from it, fixups made from the source, SHA-1 match (`tools/build.py`)
 
 ## 2. Map the program
-- [ ] Find the rest of the code (routines reached only through tables or pointers), so all of
-      it is instructions
+- [x] Find the rest of the code: the gaps are swept for routines nothing reaches (98.8% of the
+      code is instructions, 1,525 routines; the rest is tables in the code)
 - [ ] Find the Watcom C library routines (by matching Watcom 10.0's `clib3r`) and Miles AIL 3.02;
       name them. They don't get converted: the port has its own
-- [ ] Name the game's routines and variables, a symbol file the generator reads
-      (`decomp/symbols.txt`), so the source reads as names, not addresses
-- [ ] The unpacker for the `03` files; then tools that show sprites, stages and screens
-      ([FORMATS.md](FORMATS.md))
+- [ ] Name the game's routines and variables in `decomp/symbols.txt` (the generator reads it, so
+      the source reads as names, not addresses). Started: start-up, files, the unpacker
+- [x] The unpacker for the packed files (`tools/unpack.py`), full screens to PNG (`tools/show.py`)
+- [ ] Sprites (FRS) and stages (BLS, SCS) in `tools/show.py` ([FORMATS.md](FORMATS.md))
 
 ## 3. The game as C
 - [ ] A test rig that runs the original code (a 386 flat-model interpreter with the DOS/4GW,

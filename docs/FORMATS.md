@@ -14,10 +14,31 @@ First notes, from looking at the files. They get filled in as the loaders are de
 | | `MMX.OPT` | options (20 bytes: controls, sound) |
 
 ## The packed files
-`FRS`, `BLS`, `SCS`, `STS` and `OVS` all start with the byte `03` and look LZ-packed (runs of
-two-byte back references such as `11 0F 23 0F 35 0F`). The unpacker is in the EXE; finding it is
-an early task, as everything the port draws comes through it.
+`FRS`, `BLS`, `SCS`, `STS` and `OVS` are packed the same way (`tools/unpack.py`):
+- the first byte is `03` in every file; the game skips it (it reads the file to
+  `packed_buffer` and unpacks from the byte after)
+- the rest is LZSS, the classic Okumura kind (`lzss_byte` at `0x33E81`): a 4096-byte window, all
+  zeros at the start, written from `0xFEE`; a flag byte read bit 0 first, 1 a literal byte, 0 a
+  reference `b1 b2` to window position `b1 | (b2 & 0xF0) << 4`, `(b2 & 0x0F) + 3` bytes long
 
+## STS, OVS: full screens
+Unpacked, 64,388 bytes (`tools/show.py` makes a PNG):
+| Offset | Size | What |
+|---|---|---|
+| 0 | 64000 | 320x200 pixels, a row at a time, one byte a pixel |
+| 64000 | 4 | first colour (word), bytes of palette (word): `0, 0x180` |
+| 64004 | 384 | 128 colours, 6-bit R, G, B |
+
+Colours 128-255 aren't in the file: the game keeps its own colours there (sprites, the HUD).
+`LOADGAME.STS` and `SAVEGAME.STS` are 384 bytes longer: still to look at.
+
+## FRS: sprites
+`frs_unpack` (`0x34AD3`) reads a word, the number of frames, then for each frame 18 words of
+header (position, size, hot spot, ...; still to name) and its pixels. `DOT.FRS` unpacked shows a
+round 6x6 dot in colours `0xE4`/`0xEF`.
+
+## BLS, SCS: stages
+Still to look at. `SCS` starts with words that look like a map of block numbers.
 ## The CD
 The CD image holds the same `MMX` folder, the installer (`INSTALL.BAT`, `INSTMMX.EXE`), the
 Capcom intro animation `CAPCOM.FLI`, and an unrelated demo (`TANGDEMO`). No CD audio.

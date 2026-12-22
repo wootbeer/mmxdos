@@ -82,6 +82,23 @@ class Image:
         return struct.unpack_from('<I', buf, va - b)[0]
 
 
+def load_symbols(path=os.path.join(ROOT, 'decomp', 'symbols.txt')):
+    """address -> (name, note) from decomp/symbols.txt"""
+    out = {}
+    if not os.path.exists(path):
+        return out
+    for n, line in enumerate(open(path), 1):
+        line = line.strip()
+        if not line or line.startswith('#'):
+            continue
+        body, _, note = line.partition(';')
+        parts = body.split()
+        if len(parts) != 2 or not re.match(r'^[A-Za-z_][\w.?$@]*$', parts[1]):
+            raise SystemExit('decomp/symbols.txt:%d: want ADDRESS name ; note' % n)
+        out[int(parts[0], 16)] = (parts[1], note.strip())
+    return out
+
+
 def decode(img, va):
     off = va - img.code_base
     for ins in md.disasm(bytes(img.code[off:off + 16]), va):
@@ -123,6 +140,7 @@ class Gen:
         self.funcs = set()
         self.tables = {}         # va -> number of dwords (jump tables in the code)
         self.force_db = set()
+        self.symbols = load_symbols()
 
     def owner_ins(self):
         """va of each byte covered by a decoded instruction -> start va."""
@@ -336,6 +354,12 @@ class Gen:
                 self.labels[va] = 'dat_%06X' % va
         for f in self.funcs:
             self.labels[f] = 'sub_%06X' % f
+        # our names (decomp/symbols.txt)
+        self.notes = {}
+        for va, (name, note) in self.symbols.items():
+            self.labels[va] = name
+            if note:
+                self.notes[va] = note
 
     # ---------------------------------------------------------------- text
     def ins_text(self, ins):
@@ -425,8 +449,11 @@ def write(gen, path, force_db):
     defined = set()
     va = img.code_base
     pending = []                     # labels that fall inside a line: name, va
+    notes = getattr(gen, 'notes', {})
     def label_here(v):
         if v in labels and v not in defined:
+            if v in notes:
+                L.append('; ' + notes[v])
             L.append('%s:' % labels[v])
             defined.add(v)
     while va < code_end:
