@@ -82,6 +82,7 @@ extern uint32_t rig_stack;
 #define OBJ_CHECK_BOTTOM 0x71
 #define OBJ_CHECK_TOP   0x75
 #define OBJ_DAMAGE      0x17
+#define OBJ_HITS        0x15    /* (word) hits left */
 #define OBJ_WEAPON      0x13    /* (word) a shot's weapon; weapon_damage's row */
 #define OBJ_GIVE        0x79    /* (a pickup) units left to give */
 #define OBJ_TIMER       0x7B
@@ -142,6 +143,8 @@ extern uint32_t rig_stack;
 #define ANIM_SCRIPT_SIZE 0x1C2
 #define PALETTE_TYPE    0x29EFD4   /* the type whose palette band is set */
 #define TYPE_BANDS      0x082B9E   /* per type, two words: palette_set_band's arguments */
+#define FRAME_SIZE      0x58
+#define EFFECT_FRAMES   0x28A1C8   /* the stage's frames (FRAME_SIZE each) */
 #define METER_NOTED     0x2B0390   /* a meter past x 0xA0, for later: 1, x, y, units */
 #define METER_X         0x2B0388
 #define METER_Y         0x2B038C
@@ -269,6 +272,17 @@ extern uint32_t rig_stack;
     X(0x026706, type_3F_update,     void,     (uint32_t obj)) \
     X(0x025FFA, type_34_update,     void,     (uint32_t obj)) \
     X(0x0261D0, type_35_update,     void,     (uint32_t obj)) \
+    X(0x025A65, type_30_update,     void,     (uint32_t obj)) \
+    X(0x025D5C, type_33_update,     void,     (uint32_t obj)) \
+    X(0x024653, type_14_update,     void,     (uint32_t obj)) \
+    X(0x025026, type_24_update,     void,     (uint32_t obj)) \
+    X(0x05591D, enemy_04_update,    void,     (uint32_t obj)) \
+    X(0x04F742, enemy_0A_update,    void,     (uint32_t obj)) \
+    X(0x04F62E, enemy_09_update,    void,     (uint32_t obj)) \
+    X(0x057EC0, enemy_00_update,    void,     (uint32_t obj)) \
+    X(0x04F7CE, enemy_0B_update,    void,     (uint32_t obj)) \
+    X(0x04B99A, enemy_0F_update,    void,     (uint32_t obj)) \
+    X(0x0536D3, enemy_12_update,    void,     (uint32_t obj)) \
     X(0x0232A1, type_01_update,     void,     (uint32_t obj)) \
     X(0x0234C2, type_04_update,     void,     (uint32_t obj)) \
     X(0x023ABF, type_06_update,     void,     (uint32_t obj)) \
@@ -278,5 +292,11 @@ extern uint32_t rig_stack;
 #define DECLARE(addr, name, ret, args) ret name args;
 ROUTINES(DECLARE)
 #undef DECLARE
+
+/* The stage's frames: a set's first frame (a variable, in FRAME_SIZE units) + first. */
+static inline uint32_t stage_frames(uint32_t set, int32_t first)
+{
+    return EFFECT_FRAMES + (I32(set) + first) * FRAME_SIZE;
+}
 
 #endif

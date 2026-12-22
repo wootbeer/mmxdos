@@ -3,15 +3,18 @@
    and draws itself while it's on screen. */
 #include "mmx.h"
 
-#define FRAME_SIZE      0x58
 #define EFFECT_SET      0x29F168    /* the stage's first effect frame, in FRAME_SIZE units */
-#define EFFECT_FRAMES   0x28A1C8
 #define PIECE_SET       0x29F198    /* the stage's first frame for thrown pieces */
 #define COMMON_FRAMES   0x288370
 #define ITEM_KINDS      0x090D2C    /* the dropped items' frames, by kind; before each, what it
                                        gives (word) and how many units (word) */
 #define ITEM_KIND_SIZE  0xB8
 #define ZIGZAG_FRAMES   0x0911C0    /* type 0x3E's frames, by its loop's step (dwords) */
+#define MISSILE_FRAMES  0x091180    /* type 0x30's frame by direction (words), facing right */
+#define MISSILE_FRAMES_LEFT 0x0911A0
+#define GRENADE_FRACTION 0xAA       /* (type 0x14) its fraction of a pixel across a frame */
+#define GRENADE_CARRY   0xAC
+#define GRENADE_DIR     0xAF        /* -1, 0 or 1 */
 #define SHOT_SIDE       0x2B2610    /* type 0x3F starts a pixel left when set */
 #define WEAPON_ENERGY   0x29EBF8    /* by weapon, up to 0x1C (dwords) */
 #define LIVES           0x29F1F0
@@ -225,11 +228,6 @@ static void effect_at(uint32_t obj, uint32_t type, uint32_t base, int shift, int
     effect_run(obj, type, OBJ_STEPS, base, shift, count, priority, at_once);
 }
 
-/* The stage's frames: a set's first frame (in FRAME_SIZE units) + first. */
-static uint32_t stage_frames(uint32_t set, int32_t first)
-{
-    return EFFECT_FRAMES + (I32(set) + first) * FRAME_SIZE;
-}
 
 void type_05_update(uint32_t obj) { effect_at(obj, 5, stage_frames(0x29F134, 0x0E), 1, 8, 1, 0); }
 void type_06_update(uint32_t obj) { effect_at(obj, 6, stage_frames(EFFECT_SET, 0x0A), 1, 8, 1, 0); }
@@ -1156,10 +1154,43 @@ void type_3F_update(uint32_t obj)
     hurt_and_draw(obj, 1);
 }
 
+/* Types 0x33 and 0x34: marked to break (flags 0x10) when the map's walls stop them, or they
+   meet an enemy of type 0x47. */
+static void hit_walls_and_47s(uint32_t obj)
+{
+    if (U8(LAST_MAP_HIT) & 0x18)
+        U8(obj + OBJ_FLAGS) |= 0x10;
+    for (int32_t i = 0; i < I32(ENEMY_COUNT); i++) {
+        uint32_t e = ENEMIES + i * OBJ_SIZE;
+        if (U32(e + OBJ_TYPE) == 0x47 && (U8(e + OBJ_FLAGS) & ON_SCREEN)
+            && (hitbox_collide(obj, e) & 0xFFFF))
+            U8(obj + OBJ_FLAGS) |= 0x10;
+    }
+}
+
+/* Breaking: gone, and four pieces (type 1, thrown up and aside), with sound 0x27. The pieces
+   are spawned from an object on the stack, as in the original. */
+static void break_shot(uint32_t obj)
+{
+    static const int8_t ax[4] = {-8, 8, -4, 4}, ay[4] = {-4, -4, 0, 0};
+    U16(obj + OBJ_FLAGS) = 0;
+    U16(obj + OBJ_STATE) = 0;
+    uint32_t tmp = LOCALS(0xD0);         /* where the original's is */
+    U32(tmp + OBJ_X) = U32(obj + OBJ_X);
+    U32(tmp + OBJ_Y) = U32(obj + OBJ_Y);
+    U8(tmp + OBJ_FACING) = 0;
+    U32(tmp + OBJ_FRAME) = stage_frames(0x29F0F4, 0x1C);
+    for (int i = 0; i < 4; i++) {
+        I32(tmp + OBJ_AIM_X) = ax[i];
+        I32(tmp + OBJ_AIM_Y) = ay[i];
+        object_spawn(tmp, 1);
+    }
+    FREE(0xD0);
+    ASM(SOUND_PLAY, 0x27);
+}
+
 /* Type 0x34: an enemy shot flying 12 pixels a frame the way it faces, until it meets a wall
-   or an enemy of type 0x47; then it breaks into four pieces (type 1, thrown up and aside),
-   with sound 0x27. The pieces are spawned from an object on the stack, as in the original. It
-   hurts X (2 units). */
+   or an enemy of type 0x47; then it breaks. It hurts X (2 units). */
 void type_34_update(uint32_t obj)
 {
     I32(PROBE_DY) = -0x20;
@@ -1176,31 +1207,9 @@ void type_34_update(uint32_t obj)
         I32(obj + OBJ_X) += I32(PUSH_X);
         I32(obj + OBJ_Y) += I32(PUSH_Y);
         object_set_frame(obj, stage_frames(0x29F0F4, 0x11));
-        if (U8(LAST_MAP_HIT) & 0x18)
-            U8(obj + OBJ_FLAGS) |= 0x10;
-        for (int32_t i = 0; i < I32(ENEMY_COUNT); i++) {
-            uint32_t e = ENEMIES + i * OBJ_SIZE;
-            if (U32(e + OBJ_TYPE) == 0x47 && (U8(e + OBJ_FLAGS) & ON_SCREEN)
-                && (hitbox_collide(obj, e) & 0xFFFF))
-                U8(obj + OBJ_FLAGS) |= 0x10;
-        }
-    } else {
-        static const int8_t ax[4] = {-8, 8, -4, 4}, ay[4] = {-4, -4, 0, 0};
-        U16(obj + OBJ_FLAGS) = 0;
-        U16(obj + OBJ_STATE) = 0;
-        uint32_t tmp = LOCALS(0xD0);         /* where the original's is */
-        U32(tmp + OBJ_X) = U32(obj + OBJ_X);
-        U32(tmp + OBJ_Y) = U32(obj + OBJ_Y);
-        U8(tmp + OBJ_FACING) = 0;
-        U32(tmp + OBJ_FRAME) = stage_frames(0x29F0F4, 0x1C);
-        for (int i = 0; i < 4; i++) {
-            I32(tmp + OBJ_AIM_X) = ax[i];
-            I32(tmp + OBJ_AIM_Y) = ay[i];
-            object_spawn(tmp, 1);
-        }
-        FREE(0xD0);
-        ASM(SOUND_PLAY, 0x27);
-    }
+        hit_walls_and_47s(obj);
+    } else
+        break_shot(obj);
     hurt_and_draw(obj, 2);
 }
 
@@ -1229,4 +1238,193 @@ void type_35_update(uint32_t obj)
             U32(PLAYER + OBJ_TYPE) = 0x10;
     }
     draw_if_on(obj, 1);
+}
+
+/* Type 0x33: as type 0x34, but bouncing: a hop up and forward, then it falls (the map's
+   collision with gravity) until it lands and hops again, 4 up. It hurts X (2 units). */
+void type_33_update(uint32_t obj)
+{
+    I32(PROBE_DY) = -0x20;
+    I32(PROBE_H) = 0x20;
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE | 2;
+        U16(obj + OBJ_STATE) = 0;
+        U8(obj + OBJ_STATE) |= 1;
+        U16(obj + OBJ_WEAPON) = 0;
+        U16(obj + 0x15) = 1;
+        U16(obj + OBJ_DAMAGE) = 2;
+        object_set_frame(obj, stage_frames(0x29F0F4, 0x11));
+    } else if (U8(obj + OBJ_FLAGS) & 0x10)
+        break_shot(obj);
+    else {
+        uint8_t state = U8(obj + OBJ_STATE);
+        if (state & 1) {
+            I32(PUSH_X) = (U8(obj + OBJ_FACING) & 0x80) ? -8 : 8;
+            I32(PUSH_Y) = -4;
+        }
+        U16(LAST_MAP_HIT) = (uint16_t)ASM(LAYER_RENDER, obj, 1, 1);
+        I32(obj + OBJ_X) += I32(PUSH_X);
+        I32(obj + OBJ_Y) += I32(PUSH_Y);
+        object_set_frame(obj, stage_frames(0x29F0F4, 0x11));
+        if (state & 1)
+            U8(obj + OBJ_STATE) = (U8(obj + OBJ_STATE) & ~3) | 2;
+        else if ((state & 2) && (U8(LAST_MAP_HIT) & 4)) {
+            U8(obj + OBJ_STATE) &= ~2;
+            I32(obj + OBJ_SPEED_Y) = -4;
+        }
+        hit_walls_and_47s(obj);
+    }
+    hurt_and_draw(obj, 1);
+}
+
+/* Type 0x30: a homing missile. Of 16 directions (AIM_DIRECTIONS), it turns one at a time
+   towards X every 5 frames, the shorter way round, and speeds up a pixel each time it holds
+   its heading, up to 0x20; its frame by its direction and facing (MISSILE_FRAMES). It spawns
+   type 0x31 at its start. It hurts X (2 units). Its aim's x is its direction, its aim's y its
+   speed, its steps its last direction. */
+void type_30_update(uint32_t obj)
+{
+    int starting = !(U8(obj + OBJ_FLAGS) & ON_SCREEN);
+    if (starting) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE | 2;
+        U16(obj + OBJ_TIMER) = 4;
+        U16(obj + OBJ_STEPS) = 0;
+        U32(obj + OBJ_AIM_Y) = 1;
+        U16(obj + OBJ_WEAPON) = 1;
+        U16(obj + 0x15) = 1;
+        U16(obj + OBJ_DAMAGE) = 2;
+    } else if (I16(obj + 0x15) <= 0) {
+        U16(obj + OBJ_FLAGS) = 0;
+        return;
+    } else {
+        if (I32(obj + OBJ_AIM_Y) < 0x20 && U16(obj + OBJ_TIMER)-- == 0) {
+            int16_t dir = I16(obj + OBJ_AIM_X), speed = I16(obj + OBJ_AIM_Y);
+            uint16_t last = U16(obj + OBJ_STEPS);
+            uint32_t want = object_aim_dir(obj, I32(PLAYER + OBJ_X), I32(PLAYER + OBJ_Y));
+            I32(obj + OBJ_AIM_X) = dir;
+            I32(obj + OBJ_AIM_Y) = speed;
+            U16(obj + OBJ_STEPS) = last;
+            U16(obj + OBJ_TIMER) = 4;
+            int16_t to = (int16_t)(want - 1);
+            if (dir != to) {
+                if (to > dir)
+                    to = (int16_t)(to - 0x10);
+                if ((int32_t)dir - to >= 8)
+                    I32(obj + OBJ_AIM_X)++;
+                else
+                    I32(obj + OBJ_AIM_X)--;
+            }
+            if (I32(obj + OBJ_AIM_X) > 0xF)
+                I32(obj + OBJ_AIM_X) -= 0x10;
+            if (I32(obj + OBJ_AIM_X) < 0)
+                I32(obj + OBJ_AIM_X) += 0x10;
+            if (I16(obj + OBJ_STEPS) == I32(obj + OBJ_AIM_X))
+                I32(obj + OBJ_AIM_Y)++;
+        }
+        U16(obj + OBJ_STEPS) = U16(obj + OBJ_AIM_X);
+        int32_t d = I16(obj + OBJ_AIM_X);
+        I32(obj + OBJ_X) += I32(AIM_DIRECTIONS + d * 8) * I32(obj + OBJ_AIM_Y);
+        I32(obj + OBJ_Y) += I32(AIM_DIRECTIONS + 4 + d * 8) * I32(obj + OBJ_AIM_Y);
+    }
+    uint32_t table = (U8(obj + OBJ_FACING) & 0x80) ? MISSILE_FRAMES_LEFT : MISSILE_FRAMES;
+    object_set_frame(obj, stage_frames(0x29F144, 0x2C + U16(table + I32(obj + OBJ_AIM_X) * 2)));
+    if (starting)
+        object_spawn(obj, 0x31);
+    hurt_and_draw(obj, 2);
+}
+
+/* Type 0x14: a grenade lobbed at X: 11 up, and across an eleventh of the way to him, plus
+   the rest as a fraction (1/256ths, carried in GRENADE_CARRY: a pixel more each time it
+   overflows); then it falls (the map's collision with gravity), its x speed running down by
+   0x10 a frame. Landing or hitting X it explodes (type 0x1F, its damage 4). Sound 0x41. */
+void type_14_update(uint32_t obj)
+{
+    I32(PROBE_H) = 0x20;
+    I32(PROBE_DY) = -0x20;
+    I32(PROBE_W) = 0x20;
+    I32(PROBE_DX) = -0x20;
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE | 2;
+        U16(obj + OBJ_STEPS) = 0;
+        U16(obj + OBJ_WEAPON) = 3;
+        U16(obj + 0x15) = 2;
+        U16(obj + OBJ_DAMAGE) = 4;
+        object_set_frame(obj, stage_frames(0x29F034, 8));
+        int32_t px = I32(PLAYER + OBJ_X), ox = I32(obj + OBJ_X);
+        int8_t dir = px < ox ? -1 : px > ox ? 1 : 0;
+        I8(obj + GRENADE_DIR) = dir;
+        if (dir) {
+            int32_t d = px - ox < 0 ? ox - px : px - ox;
+            U8(obj + GRENADE_FRACTION) = (uint8_t)((uint16_t)((d % 0xB) << 8) / d);
+        } else
+            U8(obj + GRENADE_FRACTION) = 0;
+        U8(obj + GRENADE_CARRY) = 0;
+        I32(PUSH_X) = (px - ox) / 0xB;
+        I32(PUSH_Y) = -0xB;
+        ASM(LAYER_RENDER, obj, 1, 1);
+        I32(obj + OBJ_X) += I32(PUSH_X);
+        I32(obj + OBJ_Y) += I32(PUSH_Y);
+        object_set_frame(obj, stage_frames(0x29F034, 8));
+        ASM(SOUND_PLAY, 0x41);
+    } else {
+        int falling = I32(obj + OBJ_SPEED_Y) >= 0;
+        if (falling) {
+            int32_t sx = I32(obj + OBJ_SPEED_X);
+            if (sx < 0) {
+                sx += 0x10;
+                if (sx > 0)
+                    sx = 0;
+            } else if (sx > 0) {
+                sx -= 0x10;
+                if (sx < 0)
+                    sx = 0;
+            }
+            I32(obj + OBJ_SPEED_X) = sx;
+            I32(PROBE_W) = 2;
+        }
+        U16(LAST_MAP_HIT) = (uint16_t)ASM(LAYER_RENDER, obj, 1, 1);
+        I32(obj + OBJ_X) += I32(PUSH_X);
+        I32(obj + OBJ_Y) += I32(PUSH_Y);
+        if (I32(obj + OBJ_SPEED_X) != 0) {
+            uint32_t sum = U8(obj + GRENADE_CARRY) + U8(obj + GRENADE_FRACTION);
+            U8(obj + GRENADE_CARRY) = (uint8_t)sum;
+            if (sum >> 8)
+                I32(obj + OBJ_X) += I8(obj + GRENADE_DIR);
+        }
+        int32_t f = 8;
+        if (I32(obj + OBJ_SPEED_Y) >= 0) {
+            if (I16(obj + OBJ_STEPS) < 7)
+                f += I16(obj + OBJ_STEPS)++ >> 2;
+            else
+                f = 0xA;
+        }
+        object_set_frame(obj, stage_frames(0x29F034, f));
+        if ((U8(LAST_MAP_HIT) & 4) || (object_hurt_player(obj) & 0xFFFF)) {
+            U16(obj + OBJ_FLAGS) = 0;
+            I32(obj + OBJ_AIM_X) = I16(obj + OBJ_DAMAGE);
+            object_spawn(obj, 0x1F);
+        }
+    }
+    if (object_despawn_off(obj, 0) & 0xFFFF)
+        U16(obj + OBJ_FLAGS) = 0;
+    if (U8(obj + OBJ_FLAGS) & ON_SCREEN)
+        sprite_list_1(U32(CAMERA_X), U32(CAMERA_Y), obj, U32(obj + OBJ_FRAME));
+}
+
+/* Type 0x24: falls 6 pixels a frame for 10 frames, flipping between two frames every two. */
+void type_24_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U16(obj + OBJ_STEPS) = 0;
+        object_set_frame(obj, stage_frames(0x29F10C, 0x1A));
+    } else {
+        object_set_frame(obj, stage_frames(0x29F10C, 0x1A + ((I16(obj + OBJ_STEPS) >> 1) & 1)));
+        I32(obj + OBJ_Y) += 6;
+        object_set_frame(obj, U32(obj + OBJ_FRAME));
+        U16(obj + OBJ_STEPS)++;
+        if (I16(obj + OBJ_STEPS) > 9)
+            U16(obj + OBJ_FLAGS) = 0;
+    }
+    draw_if_on(obj, 2);
 }

@@ -109,6 +109,23 @@ def near_cam(m, r, obj, fx, fy):
                                     0x108, r.randrange(-200, 400)])) & 0xFFFFFFFF)
 
 
+def over_floor(m, r, obj, most=0x30):
+    """Puts obj a little above ground: down a column in view, where the map's attribute (the
+    game's own map_attr_at) first turns from empty to something. False if the column has none."""
+    cx, cy = m.u32(0x29F214), m.u32(0x29F204)
+    for _ in range(8):
+        x = (cx + r.randrange(0, 0x140)) & 0xFFFFFFFF
+        was = None
+        for y in range(cy, cy + 0x100, 4):
+            a = m.call(0x03622E, x, y & 0xFFFFFFFF, 1) & 0xFFFF
+            if was == 0 and a:
+                m.w32(obj + 0x25, x)
+                m.w32(obj + 0x31, (y - r.randrange(0, most)) & 0xFFFFFFFF)
+                return True
+            was = a
+    return False
+
+
 def s_view(m, r):
     rnd_cams(m, r)
     spot = rnd_obj(m, r)
@@ -382,8 +399,9 @@ def s_zigzag(m, r):
 
 
 def s_breaking_shot(m, r):
-    """Type 0x34: flying, about to break, or among enemies of type 0x47 near it."""
+    """Types 0x33 and 0x34: flying, about to break, or among enemies of type 0x47 near it."""
     obj, = s_type(m, r)
+    m.write(obj + 0x19, bytes([r.choice([0, 1, 2, 3, r.randrange(256)])]))
     m.write(obj + 0x1B, bytes([r.choice([0, 0xC2, 0xC2, 0xD2, 0xD2])]))
     n = r.randrange(0, 4)
     m.w32(0x29F00C, n)
@@ -401,6 +419,104 @@ def s_small_aim(m, r):
     obj, = s_type(m, r)
     for f in (0xA2, 0xA6):
         m.w32(obj + f, r.randrange(-2, 3) & 0xFFFFFFFF)
+    return [obj]
+
+
+def s_missile(m, r):
+    """Type 0x30: a direction 0-15, a speed up to past 0x20, its timer about 0, X anywhere."""
+    obj, = s_far_x(m, r)
+    m.w32(obj + 0xA2, r.randrange(16))
+    m.w32(obj + 0xA6, r.choice([1, 2, 0x1F, 0x20, r.randrange(0, 0x22)]))
+    m.write(obj + 0x7B, struct.pack('<h', r.choice([0, 0, 1, 4])))
+    m.write(obj + 0x7D, struct.pack('<h', r.randrange(16)))
+    m.write(obj + 0x1B, bytes([r.choice([0, 0xC2, 0xC2, 0xC2])]))
+    return [obj]
+
+
+def s_grenade(m, r):
+    """Type 0x14: lobbed at X anywhere; rising or falling, its x speed about 0x10."""
+    obj, = s_far_x(m, r)
+    m.w32(obj + 0x82, r.choice([0, 0x10, -0x10, 0xF, -0xF, 8, -8, 0x20, r.randrange(-0x40, 0x40)])
+          & 0xFFFFFFFF)
+    m.w32(obj + 0x86, r.choice([-3, -1, 0, 1, 4, r.randrange(-0x400, 0x400)]) & 0xFFFFFFFF)
+    m.write(obj + 0xAA, bytes([r.randrange(256), 0, r.randrange(256)]))
+    m.write(obj + 0xAF, bytes([r.choice([0xFF, 0, 1])]))
+    m.write(obj + 0x7D, struct.pack('<h', r.choice([0, 3, 4, 6, 7, r.randrange(-3, 10)])))
+    return [obj]
+
+
+def s_enemy_near_x(m, r):
+    """An enemy, X anywhere about it, its state bits and counters about where they change."""
+    obj, = s_far_x(m, r)
+    m.write(obj + 0x19, bytes([r.choice([0, 1, 2, 3, r.randrange(256)])]))
+    m.write(obj + 0x7B, struct.pack('<h', r.choice([0, 1, 2, r.randrange(-3, 20)])))
+    m.write(obj + 0x1B, bytes([r.choice([0, 0x80, 0xC8, 0xC0, r.randrange(256)])]))
+    if r.random() < 0.3:                                     # on the screen's edges
+        m.w32(obj + 0x25, (m.u32(0x29F214) + r.choice([-1, 0, 0x13F, 0x140, 0x141, 0x13B, 0x145,
+                                                     4, 5, -6])) & 0xFFFFFFFF)
+    if r.random() < 0.3:                                     # X at the edge of a reach
+        m.w32(0x2AFE8C, (m.u32(obj + 0x25) + r.choice([-0x31, -0x30, 0x30, 0x31, 0x40]))
+              & 0xFFFFFFFF)
+    return [obj]
+
+
+def s_walker(m, r):
+    """An enemy with hits to take: its hits left about 1, staggering or not."""
+    obj, = s_enemy_near_x(m, r)
+    m.w32(obj, 0)                                       # its type: its group's size by it
+    near_cam(m, r, obj, 4, 8)                           # its spawn spot, about the view
+    m.write(obj + 0x15, struct.pack('<h', r.choice([0, 1, 1, 2, 3, -1])))
+    m.write(obj + 0x1B, bytes([r.choice([0, 0x80, 0x8A, 0x9A, 0xCA, r.randrange(256)])]))
+    m.write(obj + 0x7B, struct.pack('<h', r.choice([0, 4, 5, 6, 0xA, 0xB, 0xC, r.randrange(20)])))
+    m.write(obj + 0x7D, struct.pack('<h', r.choice([0, 0x16, 0x17, 0x18, r.randrange(30)])))
+    m.w32(0x29F14C, r.randrange(0, 40))
+    if r.random() < 0.6:                                # on the ground, the hitbox from a frame
+        over_floor(m, r, obj, 0x40)
+        m.call(0x0121E9, obj, 0x28A1C8 + r.randrange(60) * 0x58)
+    return [obj]
+
+
+def s_falling_block(m, r):
+    """A falling block of 14 parts, falling (often just above ground) or landed (puffing)."""
+    obj, = s_enemy_near_x(m, r)
+    if r.random() < 0.6:
+        over_floor(m, r, obj, 0x40)
+    for i in range(14):
+        p = obj + i * 0xBF
+        if p + 0xBF > 0x29F266 + 32 * 0xBF:
+            break
+        if i:
+            m.w32(p + 0x25, (m.u32(obj + 0x25) + i * 16) & 0xFFFFFFFF)
+            m.w32(p + 0x31, m.u32(obj + 0x31))
+        # a real frame, and the hitboxes the game's object_set_frame makes of it
+        m.call(0x0121E9, p, 0x28A1C8 + r.randrange(60) * 0x58)
+    m.write(obj + 0x19, bytes([r.choice([0, 0, 1, r.randrange(256)])]))
+    m.write(obj + 0x7D, struct.pack('<h', r.choice([0, 3, 4, 5, r.randrange(-2, 9)])))
+    m.write(0x2B261C, struct.pack('<H', r.randrange(4)))
+    return [obj]
+
+
+def s_bomber(m, r):
+    """A bomber: anchor, body and three bombs, in any of its states."""
+    obj, = s_enemy_near_x(m, r)
+    m.w32(obj, 0xF)
+    near_cam(m, r, obj, 4, 8)
+    body = obj + 0xBF
+    m.write(body + 0x1B, bytes([r.choice([0, 0x80, 0x8A, 0xCA, r.randrange(256)])]))
+    m.write(body + 0x15, struct.pack('<h', r.choice([0, 1, 4, -1])))
+    st = r.choice([0, 1, 2, 4, 8, 9, r.randrange(16)])
+    m.write(body + 0x19, bytes([st]))
+    # dropping (8, ahead of 2), its count is a bomb's index: 0 to 2
+    m.write(body + 0x7B, struct.pack('<h', r.randrange(3) if st & 10 == 8 else
+                                     r.choice([0, 1, 2, 3, 4, 5, 6])))
+    m.write(obj + 0x7D, struct.pack('<h', r.choice([0, 4, 5, 6, r.randrange(9)])))
+    m.w32(body + 0x25, (m.u32(0x2AFE8C) + r.choice([-0x41, -0x40, -0x3F, 0x3F, 0x40, 0x41,
+                                                   r.randrange(-0x100, 0x100)])) & 0xFFFFFFFF)
+    m.w32(obj + 0x25, m.u32(body + 0x25))
+    for i in range(3):
+        b = obj + (2 + i) * 0xBF
+        m.write(b + 0x1B, bytes([r.choice([0, 0x40, 0xC8, r.randrange(256)])]))
+        m.write(b + 0x19, bytes([r.choice([0, 1, r.randrange(256)])]))
     return [obj]
 
 
@@ -489,6 +605,25 @@ def s_group(m, r):
     return [obj]
 
 
+def s_roller(m, r):
+    """A roller and its rider: idle on its script, rolling or turning, about its range's ends."""
+    obj, = s_walker(m, r)
+    m.w32(obj, r.choice([0x11, 0x12]))
+    rider = obj + OBJ_SIZE
+    m.write(rider + 0x15, struct.pack('<h', r.choice([0, 1, 4, -1])))
+    m.write(obj + 0x19, struct.pack('<H', r.choice([0, 0x20, 0x40, 0x60]) |
+                                    r.choice([0, 0x4000, 0x8000, 0xC000])))
+    m.write(obj + 0x7D, struct.pack('<h', r.choice([0, 3, 4, 7, 8, 0xB, 0xC, 0xF, 0x10,
+                                                    0x20, 0x3F, r.randrange(0x40)])))
+    m.w32(obj + 0xB1, r.randrange(4))
+    m.write(obj + 0xB9, bytes([r.randrange(3), 0]))
+    x = m.u32(obj + 0x25)
+    m.w32(obj + 0x69, (r.choice([x, m.u32(obj + 0x29)]) + r.randrange(-6, 6)) & 0xFFFFFFFF)
+    m.w32(obj + 0x6D, (r.choice([x, m.u32(obj + 0x21)]) + r.randrange(-6, 6)) & 0xFFFFFFFF)
+    m.w32(0x29F140, r.randrange(0, 40))
+    return [obj]
+
+
 def s_x_hurt(m, r):
     m.write(0x2AFE67, bytes(r.randrange(256) for _ in range(OBJ_SIZE)))
     m.write(0x2AFEE0, struct.pack('<h', r.choice([0, 1, 2, 0x2F, 0x30, 0x3D, 0x3E, 0x40,
@@ -512,6 +647,11 @@ STATES = {
     'type_39_update': s_type, 'type_3A_update': s_type,
     'type_3B_update': s_type, 'type_3C_update': s_type, 'type_3D_update': s_type,
     'type_3E_update': s_zigzag, 'type_3F_update': s_zigzag,
+    'enemy_04_update': s_enemy_near_x, 'enemy_0A_update': s_enemy_near_x,
+    'enemy_09_update': s_enemy_near_x, 'enemy_00_update': s_walker,
+    'enemy_0B_update': s_falling_block, 'enemy_12_update': s_roller, 'enemy_0F_update': s_bomber,
+    'type_14_update': s_grenade, 'type_24_update': s_type,
+    'type_33_update': s_breaking_shot, 'type_30_update': s_missile,
     'type_34_update': s_breaking_shot, 'type_35_update': s_shot_at_x,
     'type_31_update': s_type, 'type_32_update': s_far_x,
     'type_21_update': s_type, 'type_22_update': s_type, 'type_23_update': s_type, 'type_1C_update': s_type,
@@ -556,6 +696,7 @@ def main():
     ap.add_argument('names', nargs='*')
     ap.add_argument('-n', type=int, default=100, help='checks per routine')
     ap.add_argument('-s', type=int, default=1, help='random seed')
+    ap.add_argument('-w', dest='why', action='store_true', help='say why states were skipped')
     ap.add_argument('--stage', type=int, default=3, help='the stage loaded for the state')
     o = ap.parse_args()
     lib = build()
@@ -592,11 +733,18 @@ def main():
             continue
         returns = m.symbols.get(addr, ('', ''))[0] == name
         bad = None
+        skipped = 0
         for t in range(o.n):
             m.restore(base)
             args = STATES[name](m, r)
             before = m.snapshot()
-            eax = m.call(addr, *args)
+            try:
+                eax = m.call(addr, *args)
+            except Stop as e:       # a state the game never makes: the original can't run it
+                if o.why:
+                    print("    skipped:", e)
+                skipped += 1
+                continue
             want = m.snapshot()
             ctypes.memmove(mem, before, MEM_SIZE)
             stack.value = m.esp0 - 4            # m.call's: the return address there
@@ -626,8 +774,13 @@ def main():
                     before[at:at + 8].hex(' ')))
             else:
                 print('    returns: original %#x, C %#x' % (eax, got_eax))
+        elif skipped > o.n // 10:
+            failed += 1
+            print('%-20s %d of %d states the original could not run: fix its state maker'
+                  % (name, skipped, o.n))
         else:
-            print('%-20s ok (%d checks)' % (name, o.n))
+            print('%-20s ok (%d checks%s)' % (name, o.n - skipped,
+                                               ', %d states skipped' % skipped if skipped else ''))
     sys.exit(1 if failed else 0)
 
 

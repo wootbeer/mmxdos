@@ -520,7 +520,28 @@
 026536 type_3D_update
 0265EE type_3E_update     ; drifts in a zigzag
 026706 type_3F_update
+024653 type_14_update     ; a grenade: arcs, bounces, bursts
+025026 type_24_update
+025A65 type_30_update     ; a homing missile (its trail, type 0x31)
+025D5C type_33_update     ; a bouncing shot that breaks on blocks
+05591D enemy_04_update    ; a straight shot
+04F742 enemy_0A_update    ; a piece sliding down-left, bursting on landing
+04F62E enemy_09_update    ; a missile turning once at X
+057EC0 enemy_00_update    ; a walker, turning at ledges
+04F7CE enemy_0B_update    ; a falling block of 14 parts; the map takes its rubble
+04B99A enemy_0F_update    ; a bomber dropping three bombs
+0536D3 enemy_12_update    ; a roller and its rider, on a script
+29F14C walker_set
+29F140 roller_set
+29EFDC player_distance
+2AF92E spawner            ; an object enemies spawn others from
+2B261C rubble_spot
+13BCFC rubble_spots
+13BD68 rubble_blocks
+13BDB8 rubble_pieces
+13CF22 roller_script
 0911C0 zigzag_frames
 29F266 enemies            ; the enemies' table (objects); count at 29F00C
 29F00C enemy_count
 2B2610 shot_side
+082AE6 shake              ; the screen shakes this many frames

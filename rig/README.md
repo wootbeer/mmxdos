@@ -32,7 +32,9 @@ retrace bit so waits end. Sound (AIL), the timer and the keyboard aren't emulate
 routine (random objects, frames, arguments, palette sets, map positions, in and out of range),
 runs the original, runs the C on a copy of the same memory, and compares all 4 MB and the
 result. The first difference is printed with the bytes before and after. A routine needs a state
-maker in `verify.py` (`STATES`) to be checked.
+maker in `verify.py` (`STATES`) to be checked. A state the original itself can't run (it reads
+unmapped memory, or loops) is one the game never makes, and is skipped; more than one in ten
+skipped fails the routine, as its state maker needs fixing (`-w` says where each stopped).
 
 `try_stage.py N` runs `stage_load_maps[N]` and `stage_load_sprites[N]` and checks the blocks
 the game made against `tools/unpack.py`'s reading of the BLS file. All 13 stages match.

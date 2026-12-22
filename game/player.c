@@ -1,7 +1,6 @@
 /* X's own objects. */
 #include "mmx.h"
 
-#define FRAME_SIZE  0x58
 
 static uint32_t list(uint32_t (*fn)(uint32_t, uint32_t, uint32_t, uint32_t), uint32_t obj)
 {
