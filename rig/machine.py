@@ -29,6 +29,9 @@ class Stop(Exception):
     pass
 
 
+JUMPED = object()
+
+
 class Machine:
     def __init__(self, exe=None, gamedir=None):
         exe = exe or os.path.join(ROOT, 'gamefiles', 'MMXRUN.EXE')
@@ -141,6 +144,8 @@ class Machine:
             return
         self.hle_at = address
         result = fn(self)
+        if result is JUMPED:                # the handler has set eip and the stack itself
+            return
         if isinstance(result, Stop):
             uc.emu_stop()
             self.stopped = result

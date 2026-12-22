@@ -52,6 +52,8 @@ stages, with input from a script. 30 seconds of game time take about 15 s.
 | `-i FILE` | input script: `<frame> down\|up\|tap <key>` a line, `#` comments; a tap holds the key 8 frames |
 | `-s DIR` | screenshots (PNG) into DIR; they come from your game files, so keep them out of the repo |
 | `-e N` | a screenshot every N frames (default 60), and one at the end |
+| `-A FILE` | the sound log: a line per sound effect and song event (`frame ms event details`) |
+| `-W FILE` | the sound effects as a WAV (8-bit, 11025 Hz, mono); made from your files, keep it out of the repo |
 | `-c` | the converted C routines (`game/`) in place of the original |
 | `-v` | check them: each call runs the original first, then the C from the same state, and all memory is compared (but the stack below the call) and the result for routines that return one. The run carries on from the original's result, so it is the same run as without `-v` |
 | `-n N` | with `-v`: checks per routine (default 100); calls after that run the original only |
@@ -63,6 +65,13 @@ With `-c` or `-v` it lists the converted routines, how often each was called and
 python3 rig/run.py -f 2040 -i tests/highway.txt -v      # every routine checked in play
 python3 rig/run.py -f 2040 -i tests/highway.txt -c      # same screen hash as the original
 ```
+
+A C call takes the time the original took: the rig's clock counts emulated instructions, so the
+trap leaves through a block of `nop`s ending in `ret` that is that many instructions long. With
+`-v` the count is the original's own for that call, so a `-v` run is exactly the original run
+(screen, sound log, the instruction it ends on). `-v` saves each routine's average to
+`build/costs.json`; `-c` charges those, which keeps the same screens and sounds but can end a few
+instructions apart.
 
 How `-v` works: the memory is a host buffer that Unicorn maps (`mem_map_ptr`) and the C works
 on directly. A second emulated CPU shares that memory above 0x80000 and has its own copy of the
@@ -85,7 +94,12 @@ screen: the same input always gives the same run.
   map mask. The CRTC start address and the DAC palette are kept for screenshots. The game's data
   sits over 0xA0000 here (its base in the EXE; DOS/4GW puts it above 1 MB), so the VGA window is
   moved to 0x3A0000 and the game's 5 constants for it are changed to match.
-- The rest of the AIL sound library is stubbed: the game runs silent. DOS and DPMI calls succeed.
+- Sound (`sound.py`): a model of the AIL calls the game makes. It gets a digital and a MIDI
+  driver, 8 sample handles and a sequence handle. A sample plays for its length at its rate on
+  the rig's clock, then its end-of-sample callback runs. A song plays for the length of its XMI
+  events (120 Hz ticks) and loops as asked, so code that waits for a song to end works. Sounds
+  and songs are named by matching the loaded data against the RAW and XMI files. Music isn't
+  synthesized: the log says which song plays and when. DOS and DPMI calls succeed.
 - C library routines are trapped with `int F0h` at their entry: code hooks would make Unicorn
   some 80 times slower.
 
@@ -97,6 +111,5 @@ Next
 
 - More test scripts, so every converted routine is called in play (`object_step`,
   `object_save_box`, `object_face_player` and `map_get_block` aren't in the intro highway).
-- Sound: AIL's sample and XMI calls recorded, to check the C's sound against.
 - States from real play: record the arguments and memory at each call of a routine while the
   game runs, and check the C on those as well as on random ones.

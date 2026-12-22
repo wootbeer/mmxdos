@@ -20,6 +20,8 @@ Early. See [docs/PLAN.md](docs/PLAN.md).
   input and screenshots, the same every run.
 - **Done:** the C runs in the game in the rig (`-c`) and is checked call by call against the
   original (`-v`): 9 routines so far, about 34,000 calls in a minute of play, all the same.
+- **Done:** the rig records the game's sound: every effect and song by frame, and the effects as
+  a WAV. With the C in, the sound log is the same as the original's.
 - **Next:** more routines to C; then the port.
 
 ## Game Files

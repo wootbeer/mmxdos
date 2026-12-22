@@ -36,8 +36,9 @@ native program on that C with the extras.
       screenshots, deterministic; it plays from the logos to the stages
 - [x] The rig runs the C in place of the original while the game plays (`-c`), and checks each
       call against the original from the same state (`-v`)
-- [ ] Sound recorded (AIL's sample and song calls), to check the C's sound against; more test
-      scripts, so every converted routine is called in play
+- [x] Sound recorded (`-A`): every sound effect and song event, by frame; the effects as a WAV
+      (`-W`); C calls take the original's time, so a `-v` run's sound log is the original's
+- [ ] More test scripts, so every converted routine is called in play
 - [ ] Convert the game's routines to C (`game/`), the way mmdos-duo did. Started: 9 routines
       (objects' frames, hitboxes and movement, collision, the palette, the map) ([its CONVERTING.md](https://github.com/wootbeer/mmdos-duo/blob/main/docs/CONVERTING.md))
 

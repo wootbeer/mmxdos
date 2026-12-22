@@ -19,10 +19,11 @@ Keys: esc enter space tab alt ctrl lshift rshift up down left right f1-f10 lette
 """
 import argparse, os, struct, sys, zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from machine import Machine, Stop, RETURN, MEM_SIZE
+from machine import Machine, Stop, RETURN, MEM_SIZE, JUMPED
 from unicorn import UcError, UC_HOOK_MEM_WRITE
 from unicorn.x86_const import *
 
+SLED = 0x3C0000                  # 64K nops and a ret: a C call takes the original's time here
 VGA = 0x3A0000                   # the VGA window, moved: the game's data covers 0xA0000 here
 IPS = 25_000_000                 # instructions a second (a fast 486)
 FRAME = IPS // 60
@@ -63,6 +64,15 @@ def png(path, w, h, rgb):
                            + chunk(b'IDAT', zlib.compress(raw, 6)) + chunk(b'IEND', b''))
 
 
+SOUND_CALLS = {
+    'AIL_install_DIG_INI', 'AIL_install_MDI_INI', 'AIL_allocate_sample_handle',
+    'AIL_allocate_sequence_handle', 'AIL_init_sample', 'AIL_set_sample_address',
+    'AIL_set_sample_playback_rate', 'AIL_set_sample_volume', 'AIL_set_sample_type',
+    'AIL_register_EOS_callback', 'AIL_start_sample', 'AIL_end_sample', 'AIL_sample_status',
+    'AIL_init_sequence', 'AIL_start_sequence', 'AIL_set_sequence_loop_count',
+    'AIL_set_sequence_volume', 'AIL_sequence_volume', 'AIL_sequence_status', 'AIL_end_sequence',
+    'AIL_stop_sequence', 'AIL_resume_sequence'}
+
 C_RETURNS = {'hitbox_collide', 'map_attr_at', 'map_get_block'}   # the rest return nothing
 
 
@@ -84,6 +94,10 @@ class Game(Machine):
         self.mode = 3
         self.key_port = 0
         self.unknown = {}
+        self.IPS = IPS
+        self.pending_callbacks = []
+        from sound import Sound
+        self.sound = Sound(self)
         for name in ('_dos_getvect', '_dos_setvect'):
             self.hook_hle(name, getattr(self, '_' + name.lstrip('_')))
         for va, (name, _) in self.symbols.items():
@@ -91,6 +105,7 @@ class Game(Machine):
                 self.hook_hle(name, self._ail)
         self.vga_hook = None          # on only while chain-4 is off (mode X): see _chain4
         self.move_vga()
+        self.write(SLED, b'\x90' * 0x10000 + b'\xc3')
 
     def hook_hle(self, name, fn):
         a = self.sym(name)
@@ -127,6 +142,12 @@ class Game(Machine):
         lib.rig_set_memory(self.mem)
         self.lib, self.verify, self.checks = lib, verify, checks
         self.counts, self.failures = {}, {}
+        self.costs = {}                 # instructions per routine, from -v runs: for -c
+        self.cost_file = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
+            __file__))), 'build', 'costs.json')
+        if not verify and os.path.exists(self.cost_file):
+            import json
+            self.costs = {k: tuple(v) for k, v in json.load(open(self.cost_file)).items()}
         if verify:
             # the second CPU: code below 0x80000 its own (as now: C library traps and the moved
             # VGA, but no traps on the converted routines), the rest shared
@@ -139,6 +160,12 @@ class Game(Machine):
                 raise Stop('the original %s made an interrupt or C library call (int %02Xh): '
                            'the -v CPU does not do those' % (self.checking, n))
             uc2.hook_add(UC_HOOK_INTR, outside)
+            from unicorn import UC_HOOK_CODE
+            self.count2 = 0
+
+            def count(uc, a, size, _):
+                self.count2 += 1
+            uc2.hook_add(UC_HOOK_CODE, count)       # the original's instructions, for its time
         for i in range(lib.rig_count()):
             addr, name = lib.rig_addr(i), lib.rig_name(i).decode()
             self.counts[name] = 0
@@ -153,7 +180,10 @@ class Game(Machine):
         self.counts[name] += 1
         if not self.verify:
             r = self.lib.rig_call(addr, *args)
-            return r if name in C_RETURNS else None
+            if name in C_RETURNS:
+                uc.reg_write(UC_X86_REG_EAX, r)
+            total, calls = self.costs.get(name, (0, 0))
+            return self.take_time(total // calls if calls else 20)
         # the original, on the second CPU, from this state
         uc2 = self.uc2
         regs = (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_ESI,
@@ -165,7 +195,11 @@ class Game(Machine):
         self.checking = name
         ret = self.u32(esp)
         uc2.ctl_flush_tb()
+        self.count2 = 0
         uc2.emu_start(addr, ret, count=50_000_000)
+        spent = self.count2
+        total, calls = self.costs.get(name, (0, 0))
+        self.costs[name] = (total + spent, calls + 1)
         if uc2.reg_read(UC_X86_REG_EIP) != ret:
             raise Stop('the original %s did not return' % name)
         if check:
@@ -200,7 +234,15 @@ class Game(Machine):
         for r in regs:
             if r != UC_X86_REG_ESP:
                 uc.reg_write(r, uc2.reg_read(r))
-        return None
+        return self.take_time(spent)
+
+    def take_time(self, n):
+        """Leaves a C call through the sled: n - 2 nops and a ret, so the call takes the n
+        instructions the original took (the trap is one, the ret one) and the rig's clock,
+        which counts instructions, stays with the original's."""
+        n = max(2, min(n, 0x10000 + 1))
+        self.uc.reg_write(UC_X86_REG_EIP, SLED + 0x10000 - (n - 2))
+        return JUMPED
 
     # ---------------------------------------------------------- HLE: vectors, AIL
     def _dos_getvect(self, m):
@@ -214,6 +256,8 @@ class Game(Machine):
 
     def _ail(self, m):
         name = self.symbols[self.hle_at][0]
+        if name in SOUND_CALLS:
+            return self.sound.call(name, m.arg)
         if name == 'AIL_register_timer':
             self.timer = [m.arg(0), 0]
             return 1
@@ -325,7 +369,10 @@ class Game(Machine):
         return bytes(rgb)
 
     # ---------------------------------------------------------- running
-    def interrupt(self, handler, iret):
+    def instructions_now(self):
+        return self.instructions          # the start of the slice running: 1/240 s at most off
+
+    def interrupt(self, handler, iret, args=()):
         """Run a handler now, as an interrupt would, and come back. An interrupt handler is run
         up to its iretd (popad; iretd), which isn't executed: there are no real segments."""
         uc = self.uc
@@ -336,6 +383,9 @@ class Game(Machine):
             until = handler + code.index(b'\x61\xcf') + 1
         else:
             until = RETURN
+        for a in reversed(args):
+            esp -= 4
+            self.w32(esp, a)
         esp -= 4
         self.w32(esp, RETURN)
         uc.reg_write(UC_X86_REG_ESP, esp)
@@ -365,6 +415,9 @@ class Game(Machine):
             stop_at = min(x for x in (end, next_tick, next_shot) if x is not None)
             if events:
                 stop_at = min(stop_at, events[0][0] * FRAME)
+            due = self.sound.next_due()
+            if due is not None and due > self.instructions:
+                stop_at = min(stop_at, due)
             n = max(1, stop_at - self.instructions)
             try:
                 uc.emu_start(eip, RETURN, count=n)
@@ -387,6 +440,9 @@ class Game(Machine):
                         self.interrupt(handler, True)
                     self.key_port = code | (0 if down else 0x80)
                     self.interrupt(handler, True)
+            for cb, h in self.pending_callbacks + self.sound.update():
+                self.interrupt(cb, False, (h,))       # a sample has ended
+            self.pending_callbacks = []
             if next_tick is not None and self.instructions >= next_tick:
                 next_tick += period
                 self.interrupt(self.timer[0], False)
@@ -408,6 +464,8 @@ def main():
     ap.add_argument('-i', help='input script')
     ap.add_argument('-s', help='screenshot folder')
     ap.add_argument('-e', type=int, default=60, help='a screenshot every N frames')
+    ap.add_argument('-A', help='write the sound log (sound effects and songs) to this file')
+    ap.add_argument('-W', help='write the sound effects as a WAV to this file (from your files)')
     ap.add_argument('-c', action='store_true', help='the C (game/) in place of the original')
     ap.add_argument('-v', action='store_true', help='check each call of the C against the original')
     ap.add_argument('-n', type=int, default=100, help='with -v: checks per routine')
@@ -424,6 +482,14 @@ def main():
     print('%d frames in %.1f s; mode %#x; eip %#x; screen %s' % (
         f, time.time() - t, g.mode, g.uc.reg_read(UC_X86_REG_EIP),
         hashlib.sha1(g.screen()).hexdigest()[:12]))
+    if o.v:
+        import json
+        json.dump(g.costs, open(g.cost_file, 'w'), indent=1)
+    if o.A:
+        open(o.A, 'w').write('# frame ms event details\n' + '\n'.join(g.sound.log) + '\n')
+        print('sound log: %d events' % len(g.sound.log))
+    if o.W:
+        g.sound.mix(o.W, f)
     if o.c or o.v:
         for name, n in sorted(g.counts.items()):
             state = g.failures.get(name, 'ok' if o.v else '')

@@ -407,3 +407,5 @@
 072A6C _dos_setvect
 09291B scan_code          ; the last scan code read
 07355C __restore_ds       ; DS from the start-up's saved selector, for interrupt handlers
+2B0340 sample_handles     ; 8 AIL sample handles
+2B036C sample_count
