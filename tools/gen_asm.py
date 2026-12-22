@@ -132,17 +132,22 @@ class Gen:
                 m[va + k] = va
         return m
 
-    def trace(self):
+    def trace(self, seeds=None):
+        """Follow the flow from the seeds (first time: the entry point and every code pointer in
+        the data), then from every fixup in the decoded code that points at code."""
         img = self.img
-        todo = [img.code_base + img.le.eip]
-        self.funcs.add(todo[0])
-        # every fixup that lands in the code from the data object is a code pointer
-        for site, tgt in img.fix.items():
-            if not img.in_code(site) and img.in_code(tgt):
-                todo.append(tgt)
-                self.funcs.add(tgt)
-        covered = set()
-        tried = set(todo)
+        if seeds is None:
+            seeds = [img.code_base + img.le.eip]
+            # every fixup that lands in the code from the data object is a code pointer
+            for site, tgt in img.fix.items():
+                if not img.in_code(site) and img.in_code(tgt):
+                    seeds.append(tgt)
+            self.covered = set()
+            self.tried = set()
+        todo = list(seeds)
+        self.funcs.update(seeds)
+        self.tried.update(seeds)
+        covered, tried = self.covered, self.tried
         while True:
             while todo:
                 va = todo.pop()
@@ -177,6 +182,88 @@ class Gen:
                 break
             todo.extend(new)
         return covered
+
+    # padding the compiler and assembler put between routines
+    PADS = [bytes.fromhex(h) for h in ('8d8000000000', '8d9200000000', '8d4000', '8d442000',
+                                        '8d7600', '8bc0', '89c0', '90', '00', 'cc')]
+
+    def gaps(self):
+        img = self.img
+        end = img.code_base + img.code_len
+        tc = self.tables_cover()
+        out, va = [], img.code_base
+        while va < end:
+            if va in self.covered or va in tc:
+                va += 1
+                continue
+            s = va
+            while va < end and va not in self.covered and va not in tc:
+                va += 1
+            out.append((s, va))
+        return out
+
+    def trial(self, start, end):
+        """Decode a routine at start that has to stay inside [start, end): its own branches
+        followed, no invalid or unlikely instruction, no fixup cut. dict va -> ins, or None."""
+        img = self.img
+        got, todo, cov = {}, [start], set()
+        while todo:
+            va = todo.pop()
+            while va not in got:
+                if va in self.ins:              # a tail shared with a known routine
+                    break
+                if not (start <= va < end) or va in cov:
+                    return None
+                ins = decode(img, va)
+                if ins is None or ins.mnemonic in ('hlt', 'in', 'out', 'insb', 'insd', 'outsb', 'outsd',
+                                                    'arpl', 'bound', 'into', 'lds', 'les', 'aaa', 'aas',
+                                                    'daa', 'das', 'salc', 'fwait'):
+                    return None
+                if ins.bytes[:2] == b'\0\0':
+                    return None
+                if va + ins.size > end:
+                    return None
+                got[va] = ins
+                cov.update(range(va, va + ins.size))
+                kind, tgt = branch(ins)
+                if kind in ('jmp', 'jcc'):
+                    todo.append(tgt)
+                elif kind == 'call' and not img.in_code(tgt):
+                    return None
+                if ends_flow(ins):
+                    break
+                va += ins.size
+        for site in img.fix:
+            if start - 3 <= site < end:
+                inside = [site + k in cov for k in range(4)]
+                if any(inside) and not all(inside):
+                    return None
+        return got
+
+    def sweep(self):
+        """Routines nothing in the flow reaches: try each gap from its start, past the padding."""
+        img = self.img
+        found = 0
+        while True:
+            new = []
+            for s, e in self.gaps():
+                va = s
+                while va < e:
+                    for p in self.PADS:
+                        if img.code[va - img.code_base:va - img.code_base + len(p)] == p and va + len(p) <= e:
+                            va += len(p)
+                            break
+                    else:
+                        break
+                if va >= e or va in self.tried:
+                    continue
+                self.tried.add(va)
+                if self.trial(va, e):
+                    new.append(va)
+            if not new:
+                return found
+            found += len(new)
+            self.trace(new)
 
     def tables_cover(self):
         if not hasattr(self, '_tc') or self._tc[0] != len(self.tables):
@@ -494,6 +581,8 @@ def main():
     img = Image(exe)
     gen = Gen(img)
     covered = gen.trace()
+    swept = gen.sweep()
+    print('%d routines found by sweeping the gaps' % swept)
     dropped = gen.clean()
     if dropped:
         print('%d decoded instructions were data' % dropped)
