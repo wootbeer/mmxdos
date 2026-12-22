@@ -56,7 +56,7 @@ stages, with input from a script. 30 seconds of game time take about 15 s.
 | `-W FILE` | the sound effects as a WAV (8-bit, 11025 Hz, mono); made from your files, keep it out of the repo |
 | `-c` | the converted C routines (`game/`) in place of the original |
 | `-v` | check them: each call runs the original first, then the C from the same state, and all memory is compared (but the stack below the call) and the result for routines that return one. The run carries on from the original's result, so it is the same run as without `-v` |
-| `-n N` | with `-v`: checks per routine (default 100); calls after that run the original only |
+| `-n N` | with `-v`: the calls of each routine checked first (default 100); after that every 16th, so an object's later phases are checked too; the rest run the original only |
 
 With `-c` or `-v` it lists the converted routines, how often each was called and, with `-v`,
 `ok`, `not called` or the first difference (frame, call, arguments, the address and bytes).

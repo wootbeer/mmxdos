@@ -313,7 +313,7 @@
 29D418 objects            ; 32 objects
 2AFE67 player             ; X, an object too (energy +15 = 2AFE7C, x +25 = 2AFE8C)
 2AF790 upgrades           ; bit 4: body armour, half damage
-08346A object_init_table  ; the routine that starts each object type
+08346A object_init_table  ; each object type's routine (types 0-0x3F): it starts the object, then runs it each frame
 083626 weapon_damage      ; per enemy, a word per weapon (0x3C bytes an enemy)
 0222FE object_reset       ; (obj, parent, type, animation, energy)
 0230B0 object_spawn       ; (parent, type): a free object, placed at its parent, started by type
@@ -452,3 +452,75 @@
 29F1CC stores_count
 082AD8 player_energy_max
 2AFAAC player_shots       ; X's three shots
+0192D1 player_hurt        ; X hurt: knocked back, flashing, for HURT_TIME frames
+01D7C5 buster_shot_update ; a shot from X's buster
+04BD48 bomb_update        ; falls, lands or meets a wall, goes off after 30 frames
+0592CB scripted_group_update ; parts moved by an animation script's commands
+023226 type_00_update     ; an explosion, sound 0x26
+023337 type_02_update     ; a thrown piece, five frames
+023401 type_03_update     ; a thrown piece, two frames
+023A47 type_05_update
+023BAD type_08_update
+024101 type_0E_update
+024166 type_0F_update     ; a 4 by 4 block of sprites around X until he's hit
+024263 type_10_update     ; an enemy shot flying left, with a trail
+024307 type_1D_update
+024379 type_1E_update     ; the trail of type 0x10
+0243EB type_11_update     ; an enemy shot rolling down, then along the floor
+0244F8 type_12_update     ; an enemy shot flying left
+024597 type_13_update     ; an enemy shot by its aim, bursting on X
+023548 type_2E_update
+023819 type_2F_update     ; shown while X has his buster
+023D7D item_update        ; types 9-0xD: the items enemies drop
+0910C0 block_patterns     ; type 0xF's 4 by 4 frames
+090D28 item_kinds         ; per kind (0xB8): gives, units, frames (0x12 each: frame, flags)
+29EBF8 weapon_energy      ; by weapon, up to 0x1C
+29F1F0 lives
+29F188 shot_set           ; the stage's first frames for enemy shots
+29F164 enemy_set
+2AF792 anim_cmd           ; anim_run's command: 0x8000 more; then part, frame, dx
+13D8B4 anim_scripts       ; the scripted groups' (0x1C2 each, from type 0x14)
+082B9E type_bands         ; per type: palette_set_band's arguments
+29F258 probe_w            ; layer_render's probe: w, then dx at 29F230, h 29F25C, dy 29F234
+2AFEE0 hurt_time
+2AFEB0 buster_x           ; where X's shots start; y at 2AFEB4
+0248EF type_15_update
+024966 type_16_update
+0249DB type_17_update     ; an enemy shot flying the way it faces
+024A86 type_18_update
+024AF9 type_19_update
+024B51 type_1A_update     ; thrown, falling up to 8 a frame
+024BC3 type_1B_update     ; an enemy shot aimed at X
+024CB6 type_1C_update
+024D28 type_1F_update     ; an explosion that hurts X
+024DB7 type_20_update     ; an enemy shot homing on X
+024EC8 type_21_update
+024F3E type_22_update     ; a burst, sound 0x26
+024FBE type_23_update     ; falls 8 a frame
+025454 type_25_update     ; hops along the ground
+02558C type_26_update     ; falls from a place
+02563B type_27_update     ; an enemy shot aimed at X, 9 a move
+0256D7 type_28_update     ; thrown, falling
+025722 type_29_update     ; an enemy shot along the ground
+0257C9 type_2A_update     ; an enemy shot, waits, then flies right
+025858 type_2B_update     ; an enemy shot, until it meets the map; then type 0x2C
+025912 type_2C_update
+0259EE type_2D_update
+025C68 type_31_update
+025CCD type_32_update     ; an enemy shot by its aim
+025FFA type_34_update     ; an enemy shot that breaks into four pieces
+0261D0 type_35_update     ; freezes X (his state 0x10)
+0262A7 type_36_update     ; nothing
+0262AC type_37_update     ; a falling piece that hurts X
+02630C type_38_update
+02636C type_39_update
+0263CC type_3A_update
+026429 type_3B_update
+0264AE type_3C_update     ; rises, sound 0x5C
+026536 type_3D_update
+0265EE type_3E_update     ; drifts in a zigzag
+026706 type_3F_update
+0911C0 zigzag_frames
+29F266 enemies            ; the enemies' table (objects); count at 29F00C
+29F00C enemy_count
+2B2610 shot_side

@@ -6,12 +6,64 @@
 #define FRAME_SIZE      0x58
 #define EFFECT_SET      0x29F168    /* the stage's first effect frame, in FRAME_SIZE units */
 #define EFFECT_FRAMES   0x28A1C8
+#define PIECE_SET       0x29F198    /* the stage's first frame for thrown pieces */
+#define COMMON_FRAMES   0x288370
+#define ITEM_KINDS      0x090D2C    /* the dropped items' frames, by kind; before each, what it
+                                       gives (word) and how many units (word) */
+#define ITEM_KIND_SIZE  0xB8
+#define ZIGZAG_FRAMES   0x0911C0    /* type 0x3E's frames, by its loop's step (dwords) */
+#define SHOT_SIDE       0x2B2610    /* type 0x3F starts a pixel left when set */
+#define WEAPON_ENERGY   0x29EBF8    /* by weapon, up to 0x1C (dwords) */
+#define LIVES           0x29F1F0
+#define BLOCK_PATTERNS  0x0910C0    /* type 0xF's: 3 of 4 by 4 frames (dwords) */
 
 static void draw_if_on(uint32_t obj, uint32_t priority)
 {
     if (U8(obj + OBJ_FLAGS) & ON_SCREEN)
         object_draw(obj, priority);
 }
+
+/* A thrown piece's step: it falls, and its x speed runs down to 0. */
+static void drift(uint32_t obj)
+{
+    I32(obj + OBJ_SPEED_Y)++;
+    if (I32(obj + OBJ_SPEED_X) > 0)
+        I32(obj + OBJ_SPEED_X)--;
+    else if (I32(obj + OBJ_SPEED_X) < 0)
+        I32(obj + OBJ_SPEED_X)++;
+    I32(obj + OBJ_X) += I32(obj + OBJ_SPEED_X);
+    I32(obj + OBJ_Y) += I32(obj + OBJ_SPEED_Y);
+}
+
+/* An explosion, with sound 0x26: six of the common frames, two each. Type 0's is only seen;
+   type 0x1F's hurts X (its damage given as its aim). Both take type 0. */
+static void explosion(uint32_t obj, int hurts)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U32(obj + OBJ_TYPE) = 0;
+        U16(obj + OBJ_STEPS) = 0;
+        U8(obj + OBJ_FACING) = 0;
+        if (hurts)
+            U16(obj + OBJ_DAMAGE) = U16(obj + OBJ_AIM_X);
+        object_set_frame(obj, 0x288D68);
+        ASM(SOUND_PLAY, 0x26);
+    } else {
+        object_set_frame(obj, COMMON_FRAMES + ((I16(obj + OBJ_STEPS) >> 1) + 0x1D) * FRAME_SIZE);
+        U16(obj + OBJ_STEPS)++;
+        if (I16(obj + OBJ_STEPS) >= 0xC)
+            U16(obj + OBJ_FLAGS) = 0;
+    }
+    if (!hurts)
+        draw_if_on(obj, 3);
+    else if (U8(obj + OBJ_FLAGS) & ON_SCREEN) {
+        object_hurt_player(obj);
+        object_draw(obj, 2);
+    }
+}
+
+void type_00_update(uint32_t obj) { explosion(obj, 0); }
+void type_1F_update(uint32_t obj) { explosion(obj, 1); }
 
 /* Type 1: thrown, with its aim as its speed; then it falls, and its x speed runs down to 0. */
 void type_01_update(uint32_t obj)
@@ -23,14 +75,51 @@ void type_01_update(uint32_t obj)
         U32(obj + OBJ_TYPE) = 1;
         U32(obj + OBJ_SPEED_X) = U32(obj + OBJ_AIM_X);
         U32(obj + OBJ_SPEED_Y) = U32(obj + OBJ_AIM_Y);
+    } else
+        drift(obj);
+    object_set_frame(obj, U32(obj + OBJ_FRAME));
+    draw_if_on(obj, 1);
+}
+
+/* Types 2 and 3: thrown like type 1, playing the stage's frames from PIECE_SET + first: type 2
+   five of them, type 3 two, flipping. */
+void type_02_update(uint32_t obj)
+{
+    U32(PUSH_X) = 0;
+    U32(PUSH_Y) = 0;
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U32(obj + OBJ_TYPE) = 2;
+        U16(obj + OBJ_STEPS) = 0;
+        U32(obj + OBJ_SPEED_X) = U32(obj + OBJ_AIM_X);
+        U32(obj + OBJ_SPEED_Y) = U32(obj + OBJ_AIM_Y);
     } else {
-        I32(obj + OBJ_SPEED_Y)++;
-        if (I32(obj + OBJ_SPEED_X) > 0)
-            I32(obj + OBJ_SPEED_X)--;
-        else if (I32(obj + OBJ_SPEED_X) < 0)
-            I32(obj + OBJ_SPEED_X)++;
-        I32(obj + OBJ_X) += I32(obj + OBJ_SPEED_X);
-        I32(obj + OBJ_Y) += I32(obj + OBJ_SPEED_Y);
+        U16(obj + OBJ_STEPS)++;
+        if (I16(obj + OBJ_STEPS) > 4)
+            U16(obj + OBJ_STEPS) = 0;
+        drift(obj);
+        U32(obj + OBJ_FRAME) = EFFECT_FRAMES
+            + (I16(obj + OBJ_STEPS) + I32(PIECE_SET) + 0x1F) * FRAME_SIZE;
+    }
+    object_set_frame(obj, U32(obj + OBJ_FRAME));
+    draw_if_on(obj, 1);
+}
+
+void type_03_update(uint32_t obj)
+{
+    U32(PUSH_X) = 0;
+    U32(PUSH_Y) = 0;
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U32(obj + OBJ_TYPE) = 3;
+        U16(obj + OBJ_STEPS) = 0;
+        U32(obj + OBJ_SPEED_X) = U32(obj + OBJ_AIM_X);
+        U32(obj + OBJ_SPEED_Y) = U32(obj + OBJ_AIM_Y);
+    } else {
+        U32(obj + OBJ_FRAME) = EFFECT_FRAMES
+            + ((U8(obj + OBJ_STEPS) & 1) + I32(PIECE_SET) + 9) * FRAME_SIZE;
+        U8(obj + OBJ_STEPS) ^= 1;
+        drift(obj);
     }
     object_set_frame(obj, U32(obj + OBJ_FRAME));
     draw_if_on(obj, 1);
@@ -57,27 +146,259 @@ void type_04_update(uint32_t obj)
     draw_if_on(obj, 3);
 }
 
-/* Types 6 and 7: the stage's effect frames from EFFECT_SET + first, each shown for (shift + 1)
-   frames, `count` frames in all; then gone. */
-static void effect(uint32_t obj, uint32_t type, int32_t first, int shift, int16_t count)
+/* Type 0x2E: eight frames, two each, moving by its aim every other frame; then gone. */
+void type_2E_update(uint32_t obj)
 {
-    int32_t base = I32(EFFECT_SET) + first;
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
-        U32(obj + OBJ_TYPE) = type;
+        U32(obj + OBJ_TYPE) = 0x2E;
         U16(obj + OBJ_STEPS) = 0;
-        object_set_frame(obj, EFFECT_FRAMES + base * FRAME_SIZE);
+        object_set_frame(obj, 0x292660);
     } else {
-        object_set_frame(obj, EFFECT_FRAMES + (base + (I16(obj + OBJ_STEPS) >> shift)) * FRAME_SIZE);
+        if (U8(obj + OBJ_STEPS) & 1) {
+            I32(obj + OBJ_X) += I32(obj + OBJ_AIM_X);
+            I32(obj + OBJ_Y) += I32(obj + OBJ_AIM_Y);
+        }
+        object_set_frame(obj, 0x290718 + ((I16(obj + OBJ_STEPS) >> 1) + 0x5B) * FRAME_SIZE);
         U16(obj + OBJ_STEPS)++;
-        if (I16(obj + OBJ_STEPS) >= count)
+        if (I16(obj + OBJ_STEPS) >= 8)
+            U16(obj + OBJ_FLAGS) = 0;
+    }
+    draw_if_on(obj, 2);
+}
+
+/* Type 0x2F: three frames (4, 2 and 2 frames long) while X has his buster; gone as soon as he
+   has another weapon. */
+void type_2F_update(uint32_t obj)
+{
+    if (U32(WEAPON) != 0) {
+        U16(obj + OBJ_FLAGS) = 0;
+        return;
+    }
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U32(obj + OBJ_TYPE) = 0x2F;
+        U16(obj + OBJ_STEPS) = 0;
+        object_set_frame(obj, 0x289FA0);
+    } else {
+        U16(obj + OBJ_STEPS)++;
+        int16_t t = I16(obj + OBJ_STEPS);
+        if (t < 4)
+            object_set_frame(obj, 0x289FA0);
+        else if (t < 6)
+            object_set_frame(obj, 0x289FF8);
+        else if (t < 8)
+            object_set_frame(obj, 0x28A050);
+        else
+            U16(obj + OBJ_FLAGS) = 0;
+    }
+    draw_if_on(obj, 2);
+}
+
+/* A run of frames from `base` (an address), each shown for (shift + 1) frames, `count` frames
+   in all; then gone. The count is kept in `counter` (the steps or the timer); a type < 0 is
+   left as it is. Some types show their first frame on the frame they start (`at_once`). */
+static void effect_run(uint32_t obj, int32_t type, uint32_t counter, uint32_t base, int shift,
+                       int16_t count, uint32_t priority, int at_once)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        if (type >= 0)
+            U32(obj + OBJ_TYPE) = type;
+        U16(obj + counter) = 0;
+        if (!at_once) {
+            object_set_frame(obj, base);
+            draw_if_on(obj, priority);
+            return;
+        }
+    }
+    object_set_frame(obj, base + (I16(obj + counter) >> shift) * FRAME_SIZE);
+    U16(obj + counter)++;
+    if (I16(obj + counter) >= count)
+        U16(obj + OBJ_FLAGS) = 0;
+    draw_if_on(obj, priority);
+}
+
+static void effect_at(uint32_t obj, uint32_t type, uint32_t base, int shift, int16_t count,
+                      uint32_t priority, int at_once)
+{
+    effect_run(obj, type, OBJ_STEPS, base, shift, count, priority, at_once);
+}
+
+/* The stage's frames: a set's first frame (in FRAME_SIZE units) + first. */
+static uint32_t stage_frames(uint32_t set, int32_t first)
+{
+    return EFFECT_FRAMES + (I32(set) + first) * FRAME_SIZE;
+}
+
+void type_05_update(uint32_t obj) { effect_at(obj, 5, stage_frames(0x29F134, 0x0E), 1, 8, 1, 0); }
+void type_06_update(uint32_t obj) { effect_at(obj, 6, stage_frames(EFFECT_SET, 0x0A), 1, 8, 1, 0); }
+void type_07_update(uint32_t obj) { effect_at(obj, 7, stage_frames(EFFECT_SET, 0x0F), 0, 4, 1, 0); }
+void type_08_update(uint32_t obj) { effect_at(obj, 8, COMMON_FRAMES + 9 * FRAME_SIZE, 0, 3, 2, 0); }
+void type_0E_update(uint32_t obj) { effect_at(obj, 0xE, stage_frames(0x29F160, 0x10), 1, 0xA, 1, 1); }
+
+#define SHOT_SET    0x29F188     /* the stage's first frames for enemy shots */
+#define SHOT_SET2   0x29F090
+#define SHOT_SET3   0x29F088
+#define LAST_MAP_HIT 0x2AF794    /* (word) type 0x11's last layer_render answer */
+
+void type_1D_update(uint32_t obj) { effect_run(obj, -1, OBJ_TIMER, stage_frames(SHOT_SET, 0x0D), 1, 8, 1, 0); }
+void type_1E_update(uint32_t obj) { effect_run(obj, -1, OBJ_TIMER, stage_frames(SHOT_SET, 0x12), 1, 8, 1, 0); }
+
+/* Type 0x10: an enemy shot flying left, 6 pixels a frame, with sound 0x30, leaving a trail
+   (type 0x1E) every other frame. It hurts X (2 units). */
+void type_10_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE | 2;
+        U16(obj + 0x15) = 1;
+        U16(obj + OBJ_WEAPON) = 0;
+        U16(obj + OBJ_DAMAGE) = 2;
+        U16(obj + OBJ_TIMER) = 0;
+        object_set_frame(obj, stage_frames(SHOT_SET, 0x11));
+        ASM(SOUND_PLAY, 0x30);
+    } else {
+        if (U16(obj + OBJ_TIMER)++ & 1)
+            object_spawn(obj, 0x1E);
+        I32(obj + OBJ_X) -= 6;
+        object_set_frame(obj, stage_frames(SHOT_SET, 0x11));
+    }
+    if (U8(obj + OBJ_FLAGS) & ON_SCREEN) {
+        object_hurt_player(obj);
+        object_draw(obj, 1);
+    }
+}
+
+static void hurt_and_draw(uint32_t obj, uint32_t priority)
+{
+    if (U8(obj + OBJ_FLAGS) & ON_SCREEN) {
+        object_hurt_player(obj);
+        object_draw(obj, priority);
+    }
+}
+
+/* Type 0x11: an enemy shot that rolls down and left until it lands, then slides left 6 pixels
+   a frame; three frames in turn, sound 0x31. It hurts X (2 units). */
+void type_11_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U16(obj + OBJ_STATE) = 0;
+        U16(obj + OBJ_DAMAGE) = 2;
+        U16(obj + OBJ_STEPS) = 0;
+        object_set_frame(obj, stage_frames(SHOT_SET, 0x16));
+        ASM(SOUND_PLAY, 0x31);
+    } else {
+        I32(PROBE_H) = 6;
+        I32(PROBE_DY) = -6;
+        if (U8(obj + OBJ_STATE) & 1) {
+            I32(PUSH_X) = -6;
+            I32(PUSH_Y) = 0;
+        } else {
+            I32(PUSH_X) = -4;
+            I32(PUSH_Y) = 4;
+            uint32_t hit = ASM(LAYER_RENDER, obj, 1, 3);
+            U16(LAST_MAP_HIT) = (uint16_t)hit;
+            if (hit & 4)
+                U8(obj + OBJ_STATE) |= 1;
+        }
+        I32(obj + OBJ_X) += I32(PUSH_X);
+        I32(obj + OBJ_Y) += I32(PUSH_Y);
+        int16_t step = I16(obj + OBJ_STEPS);
+        U16(obj + OBJ_STEPS)++;
+        object_set_frame(obj, stage_frames(SHOT_SET, 0x16 + step));
+        if (I16(obj + OBJ_STEPS) > 2)
+            U16(obj + OBJ_STEPS) = 0;
+    }
+    hurt_and_draw(obj, 1);
+}
+
+/* Type 0x12: an enemy shot flying left 8 pixels a frame, its frames from SHOT_SET2 (0, 0, 1,
+   1, 2, 2, 1, 1). It hurts X (1 unit). */
+void type_12_update(uint32_t obj)
+{
+    uint32_t base = EFFECT_FRAMES + I32(SHOT_SET2) * FRAME_SIZE;
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        object_set_frame(obj, base);
+        U16(obj + OBJ_DAMAGE) = 1;
+        U16(obj + OBJ_STEPS) = 0;
+    } else {
+        I32(obj + OBJ_X) -= 8;
+        int16_t t = I16(obj + OBJ_STEPS);
+        uint32_t f = t < 2 ? base : (t >= 4 && t <= 5) ? base + 2 * FRAME_SIZE : base + FRAME_SIZE;
+        object_set_frame(obj, f);
+        U16(obj + OBJ_STEPS)++;
+        if (I16(obj + OBJ_STEPS) > 7)
+            U16(obj + OBJ_STEPS) = 0;
+    }
+    hurt_and_draw(obj, 0);
+}
+
+/* Type 0x13: an enemy shot moving by its aim until it hits X (1 unit); then a burst of two
+   frames, two each. */
+void type_13_update(uint32_t obj)
+{
+    int32_t first = I32(SHOT_SET3) + 8;
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U16(obj + OBJ_DAMAGE) = 1;
+        U16(obj + OBJ_STATE) = 0;
+        object_set_frame(obj, EFFECT_FRAMES + first * FRAME_SIZE);
+    } else if (!(U8(obj + OBJ_STATE) & 1)) {
+        I32(obj + OBJ_X) += I32(obj + OBJ_AIM_X);
+        I32(obj + OBJ_Y) += I32(obj + OBJ_AIM_Y);
+        object_set_frame(obj, EFFECT_FRAMES + first * FRAME_SIZE);
+        if (object_hurt_player(obj) & 0xFFFF) {
+            U8(obj + OBJ_STATE) |= 1;
+            U16(obj + OBJ_STEPS) = 0;
+        }
+    } else {
+        int32_t c = I16(obj + OBJ_STEPS) >> 1;
+        U16(obj + OBJ_STEPS)++;
+        object_set_frame(obj, EFFECT_FRAMES + (first + c + 1) * FRAME_SIZE);
+        if (I16(obj + OBJ_STEPS) > 3)
             U16(obj + OBJ_FLAGS) = 0;
     }
     draw_if_on(obj, 1);
 }
 
-void type_06_update(uint32_t obj) { effect(obj, 6, 0x0A, 1, 8); }
-void type_07_update(uint32_t obj) { effect(obj, 7, 0x0F, 0, 4); }
+/* Type 0xF: a 4 by 4 block of sprites around X (three patterns of it in turn, from
+   BLOCK_PATTERNS: a frame each, 0 none; the right half flipped), until X is hit. Drawn through
+   an object on the stack, as in the original. */
+void type_0F_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U16(obj + OBJ_STEPS) = 0;
+        return;
+    }
+    if (U8(PLAYER_HIT_SIDE) & 1) {
+        U16(obj + OBJ_FLAGS) = 0;
+        U8(PLAYER_HIT_SIDE) &= ~1;
+        return;
+    }
+    uint32_t tmp = LOCALS(0xD8);             /* where the original's is */
+    I32(tmp + OBJ_Y) = I32(PLAYER + OBJ_Y) - 8;
+    U8(tmp + OBJ_FACING) = 0;
+    for (int row = 0; row < 0x40; row += 0x10) {
+        I32(tmp + OBJ_X) = I32(PLAYER + OBJ_X) - 0xC;
+        for (int col = 0; col < 4; col++) {
+            uint32_t f = U32(BLOCK_PATTERNS + I16(obj + OBJ_STEPS) * 0x40 + row + col * 4);
+            U8(tmp + OBJ_FACING) = col < 2 ? 0 : 0x80;
+            if (f) {
+                object_set_frame(tmp, stage_frames(0x29F160, 9 + f - 1));
+                sprite_list_2(U32(CAMERA_X), U32(CAMERA_Y), tmp, U32(tmp + OBJ_FRAME));
+            }
+            I32(tmp + OBJ_X) += 8;
+        }
+        I32(tmp + OBJ_Y) += 6;
+    }
+    FREE(0xD8);
+    U16(obj + OBJ_STEPS)++;
+    if (I16(obj + OBJ_STEPS) > 2)
+        U16(obj + OBJ_STEPS) = 0;
+}
 
 /* A piece that rides on the object after it (or, flagged 0x19 bit 1, drifts up and left until
    it's above the screen), flipping between two of the stage's effect frames, with sound 0x32
@@ -112,6 +433,34 @@ void effect_rider_update(uint32_t obj)
     U16(obj + OBJ_TIMER)++;
     if (!(U8(obj + OBJ_TIMER) & 3))
         ASM(SOUND_PLAY, 0x32);
+}
+
+/* A unit of energy from a pickup: to X until he's full (the pickup ends then), with a sound;
+   then to the first store below 0xE (the pickup ends when one fills, or with less than 6 units
+   left to give). */
+static void give_energy(uint32_t obj)
+{
+    if (I16(PLAYER_ENERGY) < I32(PLAYER_ENERGY_MAX)) {
+        U16(PLAYER_ENERGY)++;
+        if (I16(PLAYER_ENERGY) == I32(PLAYER_ENERGY_MAX))
+            U16(obj + OBJ_FLAGS) = 0;
+        ASM(SOUND_PLAY, 0x1E);
+    } else {
+        int32_t n = I32(STORES_COUNT) * 4;
+        for (int32_t i = 0; i < n; i += 4) {
+            if (I32(STORES + i) >= 0xE)
+                continue;
+            I32(STORES + i)++;
+            if (I32(STORES + i) == 0xE) {
+                ASM(SOUND_PLAY, 0x20);
+                U16(obj + OBJ_FLAGS) = 0;
+            } else
+                ASM(SOUND_PLAY, 0x1F);
+            break;
+        }
+        if (I16(obj + OBJ_GIVE) < 6)
+            U16(obj + OBJ_FLAGS) = 0;
+    }
 }
 
 /* An energy pickup. It blinks until X touches it (or, with weapon 7, one of X's three shots
@@ -155,26 +504,729 @@ void energy_pickup_update(uint32_t obj)
         U16(obj + OBJ_FLAGS) = 0;
         return;
     }
-    if (I16(PLAYER_ENERGY) < I32(PLAYER_ENERGY_MAX)) {
-        U16(PLAYER_ENERGY)++;
-        if (I16(PLAYER_ENERGY) == I32(PLAYER_ENERGY_MAX))
-            U16(obj + OBJ_FLAGS) = 0;
-        ASM(SOUND_PLAY, 0x1E);
-    } else {
-        int32_t n = I32(STORES_COUNT) * 4;
-        for (int32_t i = 0; i < n; i += 4) {
-            if (I32(STORES + i) >= 0xE)
-                continue;
-            I32(STORES + i)++;
-            if (I32(STORES + i) == 0xE) {
-                ASM(SOUND_PLAY, 0x20);
-                U16(obj + OBJ_FLAGS) = 0;
-            } else
-                ASM(SOUND_PLAY, 0x1F);
-            break;
-        }
-        if (I16(obj + OBJ_GIVE) < 6)
-            U16(obj + OBJ_FLAGS) = 0;
+    give_energy(obj);
+    U16(obj + OBJ_GIVE)--;
+}
+
+/* Types 9 to 0xD: the items enemies drop (ITEM_KINDS, by type - 9: what it gives, how many
+   units, and its frames, each with flags: 0x20/0x10 run forward/back, 5 step). It falls; X (or
+   with weapon 7 one of his shots) takes it; it blinks from 0x28 frames before it's gone, after
+   0xC8. Taken, it gives a unit a frame: 2 energy (as the energy pickup), 4 weapon energy (the
+   weapon's, else the first below 0x1C), 8 a life (up to 10). */
+/* The item's frame from its kind's table, and that frame's flags: which way its steps run. */
+static void item_frame(uint32_t obj, uint32_t *frame, uint16_t *flags)
+{
+    uint32_t e = ITEM_KINDS + I16(obj + OBJ_TIMER) * ITEM_KIND_SIZE + I16(obj + OBJ_STEPS) * 0x12;
+    *frame = U32(e);
+    *flags = U16(e + 4);
+    object_set_frame(obj, *frame);
+}
+
+static void item_step(uint32_t obj, uint16_t flags)
+{
+    if (flags & 0x20)
+        U32(obj + OBJ_AIM_X) = 1;
+    if (flags & 0x10)
+        U32(obj + OBJ_AIM_X) = (uint32_t)-1;
+    if (flags & 5)
+        U16(obj + OBJ_STEPS) += U16(obj + OBJ_AIM_X);
+}
+
+static void item_give(uint32_t obj)
+{
+    uint8_t state = U8(obj + OBJ_STATE);
+    if (state & 2)
+        give_energy(obj);
+    else if (state & 4) {
+        uint32_t w = WEAPON_ENERGY + U32(WEAPON) * 4;
+        if (I32(w) < 0x1C) {
+            I32(w)++;
+            ASM(SOUND_PLAY, 0x1E);
+        } else
+            for (w = WEAPON_ENERGY + 4; w < WEAPON_ENERGY + 0x24; w += 4)
+                if (I32(w) < 0x1C) {
+                    I32(w)++;
+                    ASM(SOUND_PLAY, 0x1E);
+                    break;
+                }
+    } else if (state & 8) {
+        if (I32(LIVES) < 0xA)
+            I32(LIVES)++;
+        ASM(SOUND_PLAY, 0x21);
     }
     U16(obj + OBJ_GIVE)--;
+}
+
+void item_update(uint32_t obj)
+{
+    uint32_t frame;
+    uint16_t flags;
+    U32(PROBE_W) = 3;
+    U32(PUSH_X) = 0;
+    U32(PUSH_Y) = 0;
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U16(obj + OBJ_STATE) = 0;
+        U16(obj + OBJ_GIVE) = 0xC8;
+        U16(obj + OBJ_TIMER) = (uint16_t)(U32(obj + OBJ_TYPE) - 9);
+        U16(obj + OBJ_STEPS) = 0;
+        I32(obj + OBJ_SPEED_Y) = -5;
+        U32(obj + OBJ_AIM_X) = 1;
+        U32(obj + OBJ_ANIM_STEP) = 0;
+        item_frame(obj, &frame, &flags);
+        item_step(obj, flags);
+        sprite_list_2(U32(CAMERA_X), U32(CAMERA_Y), obj, U32(obj + OBJ_FRAME));
+        return;
+    }
+    if (U8(obj + OBJ_STATE) & 1) {                  /* taken: giving */
+        if (I16(obj + OBJ_GIVE) <= 0 || I16(PLAYER_ENERGY) <= 0)
+            U16(obj + OBJ_FLAGS) = 0;
+        else
+            item_give(obj);
+        return;
+    }
+    ASM(LAYER_RENDER, obj, 1, 3);
+    I32(obj + OBJ_X) += I32(PUSH_X);
+    I32(obj + OBJ_Y) += I32(PUSH_Y);
+    item_frame(obj, &frame, &flags);
+    int taken = 0;
+    if (hitbox_collide(PLAYER, obj) & 0xFFFF)
+        taken = 1;
+    else if (U32(WEAPON) == 7)
+        for (uint32_t shot = PLAYER_SHOTS; shot < PLAYER_SHOTS + 3 * OBJ_SIZE; shot += OBJ_SIZE)
+            if ((U8(shot + OBJ_FLAGS) & ON_SCREEN) && (hitbox_collide(shot, obj) & 0xFFFF)) {
+                U32(obj + OBJ_X) = U32(shot + OBJ_X);
+                U32(obj + OBJ_Y) = U32(shot + OBJ_Y);
+                object_set_frame(obj, frame);
+                break;
+            }
+    if (I16(obj + OBJ_GIVE) >= 0x28 || (U8(obj + OBJ_GIVE) & 2))
+        sprite_list_2(U32(CAMERA_X), U32(CAMERA_Y), obj, U32(obj + OBJ_FRAME));
+    item_step(obj, flags);
+    if (taken) {
+        uint32_t kind = ITEM_KINDS + I16(obj + OBJ_TIMER) * ITEM_KIND_SIZE;
+        U8(obj + OBJ_STATE) |= 1;
+        U16(obj + OBJ_STATE) |= U16(kind - 4);
+        U16(obj + OBJ_GIVE) = U16(kind - 2);
+        ASM(SOUND_PLAY, 0x1E);
+        return;
+    }
+    if (I16(obj + OBJ_GIVE) <= 0)
+        U16(obj + OBJ_FLAGS) = 0;
+    U16(obj + OBJ_GIVE)--;
+}
+
+void type_15_update(uint32_t obj) { effect_run(obj, -1, OBJ_STEPS, stage_frames(0x29F034, 0x0B), 2, 0x10, 1, 0); }
+void type_16_update(uint32_t obj) { effect_run(obj, -1, OBJ_STEPS, stage_frames(0x29F01C, 0x01), 2, 0x10, 1, 0); }
+void type_18_update(uint32_t obj) { effect_run(obj, -1, OBJ_TIMER, stage_frames(0x29F110, 0x09), 3, 0x18, 1, 0); }
+
+/* Type 0x17: an enemy shot flying the way it faces, 8 pixels a frame, with sound 0x4C; its
+   frames run 0 to 3, then 2 and 3 over. It hurts X (1 unit). */
+void type_17_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U16(obj + OBJ_DAMAGE) = 1;
+        U16(obj + OBJ_TIMER) = 0;
+        object_set_frame(obj, stage_frames(0x29F114, 5));
+        ASM(SOUND_PLAY, 0x4C);
+    } else {
+        I32(obj + OBJ_X) += (U8(obj + OBJ_FACING) & 0x80) ? -8 : 8;
+        object_set_frame(obj, stage_frames(0x29F114, 5 + (I16(obj + OBJ_TIMER) >> 2)));
+        U16(obj + OBJ_TIMER)++;
+        if (I16(obj + OBJ_TIMER) > 0xF)
+            U16(obj + OBJ_TIMER) = 8;
+    }
+    hurt_and_draw(obj, 1);
+}
+
+/* Type 0x19: still, for 0x10 frames. */
+void type_19_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U16(obj + OBJ_TIMER) = 0;
+        object_set_frame(obj, stage_frames(0x29F0EC, 0xC));
+    } else {
+        U16(obj + OBJ_TIMER)++;
+        if (I16(obj + OBJ_TIMER) > 0xF)
+            U16(obj + OBJ_FLAGS) = 0;
+    }
+    draw_if_on(obj, 1);
+}
+
+/* Type 0x1A: thrown by its aim, falling up to 8 pixels a frame. */
+void type_1A_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U16(obj + OBJ_FLAGS) |= 0x20C0;
+        U16(obj + OBJ_TIMER) = 0;
+        U32(obj + OBJ_SPEED_Y) = U32(obj + OBJ_AIM_Y);
+    } else {
+        I32(obj + OBJ_X) += I32(obj + OBJ_AIM_X);
+        I32(obj + OBJ_SPEED_Y)++;
+        if (I32(obj + OBJ_SPEED_Y) > 8)
+            I32(obj + OBJ_SPEED_Y) = 8;
+        I32(obj + OBJ_Y) += I32(obj + OBJ_SPEED_Y);
+        object_set_frame(obj, U32(obj + OBJ_FRAME));
+    }
+    draw_if_on(obj, 1);
+}
+
+/* Type 0x1B: an enemy shot aimed at X, 8 pixels a move (sound 0x4C): straight at him, or
+   when he's further away up or down than across, at a point 8 pixels from itself towards him
+   both ways. It hurts X (2 units). */
+void type_1B_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U16(obj + OBJ_DAMAGE) = 2;
+        U16(obj + OBJ_TIMER) = 0;
+        int32_t px = I32(PLAYER + OBJ_X), py = I32(PLAYER + OBJ_Y);
+        int32_t ox = I32(obj + OBJ_X), oy = I32(obj + OBJ_Y);
+        int32_t dx = px - ox, dy = py - oy;
+        if ((dx < 0 ? -dx : dx) < (dy < 0 ? -dy : dy))
+            object_aim_at(obj, ox + (px >= ox ? 8 : -8), oy + (py >= oy ? 8 : -8), 8);
+        else
+            object_aim_at(obj, px, py, 8);
+        ASM(SOUND_PLAY, 0x4C);
+    } else {
+        I32(obj + OBJ_X) += I32(obj + OBJ_AIM_X);
+        I32(obj + OBJ_Y) += I32(obj + OBJ_AIM_Y);
+        object_step(obj);
+    }
+    object_set_frame(obj, stage_frames(0x29F0E8, 0xC));
+    hurt_and_draw(obj, 1);
+}
+
+void type_1C_update(uint32_t obj) { effect_run(obj, -1, OBJ_TIMER, stage_frames(0x29F0E8, 0x0D), 1, 6, 1, 0); }
+
+/* Type 0x20: an enemy shot homing on X, 4 pixels a move, while it has hits left (+0x15). Aimed
+   from its start: across at X's x when he's not above it; when he's above and nearer across
+   than twice up, 4 across and 2 up towards him; else straight at him. It hurts X (1 unit). */
+void type_20_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE | 2;
+        U16(obj + OBJ_WEAPON) = 0x13;
+        U16(obj + 0x15) = 1;
+        U16(obj + OBJ_DAMAGE) = 1;
+        int32_t px = I32(PLAYER + OBJ_X), py = I32(PLAYER + OBJ_Y);
+        int32_t ox = I32(obj + OBJ_X), oy = I32(obj + OBJ_Y);
+        int32_t dx = px - ox, dy = py - oy;
+        if (py >= oy)
+            object_aim_at(obj, px, oy, 4);
+        else if ((dx < 0 ? -dx : dx) < 2 * (dy < 0 ? -dy : dy))
+            object_aim_at(obj, ox + (px >= ox ? 4 : -4), oy - 2, 4);
+        else
+            object_aim_at(obj, px, py, 4);
+    } else if (I16(obj + 0x15) > 0) {
+        I32(obj + OBJ_X) += I32(obj + OBJ_AIM_X);
+        I32(obj + OBJ_Y) += I32(obj + OBJ_AIM_Y);
+        object_step(obj);
+    } else
+        U16(obj + OBJ_FLAGS) = 0;
+    object_set_frame(obj, stage_frames(0x29F080, 7));
+    hurt_and_draw(obj, 1);
+}
+
+void type_21_update(uint32_t obj) { effect_run(obj, -1, OBJ_STEPS, stage_frames(0x29F17C, 0x0F), 1, 4, 1, 0); }
+
+/* Type 0x22: a burst, with sound 0x26: three frames, two each. */
+void type_22_update(uint32_t obj)
+{
+    int starting = !(U8(obj + OBJ_FLAGS) & ON_SCREEN);
+    if (starting) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U16(obj + OBJ_STEPS) = 0;
+        object_set_frame(obj, stage_frames(0x29F17C, 0xC));
+        ASM(SOUND_PLAY, 0x26);
+    } else {
+        object_set_frame(obj, stage_frames(0x29F17C, 0xC + (I16(obj + OBJ_STEPS) >> 1)));
+        U16(obj + OBJ_STEPS)++;
+        if (I16(obj + OBJ_STEPS) > 5)
+            U16(obj + OBJ_FLAGS) = 0;
+    }
+    draw_if_on(obj, 1);
+}
+
+/* Type 0x23: falls 8 pixels a frame for 6 frames. */
+void type_23_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U16(obj + OBJ_STEPS) = 0;
+        object_set_frame(obj, stage_frames(0x29F10C, 0x1E));
+    } else {
+        I32(obj + OBJ_Y) += 8;
+        object_set_frame(obj, U32(obj + OBJ_FRAME));
+        U16(obj + OBJ_STEPS)++;
+        if (I16(obj + OBJ_STEPS) > 5)
+            U16(obj + OBJ_FLAGS) = 0;
+    }
+    draw_if_on(obj, 2);
+}
+
+/* Type 0x25: hops along the ground in a loop (left down, left up, right down, right up, 4
+   and 2 pixels, a hop each 3 frames while it isn't pushed up), until the map's floor takes it. */
+void type_25_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U32(obj + OBJ_SPEED_X) = 0;
+        U32(obj + OBJ_SPEED_Y) = U32(obj + OBJ_AIM_Y);
+        U16(obj + OBJ_STEPS) = 0;
+        U16(obj + OBJ_TIMER) = 0;
+        object_set_frame(obj, stage_frames(0x29F02C, 0xB));
+    } else {
+        U32(PROBE_W) = 1;
+        U16(LAST_MAP_HIT) = (uint16_t)ASM(LAYER_RENDER, obj, 1, 3);
+        I32(obj + OBJ_X) += I32(PUSH_X);
+        I32(obj + OBJ_Y) += I32(PUSH_Y);
+        if (I32(PUSH_Y) >= 0) {
+            U16(obj + OBJ_STEPS)++;
+            if (I16(obj + OBJ_STEPS) > 2) {
+                static const int8_t dx[4] = {-4, -4, 4, 4}, dy[4] = {2, -2, 2, -2}, f[4] = {0, 1, 0, 2};
+                U16(obj + OBJ_STEPS) = 0;
+                U16(obj + OBJ_TIMER)++;
+                if (I16(obj + OBJ_TIMER) > 3)
+                    U16(obj + OBJ_TIMER) = 0;
+                int t = I16(obj + OBJ_TIMER);
+                if (t < 0 || t > 3)
+                    t = 3;
+                I32(obj + OBJ_X) += dx[t];
+                I32(obj + OBJ_Y) += dy[t];
+                U32(obj + OBJ_FRAME) = stage_frames(0x29F02C, 0xB + f[t]);
+            }
+        }
+        object_set_frame(obj, U32(obj + OBJ_FRAME));
+        if (U8(LAST_MAP_HIT) & 4)
+            U16(obj + OBJ_FLAGS) = 0;
+    }
+    draw_if_on(obj, 1);
+}
+
+/* Type 0x26: placed at its aim (a place, here), it falls up to 12 pixels a frame for 0x12
+   frames. */
+void type_26_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U32(obj + OBJ_X) = U32(obj + OBJ_AIM_X);
+        U32(obj + OBJ_Y) = U32(obj + OBJ_AIM_Y);
+        U32(obj + OBJ_SPEED_Y) = 0;
+        U16(obj + OBJ_STEPS) = 0x12;
+        object_set_frame(obj, stage_frames(0x29F014, 0x12));
+    } else {
+        I32(obj + OBJ_SPEED_Y)++;
+        if (I32(obj + OBJ_SPEED_Y) > 0xC)
+            I32(obj + OBJ_SPEED_Y) = 0xC;
+        I32(obj + OBJ_Y) += I32(obj + OBJ_SPEED_Y);
+        object_set_frame(obj, U32(obj + OBJ_FRAME));
+        U16(obj + OBJ_STEPS)--;
+        if (I16(obj + OBJ_STEPS) <= 0)
+            U16(obj + OBJ_FLAGS) = 0;
+    }
+    if (U8(obj + OBJ_FLAGS) & ON_SCREEN)
+        sprite_list_2(U32(CAMERA_X), U32(CAMERA_Y), obj, U32(obj + OBJ_FRAME));
+}
+
+/* Type 0x27: an enemy shot aimed at X from its start, 9 pixels a move. It hurts X (1 unit). */
+void type_27_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U16(obj + OBJ_DAMAGE) = 1;
+        object_aim_at(obj, I32(PLAYER + OBJ_X), I32(PLAYER + OBJ_Y), 9);
+        object_set_frame(obj, stage_frames(0x29F014, 0x12));
+    } else {
+        I32(obj + OBJ_X) += I32(obj + OBJ_AIM_X);
+        I32(obj + OBJ_Y) += I32(obj + OBJ_AIM_Y);
+        object_step(obj);
+        object_set_frame(obj, stage_frames(0x29F014, 0x12));
+        object_hurt_player(obj);
+    }
+    draw_if_on(obj, 2);
+}
+
+/* Type 0x28: thrown by its aim, falling (its aim's y grows). */
+void type_28_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN))
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+    else {
+        I32(obj + OBJ_X) += I32(obj + OBJ_AIM_X);
+        I32(obj + OBJ_Y) += I32(obj + OBJ_AIM_Y);
+        I32(obj + OBJ_AIM_Y)++;
+    }
+    object_set_frame(obj, U32(obj + OBJ_FRAME));
+    draw_if_on(obj, 3);
+}
+
+/* Type 0x29: an enemy shot along the ground by its aim, starting 6 moves out, for 0x2A
+   frames; three frames, three each. It hurts X (1 unit). */
+void type_29_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U16(obj + OBJ_DAMAGE) = 1;
+        U16(obj + OBJ_STEPS) = 0x2A;
+        U16(obj + OBJ_TIMER) = 0;
+        I32(obj + OBJ_X) += I32(obj + OBJ_AIM_X) * 6;
+    } else {
+        U16(obj + OBJ_STEPS)--;
+        if (I16(obj + OBJ_STEPS) <= 0) {
+            U16(obj + OBJ_FLAGS) = 0;
+            return;
+        }
+        I32(obj + OBJ_X) += I32(obj + OBJ_AIM_X);
+        U16(obj + OBJ_TIMER)++;
+        if (I16(obj + OBJ_TIMER) > 8)
+            U16(obj + OBJ_TIMER) = 0;
+    }
+    object_set_frame(obj, stage_frames(0x29F06C, 0xC + I16(obj + OBJ_TIMER) / 3));
+    hurt_and_draw(obj, 1);
+}
+
+/* Type 0x2A: an enemy shot that starts 0x19 pixels to the right (sound 0x4C), waits two
+   frames, then flies right 4 pixels a frame. It hurts X (1 unit). */
+void type_2A_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U16(obj + OBJ_DAMAGE) = 1;
+        I32(obj + OBJ_X) += 0x19;
+        U16(obj + OBJ_STEPS) = 2;
+        object_set_frame(obj, stage_frames(0x29F0A8, 5));
+        ASM(SOUND_PLAY, 0x4C);
+    } else if (U16(obj + OBJ_STEPS) == 0) {
+        I32(obj + OBJ_X) += 4;
+        object_set_frame(obj, stage_frames(0x29F0A8, 6));
+    } else
+        U16(obj + OBJ_STEPS)--;
+    hurt_and_draw(obj, 1);
+}
+
+/* Type 0x2B: an enemy shot by its aim (times 7) until it meets the map; then type 0x2C takes
+   its place. It hurts X (1 unit). */
+void type_2B_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        I32(obj + OBJ_AIM_X) *= 7;
+        I32(obj + OBJ_AIM_Y) *= 7;
+        I32(obj + OBJ_X) += I32(obj + OBJ_AIM_X);
+        I32(obj + OBJ_Y) += I32(obj + OBJ_AIM_Y);
+        U16(obj + OBJ_DAMAGE) = 1;
+    } else {
+        U32(PUSH_X) = U32(obj + OBJ_AIM_X);
+        U32(PUSH_Y) = U32(obj + OBJ_AIM_Y);
+        uint32_t hit = ASM(LAYER_RENDER, obj, 1, 0);
+        I32(obj + OBJ_X) += I32(PUSH_X);
+        I32(obj + OBJ_Y) += I32(PUSH_Y);
+        if (hit & 0x1C) {
+            object_spawn(obj, 0x2C);
+            U16(obj + OBJ_FLAGS) = 0;
+        }
+    }
+    object_set_frame(obj, U32(obj + OBJ_FRAME));
+    hurt_and_draw(obj, 1);
+}
+
+/* Type 0x2C: where type 0x2B met the map: one more move by its aim (as far as the map lets
+   it), then four frames, five each. It hurts X (1 unit, as it was). */
+void type_2C_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        object_set_frame(obj, stage_frames(0x29F0AC, 7));
+        U32(PUSH_X) = U32(obj + OBJ_AIM_X);
+        U32(PUSH_Y) = U32(obj + OBJ_AIM_Y);
+        ASM(LAYER_RENDER, obj, 1, 0);
+        I32(obj + OBJ_X) += I32(PUSH_X);
+        I32(obj + OBJ_Y) += I32(PUSH_Y);
+        object_set_frame(obj, stage_frames(0x29F0AC, 7));
+        U16(obj + OBJ_STEPS) = 0;
+    } else {
+        U16(obj + OBJ_STEPS)++;
+        if (I16(obj + OBJ_STEPS) >= 0x14)
+            U16(obj + OBJ_FLAGS) = 0;
+        U32(obj + OBJ_FRAME) = stage_frames(0x29F0AC, 7 + I16(obj + OBJ_STEPS) / 5);
+        object_set_frame(obj, U32(obj + OBJ_FRAME));
+    }
+    hurt_and_draw(obj, 1);
+}
+
+void type_2D_update(uint32_t obj) { effect_run(obj, -1, OBJ_STEPS, stage_frames(0x29F0E4, 3), 2, 8, 1, 0); }
+
+/* Type 0x31: three frames, four each (set up the frame it starts, shown from the next). */
+void type_31_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U16(obj + OBJ_STEPS) = 0;
+    } else {
+        int32_t f = I16(obj + OBJ_STEPS) >> 2;
+        U16(obj + OBJ_STEPS)++;
+        object_set_frame(obj, stage_frames(0x29F144, 0x3A + f));
+        if (I16(obj + OBJ_STEPS) > 0xB)
+            U16(obj + OBJ_FLAGS) = 0;
+    }
+    draw_if_on(obj, 2);
+}
+
+/* Type 0x32: an enemy shot by its aim, mirrored when it faces left, while it has hits left.
+   It hurts X (2 units). */
+void type_32_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE | 2;
+        U16(obj + OBJ_WEAPON) = 1;
+        U16(obj + 0x15) = 1;
+        U16(obj + OBJ_DAMAGE) = 2;
+        object_set_frame(obj, stage_frames(0x29F144, 0x56));
+    } else if (I16(obj + 0x15) > 0) {
+        I32(obj + OBJ_X) += (U8(obj + OBJ_FACING) & 0x80) ? -I32(obj + OBJ_AIM_X)
+                                                          : I32(obj + OBJ_AIM_X);
+        I32(obj + OBJ_Y) += I32(obj + OBJ_AIM_Y);
+        object_set_frame(obj, stage_frames(0x29F144, 0x56));
+    } else
+        U16(obj + OBJ_FLAGS) = 0;
+    hurt_and_draw(obj, 2);
+}
+
+/* Type 0x36: nothing. */
+void type_36_update(uint32_t obj) { (void)obj; }
+
+/* Types 0x37 to 0x39: enemy pieces that hurt X (2 units): 0x37 falls 8 pixels a frame (its
+   frame the stage's), 0x38 and 0x39 move by their aim. */
+static void hurting_piece(uint32_t obj, uint32_t first_frame, int falls)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        object_set_frame(obj, first_frame);
+        U16(obj + OBJ_DAMAGE) = 2;
+    } else {
+        if (falls)
+            I32(obj + OBJ_Y) += 8;
+        else {
+            I32(obj + OBJ_X) += I32(obj + OBJ_AIM_X);
+            I32(obj + OBJ_Y) += I32(obj + OBJ_AIM_Y);
+        }
+        object_set_frame(obj, U32(obj + OBJ_FRAME));
+        object_hurt_player(obj);
+    }
+    draw_if_on(obj, 1);
+}
+
+void type_37_update(uint32_t obj) { hurting_piece(obj, stage_frames(0x29F020, 0x2D), 1); }
+void type_38_update(uint32_t obj) { hurting_piece(obj, U32(obj + OBJ_FRAME), 0); }
+void type_39_update(uint32_t obj) { hurting_piece(obj, U32(obj + OBJ_FRAME), 0); }
+
+/* Type 0x3A: moves down by its aim's y for as many frames as its aim's x. */
+void type_3A_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        object_set_frame(obj, U32(obj + OBJ_FRAME));
+    } else {
+        I32(obj + OBJ_Y) += I32(obj + OBJ_AIM_Y);
+        object_set_frame(obj, U32(obj + OBJ_FRAME));
+        I32(obj + OBJ_AIM_X)--;
+        if (I32(obj + OBJ_AIM_X) <= 0)
+            U16(obj + OBJ_FLAGS) = 0;
+    }
+    draw_if_on(obj, 1);
+}
+
+/* Type 0x3B: thrown by its aim, moving and falling every other frame, until it's back below
+   where it started (kept at +8). */
+void type_3B_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        object_set_frame(obj, U32(obj + OBJ_FRAME));
+        U32(obj + OBJ_START_Y) = U32(obj + OBJ_Y);
+        U16(obj + OBJ_STEPS) = 0;
+    } else {
+        U16(obj + OBJ_STEPS)++;
+        if (I16(obj + OBJ_STEPS) % 2) {
+            I32(obj + OBJ_X) += I32(obj + OBJ_AIM_X);
+            I32(obj + OBJ_Y) += I32(obj + OBJ_AIM_Y);
+            I32(obj + OBJ_AIM_Y)++;
+        }
+        object_set_frame(obj, U32(obj + OBJ_FRAME));
+        if (I32(obj + OBJ_Y) > I32(obj + OBJ_START_Y))
+            U16(obj + OBJ_FLAGS) = 0;
+    }
+    draw_if_on(obj, 1);
+}
+
+/* Type 0x3C: rises a pixel a frame, with sound 0x5C: four frames, five each. */
+void type_3C_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        object_set_frame(obj, stage_frames(0x29F0F0, 9));
+        U16(obj + OBJ_STEPS) = 0;
+        ASM(SOUND_PLAY, 0x5C);
+    } else {
+        I32(obj + OBJ_Y)--;
+        object_set_frame(obj, stage_frames(0x29F0F0, 9 + I16(obj + OBJ_STEPS) / 5));
+        U16(obj + OBJ_STEPS)++;
+        if (I16(obj + OBJ_STEPS) >= 0x14)
+            U16(obj + OBJ_FLAGS) = 0;
+    }
+    draw_if_on(obj, 1);
+}
+
+/* Type 0x3D: an enemy shot by its aim's x, mirrored when it faces left; three frames, two
+   each. It hurts X (2 units). */
+void type_3D_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U16(obj + OBJ_STEPS) = 0;
+        U16(obj + OBJ_DAMAGE) = 2;
+        object_set_frame(obj, stage_frames(0x29F0F8, 0x1E));
+    } else {
+        I32(obj + OBJ_X) += (U8(obj + OBJ_FACING) & 0x80) ? -I32(obj + OBJ_AIM_X)
+                                                          : I32(obj + OBJ_AIM_X);
+        int32_t f = I16(obj + OBJ_STEPS) >> 1;
+        U16(obj + OBJ_STEPS)++;
+        object_set_frame(obj, stage_frames(0x29F0F8, 0x1E + f));
+        if (I16(obj + OBJ_STEPS) > 5)
+            U16(obj + OBJ_STEPS) = 0;
+    }
+    hurt_and_draw(obj, 2);
+}
+
+/* Type 0x3E: drifts in a zigzag for 60 to 109 frames (by rand): every fourth frame it moves
+   along an 8-step loop (2 or 5 pixels across, right for the first four steps and left for the
+   rest, sinking 0 to 3; facing left on steps 3 to 6), its frame from ZIGZAG_FRAMES. The loop
+   always has a step 0-7 here: its count stays above 0. */
+void type_3E_update(uint32_t obj)
+{
+    static const int8_t across[4] = {2, 5, 5, 2}, sink[4] = {0, 3, 2, 1};
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        object_set_frame(obj, stage_frames(0x29F0C8, 0));
+        U16(obj + OBJ_STEPS) = (uint16_t)((int32_t)ASM0(RAND) % 0x32 + 0x3C);
+        U16(obj + OBJ_TIMER) = 0;
+        draw_if_on(obj, 1);
+        return;
+    }
+    int32_t steps = I16(obj + OBJ_STEPS);
+    if (steps % 4 == 0) {
+        U16(obj + OBJ_TIMER)++;
+        int32_t c = steps / 3 % 8;
+        int32_t q = c % 4;
+        if (q < 0)
+            q = 0;                  /* not reached: the original's distance is unset there */
+        I32(obj + OBJ_Y) += sink[q];
+        I32(obj + OBJ_X) += c >= 4 ? -across[q] : across[q];
+        if (c >= 3 && c <= 6)
+            U8(obj + OBJ_FACING) |= 0x80;
+        else
+            U8(obj + OBJ_FACING) &= 0x7F;
+        object_set_frame(obj, stage_frames(0x29F0C8, I32(ZIGZAG_FRAMES + c * 4)));
+    }
+    U16(obj + OBJ_STEPS)--;
+    if (I16(obj + OBJ_STEPS) <= 0)
+        U16(obj + OBJ_FLAGS) = 0;
+    draw_if_on(obj, 1);
+}
+
+/* Type 0x3F: an enemy shot that stays put (a pixel aside to start, by SHOT_SIDE) for as many
+   frames as its aim's x, three frames in turn, two each. It hurts X (2 units). */
+void type_3F_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U16(obj + OBJ_DAMAGE) = 2;
+        U16(obj + OBJ_STEPS) = 0;
+        I32(obj + OBJ_X) += U32(SHOT_SIDE) ? -1 : 1;
+        object_set_frame(obj, stage_frames(0x29F0D4, 0x2B));
+    } else {
+        object_set_frame(obj, stage_frames(0x29F0D4, 0x23 + 8 + (I16(obj + OBJ_STEPS) >> 1) % 3));
+        U16(obj + OBJ_STEPS)++;
+        if (--I32(obj + OBJ_AIM_X) == 0)
+            U16(obj + OBJ_FLAGS) = 0;
+    }
+    hurt_and_draw(obj, 1);
+}
+
+/* Type 0x34: an enemy shot flying 12 pixels a frame the way it faces, until it meets a wall
+   or an enemy of type 0x47; then it breaks into four pieces (type 1, thrown up and aside),
+   with sound 0x27. The pieces are spawned from an object on the stack, as in the original. It
+   hurts X (2 units). */
+void type_34_update(uint32_t obj)
+{
+    I32(PROBE_DY) = -0x20;
+    I32(PROBE_H) = 0x20;
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE | 2;
+        U16(obj + OBJ_WEAPON) = 0;
+        U16(obj + 0x15) = 1;
+        U16(obj + OBJ_DAMAGE) = 2;
+        object_set_frame(obj, stage_frames(0x29F0F4, 0x11));
+    } else if (!(U8(obj + OBJ_FLAGS) & 0x10)) {
+        I32(PUSH_X) = (U8(obj + OBJ_FACING) & 0x80) ? -0xC : 0xC;
+        U16(LAST_MAP_HIT) = (uint16_t)ASM(LAYER_RENDER, obj, 1, 0);
+        I32(obj + OBJ_X) += I32(PUSH_X);
+        I32(obj + OBJ_Y) += I32(PUSH_Y);
+        object_set_frame(obj, stage_frames(0x29F0F4, 0x11));
+        if (U8(LAST_MAP_HIT) & 0x18)
+            U8(obj + OBJ_FLAGS) |= 0x10;
+        for (int32_t i = 0; i < I32(ENEMY_COUNT); i++) {
+            uint32_t e = ENEMIES + i * OBJ_SIZE;
+            if (U32(e + OBJ_TYPE) == 0x47 && (U8(e + OBJ_FLAGS) & ON_SCREEN)
+                && (hitbox_collide(obj, e) & 0xFFFF))
+                U8(obj + OBJ_FLAGS) |= 0x10;
+        }
+    } else {
+        static const int8_t ax[4] = {-8, 8, -4, 4}, ay[4] = {-4, -4, 0, 0};
+        U16(obj + OBJ_FLAGS) = 0;
+        U16(obj + OBJ_STATE) = 0;
+        uint32_t tmp = LOCALS(0xD0);         /* where the original's is */
+        U32(tmp + OBJ_X) = U32(obj + OBJ_X);
+        U32(tmp + OBJ_Y) = U32(obj + OBJ_Y);
+        U8(tmp + OBJ_FACING) = 0;
+        U32(tmp + OBJ_FRAME) = stage_frames(0x29F0F4, 0x1C);
+        for (int i = 0; i < 4; i++) {
+            I32(tmp + OBJ_AIM_X) = ax[i];
+            I32(tmp + OBJ_AIM_Y) = ay[i];
+            object_spawn(tmp, 1);
+        }
+        FREE(0xD0);
+        ASM(SOUND_PLAY, 0x27);
+    }
+    hurt_and_draw(obj, 2);
+}
+
+/* Type 0x35: an enemy shot by its aim's x, mirrored when it faces left, for 0x1F frames; four
+   frames, two each. Touching X, it freezes him (his state 0x10). */
+void type_35_update(uint32_t obj)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
+        U16(obj + OBJ_STEPS) = 0;
+        U16(obj + OBJ_TIMER) = 0x1E;
+        object_set_frame(obj, stage_frames(0x29F0F4, 0x18));
+    } else {
+        I32(obj + OBJ_X) += (U8(obj + OBJ_FACING) & 0x80) ? -I32(obj + OBJ_AIM_X)
+                                                          : I32(obj + OBJ_AIM_X);
+        int32_t f = I16(obj + OBJ_STEPS) >> 1;
+        U16(obj + OBJ_STEPS)++;
+        object_set_frame(obj, stage_frames(0x29F0F4, 0x18 + f));
+        if (I16(obj + OBJ_STEPS) > 7)
+            U16(obj + OBJ_STEPS) = 0;
+        if (U16(obj + OBJ_TIMER)-- == 0) {
+            U16(obj + OBJ_FLAGS) = 0;
+            U16(obj + OBJ_STATE) = 0;
+        }
+        if (hitbox_collide(PLAYER, obj) & 0xFFFF)
+            U32(PLAYER + OBJ_TYPE) = 0x10;
+    }
+    draw_if_on(obj, 1);
 }

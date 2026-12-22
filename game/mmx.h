@@ -16,6 +16,9 @@ extern uint8_t *M;
 /* The original's routines the C calls (until they're C too) */
 #define RAND            0x072981
 #define SOUND_PLAY      0x0189C6
+#define OBJECT_TAKE_SHOTS 0x01D12C
+#define ANIM_RUN        0x015C04   /* (script, obj): a step of an animation script */
+#define LAYER_RENDER    0x035F87   /* (obj, layer, flags): the map's collision for an object */
 #define OBJECT_INIT_TABLE 0x08346A   /* each type's start routine */
 
 extern uint32_t (*rig_asm)(uint32_t addr, uint32_t n, const uint32_t *args);
@@ -42,6 +45,8 @@ extern uint32_t rig_stack;
 #define OBJECTS         0x29D418   /* the 32 objects */
 #define OBJ_SIZE        0xBF
 #define OBJ_TYPE        0x00
+#define OBJ_START_Y     0x08    /* (some types) where it started */
+#define OBJ_STATE       0x19    /* an object's own state bits */
 #define OBJ_FLAGS       0x1B    /* 0x80 on screen, 0x40 in use */
 #define OBJ_FRAME       0x1D    /* the frame's record */
 #define OBJ_LEFT        0x21    /* the hitbox, in the stage's pixels */
@@ -77,6 +82,7 @@ extern uint32_t rig_stack;
 #define OBJ_CHECK_BOTTOM 0x71
 #define OBJ_CHECK_TOP   0x75
 #define OBJ_DAMAGE      0x17
+#define OBJ_WEAPON      0x13    /* (word) a shot's weapon; weapon_damage's row */
 #define OBJ_GIVE        0x79    /* (a pickup) units left to give */
 #define OBJ_TIMER       0x7B
 #define OBJ_STEPS       0x7D    /* how many moves the aimed path takes */
@@ -115,11 +121,27 @@ extern uint32_t rig_stack;
 #define HIT_FLAGS       0x092915
 #define HIT_OVERLAP_X   0x0928FD
 #define HIT_OVERLAP_Y   0x092901
+#define ENEMIES         0x29F266   /* the enemies' table (objects) */
+#define ENEMY_COUNT     0x29F00C
 #define PLAYER_ENERGY_MAX 0x082AD8
+#define HURT_TIME       0x2AFEE0   /* X's hurt timer (word), from 0x40 */
+#define PLAYER_SPEED_LIMIT 0x082ADC
+#define FRAME_PARITY    0x082ACB   /* bit 1 flips every frame */
+#define BUSTER_X        0x2AFEB0   /* where X's shots start */
+#define BUSTER_Y        0x2AFEB4
 #define PLAYER_SHOTS    0x2AFAAC   /* X's three shots, objects */
 #define WEAPON          0x29F19C   /* X's weapon */
 #define STORES          0x29EC20   /* stores of energy, up to 0xE each (dwords) */
 #define STORES_COUNT    0x29F1CC
+#define ANIM_CMD        0x2AF792   /* what anim_run leaves: a command, 0x8000 more to come */
+#define ANIM_PART       0x2AF796   /* the part (objects after this one) */
+#define ANIM_FRAME      0x2AF798   /* a frame, from the set FRAME_SET_PTR points to */
+#define ANIM_DX         0x2AF79A
+#define FRAME_SET_PTR   0x29F1B0
+#define ANIM_SCRIPTS    0x13D8B4   /* the scripted groups' scripts, from type 0x14 */
+#define ANIM_SCRIPT_SIZE 0x1C2
+#define PALETTE_TYPE    0x29EFD4   /* the type whose palette band is set */
+#define TYPE_BANDS      0x082B9E   /* per type, two words: palette_set_band's arguments */
 #define METER_NOTED     0x2B0390   /* a meter past x 0xA0, for later: 1, x, y, units */
 #define METER_X         0x2B0388
 #define METER_Y         0x2B038C
@@ -133,6 +155,10 @@ extern uint32_t rig_stack;
 #define RESTART_Y       0x29F1EC
 #define PUSH_X          0x29F240   /* how far a platform moved its rider */
 #define PUSH_Y          0x29F244
+#define PROBE_W         0x29F258   /* the map probe for layer_render: size and offsets */
+#define PROBE_DX        0x29F230
+#define PROBE_H         0x29F25C
+#define PROBE_DY        0x29F234
 #define MAP_RESULT      0x092916   /* a word: the block, or two attribute bytes */
 
 /* A layer's record */
@@ -187,6 +213,62 @@ extern uint32_t rig_stack;
     X(0x01BCC9, meter_draw,         void,     (int32_t x, int32_t y, int32_t units, int32_t max, uint32_t frame)) \
     X(0x04FB6F, effect_rider_update, void,    (uint32_t obj)) \
     X(0x022BE5, energy_pickup_update, void,   (uint32_t obj)) \
+    X(0x0592CB, scripted_group_update, void,  (uint32_t obj)) \
+    X(0x04BD48, bomb_update,        void,     (uint32_t obj)) \
+    X(0x0192D1, player_hurt,        void,     (void)) \
+    X(0x01D7C5, buster_shot_update, void,     (uint32_t obj)) \
+    X(0x023226, type_00_update,     void,     (uint32_t obj)) \
+    X(0x023337, type_02_update,     void,     (uint32_t obj)) \
+    X(0x023401, type_03_update,     void,     (uint32_t obj)) \
+    X(0x023A47, type_05_update,     void,     (uint32_t obj)) \
+    X(0x023BAD, type_08_update,     void,     (uint32_t obj)) \
+    X(0x024101, type_0E_update,     void,     (uint32_t obj)) \
+    X(0x024166, type_0F_update,     void,     (uint32_t obj)) \
+    X(0x024263, type_10_update,     void,     (uint32_t obj)) \
+    X(0x024307, type_1D_update,     void,     (uint32_t obj)) \
+    X(0x024379, type_1E_update,     void,     (uint32_t obj)) \
+    X(0x0243EB, type_11_update,     void,     (uint32_t obj)) \
+    X(0x0244F8, type_12_update,     void,     (uint32_t obj)) \
+    X(0x024597, type_13_update,     void,     (uint32_t obj)) \
+    X(0x023548, type_2E_update,     void,     (uint32_t obj)) \
+    X(0x023819, type_2F_update,     void,     (uint32_t obj)) \
+    X(0x023D7D, item_update,        void,     (uint32_t obj)) \
+    X(0x0248EF, type_15_update,     void,     (uint32_t obj)) \
+    X(0x024966, type_16_update,     void,     (uint32_t obj)) \
+    X(0x0249DB, type_17_update,     void,     (uint32_t obj)) \
+    X(0x024A86, type_18_update,     void,     (uint32_t obj)) \
+    X(0x024AF9, type_19_update,     void,     (uint32_t obj)) \
+    X(0x024B51, type_1A_update,     void,     (uint32_t obj)) \
+    X(0x024BC3, type_1B_update,     void,     (uint32_t obj)) \
+    X(0x024CB6, type_1C_update,     void,     (uint32_t obj)) \
+    X(0x024D28, type_1F_update,     void,     (uint32_t obj)) \
+    X(0x024DB7, type_20_update,     void,     (uint32_t obj)) \
+    X(0x024EC8, type_21_update,     void,     (uint32_t obj)) \
+    X(0x024F3E, type_22_update,     void,     (uint32_t obj)) \
+    X(0x024FBE, type_23_update,     void,     (uint32_t obj)) \
+    X(0x025454, type_25_update,     void,     (uint32_t obj)) \
+    X(0x02558C, type_26_update,     void,     (uint32_t obj)) \
+    X(0x02563B, type_27_update,     void,     (uint32_t obj)) \
+    X(0x0256D7, type_28_update,     void,     (uint32_t obj)) \
+    X(0x025722, type_29_update,     void,     (uint32_t obj)) \
+    X(0x0257C9, type_2A_update,     void,     (uint32_t obj)) \
+    X(0x025858, type_2B_update,     void,     (uint32_t obj)) \
+    X(0x025912, type_2C_update,     void,     (uint32_t obj)) \
+    X(0x0259EE, type_2D_update,     void,     (uint32_t obj)) \
+    X(0x025C68, type_31_update,     void,     (uint32_t obj)) \
+    X(0x025CCD, type_32_update,     void,     (uint32_t obj)) \
+    X(0x0262A7, type_36_update,     void,     (uint32_t obj)) \
+    X(0x0262AC, type_37_update,     void,     (uint32_t obj)) \
+    X(0x02630C, type_38_update,     void,     (uint32_t obj)) \
+    X(0x02636C, type_39_update,     void,     (uint32_t obj)) \
+    X(0x0263CC, type_3A_update,     void,     (uint32_t obj)) \
+    X(0x026429, type_3B_update,     void,     (uint32_t obj)) \
+    X(0x0264AE, type_3C_update,     void,     (uint32_t obj)) \
+    X(0x026536, type_3D_update,     void,     (uint32_t obj)) \
+    X(0x0265EE, type_3E_update,     void,     (uint32_t obj)) \
+    X(0x026706, type_3F_update,     void,     (uint32_t obj)) \
+    X(0x025FFA, type_34_update,     void,     (uint32_t obj)) \
+    X(0x0261D0, type_35_update,     void,     (uint32_t obj)) \
     X(0x0232A1, type_01_update,     void,     (uint32_t obj)) \
     X(0x0234C2, type_04_update,     void,     (uint32_t obj)) \
     X(0x023ABF, type_06_update,     void,     (uint32_t obj)) \

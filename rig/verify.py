@@ -294,17 +294,113 @@ def s_drop(m, r):
     return [rnd_obj(m, r)]
 
 
+def counter(r):
+    """A frame counter: where most routines' counts end, often."""
+    return r.choice([r.randrange(0, 0x1A), r.randrange(0, 0x1A), r.randrange(0, 8),
+                     r.randrange(-5, 40)])
+
+
 def s_type(m, r):
     """An object of a type's own routine: new (not yet on screen) or under way."""
     rnd_lists(m, r)
     obj = rnd_obj(m, r)
     near_cam(m, r, obj, 0x25, 0x31)
-    m.write(obj + 0x1B, bytes([r.choice([0, 0x40, 0xC0, 0xC8, r.randrange(256)])]))
-    m.write(obj + 0x7D, struct.pack('<h', r.choice([0, 1, 2, 3, 7, 0x17, 0x18, r.randrange(-5, 40)])))
+    m.write(obj + 0x1B, bytes([r.choice([0, 0x40, 0xC0, 0xC0, 0xC0, 0xC8, r.randrange(256)])]))
+    m.write(obj + 0x7D, struct.pack('<h', counter(r)))
     m.w32(obj + 0x1D, rnd_frame(m, r))
-    for f in (0x82, 0x86, 0xA2, 0xA6):
-        m.w32(obj + f, r.choice([0, 1, -1, r.randrange(-9, 9)]) & 0xFFFFFFFF)
+    for f in (0x82, 0x86, 0xA2, 0xA6):                   # speeds: often about a cap
+        m.w32(obj + f, r.choice([0, 1, -1, 6, 7, 8, 0xB, 0xC, r.randrange(-9, 14)]) & 0xFFFFFFFF)
     m.w32(0x29F168, r.randrange(0, 40))
+    m.w32(0x29F198, r.randrange(0, 40))
+    m.w32(0x29F134, r.randrange(0, 40))
+    m.w32(0x29F160, r.randrange(0, 40))
+    m.w32(0x29F188, r.randrange(0, 40))
+    m.w32(0x29F090, r.randrange(0, 40))
+    for a in (0x29F034, 0x29F01C, 0x29F110, 0x29F114, 0x29F0EC, 0x29F0E8, 0x29F080, 0x29F17C,
+              0x29F10C, 0x29F02C, 0x29F014, 0x29F06C, 0x29F0A8,
+              0x29F0AC, 0x29F0E4, 0x29F144, 0x29F020,
+              0x29F0F0, 0x29F0F8, 0x29F0C8, 0x29F0D4, 0x29F0F4):
+        m.w32(a, r.randrange(0, 40))
+    m.w32(0x29F19C, r.choice([0, 0, 0, r.randrange(9)]))      # X's weapon
+    m.write(obj + 0x7B, struct.pack('<h', counter(r)))
+    return [obj]
+
+
+def s_block(m, r):
+    obj, = s_type(m, r)
+    m.write(obj + 0x7D, struct.pack('<h', r.randrange(0, 3)))
+    m.write(0x2AFE80, bytes([r.randrange(256)]))
+    near_cam(m, r, 0x2AFE67, 0x25, 0x31)
+    return [obj]
+
+
+def s_shot_at_x(m, r):
+    """A shot close to X, which may hit him."""
+    obj, = s_type(m, r)
+    m.write(obj + 0x19, bytes([r.choice([0, 1, r.randrange(256)])]))
+    for f in (0x21, 0x25, 0x29, 0x2D, 0x31, 0x35):
+        m.w32(0x2AFE67 + f, (m.u32(obj + f) + r.randrange(-12, 12)) & 0xFFFFFFFF)
+    m.write(0x2AFE82, struct.pack('<H', r.choice([0, 0, 0x20, 0x120, r.randrange(0x10000)])))
+    m.write(0x2AFE7C, struct.pack('<h', r.choice([0, 1, 16, r.randrange(-2, 32)])))
+    m.w32(0x29F088, r.randrange(0, 40))
+    return [obj]
+
+
+def s_item(m, r):
+    """A dropped item, falling or taken, by X or one of his shots."""
+    obj, = s_pickup(m, r)
+    m.w32(obj, r.randrange(9, 0xE))
+    m.write(obj + 0x7B, struct.pack('<h', m.u32(obj) - 9))
+    m.write(obj + 0x7D, struct.pack('<h', r.randrange(0, 4)))
+    m.write(obj + 0x19, struct.pack('<H', r.choice([0, 0, 3, 5, 5, 9, 1, r.randrange(0x10)])))
+    m.write(obj + 0x1B, bytes([r.choice([0, 0xC0, 0xC0, 0xC0])]))
+    m.write(obj + 0x79, struct.pack('<h', r.choice([0, 1, 5, 6, 0x27, 0x28, 0x29, 0xC8,
+                                                   r.randrange(-3, 0xD0)])))
+    m.w32(obj + 0xA2, r.choice([1, 0xFFFFFFFF]))
+    for i in range(9):
+        m.w32(0x29EBF8 + 4 * i, r.choice([0x1C, 0x1C, 0x1C, 0x1B, 0, r.randrange(0, 0x1E)]))
+    m.w32(0x29F1F0, r.choice([9, 10, r.randrange(0, 12)]))
+    return [obj]
+
+
+def s_far_x(m, r):
+    """A shot that aims: X anywhere about it, above or below."""
+    obj, = s_shot_at_x(m, r)
+    m.write(obj + 0x15, struct.pack('<h', r.choice([0, 1, 1, -1])))
+    m.w32(0x2AFE8C, (m.u32(obj + 0x25) + r.randrange(-100, 100)) & 0xFFFFFFFF)
+    m.w32(0x2AFE98, (m.u32(obj + 0x31) + r.randrange(-60, 60)) & 0xFFFFFFFF)
+    return [obj]
+
+
+def s_zigzag(m, r):
+    """Type 0x3E: its count from 0 up, as rand starts it (60 to 109) and counts it down."""
+    obj, = s_type(m, r)
+    m.write(obj + 0x7D, struct.pack('<h', r.randrange(0, 110)))
+    m.w32(0x143540, r.randrange(1 << 32))                     # rand's seed
+    m.w32(0x2B2610, r.choice([0, 1]))
+    return [obj]
+
+
+def s_breaking_shot(m, r):
+    """Type 0x34: flying, about to break, or among enemies of type 0x47 near it."""
+    obj, = s_type(m, r)
+    m.write(obj + 0x1B, bytes([r.choice([0, 0xC2, 0xC2, 0xD2, 0xD2])]))
+    n = r.randrange(0, 4)
+    m.w32(0x29F00C, n)
+    for i in range(n):
+        e = 0x29F266 + i * OBJ_SIZE
+        m.w32(e, r.choice([0x47, 0x47, 0x46]))
+        m.write(e + 0x1B, bytes([r.choice([0, 0x80, 0xC0])]))
+        for f in (0x21, 0x25, 0x29, 0x2D, 0x31, 0x35):
+            m.w32(e + f, (m.u32(obj + f) + r.randrange(-20, 20)) & 0xFFFFFFFF)
+    return [obj]
+
+
+def s_small_aim(m, r):
+    """Type 0x2B: its aim, a pixel or two a move (it moves seven times that)."""
+    obj, = s_type(m, r)
+    for f in (0xA2, 0xA6):
+        m.w32(obj + f, r.randrange(-2, 3) & 0xFFFFFFFF)
     return [obj]
 
 
@@ -352,7 +448,76 @@ def s_pickup(m, r):
     return [obj]
 
 
+def s_shot(m, r):
+    """A shot, new or under way, hit or deflected."""
+    obj, = s_type(m, r)
+    m.write(obj + 0x1B, bytes([r.choice([0, 0xC0, 0xC0, 0xD0, 0xE0, r.randrange(256)])]))
+    m.write(obj + 0x7D, struct.pack('<h', r.choice([0, 3, 5, 6, r.randrange(-3, 9)])))
+    x, y = m.u32(obj + 0x25), m.u32(obj + 0x31)
+    for i in range(32):             # no enemies: random ones would crash object_take_shots;
+        e = OBJECTS + i * OBJ_SIZE  # the hits are checked in play (run.py -v)
+        if e != obj:
+            m.write(e + 0x1B, b'\0')
+    m.w32(0x2AFEB0, x)
+    m.w32(0x2AFEB4, y)
+    m.write(obj + 0x13, struct.pack('<h', r.randrange(0, 0x1E)))  # its weapon: weapon_damage
+    return [obj]
+
+
+def s_enemy(m, r):
+    """An enemy of a type, its state bits, steps and timer about where they change."""
+    obj, = s_type(m, r)
+    m.write(obj + 0x19, bytes([r.choice([0, 1, 3, 5, 9, 0x11, r.randrange(256)]),
+                               r.randrange(256)]))
+    m.write(obj + 0x7B, struct.pack('<h', r.choice([0, 0x1C, 0x1D, 0x1E, r.randrange(-3, 40)])))
+    m.w32(0x29F164, r.randrange(0, 40))
+    return [obj]
+
+
+def s_group(m, r):
+    obj = OBJECTS + r.randrange(24) * OBJ_SIZE
+    s_type(m, r)
+    m.write(obj, bytes(r.randrange(256) for _ in range(OBJ_SIZE)))
+    m.w32(obj, 0x14 + r.randrange(4))
+    m.write(obj + 0x1B, bytes([r.choice([0, 0x80, 0xC0])]))
+    m.w32(obj + 0xB1, 0)                            # the script from its start
+    near_cam(m, r, obj, 4, 8)
+    rnd_cams(m, r)
+    # what anim_run left last time, if this step leaves the commands as they are
+    m.write(0x2AF792, struct.pack('<Hhhh', r.randrange(1, 9) | r.choice([0, 0x8000]),
+                                  r.randrange(0, 8), r.randrange(0, 20), r.randrange(-4, 5)))
+    return [obj]
+
+
+def s_x_hurt(m, r):
+    m.write(0x2AFE67, bytes(r.randrange(256) for _ in range(OBJ_SIZE)))
+    m.write(0x2AFEE0, struct.pack('<h', r.choice([0, 1, 2, 0x2F, 0x30, 0x3D, 0x3E, 0x40,
+                                                   r.randrange(-2, 0x42)])))
+    m.write(0x2AF790, bytes([r.randrange(256)]))
+    m.write(0x82ACB, bytes([r.randrange(256)]))
+    return []
+
+
 STATES = {
+    'type_05_update': s_type, 'type_08_update': s_type, 'type_0E_update': s_type,
+    'type_0F_update': s_block, 'type_10_update': s_type, 'type_1D_update': s_type,
+    'type_1E_update': s_type, 'type_11_update': s_type, 'type_12_update': s_type,
+    'type_15_update': s_type, 'type_16_update': s_type, 'type_17_update': s_type,
+    'type_18_update': s_type, 'type_19_update': s_type, 'type_1A_update': s_type,
+    'type_1B_update': s_shot_at_x, 'type_1F_update': s_shot_at_x, 'type_20_update': s_far_x,
+    'type_25_update': s_type, 'type_26_update': s_type, 'type_27_update': s_far_x,
+    'type_28_update': s_type, 'type_29_update': s_type, 'type_2A_update': s_type,
+    'type_2B_update': s_small_aim, 'type_2C_update': s_type, 'type_2D_update': s_type,
+    'type_36_update': s_type, 'type_37_update': s_type, 'type_38_update': s_type,
+    'type_39_update': s_type, 'type_3A_update': s_type,
+    'type_3B_update': s_type, 'type_3C_update': s_type, 'type_3D_update': s_type,
+    'type_3E_update': s_zigzag, 'type_3F_update': s_zigzag,
+    'type_34_update': s_breaking_shot, 'type_35_update': s_shot_at_x,
+    'type_31_update': s_type, 'type_32_update': s_far_x,
+    'type_21_update': s_type, 'type_22_update': s_type, 'type_23_update': s_type, 'type_1C_update': s_type,
+    'item_update': s_item, 'type_13_update': s_shot_at_x, 'type_2E_update': s_type, 'type_2F_update': s_type,
+    'type_00_update': s_type, 'type_02_update': s_type, 'type_03_update': s_type,
+    'buster_shot_update': s_shot, 'player_hurt': s_x_hurt, 'scripted_group_update': s_group, 'bomb_update': s_enemy,
     'effect_rider_update': s_rider, 'energy_pickup_update': s_pickup,
     'sprite_list_4': s_sprite_list, 'meter_draw': s_meter,
     'type_01_update': s_type, 'type_04_update': s_type, 'type_06_update': s_type,

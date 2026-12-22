@@ -228,7 +228,8 @@ class Game(Machine):
                 UC_X86_REG_EDI, UC_X86_REG_EBP, UC_X86_REG_ESP, UC_X86_REG_EFLAGS)
         for r in regs:
             uc2.reg_write(r, uc.reg_read(r))
-        check = self.counts[name] <= self.checks
+        n = self.counts[name]           # the first calls, then every 16th: an object's later
+        check = n <= self.checks or n % 16 == 0     # phases come after its first calls
         before = self.mem.raw if check else None
         self.checking = name
         ret = self.u32(esp)
@@ -599,7 +600,7 @@ def main():
     ap.add_argument('-W', help='write the sound effects as a WAV to this file (from your files)')
     ap.add_argument('-c', action='store_true', help='the C (game/) in place of the original')
     ap.add_argument('-v', action='store_true', help='check each call of the C against the original')
-    ap.add_argument('-n', type=int, default=100, help='with -v: checks per routine')
+    ap.add_argument('-n', type=int, default=100, help='with -v: the calls of each routine checked first; then every 16th')
     o = ap.parse_args()
     g = Game()
     if o.c or o.v:

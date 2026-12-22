@@ -19,9 +19,10 @@ Early. See [docs/PLAN.md](docs/PLAN.md).
 - **Done:** the rig plays the game from `main`: logos, intro, title, stages, with scripted
   input and screenshots, the same every run.
 - **Done:** the C runs in the game in the rig (`-c`) and is checked call by call against the
-  original (`-v`): 48 routines so far, each the same as the original on 300 random states,
-  and 35 of them on every call checked through most of the intro stage, among them the first
-  object types (effects, the energy pickup) and the energy meters. The C can call the
+  original (`-v`): 104 routines so far, each the same as the original on 300 random states,
+  and the 44 the intro stage calls checked in play through most of it: 56 of the 60 shared
+  object types (effects, enemy shots, dropped items), X's shots and his being hurt, the first
+  enemies, the energy meters. The C can call the
   original's routines it needs that aren't C yet (`ASM()` in `game/mmx.h`).
 - **Done:** the rig records the game's sound: every effect and song by frame, and the effects as
   a WAV. With the C in, the sound log is the same as the original's.
