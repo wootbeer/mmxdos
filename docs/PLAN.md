@@ -39,12 +39,12 @@ native program on that C with the extras.
 - [x] Sound recorded (`-A`): every sound effect and song event, by frame; the effects as a WAV
       (`-W`); C calls take the original's time, so a `-v` run's sound log is the original's
 - [ ] More test scripts, so every converted routine is called in play
-- [ ] Convert the game's routines to C (`game/`), the way mmdos-duo did. 119 routines so far:
+- [ ] Convert the game's routines to C (`game/`), the way mmdos-duo did. 121 routines so far:
       objects (frames, hitboxes, movement, aiming, spawning and removing, hurting X, riding
       platforms, checkpoints, spawning by type, dropping items), all 60 shared object types
       (effects, enemy shots, the items enemies drop, the energy pickup), X's buster shot and
-      his being hurt, 15 of the 120 enemy types (the intro's walker, bomber, swooper,
-      roller and its rider, car, crusher, falling block, missiles and shots, a bomb, the
+      his being hurt, 17 of the 120 enemy types (the intro's walker, bomber, swooper,
+      roller and its rider, car, crusher, crane, breaking floor, falling block, missiles and shots, a bomb, the
       scripted groups), the meters, the
       sprite lists, the
       animation scripts' jumps, collision, the palette, the map. The C calls what is still assembly

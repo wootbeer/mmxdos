@@ -36,6 +36,8 @@ maker in `verify.py` (`STATES`) to be checked. A state the original itself can't
 unmapped memory, or loops) is one the game never makes, and is skipped; more than one in ten
 skipped fails the routine, as its state maker needs fixing (`-w` says where each stopped).
 A routine whose map blocks only do something on one stage is checked on that stage (`STAGE`).
+Each state gets its own seed for the game's `rand`, so a routine's rolls come up all ways.
+`RIG_DUMP=1` prints a failing state's main fields (state, flags, timer, steps).
 
 `try_stage.py N` runs `stage_load_maps[N]` and `stage_load_sprites[N]` and checks the blocks
 the game made against `tools/unpack.py`'s reading of the BLS file. All 13 stages match.

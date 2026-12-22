@@ -544,14 +544,21 @@
 053AE9 enemy_0E_update    ; a swooper diving at X
 05504C enemy_02_update    ; a car of nine objects
 05310F enemy_11_update    ; the roller's rider on foot; mounts it (becomes 0x12)
+0587D9 enemy_05_update    ; a crane on a beam; drops the crusher where it lines up
+05AEF8 enemy_0D_update    ; a floor that breaks under X and falls
 13CEA4 rider_script
 011B92 object_clear       ; (obj): all 0xBF bytes zero
 29F134 crusher_set
 29F15C swooper_set
 13D844 cracks_left        ; 12 pairs: a floor block, the block it cracks to
 13D874 cracks_right
+13D8A4 drop_blocks        ; the blocks the crane drops on
+13E6E8 break_blocks       ; 12: the blocks a breaking floor puffs and crumbles at
+13E700 break_edges_left   ; 14 triples: a block, what it and its neighbour become
+13E754 break_edges_right  ; 16 triples
 0911C0 zigzag_frames
 29F266 enemies            ; the enemies' table (objects); count at 29F00C
 29F00C enemy_count
 2B2610 shot_side
 082AE6 shake              ; the screen shakes this many frames
+143540 rand_seed          ; the C library's rand seed

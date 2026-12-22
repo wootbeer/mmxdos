@@ -172,7 +172,7 @@ void enemy_0A_update(uint32_t obj)
     uint16_t hit = (uint16_t)ASM(LAYER_RENDER, obj, 1, 0);
     I32(obj + OBJ_X) += I32(PUSH_X);
     I32(obj + OBJ_Y) += I32(PUSH_Y);
-    object_set_frame(obj, stage_frames(0x29F168, 0xE));
+    object_set_frame(obj, stage_frames(EFFECT_SET, 0xE));
     if (hit & 4) {
         object_spawn(obj, 7);
         U8(obj + OBJ_FLAGS) &= 0xB7;
@@ -216,7 +216,7 @@ void enemy_09_update(uint32_t obj)
             f = 9;
         }
     }
-    object_set_frame(obj, stage_frames(0x29F168, f));
+    object_set_frame(obj, stage_frames(EFFECT_SET, f));
     if (U8(obj + OBJ_STEPS) & 1)
         object_spawn(obj, 6);
     U8(obj + OBJ_STEPS) ^= 1;
@@ -399,7 +399,7 @@ void enemy_0B_update(uint32_t obj)
     for (uint32_t e = RUBBLE_PIECES; e < RUBBLE_PIECES + 0x78; e += 0xC) {
         I32(SPAWNER + OBJ_X) = I32(obj + OBJ_X) + I32(e);
         I32(SPAWNER + OBJ_Y) = I32(obj + OBJ_Y) + I32(e + 4);
-        U32(SPAWNER + OBJ_FRAME) = stage_frames(0x29F168, 0x13 + I32(e + 8));
+        U32(SPAWNER + OBJ_FRAME) = stage_frames(EFFECT_SET, 0x13 + I32(e + 8));
         I32(SPAWNER + OBJ_AIM_X) = (int32_t)ASM0(RAND) % 0x23 - 0x11;
         I32(SPAWNER + OBJ_AIM_Y) = -10;
         object_spawn(SPAWNER, 1);
@@ -1165,4 +1165,335 @@ void enemy_11_update(uint32_t obj)
         }
     }
     object_hurt_player(rider);
+}
+
+#define DROP_BLOCKS     0x13D8A4    /* 8 words: the floor blocks a crane drops its crusher on */
+
+static int drop_block(uint16_t block)
+{
+    for (int i = 0; i < 8; i++)
+        if (U16(DROP_BLOCKS + 2 * i) == block)
+            return 1;
+    return 0;
+}
+
+/* Enemy 5: a crane carrying a crusher, 13 objects: its head (the first), a cable of eight
+   pieces, the crusher (+9, enemy 6), its body (+10, hit and hurting) and two claws (+11, +12).
+   It patrols between its range's ends bobbing; on a block boundary, now and then, if both its
+   edges are over drop blocks (looking down 0xA0), it lets go: it turns, opens its claws, the
+   crusher falls (state 2 then the crusher's own), the cable paying out after it (0x40 at
+   most); far enough down it hauls it back up (1) to where it started. Wrecked, it explodes and
+   the cable goes a piece a frame. Its energy: 4. */
+void enemy_05_update(uint32_t obj)
+{
+    uint32_t cable = obj + OBJ_SIZE, crusher = obj + 9 * OBJ_SIZE, crane = obj + 10 * OBJ_SIZE;
+    uint32_t left = obj + 11 * OBJ_SIZE, right = obj + 12 * OBJ_SIZE;
+    if (object_despawn_off(crane, obj) & 0xFFFF) {
+        U8(obj + OBJ_FLAGS) |= 0x40;
+        return;
+    }
+    if (!(U8(crane + OBJ_FLAGS) & ON_SCREEN)) {
+        if (!(spawn_in_view(obj) & 0xFFFF))
+            return;
+        set_type_band(obj);
+        object_reset(crane, obj, 5, stage_frames(CRUSHER_SET, 0), 4);
+        U16(crane + OBJ_STATE) = 0;
+        U8(crane + OBJ_FLAGS) |= ON_SCREEN | 8 | 2;
+        U16(crane + OBJ_WEAPON) = 1;
+        U16(crane + OBJ_DAMAGE) = 4;
+        object_reset(obj, obj, 5, stage_frames(CRUSHER_SET, 2), 0);
+        U8(obj + OBJ_FLAGS) |= 8;
+        object_reset(crusher, obj, 6, stage_frames(CRUSHER_SET, 6), 4);
+        U16(crusher + OBJ_WEAPON) = 1;
+        U16(crusher + OBJ_DAMAGE) = 4;
+        return;
+    }
+    if (I16(crane + OBJ_HITS) <= 0) {
+        if (U8(crane + OBJ_STATE) & 8) {                /* the cable's all gone */
+            U16(crane + OBJ_FLAGS) = 0;
+            U16(left + OBJ_FLAGS) = 0;
+            U16(right + OBJ_FLAGS) = 0;
+            if (I16(crusher + OBJ_HITS) > 0) {
+                if (!(U8(crusher + OBJ_STATE) & 6)) {
+                    U32(crusher + OBJ_X) = U32(obj + OBJ_X);
+                    U32(crusher + OBJ_Y) = U32(obj + OBJ_Y);
+                    object_set_frame(crusher, stage_frames(CRUSHER_SET, 6));
+                }
+                U16(crusher + OBJ_STATE) = 0;
+                U8(crusher + OBJ_FLAGS) |= 0x48;
+            }
+        } else if (U8(crane + OBJ_FLAGS) & 8) {
+            object_spawn(crane, 0);
+            drop_random_item(crane);
+            U8(crane + OBJ_FLAGS2) = 0;
+            U8(crane + OBJ_FLAGS) &= 0x80;
+            U16(crane + OBJ_STATE) = 0;
+            U16(obj + OBJ_FLAGS) = 0;
+            U8(obj + OBJ_FLAGS) |= 0x40;
+        } else if (I16(crusher + OBJ_HITS) > 0) {
+            uint32_t tmp = LOCALS(0x110);    /* where the original's is: 0x100 below its frame */
+            int k;
+            for (k = 0; k < 8; k++) {
+                uint32_t piece = cable + k * OBJ_SIZE;
+                if (U8(piece + OBJ_FLAGS) & 8) {
+                    I32(tmp + OBJ_X) = I32(crane + OBJ_X);
+                    I32(tmp + OBJ_Y) = I32(crane + OBJ_LAST_TOP);
+                    object_spawn(tmp, 5);
+                    I32(crane + OBJ_LAST_TOP) += 8;
+                    U16(piece + OBJ_FLAGS) = 0;
+                    break;
+                }
+            }
+            FREE(0x110);
+            if (k == 8)
+                U8(crane + OBJ_STATE) |= 8;
+        } else
+            U8(crane + OBJ_STATE) |= 8;
+        return;
+    }
+    if (I16(crusher + OBJ_HITS) > 0) {
+        for (int k = 0; k < 8; k++)
+            U8(cable + k * OBJ_SIZE + OBJ_FLAGS) &= 0xF7;
+        U8(crusher + OBJ_FLAGS) |= 8;
+    }
+    object_set_frame(crane, stage_frames(CRUSHER_SET, 0));
+    if (!(U8(crusher + OBJ_STATE) & 4)) {               /* patrolling */
+        U8(crusher + OBJ_FLAGS) &= 0xF7;
+        if (I32(crane + OBJ_X) > I32(obj + OBJ_RANGE_RIGHT))
+            U8(crane + OBJ_FACING) = 0x80;
+        else if (I32(crane + OBJ_X) < I32(obj + OBJ_RANGE_LEFT))
+            U8(crane + OBJ_FACING) = 0;
+        I32(crane + OBJ_Y) += (U8(crane + OBJ_TIMER) & 1) ? -1 : 1;
+        I32(crane + OBJ_X) += (U8(crane + OBJ_FACING) & 0x80) ? -1 : 1;
+        object_set_frame(crane, stage_frames(CRUSHER_SET, 1));
+        U16(crane + OBJ_TIMER)++;
+        if ((U32(crane + OBJ_X) & 0xFFF0) == U32(crane + OBJ_X) && (int32_t)ASM0(RAND) % 3 == 0)
+            for (int32_t dy = 0; dy != 0xA0; dy += 8) {
+                int32_t y = I32(crane + OBJ_BOTTOM) + 1 + dy;
+                uint16_t lb = (uint16_t)map_get_block(I32(crane + OBJ_LEFT), y, 1);
+                uint16_t rb = (uint16_t)map_get_block(I32(crane + OBJ_RIGHT), y, 1);
+                if (drop_block(lb) && drop_block(rb)) {
+                    U16(crane + OBJ_STEPS) = 0;
+                    U8(crusher + OBJ_STATE) |= 6;
+                    U32(crusher + OBJ_X) = U32(crane + OBJ_X);
+                    U32(crusher + OBJ_Y) = U32(crane + OBJ_Y);
+                    U32(left + OBJ_X) = U32(crane + OBJ_X);
+                    U32(left + OBJ_Y) = U32(crane + OBJ_Y);
+                    U8(left + OBJ_FACING) = 0x80;
+                    U32(right + OBJ_X) = U32(crane + OBJ_X);
+                    U32(right + OBJ_Y) = U32(crane + OBJ_Y);
+                    U8(right + OBJ_FACING) = 0;
+                }
+            }
+    } else if (U8(crusher + OBJ_STATE) & 2) {           /* letting go */
+        int16_t s = I16(crane + OBJ_STEPS);
+        if (s >= 0 && s <= 3) {
+            object_set_frame(crane, stage_frames(CRUSHER_SET, 0));
+            U16(crane + OBJ_STEPS)++;
+        } else if (s >= 4 && s <= 7) {
+            if (s == 4)
+                U8(crane + OBJ_FACING) ^= 0x80;
+            U8(crusher + OBJ_FLAGS) &= 0xF7;
+            object_set_frame(crane, stage_frames(CRUSHER_SET, 1));
+            U16(crane + OBJ_STEPS)++;
+        } else if (s >= 8 && s <= 0x13) {
+            if (s == 8)
+                U8(crane + OBJ_FACING) ^= 0x80;
+            U8(left + OBJ_FLAGS) |= 8;
+            U8(right + OBJ_FLAGS) |= 8;
+            object_set_frame(crane, stage_frames(CRUSHER_SET, 0));
+            object_set_frame(left, stage_frames(CRUSHER_SET, 0xB + (s >> 2) - 2));
+            object_set_frame(right, stage_frames(CRUSHER_SET, 0xB + (s >> 2) - 2));
+            U16(crane + OBJ_STEPS)++;
+        } else {
+            U8(crusher + OBJ_STATE) &= 0xFD;
+            U8(crusher + OBJ_FLAGS) |= 0x42;
+            U8(left + OBJ_FLAGS) &= 0xF7;
+            U8(right + OBJ_FLAGS) &= 0xF7;
+        }
+    } else if ((U8(crusher + OBJ_STATE) & 1) && I16(crusher + OBJ_HITS) > 0) {   /* hauling */
+        if (I32(crusher + OBJ_SPEED_Y) > 0) {
+            I32(crane + OBJ_Y) += I32(crusher + OBJ_SPEED_Y);
+            object_set_frame(crane, U32(crane + OBJ_FRAME));
+            U32(crusher + OBJ_SPEED_Y)--;
+        } else {
+            if (I32(crane + OBJ_Y) > I32(obj + OBJ_SPAWN_Y))
+                U32(crane + OBJ_Y)--;
+            else
+                U32(crane + OBJ_Y) = U32(obj + OBJ_SPAWN_Y);
+            object_set_frame(crane, stage_frames(CRUSHER_SET, 0));
+            I32(crusher + OBJ_Y) -= 2;
+            if (I32(crusher + OBJ_Y) <= I32(crane + OBJ_Y)) {
+                U32(crusher + OBJ_X) = U32(crane + OBJ_X);
+                U32(crusher + OBJ_Y) = U32(crane + OBJ_Y);
+            }
+            object_set_frame(crusher, stage_frames(CRUSHER_SET, 6));
+            if (U32(crane + OBJ_Y) == U32(obj + OBJ_SPAWN_Y) &&
+                U32(crusher + OBJ_Y) == U32(crane + OBJ_Y)) {
+                U8(crusher + OBJ_STATE) &= 0xFA;
+                U8(crusher + OBJ_FLAGS) &= 0xBD;
+            }
+        }
+    }
+    if (I16(crusher + OBJ_HITS) > 0) {                  /* the cable down to the crusher */
+        int32_t d = I32(crusher + OBJ_Y) - I32(crane + OBJ_Y);
+        if (d > 0x40) {
+            I32(crane + OBJ_Y) += d - 0x40;
+            object_set_frame(crane, U32(crane + OBJ_FRAME));
+        }
+        if (I32(crane + OBJ_Y) - I32(obj + OBJ_SPAWN_Y) > 0x80)
+            U8(crusher + OBJ_STATE) |= 1;
+        for (int k = 0; k < 8; k++) {
+            uint32_t piece = cable + k * OBJ_SIZE;
+            if (I32(crane + OBJ_Y) + 8 * k < I32(crusher + OBJ_Y)) {
+                U8(piece + OBJ_FLAGS) |= 8;
+                U32(piece + OBJ_X) = U32(crane + OBJ_X);
+                I32(piece + OBJ_Y) = I32(crane + OBJ_Y) + 8 * k;
+                U8(piece + OBJ_FACING) = U8(crane + OBJ_FACING);
+                object_set_frame(piece, stage_frames(CRUSHER_SET, 7));
+            }
+        }
+    }
+    U32(obj + OBJ_X) = U32(crane + OBJ_X);
+    U32(obj + OBJ_Y) = U32(crane + OBJ_Y);
+    U16(obj + OBJ_TIMER)++;
+    if (I16(obj + OBJ_TIMER) > 3)
+        U16(obj + OBJ_TIMER) = 0;
+    object_set_frame(obj, stage_frames(CRUSHER_SET, 2 + I16(obj + OBJ_TIMER)));
+    U32(crane + OBJ_LAST_TOP) = U32(crane + OBJ_Y);
+    object_hurt_player(crane);
+}
+
+#define BREAK_BLOCKS    0x13E6E8    /* 12 words: the blocks a breaking floor puffs and crumbles at */
+#define BREAK_EDGES_L   0x13E700    /* 14 triples: a block left of it, what it and the gap's left
+                                       block become */
+#define BREAK_EDGES_R   0x13E754    /* 16 triples: the same on the right */
+
+static int break_block(uint16_t block)
+{
+    for (int i = 0; i < 12; i++)
+        if (U16(BREAK_BLOCKS + 2 * i) == block)
+            return 1;
+    return 0;
+}
+
+/* A puff of smoke (type 4) at a spot, and maybe a piece (type 1) thrown up from it. */
+static void break_puff(int32_t x, int32_t y, int piece)
+{
+    I32(SPAWNER + OBJ_X) = x;
+    I32(SPAWNER + OBJ_Y) = y;
+    I32(SPAWNER + OBJ_AIM_X) = 0;
+    I32(SPAWNER + OBJ_AIM_Y) = 0;
+    object_spawn(SPAWNER, 4);
+    if (!piece)
+        return;
+    I32(SPAWNER + OBJ_X) = x;
+    I32(SPAWNER + OBJ_Y) = y;
+    I32(SPAWNER + OBJ_AIM_X) = (int32_t)ASM0(RAND) % 0xF - 7;
+    I32(SPAWNER + OBJ_AIM_Y) = -5;
+    U32(SPAWNER + OBJ_FRAME) = stage_frames(EFFECT_SET, 0x13 + (int32_t)ASM0(RAND) % 2 + 1);
+    object_spawn(SPAWNER, 1);
+}
+
+/* Edge blocks: where the block at x matches a triple, it and the one at to become the rest. */
+static void break_edge(int32_t x, int32_t to, int32_t y, uint32_t table, int n)
+{
+    uint16_t b = (uint16_t)map_get_block(x, y, 1);
+    for (int i = 0; i < n; i++)
+        if (U16(table + 6 * i) == b) {
+            map_set_block(x, y, 1, U16(table + 6 * i + 2));
+            map_set_block(to, y, 1, U16(table + 6 * i + 4));
+            return;
+        }
+}
+
+/* Enemy 0xD: a floor that breaks, 0x20 wide and 0x40 deep, three objects (the first and the
+   next two) for its falling chunks. X on it (in its range, above it, not mid-move), it shakes
+   (sound 0x35): it puffs at both its sides (two frames, rows 0x20 apart), waits, crumbles
+   with pieces flying, waits; then the map loses it (its edges patched) and the chunks fall
+   until they're off the screen. */
+void enemy_0D_update(uint32_t obj)
+{
+    uint32_t p0 = obj, p1 = obj + OBJ_SIZE;
+    int32_t sx = I32(obj + OBJ_SPAWN_X), sy = I32(obj + OBJ_SPAWN_Y);
+    I32(PROBE_W) = 4;
+    I32(PROBE_DX) = -0x10;
+    I32(PROBE_H) = 3;
+    I32(PROBE_DY) = -3;
+    I32(PUSH_X) = 0;
+    I32(PUSH_Y) = 0;
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
+        if (I32(PLAYER + OBJ_X) < I32(obj + OBJ_RANGE_LEFT) ||
+            I32(PLAYER + OBJ_X) > I32(obj + OBJ_RANGE_RIGHT) ||
+            I32(PLAYER + OBJ_Y) >= sy || (U8(PLAYER + 0x80) & 0x1F))
+            return;
+        U32(PALETTE_TYPE) = U32(obj + OBJ_TYPE);
+        set_type_band(obj);
+        static const int8_t dx[3] = { -8, 8, 0x20 }, frame[3] = { 0x1A, 0x1B, 0x1A };
+        for (int i = 0; i < 3; i++) {
+            uint32_t p = obj + i * OBJ_SIZE;
+            U16(p + OBJ_HITS) = 0;
+            U16(p + OBJ_GIVE) = 0;
+            I32(p + OBJ_X) = sx + dx[i];
+            I32(p + OBJ_Y) = sy;
+            U8(p + OBJ_FACING) = i == 2 ? 0x80 : 0;
+            U16(p + OBJ_TIMER) = 0;
+            if (i == 0)
+                U16(p + OBJ_STEPS) = 0;
+            U16(p + OBJ_STATE) = 0;
+            if (i)
+                U16(p + OBJ_FLAGS) = 0;
+            object_set_frame(p, stage_frames(EFFECT_SET, frame[i]));
+        }
+        U8(obj + OBJ_FLAGS) |= ON_SCREEN;
+        ASM(SOUND_PLAY, 0x35);
+        return;
+    }
+    int16_t t = I16(p0 + OBJ_TIMER);
+    if (t == 0 || t == 0x18) {                          /* puffs; crumbling */
+        /* (as the original, the spot and step read again for the right side: a spawn can take
+           this object's own slot if it isn't marked in use) */
+        int crumble = t == 0x18;
+        int32_t s = I16(p0 + OBJ_STEPS) << 4;
+        int32_t x = I32(obj + OBJ_SPAWN_X) - s, y0 = I32(obj + OBJ_SPAWN_Y) + s;
+        for (int32_t y = y0; y < y0 + 0x40; y += crumble ? 0x10 : 0x20)
+            if (break_block((uint16_t)map_get_block(x, y, 1)))
+                break_puff(crumble ? x + 0x10 : x, y, crumble);
+        s = I16(p0 + OBJ_STEPS) << 4;
+        x = I32(obj + OBJ_SPAWN_X) + 0x20 + s;
+        y0 = I32(obj + OBJ_SPAWN_Y) + s;
+        for (int32_t y = y0; y < y0 + 0x40; y += 0x20)
+            if (break_block((uint16_t)map_get_block(x, y, 1)))
+                break_puff(crumble ? x - 0x10 : x, y, crumble);
+        U16(p0 + OBJ_STEPS)++;
+        if (I16(p0 + OBJ_STEPS) > 1) {
+            U16(p0 + OBJ_TIMER)++;
+            U16(p0 + OBJ_STEPS) = 0;
+        }
+    } else if (t <= 0x24) {                            /* waiting */
+        if (t == 0x24) {                                /* gone from the map */
+            for (int32_t y = sy - 0x10; y < sy + 0x30; y += 0x10)
+                for (int32_t x = sx; x < sx + 0x20; x += 0x10)
+                    map_set_block(x, y, 1, 0);
+            for (int32_t y = sy - 0x10; y < sy + 0x30; y += 0x10)
+                break_edge(sx - 0x10, sx, y, BREAK_EDGES_L, 14);
+            for (int32_t y = sy - 0x10; y < sy + 0x30; y += 0x10)
+                break_edge(sx + 0x20, sx + 0x10, y, BREAK_EDGES_R, 16);
+            for (int i = 0; i < 3; i++)
+                U8(obj + i * OBJ_SIZE + OBJ_FLAGS) |= 8;
+        }
+        U16(p0 + OBJ_TIMER)++;
+    } else {                                            /* falling */
+        ASM(LAYER_RENDER, p1, 1, 3);
+        for (int i = 0; i < 3; i++) {
+            uint32_t p = obj + i * OBJ_SIZE;
+            I32(p + OBJ_Y) += I32(PUSH_Y);
+            object_set_frame(p, U32(p + OBJ_FRAME));
+        }
+        if (I32(CAMERA_Y) + 0xC8 < I32(p0 + OBJ_TOP))
+            for (int i = 0; i < 3; i++) {
+                U16(obj + i * OBJ_SIZE + OBJ_STATE) = 0;
+                U16(obj + i * OBJ_SIZE + OBJ_FLAGS) = 0;
+            }
+    }
 }

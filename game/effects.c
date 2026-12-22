@@ -3,7 +3,6 @@
    and draws itself while it's on screen. */
 #include "mmx.h"
 
-#define EFFECT_SET      0x29F168    /* the stage's first effect frame, in FRAME_SIZE units */
 #define COMMON_FRAMES   0x288370
 #define ITEM_KINDS      0x090D2C    /* the dropped items' frames, by kind; before each, what it
                                        gives (word) and how many units (word) */

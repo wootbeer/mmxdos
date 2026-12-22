@@ -15,6 +15,7 @@ BUILD = os.path.join(ROOT, 'build')
 LIB = os.path.join(BUILD, 'libmmxgame.so')
 OBJECTS = 0x29D418
 OBJ_SIZE = 0xBF
+RAND_SEED = 0x143540          # rand's seed (the C library's, where sub_07297B points)
 
 
 def build():
@@ -728,6 +729,96 @@ def s_foot_rider(m, r):
     return [obj]
 
 
+def s_crane(m, r):
+    """A crane of 13 objects carrying its crusher: patrolling (on block boundaries), letting
+    go, hauling up, wrecked; its cable's pieces shown or not."""
+    rnd_cams(m, r)
+    obj = OBJECTS + r.randrange(0, 19) * OBJ_SIZE
+    crusher, crane = obj + 9 * OBJ_SIZE, obj + 10 * OBJ_SIZE
+    m.w32(obj, 5)
+    near_cam(m, r, obj, 4, 8)
+    m.w32(crane + 0x25, (m.u32(0x29F214) + r.randrange(0x10, 0x130)) & 0xFFFFFFFF)
+    if r.random() < 0.6:
+        m.w32(crane + 0x25, (m.u32(crane + 0x25) & ~0xF) - r.choice([0, 1, -1]))          # on a block boundary
+    sy = m.u32(0x29F204) + r.randrange(0x10, 0x60)
+    m.w32(obj + 8, sy & 0xFFFFFFFF)
+    m.w32(crane + 0x31, (sy + r.choice([0, 0, 1, -1, 0x80, 0x81, r.randrange(0, 0xA0)]))
+          & 0xFFFFFFFF)
+    m.call(0x0121E9, crane, 0x28A1C8 + r.randrange(60) * 0x58)
+    m.write(crane + 0x1B, bytes([r.choice([0, 0x8A, 0x8A, 0xCA, r.randrange(256)])]))
+    m.write(crane + 0x15, struct.pack('<h', r.choice([0, 4, 4, 4, -1])))
+    m.write(crane + 0x19, bytes([r.choice([0, 0, 8, r.randrange(256)])]))
+    m.write(crane + 0x7D, struct.pack('<h', r.choice([0, 3, 4, 7, 8, 0x13, 0x14, r.randrange(0x16)])))
+    m.write(crane + 0x7B, struct.pack('<h', r.randrange(4)))
+    m.write(crusher + 0x15, struct.pack('<h', r.choice([0, 4, 4, -1])))
+    m.write(crusher + 0x19, bytes([r.choice([0, 0, 0, 1, 2, 4, 5, 6, r.randrange(256)])]))
+    m.w32(crusher + 0x25, m.u32(crane + 0x25))
+    m.w32(crusher + 0x31, (m.u32(crane + 0x31) + r.choice([0, 2, 0x20, 0x3F, 0x40, 0x40, 0x41, 0x41, 0x42, 0x50,
+                                                             r.randrange(-4, 0x60)])) & 0xFFFFFFFF)
+    m.w32(crusher + 0x86, r.choice([0, 0, 1, 3, -1]) & 0xFFFFFFFF)
+    for k in range(1, 9):
+        m.write(obj + k * OBJ_SIZE + 0x1B, bytes([r.choice([0, 8, 0xC8])]))
+    x = m.u32(crane + 0x25)
+    m.w32(obj + 0x69, (x + r.choice([-1, 0, 1, 60])) & 0xFFFFFFFF)
+    m.w32(obj + 0x6D, (x + r.choice([-1, 0, 1, -60])) & 0xFFFFFFFF)
+    m.write(obj + 0x7B, struct.pack('<h', r.randrange(5)))
+    m.w32(0x29F134, r.randrange(0, 40))
+    if r.random() < 0.6:            # patrolling onto a block boundary, over drop blocks
+        m.write(crusher + 0x19, b'\0')
+        m.write(crane + 0x7F, bytes([r.choice([0, 0x80])]))
+        step = -1 if m.u8(crane + 0x7F) & 0x80 else 1
+        x = (m.u32(0x29F214) + r.randrange(0x20, 0x120)) & ~0xF
+        m.w32(crane + 0x25, (x - step) & 0xFFFFFFFF)
+        m.w32(obj + 0x69, (x + 60) & 0xFFFFFFFF)
+        m.w32(obj + 0x6D, (x - 60) & 0xFFFFFFFF)
+        m.call(0x0121E9, crane, 0x28A1C8 + (m.u32(0x29F134) + 1) * 0x58)   # the frame it takes
+        blocks = [m.u16(0x13D8A4 + 2 * i) for i in range(8)]
+        b = m.u32(crane + 0x35)
+        for e in (0x21, 0x29):
+            for dx in (-0x10, 0, 0x10):
+                for dy in range(-0x10, 0xB0, 0x10):
+                    m.call(0x036312, (m.u32(crane + e) + dx) & 0xFFFFFFFF,
+                           (b + dy) & 0xFFFFFFFF, 1, r.choice(blocks + [0]))
+    return [obj]
+
+
+def s_breaking_floor(m, r):
+    """A breaking floor: waiting for X (him about its range and its top), puffing, crumbling,
+    breaking out of the map or falling; its blocks and edge blocks seeded where it looks."""
+    rnd_cams(m, r)
+    obj = OBJECTS + r.randrange(0, 30) * OBJ_SIZE
+    m.write(obj, bytes(r.randrange(256) for _ in range(3 * OBJ_SIZE)))
+    m.w32(obj, 0xD)
+    cx, cy = m.u32(0x29F214), m.u32(0x29F204)
+    sx = (cx + r.randrange(0x20, 0x100)) & ~0xF
+    sy = (cy + r.randrange(0x20, 0xA0)) & ~0xF
+    m.w32(obj + 4, sx & 0xFFFFFFFF)
+    m.w32(obj + 8, sy & 0xFFFFFFFF)
+    m.write(obj + 0x1B, bytes([r.choice([0, 0, 0x80, 0x88, r.randrange(256)])]))
+    m.write(obj + 0x7B, struct.pack('<h', r.choice([0, 0, 1, 0x17, 0x18, 0x18, 0x19, 0x23, 0x24,
+                                                    0x24, 0x25, 0x30, -1])))
+    m.write(obj + 0x7D, struct.pack('<h', r.choice([0, 1, 1, 2])))
+    px = sx + r.randrange(-0x20, 0x40)
+    m.w32(0x2AFE8C, px & 0xFFFFFFFF)
+    m.w32(obj + 0x6D, (px + r.choice([-1, 0, 1, -20])) & 0xFFFFFFFF)
+    m.w32(obj + 0x69, (px + r.choice([-1, 0, 1, 20])) & 0xFFFFFFFF)
+    m.w32(0x2AFE98, (sy + r.choice([-1, 0, 1, -0x20])) & 0xFFFFFFFF)
+    m.write(0x2AFEE7, bytes([r.choice([0, 0, 0x20, 0x40, 1, 0x1F])]))
+    m.w32(0x29F168, r.randrange(0, 40))
+    for i in range(3):
+        m.call(0x0121E9, obj + i * OBJ_SIZE, 0x28A1C8 + r.randrange(60) * 0x58)
+    # its blocks where it puffs and crumbles, and the blocks its edges are patched from
+    breaks = [m.u16(0x13E6E8 + 2 * i) for i in range(12)]
+    lefts = [m.u16(0x13E700 + 6 * i) for i in range(14)]
+    rights = [m.u16(0x13E754 + 6 * i) for i in range(16)]
+    for y in range(sy - 0x10, sy + 0x60, 0x10):
+        for x, kinds in ((sx - 0x10, lefts + breaks), (sx, breaks), (sx + 0x10, breaks),
+                         (sx + 0x20, rights + breaks), (sx + 0x30, breaks)):
+            if r.random() < 0.7:
+                m.call(0x036312, x & 0xFFFFFFFF, y & 0xFFFFFFFF, 1, r.choice(kinds + [0]))
+    return [obj]
+
+
 def s_x_hurt(m, r):
     m.write(0x2AFE67, bytes(r.randrange(256) for _ in range(OBJ_SIZE)))
     m.write(0x2AFEE0, struct.pack('<h', r.choice([0, 1, 2, 0x2F, 0x30, 0x3D, 0x3E, 0x40,
@@ -738,7 +829,7 @@ def s_x_hurt(m, r):
 
 
 # routines checked on another stage than --stage's: where their map blocks do something
-STAGE = {'enemy_06_update': 2}     # its cracking floor
+STAGE = {'enemy_06_update': 2, 'enemy_05_update': 2}     # cracking floor, drop blocks
 
 STATES = {
     'type_05_update': s_type, 'type_08_update': s_type, 'type_0E_update': s_type,
@@ -757,7 +848,8 @@ STATES = {
     'enemy_04_update': s_enemy_near_x, 'enemy_0A_update': s_enemy_near_x,
     'enemy_09_update': s_enemy_near_x, 'enemy_00_update': s_walker,
     'enemy_02_update': s_car, 'enemy_06_update': s_crusher, 'enemy_0E_update': s_swooper, 'enemy_0B_update': s_falling_block, 'enemy_12_update': s_roller,
-    'enemy_11_update': s_foot_rider, 'enemy_0F_update': s_bomber,
+    'enemy_11_update': s_foot_rider,
+    'enemy_05_update': s_crane, 'enemy_0D_update': s_breaking_floor, 'enemy_0F_update': s_bomber,
     'type_14_update': s_grenade, 'type_24_update': s_type,
     'type_33_update': s_breaking_shot, 'type_30_update': s_missile,
     'type_34_update': s_breaking_shot, 'type_35_update': s_shot_at_x,
@@ -852,6 +944,7 @@ def main():
         for t in range(o.n):
             m.restore(stage_base(STAGE.get(name, o.stage)))
             args = STATES[name](m, r)
+            m.w32(RAND_SEED, r.getrandbits(32))     # so rand's answers vary from state to state
             before = m.snapshot()
             try:
                 eax = m.call(addr, *args)
@@ -884,6 +977,10 @@ def main():
             t, args, at, want, got, eax, got_eax, before = bad
             print('%-20s DIFFERS on check %d, args %s' % (name, t, [hex(a) for a in args]))
             if at is not None:
+                if os.environ.get('RIG_DUMP'):
+                    a = args[0]
+                    for f in (0x19, 0x1B, 0x7B, 0x7D):
+                        print('    obj +%#x: %s' % (f, before[a + f:a + f + 2].hex(' ')))
                 print('    at %#x: original %s, C %s (before %s)' % (
                     at, want[at:at + 8].hex(' '), got[at:at + 8].hex(' '),
                     before[at:at + 8].hex(' ')))
