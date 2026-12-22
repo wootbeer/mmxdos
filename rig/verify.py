@@ -25,7 +25,7 @@ def build():
                            '-fwrapv', '-Wall', '-o', LIB] + src)
     lib = ctypes.CDLL(LIB)
     lib.rig_call.restype = ctypes.c_uint32
-    lib.rig_call.argtypes = [ctypes.c_uint32] * 7
+    lib.rig_call.argtypes = [ctypes.c_uint32] * 9
     lib.rig_addr.restype = ctypes.c_uint32
     lib.rig_name.restype = ctypes.c_char_p
     return lib
@@ -189,7 +189,69 @@ def s_color(m, r):
     return [r.randrange(256), r.randrange(0x40), r.randrange(0x40), r.randrange(0x40) | 0x100]
 
 
+def s_near(m, r):
+    rnd_cams(m, r)
+    obj = rnd_obj(m, r)
+    near_cam(m, r, obj, 0x25, 0x31)
+    m.write(0x29F1B8, bytes([r.choice([0, 8, 0x13, r.randrange(256)])]))
+    return [obj]
+
+
+def s_checkpoint(m, r):
+    obj = rnd_obj(m, r)
+    px, py = m.u32(0x2AFE8C), m.u32(0x2AFE98)
+    if r.random() < 0.7:                        # a box around X, or just off it
+        for f, v in ((0x6D, px - r.randrange(-2, 40)), (0x69, px + r.randrange(-2, 40)),
+                     (0x75, py - r.randrange(-2, 40)), (0x71, py + r.randrange(-2, 40))):
+            m.w32(obj + f, v & 0xFFFFFFFF)
+    return [obj]
+
+
+def s_ride(m, r):
+    platform, rider = s_collide(m, r)
+    if r.random() < 0.7:                        # the rider came from above
+        m.w32(rider + 0x96, (m.u32(platform + 0x8E) - r.randrange(-3, 20)) & 0xFFFFFFFF)
+    if r.random() < 0.5:
+        m.w32(platform + 0x9A, r.randrange(-8, 9) & 0xFFFFFFFF)
+    m.w32(rider + 0x1D, rnd_frame(m, r))
+    return [platform, rider]
+
+
+def s_hurt_box(m, r):
+    obj, = s_hurt(m, r)
+    if r.random() < 0.7:                        # the second box, near X
+        x, y = r.randrange(-20, 20), r.randrange(-20, 20)
+        w, h = r.randrange(0, 16), r.randrange(0, 16)
+        for i, v in enumerate((x - w, x + w, y - h, y + h)):
+            m.w32(obj + 0x39 + 4 * i, v & 0xFFFFFFFF)
+    return [obj]
+
+
+def s_aim_dir(m, r):
+    obj, x, y, _ = s_aim(m, r)
+    if r.random() < 0.5:                        # one of the 16 directions, far off
+        i = r.randrange(16)
+        k = r.randrange(1, 60)
+        x = (m.u32(obj + 0x25) + k * m.u32(0x82B1A + 8 * i)) & 0xFFFFFFFF
+        y = (m.u32(obj + 0x31) + k * m.u32(0x82B1E + 8 * i)) & 0xFFFFFFFF
+    return [obj, x, y]
+
+
+def s_copy_area(m, r):
+    sx, sy, layer = s_map(m, r)
+    dx, dy, _ = s_map(m, r)
+    if r.random() < 0.7:
+        sx, sy, dx, dy = (r.randrange(-20, 2000) for _ in range(4))
+    return [sx & 0xFFFFFFFF, sy & 0xFFFFFFFF, r.choice([0, 1, 2, 5, r.randrange(-2, 12)]) & 0xFFFFFFFF,
+            r.choice([0, 1, 3, r.randrange(-2, 12)]) & 0xFFFFFFFF, dx & 0xFFFFFFFF, dy & 0xFFFFFFFF,
+            layer]
+
+
 STATES = {
+    'object_hurt_player_box': s_hurt_box, 'object_aim_dir': s_aim_dir,
+    'map_copy_area': s_copy_area,
+    'object_step_back': s_object, 'object_next_x': s_object, 'object_next_y': s_object,
+    'object_near_view': s_near, 'checkpoint_touch': s_checkpoint, 'object_ride': s_ride,
     'map_set_block': s_set_block, 'copy_layer': s_copy_layer, 'palette_set_color': s_color,
     'object_hurt_player': s_hurt, 'object_aim_at': s_aim, 'object_place': s_place,
     'object_reset': s_reset, 'object_spawn_at': s_spawn_at, 'spawn_in_view': s_view,
@@ -245,7 +307,7 @@ def main():
             eax = m.call(addr, *args)
             want = m.snapshot()
             ctypes.memmove(mem, before, MEM_SIZE)
-            got_eax = lib.rig_call(addr, *(args + [0] * (6 - len(args))))
+            got_eax = lib.rig_call(addr, *(args + [0] * (8 - len(args))))
             got = mem.raw
             at = diff(want, got)
             ret_differs = lib.rig_returns(i) and eax != got_eax

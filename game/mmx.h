@@ -50,6 +50,11 @@ extern uint8_t *M;
 #define OBJ_SPAWN_Y     0x08
 #define OBJ_SPAWN_FACING 0x0C
 #define OBJ_ENERGY      0x15
+#define OBJ_FLAGS2      0x1C    /* 4 riding a platform, 8 ridden */
+#define OBJ_CHECK_RIGHT 0x69    /* a checkpoint's box, which X must be in */
+#define OBJ_CHECK_LEFT  0x6D
+#define OBJ_CHECK_BOTTOM 0x71
+#define OBJ_CHECK_TOP   0x75
 #define OBJ_DAMAGE      0x17
 #define OBJ_STEPS       0x7D    /* how many moves the aimed path takes */
 #define OBJ_AIM_X       0xA2    /* pixels a move, from object_aim_at */
@@ -87,6 +92,11 @@ extern uint8_t *M;
 #define HIT_FLAGS       0x092915
 #define HIT_OVERLAP_X   0x0928FD
 #define HIT_OVERLAP_Y   0x092901
+#define AIM_DIRECTIONS  0x082B1A   /* 16 moves (x, y dwords) at speed 2 */
+#define RESTART_X       0x29F1E8   /* where X comes back after losing a life (a checkpoint) */
+#define RESTART_Y       0x29F1EC
+#define PUSH_X          0x29F240   /* how far a platform moved its rider */
+#define PUSH_Y          0x29F244
 #define MAP_RESULT      0x092916   /* a word: the block, or two attribute bytes */
 
 /* A layer's record */
@@ -120,7 +130,16 @@ extern uint8_t *M;
     X(0x022903, object_despawn_off, uint32_t, (uint32_t obj, uint32_t group)) \
     X(0x022992, object_despawn_off_x, uint32_t, (uint32_t obj, uint32_t group)) \
     X(0x015D92, anim_call,          void,     (uint32_t script, uint32_t obj, uint32_t label)) \
-    X(0x015DD1, anim_goto,          void,     (uint32_t script, uint32_t obj, uint32_t label))
+    X(0x015DD1, anim_goto,          void,     (uint32_t script, uint32_t obj, uint32_t label)) \
+    X(0x02259E, object_step_back,   void,     (uint32_t obj)) \
+    X(0x0225F0, object_next_x,      uint32_t, (uint32_t obj)) \
+    X(0x02262D, object_next_y,      uint32_t, (uint32_t obj)) \
+    X(0x0229FE, object_near_view,   uint32_t, (uint32_t obj)) \
+    X(0x022B9B, checkpoint_touch,   void,     (uint32_t obj)) \
+    X(0x022262, object_ride,        void,     (uint32_t platform, uint32_t rider)) \
+    X(0x0226F5, object_hurt_player_box, uint32_t, (uint32_t obj)) \
+    X(0x022ADF, object_aim_dir,     uint32_t, (uint32_t obj, int32_t x, int32_t y)) \
+    X(0x022A56, map_copy_area,      void,     (int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t layer))
 
 #define DECLARE(addr, name, ret, args) ret name args;
 ROUTINES(DECLARE)

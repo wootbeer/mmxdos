@@ -5,7 +5,8 @@ uint8_t *M;
 
 void rig_set_memory(uint8_t *mem) { M = mem; }
 
-typedef uint32_t (*routine)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+typedef uint32_t (*routine)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
+                            uint32_t, uint32_t);
 
 struct entry { uint32_t addr; const char *name; void *fn; int returns; };
 
@@ -14,13 +15,13 @@ struct entry { uint32_t addr; const char *name; void *fn; int returns; };
 #define ENTRY(addr, name, ret, args) { addr, #name, (void *)name, RETURNS_##ret },
 static const struct entry entries[] = { ROUTINES(ENTRY) { 0, 0, 0, 0 } };
 
-/* Calls a routine with up to six dword arguments; extra ones are ignored by the C (cdecl). */
+/* Calls a routine with up to eight dword arguments; extra ones are ignored by the C (cdecl). */
 uint32_t rig_call(uint32_t addr, uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e,
-                  uint32_t f)
+                  uint32_t f, uint32_t g, uint32_t h)
 {
     for (const struct entry *x = entries; x->name; x++)
         if (x->addr == addr)
-            return ((routine)x->fn)(a, b, c, d, e, f);
+            return ((routine)x->fn)(a, b, c, d, e, f, g, h);
     return 0xDEADBEEF;
 }
 

@@ -133,7 +133,9 @@ Next
 
 - Get past the intro stage's motorbike. The camera stays held until it's beaten (an event
   object, `sub_05271A`, waits for it), and neither plain nor charged shots hurt it.
-- Five routines aren't called in play yet: `object_despawn_off_x`, `object_face_player`,
-  `object_place`, `palette_set_color`, `spawn_in_view_x`. They may come in the Maverick stages.
+- Eleven routines aren't called in play yet: `object_despawn_off_x`, `object_face_player`,
+  `object_place`, `palette_set_color`, `spawn_in_view_x`, `object_step_back`, `object_next_x`,
+  `object_next_y`, `object_hurt_player_box`, `object_aim_dir`, `map_copy_area`. They may come
+  in the Maverick stages; the random checks cover them meanwhile.
 - States from real play: record the arguments and memory at each call of a routine while the
   game runs, and check the C on those as well as on random ones.

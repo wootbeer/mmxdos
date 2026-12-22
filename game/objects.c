@@ -109,14 +109,16 @@ void slot_alloc(int32_t count, uint32_t first)
 
 /* X is hurt by an object touching him, unless he can't be hurt now: the object's damage comes
  * off his energy, halved (rounded up) with the body armour. Returns 1 if he was hurt. */
-uint32_t object_hurt_player(uint32_t obj)
+static int player_hurtable(void)
 {
     int32_t state = I32(PLAYER);
     if (state != 3 && state != 0x11 && state != 0x15)
         return 0;
-    if (U16(PLAYER_STATUS) & 0x120)
-        return 0;
-    uint32_t hit = hitbox_collide(PLAYER, obj);
+    return !(U16(PLAYER_STATUS) & 0x120);
+}
+
+static uint32_t hurt_player(uint32_t obj, uint32_t hit)
+{
     if (!(hit & 2))
         return 0;
     U16(PLAYER_HIT_SIDE) = hit & 0x80;
@@ -126,6 +128,43 @@ uint32_t object_hurt_player(uint32_t obj)
     else
         U16(PLAYER_ENERGY) -= U16(obj + OBJ_DAMAGE);
     return 1;
+}
+
+uint32_t object_hurt_player(uint32_t obj)
+{
+    if (!player_hurtable())
+        return 0;
+    return hurt_player(obj, hitbox_collide(PLAYER, obj));
+}
+
+/* object_hurt_player with the object's second box (its first of OBJ_BOXES) in place of its
+   hitbox for the test. */
+uint32_t object_hurt_player_box(uint32_t obj)
+{
+    if (!player_hurtable())
+        return 0;
+    uint32_t box[4];
+    static const uint8_t f[4] = { OBJ_LEFT, OBJ_RIGHT, OBJ_TOP, OBJ_BOTTOM };
+    for (int i = 0; i < 4; i++) {
+        box[i] = U32(obj + f[i]);
+        U32(obj + f[i]) = U32(obj + OBJ_BOXES + 4 * i);
+    }
+    uint32_t hit = hitbox_collide(PLAYER, obj);
+    for (int i = 0; i < 4; i++)
+        U32(obj + f[i]) = box[i];
+    return hurt_player(obj, hit);
+}
+
+/* Aims the object at a point at speed 2, and gives which of the 16 directions (1 to 16) in
+   AIM_DIRECTIONS the move is, or 0. */
+uint32_t object_aim_dir(uint32_t obj, int32_t x, int32_t y)
+{
+    object_aim_at(obj, x, y, 2);
+    for (uint32_t i = 0; i < 16; i++)
+        if (U32(obj + OBJ_AIM_X) == U32(AIM_DIRECTIONS + 8 * i)
+            && U32(obj + OBJ_AIM_Y) == U32(AIM_DIRECTIONS + 8 * i + 4))
+            return i + 1;
+    return 0;
 }
 
 /* The fraction part of a move: (remainder of a / b) * 256 / b, as the sub-pixel step. */
@@ -298,4 +337,74 @@ void anim_goto(uint32_t script, uint32_t obj, uint32_t label)
     U8(obj + OBJ_ANIM_TIME) = 0;
     U8(obj + OBJ_ANIM_TIME + 1) = 0;
     U32(obj + OBJ_ANIM_STEP) = anim_find(script, label);
+}
+
+/* Undoes object_step: the fractions go back, and a pixel back each time they borrow. */
+void object_step_back(uint32_t obj)
+{
+    int32_t fx = U8(obj + OBJ_FRAC_X) - U8(obj + OBJ_STEP_X);
+    U8(obj + OBJ_FRAC_X) = (uint8_t)fx;
+    if (fx < 0)
+        I32(obj + OBJ_X) -= I8(obj + OBJ_DIR_X);
+    int32_t fy = U8(obj + OBJ_FRAC_Y) - U8(obj + OBJ_STEP_Y);
+    U8(obj + OBJ_FRAC_Y) = (uint8_t)fy;
+    if (fy < 0)
+        I32(obj + OBJ_Y) -= I8(obj + OBJ_DIR_Y);
+}
+
+/* The pixels of the next move along an aimed path (object_aim_at), x and y: the whole pixels,
+   and one more each time the fraction carries. */
+uint32_t object_next_x(uint32_t obj)
+{
+    uint32_t f = U8(obj + OBJ_FRAC_X) + U8(obj + OBJ_STEP_X);
+    U8(obj + OBJ_FRAC_X) = (uint8_t)f;
+    return U32(obj + OBJ_AIM_X) + ((f & 0xFF00) ? (uint32_t)(int32_t)I8(obj + OBJ_DIR_X) : 0);
+}
+
+uint32_t object_next_y(uint32_t obj)
+{
+    uint32_t f = U8(obj + OBJ_FRAC_Y) + U8(obj + OBJ_STEP_Y);
+    U8(obj + OBJ_FRAC_Y) = (uint8_t)f;
+    return U32(obj + OBJ_AIM_Y) + ((f & 0xFF00) ? (uint32_t)(int32_t)I8(obj + OBJ_DIR_Y) : 0);
+}
+
+/* 1 if the object is on the screen or within 0x40 of it, and the camera isn't held. */
+uint32_t object_near_view(uint32_t obj)
+{
+    int32_t x = I32(obj + OBJ_X), y = I32(obj + OBJ_Y);
+    int32_t cx = I32(CAMERA_X), cy = I32(CAMERA_Y);
+    if (cx - 0x40 > x || cx + 0x17F < x || cy - 0x40 > y || cy + 0x107 < y)
+        return 0;
+    return (U8(GAME_FLAGS) & 8) ? 0 : 1;
+}
+
+/* A checkpoint: once X is in its box, the restart point is set and the checkpoint is gone. */
+void checkpoint_touch(uint32_t obj)
+{
+    int32_t x = I32(PLAYER_X), y = I32(PLAYER + OBJ_Y);
+    if (x < I32(obj + OBJ_CHECK_LEFT) || x > I32(obj + OBJ_CHECK_RIGHT)
+        || y < I32(obj + OBJ_CHECK_TOP) || y > I32(obj + OBJ_CHECK_BOTTOM))
+        return;
+    U8(GAME_FLAGS) |= 2;
+    I32(RESTART_X) = I32(obj + OBJ_SPAWN_X) - 8;
+    U32(RESTART_Y) = U32(obj + OBJ_SPAWN_Y);
+    U16(obj + OBJ_FLAGS) = 0;
+}
+
+/* A rider landing on a platform from above moves with it: by the platform's last move in x,
+   and up out of it by the overlap hitbox_collide found. */
+void object_ride(uint32_t platform, uint32_t rider)
+{
+    if (I32(rider + OBJ_LAST_BOTTOM) > I32(platform + OBJ_LAST_TOP)
+        || I32(rider + OBJ_BOTTOM) < I32(platform + OBJ_TOP))
+        return;
+    if ((hitbox_collide(rider, platform) & 0xFFFF) == 0)
+        return;
+    U32(PUSH_X) = U32(platform + OBJ_LAST_SPEED_X);
+    U32(PUSH_Y) = U32(HIT_OVERLAP_Y);
+    I32(rider + OBJ_X) += I32(PUSH_X);
+    I32(rider + OBJ_Y) += I32(PUSH_Y);
+    object_set_frame(rider, U32(rider + OBJ_FRAME));
+    U8(platform + OBJ_FLAGS2) |= 8;
+    U8(rider + OBJ_FLAGS2) |= 4;
 }

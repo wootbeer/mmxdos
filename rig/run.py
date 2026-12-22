@@ -194,7 +194,7 @@ class Game(Machine):
         import ctypes
         uc = self.uc
         esp = uc.reg_read(UC_X86_REG_ESP)
-        args = [self.u32(esp + 4 + 4 * i) for i in range(6)]
+        args = [self.u32(esp + 4 + 4 * i) for i in range(8)]
         self.counts[name] += 1
         if not self.verify:
             r = self.lib.rig_call(addr, *args)

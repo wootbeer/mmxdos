@@ -423,3 +423,15 @@
 2AFE80 player_hit_side    ; 0x80: hit from behind
 2AFE82 player_status      ; 0x20 hurt; 0x120 can't be hurt
 0739CE sprintf
+02259E object_step_back   ; undoes object_step
+0225F0 object_next_x      ; the pixels of the next aimed move in x (object_aim_at)
+02262D object_next_y
+0229FE object_near_view   ; 1 if within 0x40 of the screen and the camera isn't held
+022B9B checkpoint_touch   ; X in its box: sets the restart point (29F1E8/EC)
+022262 object_ride        ; (platform, rider): a rider landing on a platform moves with it
+0226F5 object_hurt_player_box ; object_hurt_player with the object's second box
+022ADF object_aim_dir     ; aims at speed 2; which of the 16 directions in 082B1A (1-16), or 0
+022A56 map_copy_area      ; (sx, sy, w, h, dx, dy, layer): copies an area of map blocks
+29F1E8 restart_x          ; where X comes back after losing a life
+29F1EC restart_y
+082B1A aim_directions     ; 16 moves at speed 2, x and y dwords

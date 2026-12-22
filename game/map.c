@@ -57,3 +57,13 @@ void copy_layer(int32_t to, int32_t from)
     for (unsigned i = 0; i < sizeof fields; i++)
         U32(LAYERS + to * 0x28 + fields[i]) = U32(LAYERS + from * 0x28 + fields[i]);
 }
+
+/* Copies a w by h block area of a layer's map from (sx, sy) to (dx, dy), in pixels, a row at
+   a time. */
+void map_copy_area(int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy,
+                   int32_t layer)
+{
+    for (int32_t y = sy, ty = dy; y < sy + h * 16; y += 16, ty += 16)
+        for (int32_t x = sx, tx = dx; x < sx + w * 16; x += 16, tx += 16)
+            map_set_block(tx, ty, layer, map_get_block(x, y, layer) & 0xFFFF);
+}
