@@ -31,3 +31,7 @@ See [BUILDING.md](BUILDING.md).
 - [docs/PLAN.md](docs/PLAN.md): the road map and where things are
 - [docs/EXE.md](docs/EXE.md): how MMXRUN.EXE is put together
 - [docs/FORMATS.md](docs/FORMATS.md): the game's data files
+
+## License
+The decomp tools and the port's code are under the GNU GPL 3.0, see [COPYING](COPYING). The
+game itself, its code and its data, belong to Capcom and are not part of this.
