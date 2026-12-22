@@ -16,3 +16,11 @@ void palette_set_band(int32_t set, int32_t band)
     }
     U16(PALETTE_DIRTY) = 1;
 }
+
+void palette_set_color(int32_t colour, uint32_t r, uint32_t g, uint32_t b)
+{
+    U8(PALETTE + colour * 3)     = (uint8_t)r;
+    U8(PALETTE + colour * 3 + 1) = (uint8_t)g;
+    U8(PALETTE + colour * 3 + 2) = (uint8_t)b;
+    U16(PALETTE_DIRTY) = 1;
+}

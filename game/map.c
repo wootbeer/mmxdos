@@ -36,3 +36,24 @@ uint32_t map_get_block(int32_t x, int32_t y, int32_t layer)
     U16(MAP_RESULT) = i < 0 ? 0 : U16(U32(rec + LAYER_BLOCKS) + i * 2);
     return U16(MAP_RESULT);
 }
+
+/* Changes the block at a pixel of a layer (a door opening, a wall broken); outside the map
+ * nothing changes but the result word. */
+void map_set_block(int32_t x, int32_t y, int32_t layer, uint32_t block)
+{
+    uint32_t rec;
+    int32_t i = map_index(x, y, layer, &rec);
+    if (i < 0)
+        U16(MAP_RESULT) = 0;
+    else
+        U16(U32(rec + LAYER_BLOCKS) + i * 2) = (uint16_t)block;
+}
+
+/* A layer takes another's blocks, map and attributes (the foreground shares the main layer's
+ * blocks). */
+void copy_layer(int32_t to, int32_t from)
+{
+    static const uint8_t fields[] = { 0x00, 0x04, 0x18, 0x14, 0x1C, 0x20 };
+    for (unsigned i = 0; i < sizeof fields; i++)
+        U32(LAYERS + to * 0x28 + fields[i]) = U32(LAYERS + from * 0x28 + fields[i]);
+}

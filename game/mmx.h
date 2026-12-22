@@ -46,11 +46,37 @@ extern uint8_t *M;
 #define OBJ_DIR_X       0xAF    /* -1, 0 or 1 */
 #define OBJ_DIR_Y       0xB0
 
+#define OBJ_SPAWN_X     0x04    /* where a spawn spot puts an object (see object_place) */
+#define OBJ_SPAWN_Y     0x08
+#define OBJ_SPAWN_FACING 0x0C
+#define OBJ_ENERGY      0x15
+#define OBJ_DAMAGE      0x17
+#define OBJ_STEPS       0x7D    /* how many moves the aimed path takes */
+#define OBJ_AIM_X       0xA2    /* pixels a move, from object_aim_at */
+#define OBJ_AIM_Y       0xA6
+#define OBJ_ANIM_STEP   0xB1
+#define OBJ_ANIM_RETURN 0xB5
+#define OBJ_ANIM_TIME   0xB9
+
 #define FACING_LEFT 0x80
+#define IN_USE      0x40
+#define ON_SCREEN   0x80
+#define ANIM_STEP_SIZE 0x12     /* an animation script's step; its label is the word at +4 */
 
 /* Data */
 #define PLAYER          0x2AFE67
 #define PLAYER_X        (PLAYER + OBJ_X)
+#define PLAYER_ENERGY   0x2AFE7C
+#define PLAYER_HIT_SIDE 0x2AFE80
+#define PLAYER_STATUS   0x2AFE82
+#define UPGRADES        0x2AF790   /* 4: the body armour, half damage */
+#define GAME_FLAGS      0x29F1B8   /* 8: the camera is held */
+#define CAMERA_X        0x29F214
+#define CAMERA_Y        0x29F204
+#define CAMERA_LAST_X   0x29F20C
+#define CAMERA_LAST_Y   0x29F208
+#define TYPE_SLOTS      0x083082
+#define LAYERS          0x1D98A0   /* the three layer records, 0x28 bytes each */
 #define LAYER_TABLE     0x1376AF
 #define CURRENT_LAYER   0x1376BB
 #define PALETTE         0x1D80E8
@@ -80,7 +106,21 @@ extern uint8_t *M;
     X(0x02C96C, slot_alloc,         void,     (int32_t count, uint32_t first)) \
     X(0x012BB4, palette_set_band,   void,     (int32_t set, int32_t band)) \
     X(0x03622E, map_attr_at,        uint32_t, (int32_t x, int32_t y, int32_t layer)) \
-    X(0x03636E, map_get_block,      uint32_t, (int32_t x, int32_t y, int32_t layer))
+    X(0x03636E, map_get_block,      uint32_t, (int32_t x, int32_t y, int32_t layer)) \
+    X(0x036312, map_set_block,      void,     (int32_t x, int32_t y, int32_t layer, uint32_t block)) \
+    X(0x011E89, copy_layer,         void,     (int32_t to, int32_t from)) \
+    X(0x012B87, palette_set_color,  void,     (int32_t colour, uint32_t r, uint32_t g, uint32_t b)) \
+    X(0x02266A, object_hurt_player, uint32_t, (uint32_t obj)) \
+    X(0x0223B2, object_aim_at,      void,     (uint32_t obj, int32_t x, int32_t y, int32_t speed)) \
+    X(0x0222CF, object_place,       void,     (uint32_t obj, uint32_t spot, uint32_t frame)) \
+    X(0x0222FE, object_reset,       void,     (uint32_t obj, uint32_t spot, uint32_t type, uint32_t frame, uint32_t energy)) \
+    X(0x022388, object_spawn_at,    void,     (uint32_t obj, uint32_t parent, int32_t dx, int32_t dy, uint32_t frame)) \
+    X(0x02280E, spawn_in_view,      uint32_t, (uint32_t spot)) \
+    X(0x0228A4, spawn_in_view_x,    uint32_t, (uint32_t spot, uint32_t again)) \
+    X(0x022903, object_despawn_off, uint32_t, (uint32_t obj, uint32_t group)) \
+    X(0x022992, object_despawn_off_x, uint32_t, (uint32_t obj, uint32_t group)) \
+    X(0x015D92, anim_call,          void,     (uint32_t script, uint32_t obj, uint32_t label)) \
+    X(0x015DD1, anim_goto,          void,     (uint32_t script, uint32_t obj, uint32_t label))
 
 #define DECLARE(addr, name, ret, args) ret name args;
 ROUTINES(DECLARE)

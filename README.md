@@ -15,11 +15,12 @@ Early. See [docs/PLAN.md](docs/PLAN.md).
   byte (SHA-1 match), with every relocation made from the source.
 - **Done:** 330 routines named (`decomp/symbols.txt`). A test rig (`rig/`) runs the original
   code on an emulated 386 and checks C routines against it: every stage loads with the game's
-  own code, and the first 9 C routines (`game/`) match the original on every check.
+  own code, and the C routines (`game/`) match the original on every check.
 - **Done:** the rig plays the game from `main`: logos, intro, title, stages, with scripted
   input and screenshots, the same every run.
 - **Done:** the C runs in the game in the rig (`-c`) and is checked call by call against the
-  original (`-v`): 9 routines so far, about 34,000 calls in a minute of play, all the same.
+  original (`-v`): 23 routines so far, each the same as the original on 300 random states
+  and on every call checked in play.
 - **Done:** the rig records the game's sound: every effect and song by frame, and the effects as
   a WAV. With the C in, the sound log is the same as the original's.
 - **Next:** more routines to C; then the port.

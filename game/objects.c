@@ -106,3 +106,196 @@ void slot_alloc(int32_t count, uint32_t first)
     if (I32(SLOTS_MOST) < I32(SLOTS_NEXT))
         U32(SLOTS_MOST) = U32(SLOTS_NEXT);
 }
+
+/* X is hurt by an object touching him, unless he can't be hurt now: the object's damage comes
+ * off his energy, halved (rounded up) with the body armour. Returns 1 if he was hurt. */
+uint32_t object_hurt_player(uint32_t obj)
+{
+    int32_t state = I32(PLAYER);
+    if (state != 3 && state != 0x11 && state != 0x15)
+        return 0;
+    if (U16(PLAYER_STATUS) & 0x120)
+        return 0;
+    uint32_t hit = hitbox_collide(PLAYER, obj);
+    if (!(hit & 2))
+        return 0;
+    U16(PLAYER_HIT_SIDE) = hit & 0x80;
+    U8(PLAYER_STATUS) |= 0x20;
+    if (U8(UPGRADES) & 4)
+        I16(PLAYER_ENERGY) = (int16_t)(I16(PLAYER_ENERGY) - ((I16(obj + OBJ_DAMAGE) + 1) >> 1));
+    else
+        U16(PLAYER_ENERGY) -= U16(obj + OBJ_DAMAGE);
+    return 1;
+}
+
+/* The fraction part of a move: (remainder of a / b) * 256 / b, as the sub-pixel step. */
+static uint8_t step_fraction(int32_t a, int32_t b)
+{
+    return (uint8_t)((int32_t)((uint32_t)(a % b) << 8) / b);
+}
+
+/* Sets an object moving toward a point at a speed: along the longer axis `speed` pixels a
+ * move, along the other what keeps it on the line; fractions go in the sub-pixel steps. */
+void object_aim_at(uint32_t obj, int32_t x, int32_t y, int32_t speed)
+{
+    int32_t dx = x - I32(obj + OBJ_X), dy = y - I32(obj + OBJ_Y);
+    int32_t ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
+    I8(obj + OBJ_DIR_X) = dx < 0 ? -1 : dx > 0;
+    I8(obj + OBJ_DIR_Y) = dy < 0 ? -1 : dy > 0;
+    int16_t steps;
+    if (ax >= ay) {
+        I32(obj + OBJ_AIM_X) = dx < 0 ? -speed : speed;
+        U8(obj + OBJ_STEP_X) = step_fraction(ax, speed);
+        U8(obj + OBJ_FRAC_X) = 0;
+        steps = (int16_t)(ax / speed);
+        I16(obj + OBJ_STEPS) = steps;
+        I32(obj + OBJ_AIM_Y) = steps > 1 ? dy / steps : dy;
+        U8(obj + OBJ_FRAC_Y) = 0;
+        if (steps == 0)
+            return;
+        U8(obj + OBJ_STEP_Y) = step_fraction(ay, steps);
+    } else {
+        I32(obj + OBJ_AIM_Y) = dy < 0 ? -speed : speed;
+        U8(obj + OBJ_STEP_Y) = step_fraction(ay, speed);
+        U8(obj + OBJ_FRAC_Y) = 0;
+        steps = (int16_t)(ay / speed);
+        I16(obj + OBJ_STEPS) = steps;
+        I32(obj + OBJ_AIM_X) = steps > 1 ? dx / steps : dx;
+        U8(obj + OBJ_FRAC_X) = 0;
+        if (steps == 0)
+            return;
+        U8(obj + OBJ_STEP_X) = step_fraction(ax, steps);
+    }
+}
+
+/* Puts an object on a spawn spot: its x, its y less the frame's bottom (so it stands there),
+ * its facing; then the frame. */
+void object_place(uint32_t obj, uint32_t spot, uint32_t frame)
+{
+    I32(obj + OBJ_X) = I32(spot + OBJ_SPAWN_X);
+    I32(obj + OBJ_Y) = I32(spot + OBJ_SPAWN_Y) - I32(frame + 0x0C);
+    U8(obj + OBJ_FACING) = U8(spot + OBJ_SPAWN_FACING);
+    object_set_frame(obj, frame);
+}
+
+/* An object starting out: its type, placed on the spot, still, with its energy. */
+void object_reset(uint32_t obj, uint32_t spot, uint32_t type, uint32_t frame, uint32_t energy)
+{
+    U32(obj + OBJ_TYPE) = type;
+    object_place(obj, spot, frame);
+    U32(obj + OBJ_SPEED_X) = 0;
+    U32(obj + OBJ_SPEED_Y) = 0;
+    U32(obj + OBJ_LAST_SPEED_X) = 0;
+    U32(obj + OBJ_LAST_SPEED_Y) = 0;
+    U32(obj + OBJ_AIM_X) = 0;
+    U32(obj + OBJ_AIM_Y) = 0;
+    U16(obj + OBJ_ENERGY) = (uint16_t)energy;
+    U16(obj + 0x79) = 0;
+    U16(obj + 0x7B) = 0;
+    U16(obj + OBJ_STEPS) = 0;
+    U32(obj + OBJ_ANIM_STEP) = 0;
+    U32(spot + OBJ_ANIM_STEP) = 0;
+}
+
+/* An object put relative to another (a shot from its gun, say), facing the same way. */
+void object_spawn_at(uint32_t obj, uint32_t parent, int32_t dx, int32_t dy, uint32_t frame)
+{
+    I32(obj + OBJ_X) = I32(parent + OBJ_X) + dx;
+    I32(obj + OBJ_Y) = I32(parent + OBJ_Y) + dy;
+    U8(obj + OBJ_FACING) = U8(parent + OBJ_FACING);
+    object_set_frame(obj, frame);
+}
+
+/* Whether x, y is in the screen around a camera position, with a margin. */
+static int in_view(int32_t x, int32_t y, int32_t cx, int32_t cy, int32_t margin)
+{
+    return x >= cx - margin && x <= cx + 0x13F + margin &&
+           y >= cy - margin && y <= cy + 0xC7 + margin;
+}
+
+/* A spawn spot has just come into view: it's in the screen (32 pixels around) now and wasn't
+ * before this frame's scroll. Not while the camera is held. */
+uint32_t spawn_in_view(uint32_t spot)
+{
+    int32_t x = I32(spot + OBJ_SPAWN_X), y = I32(spot + OBJ_SPAWN_Y);
+    if (in_view(x, y, I32(CAMERA_LAST_X), I32(CAMERA_LAST_Y), 0x20))
+        return 0;
+    if (!in_view(x, y, I32(CAMERA_X), I32(CAMERA_Y), 0x20))
+        return 0;
+    return !(U8(GAME_FLAGS) & 8);
+}
+
+/* The same by x only; with `again`, a spot already in view counts too. */
+uint32_t spawn_in_view_x(uint32_t spot, uint32_t again)
+{
+    int32_t x = I32(spot + OBJ_SPAWN_X);
+    int32_t last = I32(CAMERA_LAST_X), now = I32(CAMERA_X);
+    if (x >= last - 0x20 && x <= last + 0x15F && (uint16_t)again == 0)
+        return 0;
+    if (x < now - 0x20 || x > now + 0x15F)
+        return 0;
+    return !(U8(GAME_FLAGS) & 8);
+}
+
+/* Frees an object's group: each of the type's slots from `group` on. */
+static void free_group(uint32_t group)
+{
+    if (!group)
+        return;
+    uint32_t o = group;
+    for (int32_t i = 0; i < I32(TYPE_SLOTS + U32(group) * 4); i++, o += OBJ_SIZE) {
+        U16(o + OBJ_FLAGS) = 0;
+        U16(o + 0x19) = 0;
+    }
+}
+
+/* An object on screen that has gone 64 pixels off it (or any, while the camera is held) is
+ * removed with its group. Returns 1 if it was. */
+uint32_t object_despawn_off(uint32_t obj, uint32_t group)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN))
+        return 0;
+    if (in_view(I32(obj + OBJ_X), I32(obj + OBJ_Y), I32(CAMERA_X), I32(CAMERA_Y), 0x40) &&
+        !(U8(GAME_FLAGS) & 8))
+        return 0;
+    free_group(group);
+    return 1;
+}
+
+/* The same by x only. */
+uint32_t object_despawn_off_x(uint32_t obj, uint32_t group)
+{
+    if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN))
+        return 0;
+    int32_t x = I32(obj + OBJ_X), cx = I32(CAMERA_X);
+    if (x >= cx - 0x40 && x <= cx + 0x17F && !(U8(GAME_FLAGS) & 8))
+        return 0;
+    free_group(group);
+    return 1;
+}
+
+/* Animation scripts are 18-byte steps; a step can carry a label (the word at +4). */
+static uint32_t anim_find(uint32_t script, uint32_t label)
+{
+    uint32_t i = 0;
+    while (U16(script + i * ANIM_STEP_SIZE + 4) != (uint16_t)label)
+        i++;                    /* as the original: the label must be there */
+    return i;
+}
+
+/* To the step with a label, keeping where the script was (to come back to). */
+void anim_call(uint32_t script, uint32_t obj, uint32_t label)
+{
+    U8(obj + OBJ_ANIM_TIME) = 0;
+    U8(obj + OBJ_ANIM_TIME + 1) = 0;
+    U32(obj + OBJ_ANIM_RETURN) = U32(obj + OBJ_ANIM_STEP);
+    U32(obj + OBJ_ANIM_STEP) = anim_find(script, label);
+}
+
+/* To the step with a label. */
+void anim_goto(uint32_t script, uint32_t obj, uint32_t label)
+{
+    U8(obj + OBJ_ANIM_TIME) = 0;
+    U8(obj + OBJ_ANIM_TIME + 1) = 0;
+    U32(obj + OBJ_ANIM_STEP) = anim_find(script, label);
+}

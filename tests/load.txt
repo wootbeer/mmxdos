@@ -1,0 +1,7 @@
+# Title: LOAD GAME, the first save, then the stage select.
+700 tap space      # skip the intro story
+1000 tap down      # title: LOAD GAME
+1060 tap space
+1300 tap space     # the first save
+1600 tap space
+1900 tap space

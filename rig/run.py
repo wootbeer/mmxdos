@@ -73,7 +73,6 @@ SOUND_CALLS = {
     'AIL_set_sequence_volume', 'AIL_sequence_volume', 'AIL_sequence_status', 'AIL_end_sequence',
     'AIL_stop_sequence', 'AIL_resume_sequence'}
 
-C_RETURNS = {'hitbox_collide', 'map_attr_at', 'map_get_block'}   # the rest return nothing
 
 
 class Game(Machine):
@@ -82,7 +81,6 @@ class Game(Machine):
         self.vectors = {}
         self.timer = None             # (callback, frequency)
         self.instructions = 0
-        self.planes = [bytearray(0x10000) for _ in range(4)]
         self.seq = [0] * 8
         self.seq[2], self.seq[4] = 0xF, 0x0E      # all planes, chain-4 (mode 13h)
         self.seq_i = self.gc_i = self.crtc_i = 0
@@ -103,8 +101,9 @@ class Game(Machine):
         for va, (name, _) in self.symbols.items():
             if name.startswith('AIL_') and not name.startswith('AIL_API_'):
                 self.hook_hle(name, self._ail)
-        self.vga_hook = None          # on only while chain-4 is off (mode X): see _chain4
+        self.vga_hook = None          # on only while several planes are written: see _vga_map
         self.move_vga()
+        self._vga_setup()
         self.write(SLED, b'\x90' * 0x10000 + b'\xc3')
 
     def hook_hle(self, name, fn):
@@ -166,6 +165,8 @@ class Game(Machine):
             def count(uc, a, size, _):
                 self.count2 += 1
             uc2.hook_add(UC_HOOK_CODE, count)       # the original's instructions, for its time
+        self.returns = {lib.rig_name(i).decode() for i in range(lib.rig_count())
+                        if lib.rig_returns(i)}
         for i in range(lib.rig_count()):
             addr, name = lib.rig_addr(i), lib.rig_name(i).decode()
             self.counts[name] = 0
@@ -176,11 +177,11 @@ class Game(Machine):
         import ctypes
         uc = self.uc
         esp = uc.reg_read(UC_X86_REG_ESP)
-        args = [self.u32(esp + 4 + 4 * i) for i in range(4)]
+        args = [self.u32(esp + 4 + 4 * i) for i in range(6)]
         self.counts[name] += 1
         if not self.verify:
             r = self.lib.rig_call(addr, *args)
-            if name in C_RETURNS:
+            if name in self.returns:
                 uc.reg_write(UC_X86_REG_EAX, r)
             total, calls = self.costs.get(name, (0, 0))
             return self.take_time(total // calls if calls else 20)
@@ -217,7 +218,7 @@ class Game(Machine):
                             break
                         at = None
             eax = uc2.reg_read(UC_X86_REG_EAX)
-            if at is None and name in C_RETURNS and got_eax != eax:
+            if at is None and name in self.returns and got_eax != eax:
                 at = 'eax'
             if at is not None and name not in self.failures:
                 f = self.instructions // FRAME
@@ -278,7 +279,7 @@ class Game(Machine):
             self.mode = al & 0x7F
             if self.mode == 0x13:
                 self.seq[2], self.seq[4] = 0xF, 0x0E
-                self._chain4()
+                self._vga_map()
         elif n == 0x21 and ah == 0x4C:
             self.stopped = Stop('the game exited (%d)' % al)
             uc.emu_stop()
@@ -310,8 +311,8 @@ class Game(Machine):
         if port == 0x3C4: self.seq_i = value
         elif port == 0x3C5:
             self.seq[self.seq_i & 7] = value
-            if self.seq_i & 7 == 4:
-                self._chain4()
+            if self.seq_i & 7 in (2, 4):
+                self._vga_map()
         elif port == 0x3CE: self.gc_i = value
         elif port == 0x3CF: self.gc[self.gc_i % 9] = value
         elif port == 0x3D4: self.crtc_i = value
@@ -322,39 +323,65 @@ class Game(Machine):
             self.dac[self.dac_w % 768] = value & 0x3F
             self.dac_w += 1
 
-    def _chain4(self):
-        """In mode 13h (chain-4) the screen is plain memory at 0xA0000: no hook needed. Leaving
-        it, the planes are filled from that memory and writes go through the map mask."""
-        chained = bool(self.seq[4] & 8)
-        if chained and self.vga_hook is not None:
-            linear = bytearray(0x10000 * 4)
-            for p in range(4):
-                linear[p::4] = self.planes[p]
-            self.write(VGA, linear[:0x10000])
+    # VGA memory. The window at VGA is remapped as the mode and the map mask change, so most
+    # writes go straight to memory: a write hook makes all of Unicorn slow, even with a range.
+    # - chain-4 (mode 13h): the window is a linear buffer
+    # - mode X, one plane in the map mask: the window is that plane's buffer
+    # - mode X, several planes: a scratch window with a write hook copying to each plane
+    def _vga_setup(self):
+        import ctypes
+        self.linear = ctypes.create_string_buffer(0x10000)
+        self.plane_bufs = [ctypes.create_string_buffer(0x10000) for _ in range(4)]
+        self.multi = ctypes.create_string_buffer(0x10000)
+        self.uc.mem_unmap(VGA, 0x10000)
+        self.mapped = None
+        self._vga_map()
+
+    def _vga_map(self):
+        import ctypes
+        if self.seq[4] & 8:
+            want = ('linear',)
+        else:
+            mask = self.seq[2] & 0xF
+            want = ('plane', [1, 2, 4, 8].index(mask)) if mask in (1, 2, 4, 8) else ('multi', mask)
+        if want == self.mapped:
+            return
+        was = self.mapped
+        if was is not None:
+            self.uc.mem_unmap(VGA, 0x10000)
+        if self.vga_hook is not None:
             self.uc.hook_del(self.vga_hook)
             self.vga_hook = None
-        elif not chained and self.vga_hook is None:
-            linear = self.read(VGA, 0x10000)
-            for p in range(4):
-                self.planes[p][0:0x4000] = linear[p::4]
+        if was is not None and (was[0] == 'linear') != (want[0] == 'linear'):
+            if want[0] == 'linear':                 # planes -> linear
+                for p in range(4):
+                    self.linear[p::4] = self.plane_bufs[p].raw[:0x4000]
+            else:                                   # linear -> planes
+                for p in range(4):
+                    ctypes.memmove(self.plane_bufs[p], self.linear.raw[p::4], 0x4000)
+        buf = {'linear': lambda: self.linear, 'plane': lambda: self.plane_bufs[want[1]],
+               'multi': lambda: self.multi}[want[0]]()
+        self.uc.mem_map_ptr(VGA, 0x10000, 7, ctypes.addressof(buf))
+        if want[0] == 'multi':
             self.vga_hook = self.uc.hook_add(UC_HOOK_MEM_WRITE, self._vga_write,
                                              begin=VGA, end=VGA + 0xFFFF)
+        self.mapped = want
 
     def _vga_write(self, uc, access, address, size, value, _):
         off = (address - VGA) & 0xFFFF
-        mask = self.seq[2] & 0xF
         data = value.to_bytes(8, 'little', signed=value < 0)[:size]
+        mask = self.seq[2] & 0xF
         for p in range(4):
             if mask & (1 << p):
-                self.planes[p][off:off + size] = data
+                self.plane_bufs[p][off:off + size] = data
 
     # ---------------------------------------------------------- the screen
     def screen(self):
         start = (self.crtc[0x0C] << 8) | self.crtc[0x0D]
         if self.seq[4] & 8:
-            idx = self.read(VGA + start * 4, 64000)
+            idx = (self.linear.raw * 2)[start * 4:start * 4 + 64000]
         else:
-            planes = [bytes(p) * 2 for p in self.planes]       # doubled: wraps around
+            planes = [p.raw * 2 for p in self.plane_bufs]       # doubled: wraps around
             idx = bytearray(64000)
             for y in range(200):
                 row = (start + y * 80) & 0xFFFF

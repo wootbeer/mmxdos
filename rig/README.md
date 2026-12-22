@@ -90,8 +90,10 @@ screen: the same input always gives the same run.
   (240 Hz; every other call is a tick, 120 a second). The keyboard: the handler it puts on
   int 9 with `_dos_setvect`, called with the scan code on port 0x60. Handlers run to their
   `popad; iretd`, which isn't executed: there are no real segments.
-- VGA: mode 13h is plain memory; in mode X (chain-4 off) writes go to four planes through the
-  map mask. The CRTC start address and the DAC palette are kept for screenshots. The game's data
+- VGA: the window is remapped as the mode and map mask change, so writes go straight to memory:
+  in mode 13h a linear buffer, in mode X with one plane selected that plane's buffer, and only
+  with several planes selected (a clear) a write hook copies to each. A memory hook slows all
+  of Unicorn, even with a range. The CRTC start address and the DAC palette are kept for screenshots. The game's data
   sits over 0xA0000 here (its base in the EXE; DOS/4GW puts it above 1 MB), so the VGA window is
   moved to 0x3A0000 and the game's 5 constants for it are changed to match.
 - Sound (`sound.py`): a model of the AIL calls the game makes. It gets a digital and a MIDI
@@ -104,12 +106,14 @@ screen: the same input always gives the same run.
   some 80 times slower.
 
 `tests/` has scripts: `start.txt` (the logos to the first stage), `highway.txt` (the intro
-highway: run, jump, shoot, dash).
+highway: run, jump, shoot, dash), `load.txt` (the LOAD GAME screen, then back to the title and
+the intro stage: the saves in MMX.GMS here are empty).
 
 Next
 ----
 
-- More test scripts, so every converted routine is called in play (`object_step`,
-  `object_save_box`, `object_face_player` and `map_get_block` aren't in the intro highway).
+- More test scripts, so every converted routine is called in play: about half of them
+  (aiming, hurting X, the map writes) only come up past the intro highway. A script that plays
+  through the intro stage, or a save to load, would reach the Maverick stages.
 - States from real play: record the arguments and memory at each call of a routine while the
   game runs, and check the C on those as well as on random ones.

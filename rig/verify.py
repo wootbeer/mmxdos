@@ -25,7 +25,7 @@ def build():
                            '-fwrapv', '-Wall', '-o', LIB] + src)
     lib = ctypes.CDLL(LIB)
     lib.rig_call.restype = ctypes.c_uint32
-    lib.rig_call.argtypes = [ctypes.c_uint32] * 5
+    lib.rig_call.argtypes = [ctypes.c_uint32] * 7
     lib.rig_addr.restype = ctypes.c_uint32
     lib.rig_name.restype = ctypes.c_char_p
     return lib
@@ -93,7 +93,108 @@ def s_map(m, r):
     return [x & 0xFFFFFFFF, y & 0xFFFFFFFF, r.randrange(3)]
 
 
+def rnd_cams(m, r):
+    for a in (0x29F214, 0x29F204, 0x29F20C, 0x29F208):
+        m.w32(a, r.randrange(-100, 400) & 0xFFFFFFFF)
+    if r.random() < 0.2:
+        m.write(0x29F1B8, bytes([m.u8(0x29F1B8) | 8]))
+
+
+def near_cam(m, r, obj, fx, fy):
+    """Positions around the screen's edges, where the answers change."""
+    cx, cy = m.u32(0x29F214), m.u32(0x29F204)
+    m.w32(obj + fx, (cx + r.choice([-0x41, -0x40, -0x21, -0x20, 0, 0x13F, 0x15F, 0x160,
+                                    0x17F, 0x180, r.randrange(-200, 600)])) & 0xFFFFFFFF)
+    m.w32(obj + fy, (cy + r.choice([-0x41, -0x40, -0x21, -0x20, 0, 0xC7, 0xE7, 0xE8, 0x107,
+                                    0x108, r.randrange(-200, 400)])) & 0xFFFFFFFF)
+
+
+def s_view(m, r):
+    rnd_cams(m, r)
+    spot = rnd_obj(m, r)
+    near_cam(m, r, spot, 4, 8)
+    return [spot, r.choice([0, 1, 0x10000])]
+
+
+def s_despawn(m, r):
+    rnd_cams(m, r)
+    obj = rnd_obj(m, r, r.randrange(16))
+    near_cam(m, r, obj, 0x25, 0x31)
+    group = 0
+    if r.random() < 0.6:
+        group = rnd_obj(m, r, 20)
+        m.w32(group, r.randrange(0, 40))          # a type: its slot count from type_slots
+    return [obj, group]
+
+
+def s_hurt(m, r):
+    obj = rnd_obj(m, r, 3)
+    player = 0x2AFE67
+    m.write(player, bytes(r.randrange(256) for _ in range(0xBF)))
+    m.w32(player, r.choice([3, 0x11, 0x15, 0, 4]))
+    m.write(0x2AFE82, bytes([r.choice([0, 0x20, 0x100 & 0xFF, 1]), r.choice([0, 1, 0])]))
+    m.write(0x2AF790, bytes([r.randrange(256)]))
+    for o in (obj, player):
+        x, y = r.randrange(-20, 20), r.randrange(-20, 20)
+        w, h = r.randrange(0, 16), r.randrange(0, 16)
+        for f, v in ((0x25, x), (0x31, y), (0x21, x - w), (0x29, x + w), (0x2D, y - h),
+                     (0x35, y + h)):
+            m.w32(o + f, v & 0xFFFFFFFF)
+    return [obj]
+
+
+def s_aim(m, r):
+    obj = rnd_obj(m, r)
+    x = (m.u32(obj + 0x25) + r.choice([0, r.randrange(-300, 300), r.randrange(-5, 5)])) & 0xFFFFFFFF
+    y = (m.u32(obj + 0x31) + r.choice([0, r.randrange(-300, 300), r.randrange(-5, 5)])) & 0xFFFFFFFF
+    return [obj, x, y, r.choice([1, 2, 3, 4, 6, 8, r.randrange(1, 40)])]
+
+
+def s_place(m, r):
+    return [rnd_obj(m, r, 1), rnd_obj(m, r, 2), rnd_frame(m, r)]
+
+
+def s_reset(m, r):
+    return [rnd_obj(m, r, 1), rnd_obj(m, r, 2), r.randrange(0x60), rnd_frame(m, r),
+            r.randrange(0, 0x40)]
+
+
+def s_spawn_at(m, r):
+    return [rnd_obj(m, r, 1), rnd_obj(m, r, 2), r.randrange(-40, 40) & 0xFFFFFFFF,
+            r.randrange(-40, 40) & 0xFFFFFFFF, rnd_frame(m, r)]
+
+
+def s_anim(m, r):
+    script = 0x3E1000
+    n = r.randrange(1, 12)
+    m.write(script, bytes(r.randrange(256) for _ in range(18 * n)))
+    at = r.randrange(n)
+    label = r.randrange(0x10000)
+    for i in range(at):                           # the label first appears at step `at`
+        if m.u16(script + i * 18 + 4) == label:
+            m.write(script + i * 18 + 4, struct.pack('<H', label ^ 1))
+    m.write(script + at * 18 + 4, struct.pack('<H', label))
+    return [script, rnd_obj(m, r), label | (r.randrange(2) << 16)]
+
+
+def s_set_block(m, r):
+    return s_map(m, r) + [r.randrange(0x10000) | (r.randrange(2) << 20)]
+
+
+def s_copy_layer(m, r):
+    return [r.randrange(3), r.randrange(3)]
+
+
+def s_color(m, r):
+    return [r.randrange(256), r.randrange(0x40), r.randrange(0x40), r.randrange(0x40) | 0x100]
+
+
 STATES = {
+    'map_set_block': s_set_block, 'copy_layer': s_copy_layer, 'palette_set_color': s_color,
+    'object_hurt_player': s_hurt, 'object_aim_at': s_aim, 'object_place': s_place,
+    'object_reset': s_reset, 'object_spawn_at': s_spawn_at, 'spawn_in_view': s_view,
+    'spawn_in_view_x': s_view, 'object_despawn_off': s_despawn,
+    'object_despawn_off_x': s_despawn, 'anim_call': s_anim, 'anim_goto': s_anim,
     'object_set_frame': s_set_frame, 'object_save_box': s_object, 'object_step': s_object,
     'object_face_player': s_face, 'hitbox_collide': s_collide, 'slot_alloc': s_slots,
     'palette_set_band': s_palette, 'map_attr_at': s_map, 'map_get_block': s_map,
@@ -144,10 +245,10 @@ def main():
             eax = m.call(addr, *args)
             want = m.snapshot()
             ctypes.memmove(mem, before, MEM_SIZE)
-            got_eax = lib.rig_call(addr, *(args + [0] * (4 - len(args))))
+            got_eax = lib.rig_call(addr, *(args + [0] * (6 - len(args))))
             got = mem.raw
             at = diff(want, got)
-            ret_differs = name in RETURNS and eax != got_eax
+            ret_differs = lib.rig_returns(i) and eax != got_eax
             # the stack is the original's own business
             if at is not None and m.esp0 - 0x100 <= at < m.esp0 + 0x10:
                 at = diff(want[:m.esp0 - 0x100], got[:m.esp0 - 0x100]) or \
@@ -169,8 +270,6 @@ def main():
             print('%-20s ok (%d checks)' % (name, o.n))
     sys.exit(1 if failed else 0)
 
-
-RETURNS = {'hitbox_collide', 'map_attr_at', 'map_get_block'}
 
 if __name__ == '__main__':
     main()

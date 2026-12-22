@@ -251,12 +251,42 @@ def _puts(m):
 
 
 def _printf(m):
-    print('[game] ' + m.cstr(m.arg(0)).rstrip())
+    print('[game] ' + c_format(m, m.cstr(m.arg(0), 400), 1).rstrip())
     return 0
 
 
 def _exit(m):
     return Stop('the game exited with %d' % m.arg(0))
+
+
+def c_format(m, fmt, first):
+    """C printf formatting, with the arguments on the game's stack from arg(first) on."""
+    import re
+    out, n = [], first
+
+    def conv(t):
+        nonlocal n
+        flags, width, prec, kind = t.group(1), t.group(2), t.group(3) or '', t.group(5)
+        if kind == '%':
+            return '%'
+        v = m.arg(n)
+        n += 1
+        if kind == 's':
+            v, kind = m.cstr(v), 's'
+        elif kind == 'c':
+            v, kind = chr(v & 0xFF), 'c'
+        elif kind in 'di':
+            v, kind = struct.unpack('<i', struct.pack('<I', v))[0], 'd'
+        elif kind == 'u':
+            kind = 'd'
+        return ('%' + flags + width + prec + kind) % v
+    return re.sub(r'%([-+ 0#]*)(\d*)(\.\d+)?([hlL]?)([diuxXcs%])', conv, fmt)
+
+
+def _sprintf(m):
+    text = c_format(m, m.cstr(m.arg(1), 400), 2)
+    m.write(m.arg(0), text.encode('latin-1') + b'\0')
+    return len(text)
 
 
 def _nothing(m):
@@ -266,4 +296,4 @@ def _nothing(m):
 HLE = {'__restore_ds': _nothing,      # segments are flat here: DS is already right
        'fopen': _fopen, 'fclose': _fclose, 'fread': _fread, 'fwrite': _fwrite, 'fseek': _fseek,
        'ftell': _ftell, 'strcat': _strcat, 'memset': _memset, 'puts': _puts, 'printf': _printf,
-       'exit': _exit}
+       'exit': _exit, 'sprintf': _sprintf}

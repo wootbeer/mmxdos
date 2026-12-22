@@ -409,3 +409,17 @@
 07355C __restore_ds       ; DS from the start-up's saved selector, for interrupt handlers
 2B0340 sample_handles     ; 8 AIL sample handles
 2B036C sample_count
+0222CF object_place       ; (obj, spot, frame): at the spot's x, y (less the frame's bottom), facing
+0228A4 spawn_in_view_x    ; (spot, again): spawn_in_view by x only
+022992 object_despawn_off_x ; object_despawn_off by x only
+012B87 palette_set_color  ; (colour, r, g, b)
+016E56 wait_ticks         ; (n, no_skip): n ticks, or until a key skips (when no_skip is 0)
+023026 objects_restart    ; every object in use started again by its type
+29F1B8 game_flags         ; 8: the camera is held (objects aren't spawned or removed)
+29F20C camera_last_x      ; the camera before this frame
+29F208 camera_last_y
+083082 type_slots         ; objects in a group, by type
+2AFE7C player_energy
+2AFE80 player_hit_side    ; 0x80: hit from behind
+2AFE82 player_status      ; 0x20 hurt; 0x120 can't be hurt
+0739CE sprintf
