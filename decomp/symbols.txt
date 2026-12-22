@@ -466,6 +466,14 @@
 29F1CC stores_count
 082AD8 player_energy_max
 2AFAAC player_shots       ; X's three shots
+018F8E rubble_throw       ; (x, y) four pieces of rubble at that block, the stage's colours
+01910B charge_sound       ; the buster's charging sound (0x15) again at each end, while X charges
+019175 buster_charge      ; (keys) the buster's charge: starts with fire held, fires on letting go
+29F1F4 stage              ; the stage being played (stage_select's choice)
+28A1C8 stage_frames       ; the stage's sprite frames' records, 0x58 bytes each, in sets
+29F0C4 rubble_set         ; the stage's first rubble frame (in stage_frames)
+08FFE4 charge_sample      ; the sample the charging sound is on; 8 or more: none
+29F250 charge_time        ; frames since the charge was full
 0192D1 player_hurt        ; X hurt: knocked back, flashing, for HURT_TIME frames
 01D7C5 buster_shot_update ; a shot from X's buster
 04BD48 bomb_update        ; falls, lands or meets a wall, goes off after 30 frames

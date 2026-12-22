@@ -10,6 +10,7 @@
 #define MMX_H
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define AILCALL __cdecl
@@ -74,7 +75,65 @@ extern void wait_key_or_time(void);
 extern void timer_start(void);
 extern void game_exit(int code);
 
-/* objects */
-extern int player;                      /* X's object: its type first */
+/* objects: 0xBF bytes each, packed */
+struct frame { char data[0x58]; };      /* a sprite frame's record */
+extern struct frame stage_frames[];     /* the stage's frames, by set */
+
+#pragma pack(1)
+/* The game's structures use bitfields: a one-bit test compiles to a byte test, and a wider
+ * field's test to a mask and compare in the field's container. */
+struct object_flags {
+    unsigned short f0:1, f1:1, f2:1, drawn:1, f4:1, f5:1, in_use:1, on_screen:1;
+    unsigned short f8:1, f9:7;
+};
+struct object {
+    int type;
+    int spawn_x, spawn_y;               /* where a spawn spot puts it */
+    unsigned char spawn_facing;
+    char _0d[2];
+    int wreck_time;
+    short weapon;                       /* a shot's weapon */
+    short hits;                         /* hits left; a pickup's energy */
+    short damage;
+    unsigned short state;               /* its own state bits */
+    struct object_flags flags;
+    struct frame *frame;
+    int left, x, right, top, y, bottom; /* the hitbox, in the stage's pixels */
+    int boxes[12];
+    int range_right, range_left, check_bottom, check_top;
+    short give;                         /* a pickup's units left to give */
+    short timer;
+    short steps;                        /* how many moves the aimed path takes */
+    unsigned char facing;               /* 0x80 facing left */
+    unsigned short status;              /* X: the charge in 0xC0 (see CHARGE) */
+    int speed_x, speed_y;
+    int last_left, last_top, last_right, last_bottom, last_speed_x, last_speed_y;
+    int aim_x, aim_y;                   /* pixels a move */
+    unsigned char step_x, step_y, frac_x, frac_y;
+    char _ae;
+    signed char dir_x, dir_y;
+    int anim_step, anim_return, anim_time;
+    char _bd[2];
+};
+#pragma pack()
+typedef char object_is_0xBF_bytes[sizeof(struct object) == 0xBF ? 1 : -1];
+
+extern struct object player;            /* X */
+/* X's charge: 0x40 charging, 0x80 ready, 0xC0 full; compared as 16 bits */
+#define CHARGE(c) ((unsigned short)(player.status & 0xC0) == (unsigned short)(c))
+extern struct object spawner;           /* the object others are spawned from */
+extern void object_spawn(struct object *from, int type);
+extern void palette_set_band(int band, int count, int set);
+
+/* X */
+extern int weapon;                      /* X's weapon */
+struct upgrades {
+    unsigned short part0:1, part1:1, part2:1, arms:1;  /* arms: special weapons charge too */
+    unsigned short u4:12;
+};
+extern struct upgrades upgrades;
+
+/* the game */
+extern int stage;                       /* the stage being played */
 
 #endif

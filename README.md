@@ -31,8 +31,8 @@ Early. See [docs/PLAN.md](docs/PLAN.md).
   a WAV. With the C in, the sound log is the same as the original's.
 - **Done:** the game's compiler found and run: Watcom C/C++ 10.0a (`wcc386 -3s -s -ols`), in
   DOSBox. C written in `match/` compiles to the original byte for byte (`tools/wmatch.py`, see
-  [BUILDING.md](BUILDING.md)): 18 routines so far, among them the whole of the sound source file
-  (start-up, loading, effects, music) and its strings.
+  [BUILDING.md](BUILDING.md)): 22 routines so far, among them the whole of the sound source file
+  (start-up, loading, effects, music) and its strings, and the start of X's.
 - **Next:** more routines to C; then the port.
 
 ## Game Files

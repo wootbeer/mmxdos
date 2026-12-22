@@ -10,6 +10,10 @@ python3 tools/wmatch.py match/*.c
 See [BUILDING.md](../BUILDING.md) for what it needs. `mmx.h` declares what they use, by the
 names in `decomp/symbols.txt`; how the game was compiled is in its first comment.
 
+The game's structures use bitfields, and the code shows it: a one-bit test compiles to a byte
+`test`, which neither a `char` nor a `short` does (`mmx.h` has `struct object_flags`,
+`struct upgrades`; `struct keys` in `player.c` is a one-byte parameter of bits).
+
 One file here is one of the game's source files, its routines in the order the game has them,
 so that the compiler lays them out as the original (it shares code between neighbours: a
 routine can end by jumping into the one before). A file can be started with some of its
@@ -18,4 +22,5 @@ routines: each is checked at its own address.
 | File | Routines | Addresses | |
 |---|---|---|---|
 | `sound.c` | 17: start-up, loading, effects, music | 0186B7-018F8D | the whole file, and its strings |
+| `player.c` | 4: rubble, the buster's charge and its sound | 018F8E-0192D0 | the start of X's file |
 | `ship.c` | 1: the battleship's engine sound | 05268E | |
