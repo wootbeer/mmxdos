@@ -1,0 +1,334 @@
+"""Run the original game from main: whole frames, with input and screenshots.
+
+  python3 rig/run.py [-f FRAMES] [-i SCRIPT] [-s DIR] [-e N]
+
+Time is counted in instructions only (IPS a second), so every run with the same input is the
+same. A frame is 1/60 s of that time.
+
+What the game gets from the machine:
+- the timer: the callback it registers with AIL_register_timer, called at the frequency it asks
+  for (240 Hz);
+- the keyboard: the handler it puts on int 9 with _dos_setvect, called with the scan code on
+  port 0x60, from the input script;
+- VGA: memory at 0xA0000 in four planes (the sequencer's map mask, chain-4 for mode 13h), the
+  CRTC start address, the DAC palette; the status port's retrace bit alternates;
+- DOS and DPMI calls succeed; the sound library (AIL) is stubbed: the game runs silent.
+
+Input script lines: `<frame> down|up|tap <key>` (a tap holds the key 8 frames); # comments.
+Keys: esc enter space tab alt ctrl lshift rshift up down left right f1-f10 letters digits.
+"""
+import argparse, os, struct, sys, zlib
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from machine import Machine, Stop, RETURN, MEM_SIZE
+from unicorn import UcError, UC_HOOK_MEM_WRITE
+from unicorn.x86_const import *
+
+VGA = 0x3A0000                   # the VGA window, moved: the game's data covers 0xA0000 here
+IPS = 25_000_000                 # instructions a second (a fast 486)
+FRAME = IPS // 60
+
+SCAN = {'esc': 1, 'enter': 0x1C, 'space': 0x39, 'tab': 0x0F, 'alt': 0x38, 'ctrl': 0x1D,
+        'lshift': 0x2A, 'rshift': 0x36, 'up': 0x48, 'down': 0x50, 'left': 0x4B, 'right': 0x4D,
+        'backspace': 0x0E}
+SCAN.update({'f%d' % i: 0x3A + i for i in range(1, 11)})
+for row, first in (('1234567890', 2), ('qwertyuiop', 0x10), ('asdfghjkl', 0x1E),
+                   ('zxcvbnm', 0x2C)):
+    for i, c in enumerate(row):
+        SCAN[c] = first + i
+EXTENDED = {'up', 'down', 'left', 'right'}
+
+
+def read_script(path):
+    events = []
+    for line in open(path):
+        line = line.split('#')[0].split()
+        if not line:
+            continue
+        frame, what, key = int(line[0]), line[1], line[2].lower()
+        if what in ('down', 'tap'):
+            events.append((frame, key, True))
+        if what in ('up',):
+            events.append((frame, key, False))
+        if what == 'tap':
+            events.append((frame + 8, key, False))
+    return sorted(events, key=lambda e: e[0])
+
+
+def png(path, w, h, rgb):
+    raw = b''.join(b'\0' + rgb[y * w * 3:(y + 1) * w * 3] for y in range(h))
+
+    def chunk(t, d):
+        return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+    open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0))
+                           + chunk(b'IDAT', zlib.compress(raw, 6)) + chunk(b'IEND', b''))
+
+
+class Game(Machine):
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.vectors = {}
+        self.timer = None             # (callback, frequency)
+        self.instructions = 0
+        self.planes = [bytearray(0x10000) for _ in range(4)]
+        self.seq = [0] * 8
+        self.seq[2], self.seq[4] = 0xF, 0x0E      # all planes, chain-4 (mode 13h)
+        self.seq_i = self.gc_i = self.crtc_i = 0
+        self.gc = [0] * 9
+        self.crtc = [0] * 0x19
+        self.dac = bytearray(768)
+        self.dac_w = self.dac_r = 0
+        self.retrace = 0
+        self.mode = 3
+        self.key_port = 0
+        self.unknown = {}
+        for name in ('_dos_getvect', '_dos_setvect'):
+            self.hook_hle(name, getattr(self, '_' + name.lstrip('_')))
+        for va, (name, _) in self.symbols.items():
+            if name.startswith('AIL_') and not name.startswith('AIL_API_'):
+                self.hook_hle(name, self._ail)
+        self.vga_hook = None          # on only while chain-4 is off (mode X): see _chain4
+        self.move_vga()
+
+    def hook_hle(self, name, fn):
+        a = self.sym(name)
+        self.trap(a)
+        self.hle[a] = fn
+
+    def move_vga(self):
+        """The game's data sits at 0x80000-0x2B4970 here (its base in the EXE; DOS/4GW puts it
+        above 1 MB), over the VGA window. So the window moves to VGA, and the game's own
+        constants for it (mov reg, 0xA0000 / mov [x], 0xA0000 or 0xA3F00) are changed to match."""
+        code = bytearray(self.read(0x10000, len(self.img.code)))
+        found = 0
+        for i in range(len(code) - 4):
+            v = int.from_bytes(code[i:i + 4], 'little')
+            if 0xA0000 <= v < 0xB0000 and (code[i - 1] in (0xBB, 0xBF) or        # mov ebx/edi
+                                          code[i - 6:i - 4] == b'\xc7\x05'):     # mov [x], imm
+                if (0x10000 + i) not in self.img.fix:
+                    code[i:i + 4] = (v - 0xA0000 + VGA).to_bytes(4, 'little')
+                    found += 1
+        self.write(0x10000, code)
+        assert found == 5, found
+
+    # ---------------------------------------------------------- HLE: vectors, AIL
+    def _dos_getvect(self, m):
+        n = m.arg(0)
+        self.uc.reg_write(UC_X86_REG_EDX, 0)
+        return self.vectors.get(n, 0)
+
+    def _dos_setvect(self, m):
+        self.vectors[m.arg(0)] = m.arg(1)
+        return 0
+
+    def _ail(self, m):
+        name = self.symbols[self.hle_at][0]
+        if name == 'AIL_register_timer':
+            self.timer = [m.arg(0), 0]
+            return 1
+        if name == 'AIL_set_timer_frequency':
+            self.timer[1] = m.arg(1)
+        elif name == 'AIL_set_timer_period':
+            self.timer[1] = 1_000_000 // max(1, m.arg(1))
+        self.unknown[name] = self.unknown.get(name, 0) + 1
+        return 0
+
+    # ---------------------------------------------------------- interrupts and ports
+    def _intr(self, uc, n, _):
+        if n == self.TRAP:
+            return super()._intr(uc, n, _)
+        eax = uc.reg_read(UC_X86_REG_EAX)
+        ah, al = (eax >> 8) & 0xFF, eax & 0xFF
+        if n == 0x10 and ah == 0:
+            self.mode = al & 0x7F
+            if self.mode == 0x13:
+                self.seq[2], self.seq[4] = 0xF, 0x0E
+                self._chain4()
+        elif n == 0x21 and ah == 0x4C:
+            self.stopped = Stop('the game exited (%d)' % al)
+            uc.emu_stop()
+        key = 'int %02Xh ax=%04X' % (n, eax & 0xFFFF)
+        self.unknown[key] = self.unknown.get(key, 0) + 1
+        uc.reg_write(UC_X86_REG_EFLAGS, uc.reg_read(UC_X86_REG_EFLAGS) & ~1)   # CF: success
+
+    def _in(self, uc, port, size, _):
+        if port == 0x3DA:
+            self.retrace ^= 9
+            return self.retrace
+        if port == 0x60:
+            return self.key_port
+        if port == 0x3C9:
+            v = self.dac[self.dac_r % 768]
+            self.dac_r += 1
+            return v
+        if port == 0x3C5:
+            return self.seq[self.seq_i & 7]
+        if port == 0x3D5:
+            return self.crtc[self.crtc_i % 0x19]
+        return 0
+
+    def _out(self, uc, port, size, value, _):
+        if size == 2 and port in (0x3C4, 0x3CE, 0x3D4):
+            self._out(uc, port, 1, value & 0xFF, _)
+            self._out(uc, port + 1, 1, value >> 8, _)
+            return
+        if port == 0x3C4: self.seq_i = value
+        elif port == 0x3C5:
+            self.seq[self.seq_i & 7] = value
+            if self.seq_i & 7 == 4:
+                self._chain4()
+        elif port == 0x3CE: self.gc_i = value
+        elif port == 0x3CF: self.gc[self.gc_i % 9] = value
+        elif port == 0x3D4: self.crtc_i = value
+        elif port == 0x3D5: self.crtc[self.crtc_i % 0x19] = value
+        elif port == 0x3C8: self.dac_w = value * 3
+        elif port == 0x3C7: self.dac_r = value * 3
+        elif port == 0x3C9:
+            self.dac[self.dac_w % 768] = value & 0x3F
+            self.dac_w += 1
+
+    def _chain4(self):
+        """In mode 13h (chain-4) the screen is plain memory at 0xA0000: no hook needed. Leaving
+        it, the planes are filled from that memory and writes go through the map mask."""
+        chained = bool(self.seq[4] & 8)
+        if chained and self.vga_hook is not None:
+            linear = bytearray(0x10000 * 4)
+            for p in range(4):
+                linear[p::4] = self.planes[p]
+            self.write(VGA, linear[:0x10000])
+            self.uc.hook_del(self.vga_hook)
+            self.vga_hook = None
+        elif not chained and self.vga_hook is None:
+            linear = self.read(VGA, 0x10000)
+            for p in range(4):
+                self.planes[p][0:0x4000] = linear[p::4]
+            self.vga_hook = self.uc.hook_add(UC_HOOK_MEM_WRITE, self._vga_write,
+                                             begin=VGA, end=VGA + 0xFFFF)
+
+    def _vga_write(self, uc, access, address, size, value, _):
+        off = (address - VGA) & 0xFFFF
+        mask = self.seq[2] & 0xF
+        data = value.to_bytes(8, 'little', signed=value < 0)[:size]
+        for p in range(4):
+            if mask & (1 << p):
+                self.planes[p][off:off + size] = data
+
+    # ---------------------------------------------------------- the screen
+    def screen(self):
+        start = (self.crtc[0x0C] << 8) | self.crtc[0x0D]
+        if self.seq[4] & 8:
+            idx = self.read(VGA + start * 4, 64000)
+        else:
+            planes = [bytes(p) * 2 for p in self.planes]       # doubled: wraps around
+            idx = bytearray(64000)
+            for y in range(200):
+                row = (start + y * 80) & 0xFFFF
+                line = idx[y * 320:(y + 1) * 320]
+                for p in range(4):
+                    line[p::4] = planes[p][row:row + 80]
+                idx[y * 320:(y + 1) * 320] = line
+        rgb = bytearray(64000 * 3)
+        for ch in range(3):
+            table = bytes(min(255, self.dac[i * 3 + ch] * 255 // 63) for i in range(256))
+            rgb[ch::3] = bytes(idx).translate(table)
+        return bytes(rgb)
+
+    # ---------------------------------------------------------- running
+    def interrupt(self, handler, iret):
+        """Run a handler now, as an interrupt would, and come back. An interrupt handler is run
+        up to its iretd (popad; iretd), which isn't executed: there are no real segments."""
+        uc = self.uc
+        ctx = uc.context_save()
+        esp = uc.reg_read(UC_X86_REG_ESP) - 0x40
+        if iret:
+            code = self.read(handler, 0x400)
+            until = handler + code.index(b'\x61\xcf') + 1
+        else:
+            until = RETURN
+        esp -= 4
+        self.w32(esp, RETURN)
+        uc.reg_write(UC_X86_REG_ESP, esp)
+        uc.emu_start(handler, until, count=5_000_000)
+        uc.context_restore(ctx)
+
+    def run(self, frames, events=(), shots=None, every=60, log=print):
+        uc = self.uc
+        esp = self.esp0
+        esp -= 4
+        self.w32(esp, RETURN)
+        uc.reg_write(UC_X86_REG_ESP, esp)
+        eip = self.sym('main')
+        end = frames * FRAME
+        events = list(events)
+        held = set()
+        next_tick = None
+        next_shot = every * FRAME if shots else None
+        self.stopped = None
+        while self.instructions < end and not self.stopped:
+            if self.timer and self.timer[1]:
+                period = IPS // self.timer[1]
+                if next_tick is None:
+                    next_tick = self.instructions + period
+            else:
+                period, next_tick = None, None
+            stop_at = min(x for x in (end, next_tick, next_shot) if x is not None)
+            if events:
+                stop_at = min(stop_at, events[0][0] * FRAME)
+            n = max(1, stop_at - self.instructions)
+            try:
+                uc.emu_start(eip, RETURN, count=n)
+            except UcError as e:
+                raise Stop('%s at %#x' % (e, uc.reg_read(UC_X86_REG_EIP)))
+            eip = uc.reg_read(UC_X86_REG_EIP)
+            self.instructions += n          # Unicorn doesn't say how many ran: count the slice
+            if eip == RETURN:
+                log('main returned')
+                break
+            if self.stopped:
+                break
+            while events and events[0][0] * FRAME <= self.instructions:
+                _, key, down = events.pop(0)
+                code = SCAN[key]
+                handler = self.vectors.get(9)
+                if handler:
+                    if key in EXTENDED:
+                        self.key_port = 0xE0
+                        self.interrupt(handler, True)
+                    self.key_port = code | (0 if down else 0x80)
+                    self.interrupt(handler, True)
+            if next_tick is not None and self.instructions >= next_tick:
+                next_tick += period
+                self.interrupt(self.timer[0], False)
+            if shots and self.instructions >= next_shot:
+                f = self.instructions // FRAME
+                png(os.path.join(shots, 'f%06d.png' % f), 320, 200, self.screen())
+                next_shot += every * FRAME
+        if self.stopped:
+            log(str(self.stopped))
+        if shots:
+            png(os.path.join(shots, 'f%06d.png' % (self.instructions // FRAME)), 320, 200,
+                self.screen())
+        return self.instructions // FRAME
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('-f', type=int, default=600, help='frames to run (60 a second)')
+    ap.add_argument('-i', help='input script')
+    ap.add_argument('-s', help='screenshot folder')
+    ap.add_argument('-e', type=int, default=60, help='a screenshot every N frames')
+    o = ap.parse_args()
+    g = Game()
+    if o.s:
+        os.makedirs(o.s, exist_ok=True)
+    import time
+    t = time.time()
+    f = g.run(o.f, read_script(o.i) if o.i else (), o.s, o.e)
+    import hashlib
+    print('%d frames in %.1f s; mode %#x; eip %#x; screen %s' % (
+        f, time.time() - t, g.mode, g.uc.reg_read(UC_X86_REG_EIP),
+        hashlib.sha1(g.screen()).hexdigest()[:12]))
+    print('not emulated:', ', '.join('%s x%d' % kv for kv in sorted(g.unknown.items())))
+
+
+if __name__ == '__main__':
+    main()

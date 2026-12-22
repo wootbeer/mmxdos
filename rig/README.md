@@ -6,6 +6,7 @@ Runs the original game's code on an emulated 386 ([Unicorn](https://www.unicorn-
 routines (`game/`) against it.
 
 ```
+python3 rig/run.py -f 2040 -i tests/highway.txt -s shots -e 60   # play: screenshots in shots/
 python3 rig/verify.py            # every converted routine, 100 states each
 python3 rig/verify.py -n 1000 hitbox_collide
 python3 rig/try_stage.py 3       # load a stage with the game's own loaders
@@ -18,7 +19,8 @@ How it works
 with the fixups applied and the bss zeroed, so addresses are the ones in `decomp/symbols.txt`.
 Segments are flat, as under DOS/4GW. `boot()` runs the start of `main`, which points the
 layers and frame tables at their memory, then `load_common_assets` (X's sprites and the shared
-sounds), as the game does at start-up.
+sounds), as the game does at start-up. `verify.py` and `try_stage.py` use this; `run.py`
+runs the whole game instead.
 
 The Watcom C library routines the game calls (`fopen`, `fread`, `fseek`, `memset`, ...) are not
 run: Python does them at their entry points (files come from the game folder, in any letter
@@ -38,10 +40,45 @@ the game made against `tools/unpack.py`'s reading of the BLS file. All 13 stages
 The game keeps a stage's blocks for mode X: 512 bytes a block, four planes (x mod 4) of 0x80;
 each row of a plane is 4 mask bytes (0 drawn, 0xFF transparent) and then 4 colour bytes.
 
+Whole frames: `run.py`
+----------------------
+
+Runs the game from `main`: the legal screen, the logos, the intro story, the title menu and the
+stages, with input from a script. 30 seconds of game time take about 15 s.
+
+| Option | |
+|---|---|
+| `-f N` | frames to run (60 a second of game time), default 600 |
+| `-i FILE` | input script: `<frame> down\|up\|tap <key>` a line, `#` comments; a tap holds the key 8 frames |
+| `-s DIR` | screenshots (PNG) into DIR; they come from your game files, so keep them out of the repo |
+| `-e N` | a screenshot every N frames (default 60), and one at the end |
+
+Keys: `esc enter space tab alt ctrl lshift rshift up down left right f1`-`f10`, letters, digits.
+The game's own keys (from MMX.OPT): Space fire, Alt jump, Ctrl dash, Tab weapon, Esc status,
+the arrows. Space or Esc skips the intro and picks in menus. At the end it prints a hash of the
+screen: the same input always gives the same run.
+
+- Time is the instruction count only: 25 million a second, a frame 1/60 s of that.
+- The timer: the callback the game gives `AIL_register_timer`, at the frequency it asks
+  (240 Hz; every other call is a tick, 120 a second). The keyboard: the handler it puts on
+  int 9 with `_dos_setvect`, called with the scan code on port 0x60. Handlers run to their
+  `popad; iretd`, which isn't executed: there are no real segments.
+- VGA: mode 13h is plain memory; in mode X (chain-4 off) writes go to four planes through the
+  map mask. The CRTC start address and the DAC palette are kept for screenshots. The game's data
+  sits over 0xA0000 here (its base in the EXE; DOS/4GW puts it above 1 MB), so the VGA window is
+  moved to 0x3A0000 and the game's 5 constants for it are changed to match.
+- The rest of the AIL sound library is stubbed: the game runs silent. DOS and DPMI calls succeed.
+- C library routines are trapped with `int F0h` at their entry: code hooks would make Unicorn
+  some 80 times slower.
+
+`tests/` has scripts: `start.txt` (the logos to the first stage), `highway.txt` (the intro
+highway: run, jump, shoot, dash).
+
 Next
 ----
 
-- The timer, keyboard and VGA, to run whole frames of the game rather than single routines,
-  with input scripts and screenshots, as in mmdos-duo's rig.
+- `run.py -c`: the converted C routines in place of the original while the game runs, and
+  `-v`, each call checked against the original, as mmdos-duo's rig does.
+- Sound: AIL's sample and XMI calls recorded, to check the C's sound against.
 - States from real play: record the arguments and memory at each call of a routine while the
   game runs, and check the C on those as well as on random ones.

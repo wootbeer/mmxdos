@@ -395,3 +395,15 @@
 29EFD0 effects_end        ; where the stage's own sound effects start loading
 0186B7 sound_tables_clear
 0363D8 fatal_error        ; text mode, the message for error number [0x138CA4], a key, exit
+
+# Timer and keyboard
+011EE0 timer_start        ; AIL timer at 240 Hz calling timer_tick
+011F11 timer_tick         ; every other call: ticks +1 (120 a second); every 4 ticks read_controls
+035469 read_controls     ; ?
+012181 keyboard_install   ; int 9 -> keyboard_isr, the old vector kept
+0121A8 keyboard_isr
+035110 keyboard_read      ; the scan code from port 0x60 into the key states
+07325B _dos_getvect
+072A6C _dos_setvect
+09291B scan_code          ; the last scan code read
+07355C __restore_ds       ; DS from the start-up's saved selector, for interrupt handlers

@@ -1,0 +1,13 @@
+# The intro highway: start a new game, then run right, jump and shoot.
+700 tap space      # skip the intro story
+1000 tap space     # title: START GAME
+1500 down right
+1560 tap alt       # jump
+1620 tap space     # fire
+1650 tap space
+1700 tap alt
+1800 up right
+1820 down ctrl     # dash
+1830 down right
+1900 up ctrl
+2000 up right

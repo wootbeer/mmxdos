@@ -16,7 +16,10 @@ Early. See [docs/PLAN.md](docs/PLAN.md).
 - **Done:** 330 routines named (`decomp/symbols.txt`). A test rig (`rig/`) runs the original
   code on an emulated 386 and checks C routines against it: every stage loads with the game's
   own code, and the first 9 C routines (`game/`) match the original on every check.
-- **Next:** the rig running whole frames; more routines to C; then the port.
+- **Done:** the rig plays the game from `main`: logos, intro, title, stages, with scripted
+  input and screenshots, the same every run.
+- **Next:** the C running in the game in the rig and checked call by call; more routines to C;
+  then the port.
 
 ## Game Files
 Copy your installed `MMX` folder into `gamefiles/` (or just `MMXRUN.EXE` for the decomp).

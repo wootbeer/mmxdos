@@ -50,8 +50,8 @@ class Machine:
         for name, fn in HLE.items():
             if name in self.addr:
                 self.hle[self.addr[name]] = fn
-        for a in self.hle:                 # only at the C library's entry points: fast
-            uc.hook_add(UC_HOOK_CODE, self._code, begin=a, end=a)
+        for a in self.hle:
+            self.trap(a)
         uc.hook_add(UC_HOOK_INTR, self._intr)
         uc.hook_add(UC_HOOK_INSN, self._in, None, 1, 0, UC_X86_INS_IN)
         uc.hook_add(UC_HOOK_INSN, self._out, None, 1, 0, UC_X86_INS_OUT)
@@ -122,10 +122,18 @@ class Machine:
         """The nth argument (0-based) of the routine just entered."""
         return self.u32(self.uc.reg_read(UC_X86_REG_ESP) + 4 + 4 * n)
 
+    TRAP = 0xF0
+
+    def trap(self, address):
+        """Routines done in Python start with int F0h: an interrupt hook costs nothing until it
+        fires, where a code hook would slow all of Unicorn down (with a count limit, ~80x)."""
+        self.write(address, bytes([0xCD, self.TRAP]))
+
     def _code(self, uc, address, size, _):
         fn = self.hle.get(address)
         if fn is None:
             return
+        self.hle_at = address
         result = fn(self)
         if isinstance(result, Stop):
             uc.emu_stop()
@@ -138,6 +146,9 @@ class Machine:
         uc.reg_write(UC_X86_REG_ESP, esp + 4)
 
     def _intr(self, uc, n, _):
+        if n == self.TRAP:
+            self._code(uc, uc.reg_read(UC_X86_REG_EIP) - 2, 2, None)
+            return
         ax = uc.reg_read(UC_X86_REG_EAX) & 0xFFFF
         if self.trace_io:
             print('int %02Xh ax=%04X at %#x' % (n, ax, uc.reg_read(UC_X86_REG_EIP)))
@@ -237,6 +248,11 @@ def _exit(m):
     return Stop('the game exited with %d' % m.arg(0))
 
 
-HLE = {'fopen': _fopen, 'fclose': _fclose, 'fread': _fread, 'fwrite': _fwrite, 'fseek': _fseek,
+def _nothing(m):
+    return None
+
+
+HLE = {'__restore_ds': _nothing,      # segments are flat here: DS is already right
+       'fopen': _fopen, 'fclose': _fclose, 'fread': _fread, 'fwrite': _fwrite, 'fseek': _fseek,
        'ftell': _ftell, 'strcat': _strcat, 'memset': _memset, 'puts': _puts, 'printf': _printf,
        'exit': _exit}

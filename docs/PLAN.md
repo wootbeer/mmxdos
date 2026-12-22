@@ -32,8 +32,10 @@ native program on that C with the extras.
       game's code on an emulated 386 (Unicorn), its C library calls done in Python; every stage
       loads with the game's own loaders; each converted routine is run both ways from the same
       states and all of memory compared
-- [ ] The rig runs whole frames: timer, keyboard, VGA and AIL, input scripts, screenshots;
-      states recorded from real play for the checks
+- [x] The rig runs whole frames (`rig/run.py`): timer, keyboard, VGA, input scripts,
+      screenshots, deterministic; it plays from the logos to the stages
+- [ ] The rig runs the C in place of the original while the game plays, and checks each call
+      against the original (`-c`, `-v`); sound recorded; states from real play for the checks
 - [ ] Convert the game's routines to C (`game/`), the way mmdos-duo did. Started: 9 routines
       (objects' frames, hitboxes and movement, collision, the palette, the map) ([its CONVERTING.md](https://github.com/wootbeer/mmdos-duo/blob/main/docs/CONVERTING.md))
 

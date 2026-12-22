@@ -1,0 +1,7 @@
+# From the logos to the first stage: skip the intro, start a new game.
+# The game's keys (MMX.OPT): Space fire, Alt jump, Ctrl dash, Tab weapon, Esc status, arrows.
+700 tap space      # skip the intro story
+1000 tap space     # title menu: GAME START
+1300 tap space
+1600 tap space
+1900 tap space
