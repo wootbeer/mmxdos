@@ -38,7 +38,11 @@ class Machine:
         self.symbols = gen_asm.load_symbols()
         self.addr = {name: va for va, (name, _) in self.symbols.items()}
         self.uc = uc = Uc(UC_ARCH_X86, UC_MODE_32)
-        uc.mem_map(0, MEM_SIZE)
+        # the memory is a host buffer, so the C (game/, through ctypes) and a second CPU can
+        # share it: see run.py's -c and -v
+        import ctypes
+        self.mem = ctypes.create_string_buffer(MEM_SIZE)
+        uc.mem_map_ptr(0, MEM_SIZE, 7, ctypes.addressof(self.mem))
         uc.mem_write(img.code_base, bytes(img.code))
         uc.mem_write(img.data_base, bytes(img.data))
         uc.mem_write(RETURN, b'\xf4')      # hlt
@@ -77,10 +81,12 @@ class Machine:
         return self.addr[name] if isinstance(name, str) else name
 
     def snapshot(self):
-        return self.read(0, MEM_SIZE)
+        return self.mem.raw
 
     def restore(self, snap):
-        self.write(0, snap)
+        import ctypes
+        ctypes.memmove(self.mem, snap, MEM_SIZE)
+        self.uc.ctl_flush_tb()
 
     # ------------------------------------------------------------ running
     def call(self, routine, *args, limit=200_000_000):

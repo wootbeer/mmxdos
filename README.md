@@ -18,8 +18,9 @@ Early. See [docs/PLAN.md](docs/PLAN.md).
   own code, and the first 9 C routines (`game/`) match the original on every check.
 - **Done:** the rig plays the game from `main`: logos, intro, title, stages, with scripted
   input and screenshots, the same every run.
-- **Next:** the C running in the game in the rig and checked call by call; more routines to C;
-  then the port.
+- **Done:** the C runs in the game in the rig (`-c`) and is checked call by call against the
+  original (`-v`): 9 routines so far, about 34,000 calls in a minute of play, all the same.
+- **Next:** more routines to C; then the port.
 
 ## Game Files
 Copy your installed `MMX` folder into `gamefiles/` (or just `MMXRUN.EXE` for the decomp).

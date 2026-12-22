@@ -52,6 +52,24 @@ stages, with input from a script. 30 seconds of game time take about 15 s.
 | `-i FILE` | input script: `<frame> down\|up\|tap <key>` a line, `#` comments; a tap holds the key 8 frames |
 | `-s DIR` | screenshots (PNG) into DIR; they come from your game files, so keep them out of the repo |
 | `-e N` | a screenshot every N frames (default 60), and one at the end |
+| `-c` | the converted C routines (`game/`) in place of the original |
+| `-v` | check them: each call runs the original first, then the C from the same state, and all memory is compared (but the stack below the call) and the result for routines that return one. The run carries on from the original's result, so it is the same run as without `-v` |
+| `-n N` | with `-v`: checks per routine (default 100); calls after that run the original only |
+
+With `-c` or `-v` it lists the converted routines, how often each was called and, with `-v`,
+`ok`, `not called` or the first difference (frame, call, arguments, the address and bytes).
+
+```
+python3 rig/run.py -f 2040 -i tests/highway.txt -v      # every routine checked in play
+python3 rig/run.py -f 2040 -i tests/highway.txt -c      # same screen hash as the original
+```
+
+How `-v` works: the memory is a host buffer that Unicorn maps (`mem_map_ptr`) and the C works
+on directly. A second emulated CPU shares that memory above 0x80000 and has its own copy of the
+code without the traps on converted routines. At a converted routine's trap, the original runs
+on the second CPU from the same registers, the memory is put back, the C runs, the two are
+compared, and the original's memory and registers are kept. The original routine mustn't make a
+C library call or an interrupt on the second CPU (none of the converted ones do).
 
 Keys: `esc enter space tab alt ctrl lshift rshift up down left right f1`-`f10`, letters, digits.
 The game's own keys (from MMX.OPT): Space fire, Alt jump, Ctrl dash, Tab weapon, Esc status,
@@ -77,8 +95,8 @@ highway: run, jump, shoot, dash).
 Next
 ----
 
-- `run.py -c`: the converted C routines in place of the original while the game runs, and
-  `-v`, each call checked against the original, as mmdos-duo's rig does.
+- More test scripts, so every converted routine is called in play (`object_step`,
+  `object_save_box`, `object_face_player` and `map_get_block` aren't in the intro highway).
 - Sound: AIL's sample and XMI calls recorded, to check the C's sound against.
 - States from real play: record the arguments and memory at each call of a routine while the
   game runs, and check the C on those as well as on random ones.

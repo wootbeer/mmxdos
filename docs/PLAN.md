@@ -34,8 +34,10 @@ native program on that C with the extras.
       states and all of memory compared
 - [x] The rig runs whole frames (`rig/run.py`): timer, keyboard, VGA, input scripts,
       screenshots, deterministic; it plays from the logos to the stages
-- [ ] The rig runs the C in place of the original while the game plays, and checks each call
-      against the original (`-c`, `-v`); sound recorded; states from real play for the checks
+- [x] The rig runs the C in place of the original while the game plays (`-c`), and checks each
+      call against the original from the same state (`-v`)
+- [ ] Sound recorded (AIL's sample and song calls), to check the C's sound against; more test
+      scripts, so every converted routine is called in play
 - [ ] Convert the game's routines to C (`game/`), the way mmdos-duo did. Started: 9 routines
       (objects' frames, hitboxes and movement, collision, the palette, the map) ([its CONVERTING.md](https://github.com/wootbeer/mmdos-duo/blob/main/docs/CONVERTING.md))
 

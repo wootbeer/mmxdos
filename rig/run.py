@@ -63,6 +63,9 @@ def png(path, w, h, rgb):
                            + chunk(b'IDAT', zlib.compress(raw, 6)) + chunk(b'IEND', b''))
 
 
+C_RETURNS = {'hitbox_collide', 'map_attr_at', 'map_get_block'}   # the rest return nothing
+
+
 class Game(Machine):
     def __init__(self, **kw):
         super().__init__(**kw)
@@ -109,6 +112,95 @@ class Game(Machine):
                     found += 1
         self.write(0x10000, code)
         assert found == 5, found
+
+    # ---------------------------------------------------------- the C (game/)
+    def use_c(self, verify, checks=100):
+        """-c: the converted routines run as C (game/, built by verify.py), on this memory.
+        -v: each call runs the original first, on a second CPU that has its own clean copy of
+        the code and shares the rest of the memory; then the memory goes back, the C runs, and
+        the two are compared (all memory but the stack below the call). The game carries on
+        from the original's result, so a -v run is the same run as without the C."""
+        import ctypes
+        from verify import build
+        from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_INTR
+        lib = build()
+        lib.rig_set_memory(self.mem)
+        self.lib, self.verify, self.checks = lib, verify, checks
+        self.counts, self.failures = {}, {}
+        if verify:
+            # the second CPU: code below 0x80000 its own (as now: C library traps and the moved
+            # VGA, but no traps on the converted routines), the rest shared
+            self.uc2 = uc2 = Uc(UC_ARCH_X86, UC_MODE_32)
+            uc2.mem_map(0, 0x80000)
+            uc2.mem_write(0, self.read(0, 0x80000))
+            uc2.mem_map_ptr(0x80000, MEM_SIZE - 0x80000, 7, ctypes.addressof(self.mem) + 0x80000)
+
+            def outside(uc, n, _):
+                raise Stop('the original %s made an interrupt or C library call (int %02Xh): '
+                           'the -v CPU does not do those' % (self.checking, n))
+            uc2.hook_add(UC_HOOK_INTR, outside)
+        for i in range(lib.rig_count()):
+            addr, name = lib.rig_addr(i), lib.rig_name(i).decode()
+            self.counts[name] = 0
+            self.trap(addr)
+            self.hle[addr] = (lambda a, n: (lambda m: self._c_call(a, n)))(addr, name)
+
+    def _c_call(self, addr, name):
+        import ctypes
+        uc = self.uc
+        esp = uc.reg_read(UC_X86_REG_ESP)
+        args = [self.u32(esp + 4 + 4 * i) for i in range(4)]
+        self.counts[name] += 1
+        if not self.verify:
+            r = self.lib.rig_call(addr, *args)
+            return r if name in C_RETURNS else None
+        # the original, on the second CPU, from this state
+        uc2 = self.uc2
+        regs = (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_ESI,
+                UC_X86_REG_EDI, UC_X86_REG_EBP, UC_X86_REG_ESP, UC_X86_REG_EFLAGS)
+        for r in regs:
+            uc2.reg_write(r, uc.reg_read(r))
+        check = self.counts[name] <= self.checks
+        before = self.mem.raw if check else None
+        self.checking = name
+        ret = self.u32(esp)
+        uc2.ctl_flush_tb()
+        uc2.emu_start(addr, ret, count=50_000_000)
+        if uc2.reg_read(UC_X86_REG_EIP) != ret:
+            raise Stop('the original %s did not return' % name)
+        if check:
+            want = self.mem.raw
+            ctypes.memmove(self.mem, before, MEM_SIZE)
+            got_eax = self.lib.rig_call(addr, *args)
+            got = self.mem.raw
+            low = esp - 0x1000          # the original's own stack below the call: not compared
+            at = None
+            if want != got:
+                for a in range(0, MEM_SIZE, 4096):
+                    if want[a:a + 4096] != got[a:a + 4096]:
+                        at = next(j for j in range(a, a + 4096) if want[j] != got[j])
+                        if not (low <= at < esp):
+                            break
+                        at = None
+            eax = uc2.reg_read(UC_X86_REG_EAX)
+            if at is None and name in C_RETURNS and got_eax != eax:
+                at = 'eax'
+            if at is not None and name not in self.failures:
+                f = self.instructions // FRAME
+                if at == 'eax':
+                    self.failures[name] = 'frame %d, call %d, args %s: returns %#x, C %#x' % (
+                        f, self.counts[name], [hex(a) for a in args], eax, got_eax)
+                else:
+                    self.failures[name] = ('frame %d, call %d, args %s: at %#x original %s, C %s '
+                                           '(before %s)' % (
+                        f, self.counts[name], [hex(a) for a in args], at,
+                        want[at:at + 8].hex(' '), got[at:at + 8].hex(' '),
+                        before[at:at + 8].hex(' ')))
+            ctypes.memmove(self.mem, want, MEM_SIZE)   # carry on from the original's result
+        for r in regs:
+            if r != UC_X86_REG_ESP:
+                uc.reg_write(r, uc2.reg_read(r))
+        return None
 
     # ---------------------------------------------------------- HLE: vectors, AIL
     def _dos_getvect(self, m):
@@ -316,8 +408,13 @@ def main():
     ap.add_argument('-i', help='input script')
     ap.add_argument('-s', help='screenshot folder')
     ap.add_argument('-e', type=int, default=60, help='a screenshot every N frames')
+    ap.add_argument('-c', action='store_true', help='the C (game/) in place of the original')
+    ap.add_argument('-v', action='store_true', help='check each call of the C against the original')
+    ap.add_argument('-n', type=int, default=100, help='with -v: checks per routine')
     o = ap.parse_args()
     g = Game()
+    if o.c or o.v:
+        g.use_c(o.v, o.n)
     if o.s:
         os.makedirs(o.s, exist_ok=True)
     import time
@@ -327,6 +424,14 @@ def main():
     print('%d frames in %.1f s; mode %#x; eip %#x; screen %s' % (
         f, time.time() - t, g.mode, g.uc.reg_read(UC_X86_REG_EIP),
         hashlib.sha1(g.screen()).hexdigest()[:12]))
+    if o.c or o.v:
+        for name, n in sorted(g.counts.items()):
+            state = g.failures.get(name, 'ok' if o.v else '')
+            if o.v and not n:
+                state = 'not called'
+            print('  %-20s %6d calls  %s' % (name, n, state))
+        if g.failures:
+            print('C DIFFERS from the original in %d routine(s)' % len(g.failures))
     print('not emulated:', ', '.join('%s x%d' % kv for kv in sorted(g.unknown.items())))
 
 
