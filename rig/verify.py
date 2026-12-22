@@ -782,6 +782,54 @@ def s_crane(m, r):
     return [obj]
 
 
+def s_armoured_car(m, r):
+    """An armoured car of nine objects: driving, turning (each step of it), the gunner rising
+    and firing, wrecked; X ahead of it, behind it or about 0x40 behind."""
+    src, = s_walker(m, r)
+    obj = OBJECTS + r.randrange(0, 23) * OBJ_SIZE
+    car = obj + 4 * OBJ_SIZE
+    m.write(car, bytes(m.read(src, OBJ_SIZE)))
+    m.w32(obj, r.choice([1, 1, 2]))
+    m.w32(car, 1)
+    m.write(obj + 0x19, bytes([r.choice([0, 0, 4, 4, 5, 1, 3, r.randrange(256)])]))
+    m.write(car + 0x19, bytes([r.choice([0, 0, 0, 1, 2, 5, 6, 0x10, 0x11, 0x20, r.randrange(256)])]))
+    m.write(car + 0x1B, bytes([r.choice([0, 0x8A, 0xAA, 0xAA, 0xAA, 0xCA, r.randrange(256)])]))
+    m.write(car + 0x15, struct.pack('<h', r.choice([0, 1, 5, 5, -1])))
+    m.write(car + 0x7D, struct.pack('<h', r.choice([0, 1, 2, 3, 4, 4, 5, 5, 0xA, 0xB, 0xC, -1,
+                                                    r.randrange(16)])))
+    m.write(car + 0x7F, bytes([r.choice([0, 0x80])]))
+    m.w32(car + 0x82, r.choice([-3, -3, -2, -1, 0, 1, 2, 3, 3, r.randrange(-8, 8)]) & 0xFFFFFFFF)
+    m.w32(car + 0x0F, r.choice([0, 0xA, 0xB, 0xC, -1]) & 0xFFFFFFFF)
+    m.w32(car + 0x86, r.choice([0, 1, 2, 4, 8, r.randrange(-8, 8)]) & 0xFFFFFFFF)
+    gunner, shot = obj + 6 * OBJ_SIZE, obj + 7 * OBJ_SIZE
+    m.write(gunner + 0x7D, struct.pack('<h', r.choice([0, 2, 3, 4, 0xB, 0xC, 0xD])))
+    m.write(shot + 0x1B, bytes([r.choice([0, 0x40, r.randrange(256)])]))
+    for w in (2, 3, 8):
+        m.write(obj + w * OBJ_SIZE + 0x7B, struct.pack('<h', r.randrange(2)))
+        m.write(obj + w * OBJ_SIZE + 0x7D, struct.pack('<h', r.randrange(2)))
+    m.w32(0x29F198, r.randrange(0, 40))
+    if r.random() < 0.15:         # seeds whose first roll is 64 (mod 128; he stays down) or a
+        m.seed = r.choice([126704, 2890435, 3143843, 3397251,      # multiple of 128 (he rises)
+                           3017139, 3270547, 3523955, 3777363, 6541094, 6794502, 7047910, 7301318])
+    x = m.u32(car + 0x25)
+    x = x - (1 << 32) if x & 0x80000000 else x
+    near = r.random() < 0.3       # X just where the car decides to turn, or the turret to move
+    if near:
+        m.write(car + 0x7D, struct.pack('<h', r.choice([4, 5, 9])))
+        m.write(car + 0x19, bytes([r.choice([0, 0x10])]))
+        m.write(obj + 0x19, bytes([r.choice([0, 4])]))
+    if near and r.random() < 0.6:                     # 0x40 or 0x41 behind it
+        dx = r.choice([0x40, 0x41]) * (1 if m.u8(car + 0x7F) & 0x80 else -1)
+    else:
+        dx = r.choice([-0x41, -0x40, 0x40, 0x41, -1, 0, 1, r.randrange(-0x60, 0x60),
+                       m.u32(car + 0x21) - x, m.u32(car + 0x29) - x,
+                       m.u32(car + 0x21) - x, m.u32(car + 0x29) - x])
+    m.w32(0x2AFE8C, (x + dx) & 0xFFFFFFFF)
+    m.w32(0x2AFE9C, (m.u32(car + 0x35) + r.choice([-1, 0, 1, r.randrange(-40, 40)]))
+          & 0xFFFFFFFF)
+    return [obj]
+
+
 def s_breaking_floor(m, r):
     """A breaking floor: waiting for X (him about its range and its top), puffing, crumbling,
     breaking out of the map or falling; its blocks and edge blocks seeded where it looks."""
@@ -849,7 +897,8 @@ STATES = {
     'enemy_09_update': s_enemy_near_x, 'enemy_00_update': s_walker,
     'enemy_02_update': s_car, 'enemy_06_update': s_crusher, 'enemy_0E_update': s_swooper, 'enemy_0B_update': s_falling_block, 'enemy_12_update': s_roller,
     'enemy_11_update': s_foot_rider,
-    'enemy_05_update': s_crane, 'enemy_0D_update': s_breaking_floor, 'enemy_0F_update': s_bomber,
+    'enemy_05_update': s_crane, 'enemy_0D_update': s_breaking_floor,
+    'enemy_01_update': s_armoured_car, 'enemy_0F_update': s_bomber,
     'type_14_update': s_grenade, 'type_24_update': s_type,
     'type_33_update': s_breaking_shot, 'type_30_update': s_missile,
     'type_34_update': s_breaking_shot, 'type_35_update': s_shot_at_x,
@@ -944,7 +993,8 @@ def main():
         for t in range(o.n):
             m.restore(stage_base(STAGE.get(name, o.stage)))
             args = STATES[name](m, r)
-            m.w32(RAND_SEED, r.getrandbits(32))     # so rand's answers vary from state to state
+            seed = m.__dict__.pop('seed', None)     # a state maker can ask for one
+            m.w32(RAND_SEED, r.getrandbits(32) if seed is None else seed)  # rand varies by state
             before = m.snapshot()
             try:
                 eax = m.call(addr, *args)

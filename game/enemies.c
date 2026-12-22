@@ -1497,3 +1497,205 @@ void enemy_0D_update(uint32_t obj)
             }
     }
 }
+
+#define GUNNER_STEPS    0x13D048    /* 6 dwords: the gunner's frames, a step each two frames */
+
+/* Enemy 1: an armoured car, nine objects: two body parts (the first, +1), two wheels (+2, +3),
+   the car (+4, hit and hurting), its turret (+5, turned toward X), a gunner (+6), his shot
+   (+7, type 4) and its exhaust (+8). It drives the way it faces; once X is 0x40 behind it, it
+   stops, turns (its parts hidden while it does) and drives off the other way. Now and then
+   with X ahead the gunner rises and fires. Wrecked, it bursts (the gunner thrown up, three
+   pieces) and after 12 frames turns into the next type. */
+void enemy_01_update(uint32_t obj)
+{
+    uint32_t p1 = obj + OBJ_SIZE, w1 = obj + 2 * OBJ_SIZE, w2 = obj + 3 * OBJ_SIZE;
+    uint32_t car = obj + 4 * OBJ_SIZE, turret = obj + 5 * OBJ_SIZE;
+    uint32_t gunner = obj + 6 * OBJ_SIZE, shot = obj + 7 * OBJ_SIZE, exhaust = obj + 8 * OBJ_SIZE;
+    I32(PROBE_W) = 6;
+    I32(PROBE_DX) = -0x10;
+    I32(PROBE_H) = 5;
+    I32(PROBE_DY) = -5;
+    I32(PUSH_X) = 0;
+    I32(PUSH_Y) = 0;
+    if (!(U8(obj + OBJ_STATE) & 4)) {
+        if (object_despawn_off(car, obj) & 0xFFFF) {
+            U8(obj + OBJ_FLAGS) |= 0x40;
+            return;
+        }
+    } else if (!(U8(obj + OBJ_STATE) & 1) && (object_despawn_off(car, obj) & 0xFFFF)) {
+        object_clear(car);
+        object_clear(obj);
+        object_clear(p1);
+        object_clear(w1);
+        object_clear(w2);
+        object_clear(turret);
+        object_clear(gunner);
+        object_clear(exhaust);
+        U8(obj + OBJ_STATE + 1) |= 0x80;
+        return;
+    }
+    if (!(U8(car + OBJ_FLAGS) & ON_SCREEN)) {
+        if (!(U8(obj + OBJ_STATE) & 1) && !(spawn_in_view(obj) & 0xFFFF))
+            return;
+        set_type_band(obj);
+        U8(car + OBJ_FLAGS) |= ON_SCREEN | 8 | 2;
+        U16(car + OBJ_STATE) = 0;
+        U16(car + OBJ_WEAPON) = 3;
+        U16(car + OBJ_DAMAGE) = 2;
+        object_reset(car, obj, 1, stage_frames(PIECE_SET, 0), 5);
+        static const uint8_t part[7] = { 1, 2, 0, 3, 5, 6, 8 }, frame[7] = {
+            0xE, 0xE, 0xC, 0xC, 0x12, 0x16, 0x1E };
+        for (int i = 0; i < 7; i++) {
+            uint32_t p = obj + part[i] * OBJ_SIZE;
+            U8(p + OBJ_FLAGS) |= part[i] == 8 ? ON_SCREEN : ON_SCREEN | 8;
+            object_reset(p, obj, 1, stage_frames(PIECE_SET, frame[i]), 0);
+        }
+        return;
+    }
+    if (I16(car + OBJ_HITS) > 0 || (U8(car + OBJ_STATE) & 4)) {
+        object_save_box(obj);
+        object_save_box(p1);
+        object_save_box(w2);
+        object_save_box(w1);
+        object_save_box(car);
+        object_save_box(turret);
+        object_save_box(gunner);
+        uint8_t st = U8(car + OBJ_STATE);
+        int left = U8(car + OBJ_FACING) & 0x80;
+        if (st & 3) {                                   /* turning */
+            int16_t s = I16(car + OBJ_STEPS);
+            if (s == 0) {
+                U8(car + OBJ_STATE) |= 4;
+                static const uint8_t hide[7] = { 0, 1, 2, 3, 5, 6, 8 };
+                for (int i = 0; i < 7; i++)
+                    U8(obj + hide[i] * OBJ_SIZE + OBJ_FLAGS) &= 0xF7;
+                object_set_frame(car, stage_frames(PIECE_SET, 1));
+            } else if (s == 2) {
+                if ((st & 1) && !left)
+                    U8(car + OBJ_FACING) = 0x80;
+                else if ((st & 2) && left)
+                    U8(car + OBJ_FACING) = 0;
+            } else if (s == 4)
+                object_set_frame(car, stage_frames(PIECE_SET, 0));
+            U16(car + OBJ_STEPS)++;
+            if (I16(car + OBJ_STEPS) > 0xA && (U8(car + OBJ_STEPS) & 1))
+                I32(PUSH_X) = (U8(car + OBJ_STATE) & 1) ? -1 : 1;
+            st = U8(car + OBJ_STATE);
+            int32_t vx = I32(car + OBJ_SPEED_X);
+            if (((st & 1) && vx <= 0) || ((st & 2) && vx >= 0)) {
+                U8(car + OBJ_STATE) &= 0xF8;
+                U16(car + OBJ_STEPS) = 0;
+                for (int i = 0; i < 7; i++)
+                    if (i != 4)
+                        U8(obj + i * OBJ_SIZE + OBJ_FLAGS) |= 8;
+            }
+        } else if (I16(car + OBJ_STEPS) >= 4 && !(U8(obj + OBJ_STATE) & 1)) {
+            int32_t d = I32(car + OBJ_X) - I32(PLAYER + OBJ_X);
+            if (!left && d > 0x40) {
+                U8(car + OBJ_STATE) |= 1;
+                U16(car + OBJ_STEPS) = 0;
+            } else if (left && d < -0x40) {
+                U8(car + OBJ_STATE) |= 2;
+                U16(car + OBJ_STEPS) = 0;
+            } else
+                I32(PUSH_X) = left ? -1 : 1;
+            if (U8(exhaust + OBJ_STEPS) & 1)            /* the exhaust puffs every other frame */
+                U8(exhaust + OBJ_FLAGS) |= 8;
+            else
+                U8(exhaust + OBJ_FLAGS) &= 0xF7;
+            U8(exhaust + OBJ_STEPS) ^= 1;
+        } else {
+            I32(PUSH_X) = left ? -1 : 1;
+            U16(car + OBJ_STEPS)++;
+        }
+        if (!(U8(car + OBJ_STATE) & 0x10)) {            /* X ahead: sometimes the gunner rises */
+            int32_t px = I32(PLAYER + OBJ_X), x = I32(car + OBJ_X);
+            if ((U8(car + OBJ_FACING) & 0x80) ? px < x : px > x)
+                if (!(ASM0(RAND) & 0x7F)) {
+                    U8(car + OBJ_STATE) |= 0x10;
+                    U16(gunner + OBJ_STEPS) = 0;
+                }
+        } else if (I16(gunner + OBJ_STEPS) < 0xC) {
+            int16_t s = I16(gunner + OBJ_STEPS);
+            U32(gunner + OBJ_FRAME) = stage_frames(PIECE_SET, 0x16 + I32(GUNNER_STEPS + (s >> 1) * 4));
+            if (s == 3) {                               /* fires */
+                U8(shot + OBJ_FLAGS) |= 0x40;
+                U32(shot + OBJ_TYPE) = 4;
+                object_spawn_at(shot, car, 0, 0, stage_frames(PIECE_SET, 0x1D));
+                U16(shot + OBJ_DAMAGE) = 1;
+            }
+            U16(gunner + OBJ_STEPS)++;
+        } else if (!(U8(shot + OBJ_FLAGS) & 0x40))
+            U8(car + OBJ_STATE) &= 0xEF;
+        if ((U8(obj + OBJ_STATE) & 1) && !(U8(obj + OBJ_STATE) & 2)) {
+            I32(car + OBJ_SPEED_X) = 0;
+            I32(PUSH_X) = 0;
+        }
+        if (U8(car + OBJ_FLAGS) & 0x20) {
+            U8(car + OBJ_STATE) &= 0xDF;
+            int32_t vx = I32(car + OBJ_SPEED_X);
+            if (!(U8(car + OBJ_STATE) & 7)) {
+                if (vx < -2)
+                    I32(car + OBJ_SPEED_X) = -2;
+                else if (vx > 2)
+                    I32(car + OBJ_SPEED_X) = 2;
+            }
+        }
+        if ((ASM(LAYER_RENDER, car, 1, 1) & 4) && (U8(obj + OBJ_STATE) & 1))
+            U8(obj + OBJ_STATE) &= 0xFC;
+        I32(car + OBJ_X) += I32(PUSH_X);
+        I32(car + OBJ_Y) += I32(PUSH_Y);
+        object_set_frame(car, U32(car + OBJ_FRAME));
+        object_hurt_player(car);
+        if (U8(car + OBJ_STATE) & 4)
+            return;
+        object_set_frame(car, stage_frames(PIECE_SET, 2));
+        int still = U8(obj + OBJ_STATE) & 1;
+        object_spawn_at(w1, car, 0, 0,
+                        stage_frames(PIECE_SET, 0xE + (still ? 0 : I16(w1 + OBJ_TIMER))));
+        U8(w1 + OBJ_TIMER) ^= 1;
+        object_spawn_at(w2, car, 0, 0,
+                        stage_frames(PIECE_SET, 0xC + (still ? 0 : I16(w2 + OBJ_TIMER))));
+        U8(w2 + OBJ_TIMER) ^= 1;
+        object_spawn_at(obj, car, 0, 0, stage_frames(PIECE_SET, 0x10));
+        object_spawn_at(p1, car, 0, 0, stage_frames(PIECE_SET, 0x11));
+        object_spawn_at(exhaust, car, 0, 0, stage_frames(PIECE_SET, 0x1E));
+        object_spawn_at(gunner, car, 0, 0, U32(gunner + OBJ_FRAME));
+        int32_t px = I32(PLAYER + OBJ_X), f;             /* the turret toward X */
+        if (!(U8(car + OBJ_FACING) & 0x80))
+            f = px > I32(car + OBJ_RIGHT) ? 0x12 : px > I32(car + OBJ_X) ? 0x13 :
+                px < I32(car + OBJ_LEFT) ? 0x15 : 0x14;
+        else
+            f = px < I32(car + OBJ_LEFT) ? 0x12 : px < I32(car + OBJ_X) ? 0x13 :
+                px > I32(car + OBJ_RIGHT) ? 0x15 : 0x14;
+        U32(turret + OBJ_FRAME) = stage_frames(PIECE_SET, f);
+        object_spawn_at(turret, car, 0, 0, U32(turret + OBJ_FRAME));
+    } else if (!(U8(car + OBJ_STATE) & 0x20)) {         /* wrecked */
+        U8(turret + OBJ_FLAGS) &= 0xF7;
+        U8(gunner + OBJ_FLAGS) &= 0xF7;
+        U8(exhaust + OBJ_FLAGS) &= 0xF7;
+        object_spawn(car, 0);
+        U8(car + OBJ_STATE) |= 0x20;
+        U32(car + OBJ_WRECK_TIME) = 0;
+        object_set_frame(car, stage_frames(PIECE_SET, 3));
+        object_spawn_at(w1, car, 0, 0, stage_frames(PIECE_SET, 0xE));
+        object_spawn_at(w2, car, 0, 0, stage_frames(PIECE_SET, 0xC));
+        I32(gunner + OBJ_AIM_X) = 0;
+        I32(gunner + OBJ_AIM_Y) = -10;
+        object_spawn(gunner, 1);
+        for (int i = 0; i < 3; i++) {
+            I32(exhaust + OBJ_X) = I32(car + OBJ_X) + (int32_t)ASM0(RAND) % 0x41 - 0x20;
+            I32(exhaust + OBJ_Y) = I32(car + OBJ_Y);
+            I32(exhaust + OBJ_AIM_X) = I32(car + OBJ_SPEED_X) + (int32_t)ASM0(RAND) % 0x21 - 0x10;
+            I32(exhaust + OBJ_AIM_Y) = (int32_t)ASM0(RAND) % 0x14 - 0x14;
+            U32(exhaust + OBJ_FRAME) = stage_frames(PIECE_SET, 0x1F);
+            object_spawn(exhaust, 2);
+        }
+    } else {
+        U32(car + OBJ_WRECK_TIME)++;
+        if (I32(car + OBJ_WRECK_TIME) > 0xB) {
+            U8(car + OBJ_FLAGS) &= 0x7D;
+            U32(obj + OBJ_TYPE)++;
+        }
+    }
+}

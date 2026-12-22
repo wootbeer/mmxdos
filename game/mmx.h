@@ -290,6 +290,7 @@ extern uint32_t rig_stack;
     X(0x05504C, enemy_02_update,    void,     (uint32_t obj)) \
     X(0x05310F, enemy_11_update,    void,     (uint32_t obj)) \
     X(0x0587D9, enemy_05_update,    void,     (uint32_t obj)) \
+    X(0x054748, enemy_01_update,    void,     (uint32_t obj)) \
     X(0x05AEF8, enemy_0D_update,    void,     (uint32_t obj)) \
     X(0x0232A1, type_01_update,     void,     (uint32_t obj)) \
     X(0x0234C2, type_04_update,     void,     (uint32_t obj)) \

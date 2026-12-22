@@ -19,10 +19,11 @@ Early. See [docs/PLAN.md](docs/PLAN.md).
 - **Done:** the rig plays the game from `main`: logos, intro, title, stages, with scripted
   input and screenshots, the same every run.
 - **Done:** the C runs in the game in the rig (`-c`) and is checked call by call against the
-  original (`-v`): 121 routines so far, each the same as the original on 300 random states,
-  and the 53 the intro stage calls checked in play through most of it: all 60 shared object
-  types (effects, enemy shots, dropped items), X's shots and his being hurt, 17 of the intro's
-  enemies (walkers, the bomber, the swooper, the roller and its rider, the car, the crusher
+  original (`-v`): 122 routines so far, each the same as the original on 300 random states,
+  and the 54 the intro stage calls checked in play through most of it: all 60 shared object
+  types (effects, enemy shots, dropped items), X's shots and his being hurt, 18 of the intro's
+  enemies (walkers, the bomber, the swooper, the roller and its rider, the car and the armoured
+  car, the crusher
   that cracks the floor, the crane that drops blocks, the floor that breaks, the falling
   block, missiles), the energy meters. The C can call the
   original's routines it needs that aren't C yet (`ASM()` in `game/mmx.h`).
