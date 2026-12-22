@@ -1915,3 +1915,283 @@ void enemy_1A_update(uint32_t obj)
     U8(SPAWNER + OBJ_FACING) = 0;
     object_spawn(SPAWNER, 0x55);
 }
+
+#define ARENAS          0x13BCC0    /* 0x44 each, by RUBBLE_SPOT: the mid-boss's arena (below) */
+#define ARENA_BLOCKS_L  0x13BD48    /* 8 words: the hole it crashes through, its left */
+#define ARENA_BLOCKS_R  0x13BD58    /* and its right */
+#define CAMERA_TARGET_X 0x29F1D8    /* where the camera slides to, 4 pixels a frame */
+#define CAMERA_SLIDING  0x082AD4    /* (word) set while it slides; cleared once there */
+#define CAMERA_FREE     0x082AD0    /* (word) 0 while a fight holds the camera */
+#define STAGE_SCROLL    0x1D98D4    /* -> the stage's scroll: +0x18 its left, +0x1C its right */
+
+/* An arena: +0 X's x that starts it (0x20 wide), +4 the camera's x, +8/+0xC the scroll's
+   limits, +0x10 where it's pushed back to once beaten, +0x14/+0x18 its wall (13 objects 0x10
+   apart and one 0xE0 along), +0x1C/+0x20 and +0x24/+0x28 the hole's two sides (2 by 4 blocks),
+   +0x2C/+0x30 the floor it takes (12 by 3), +0x34/+0x38 the rubble left. */
+static inline int32_t arena(int field)
+{
+    return I32(ARENAS + U16(RUBBLE_SPOT) * 0x44 + field);
+}
+
+static void midboss_blocks(int32_t x0, int32_t y0, uint32_t table)
+{
+    int n = 0;
+    for (int32_t y = y0; y < y0 + 0x40; y += 0x10)
+        for (int32_t x = x0; x < x0 + 0x20; x += 0x10)
+            map_set_block(x, y, 1, U16(table + 2 * n++));
+}
+
+/* Enemies 7 and 8: the intro's mid-boss, in arena 0 or 1: a carrier (the first, which carries
+   X when he's on it, effect_rider_update), its body (+1, 32 hits, hurting), its shots (+2,
+   type 9, now and then; +3, type 0xA, ten at a time), two more it sends (+0x12 and +0x14, type
+   0x11, rarely) and a wall of 14 (+4 to +0x11, type 0xB). With X at the arena the camera
+   slides there and holds; it drops in from 0x40 above, and bobs between its limits (+0x71,
+   +0x75) firing. Hit, it's pushed back 3 pixels a hit. Beaten, it crashes through the floor
+   in four bounces (the hole, the rubble, debris, smoke) and the camera is let go; X under it
+   as it lands is crushed. */
+void enemy_07_update(uint32_t obj)
+{
+    uint32_t body = obj + OBJ_SIZE, shot = obj + 2 * OBJ_SIZE, burst = obj + 3 * OBJ_SIZE;
+    uint32_t sent[2] = { obj + 0x12 * OBJ_SIZE, obj + 0x14 * OBJ_SIZE };
+    uint32_t wall = obj + 4 * OBJ_SIZE;                /* 14 of them */
+    I32(PROBE_W) = 4;
+    I32(PROBE_DX) = -0x10;
+    I32(PROBE_H) = 3;
+    I32(PROBE_DY) = -3;
+    I32(PUSH_X) = 0;
+    I32(PUSH_Y) = 0;
+    if (!(U8(body + OBJ_STATE) & 3))
+        U16(body + OBJ_STATE) |= (uint16_t)(U16(obj + OBJ_TYPE) - 6);
+    U16(RUBBLE_SPOT) = (uint16_t)((U16(body + OBJ_STATE) & 3) - 1);
+    if (!(U8(body + OBJ_FLAGS) & ON_SCREEN)) {
+        int32_t px = I32(PLAYER + OBJ_X);
+        if ((px < arena(0) || arena(0) + 0x20 < px) && !(U8(body + OBJ_STATE) & 0x10))
+            return;
+        if (!(U8(body + OBJ_STATE) & 0x10)) {           /* X is there: hold the camera */
+            uint32_t scroll = U32(STAGE_SCROLL);
+            I32(scroll + 0x18) = arena(8);
+            I32(scroll + 0x1C) = arena(0xC);
+            U16(CAMERA_FREE) = 0;
+            U16(CAMERA_SLIDING) = 1;
+            I32(CAMERA_TARGET_X) = arena(4);
+            U8(body + OBJ_STATE) |= 0x10;
+            U16(body + OBJ_TIMER) = 0;
+            U16(body + OBJ_STEPS) = 0;
+        } else if (U16(CAMERA_SLIDING)) {
+        } else if (I16(body + OBJ_TIMER) == 0) {        /* the camera's there: it appears */
+            U32(PALETTE_TYPE) = U32(obj + OBJ_TYPE);
+            set_type_band(obj);
+            U8(obj + OBJ_FLAGS) |= 8;
+            U8(obj + OBJ_FACING) = U8(obj + OBJ_SPAWN_FACING);
+            U16(obj + OBJ_TIMER) = 0;
+            U16(obj + OBJ_STEPS) = 0;
+            U16(body + OBJ_FLAGS) |= 0x4008;
+            U32(body + OBJ_TYPE) = U32(obj + OBJ_TYPE);
+            U16(body + OBJ_WEAPON) = 5;
+            U16(body + OBJ_HITS) = 0x20;
+            U16(body + OBJ_DAMAGE) = 4;
+            U16(body + OBJ_GIVE) = 0;
+            I32(body + OBJ_X) = I32(obj + OBJ_SPAWN_X);
+            I32(body + OBJ_Y) = I32(obj + OBJ_SPAWN_Y) - 0x40;
+            U8(body + OBJ_FACING) = U8(obj + OBJ_SPAWN_FACING);
+            U16(body + OBJ_TIMER)++;
+            U16(body + OBJ_STEPS) = 0;
+            U8(body + 0xB0) = 0;
+            I32(body + OBJ_WRECK_TIME) = I16(body + OBJ_HITS);
+            object_set_frame(body, stage_frames(EFFECT_SET, 0));
+            U32(PALETTE_TYPE) = 0xB;
+            palette_set_band(U16(TYPE_BANDS + 0xB * 4), U16(TYPE_BANDS + 2 + 0xB * 4));
+            for (int i = 0; i < 13; i++) {
+                uint32_t w = wall + i * OBJ_SIZE;
+                I32(w + OBJ_X) = arena(0x14) + 0x10 * i;
+                I32(w + OBJ_Y) = arena(0x18);
+                U8(w + OBJ_FACING) = 0;
+                U32(w + OBJ_TYPE) = 0xB;
+                object_set_frame(w, stage_frames(EFFECT_SET, i ? 0x1B : 0x1A));
+            }
+            uint32_t w = wall + 13 * OBJ_SIZE;
+            I32(w + OBJ_X) = arena(0x14) + 0xE0;
+            I32(w + OBJ_Y) = arena(0x18);
+            U8(w + OBJ_FACING) = 0x80;
+            U32(w + OBJ_TYPE) = 0xB;
+            object_set_frame(w, stage_frames(EFFECT_SET, 0x1A));
+        } else if (I16(body + OBJ_TIMER) == 1) {        /* dropping in */
+            if (I32(body + OBJ_Y) < I32(obj + OBJ_SPAWN_Y)) {
+                I32(body + OBJ_Y) += 2;
+                object_set_frame(body, stage_frames(EFFECT_SET, 0));
+            } else {
+                U8(body + OBJ_STATE) &= 0xEF;
+                U8(body + OBJ_FLAGS) |= ON_SCREEN | 2;
+                U16(body + OBJ_WEAPON) = 3;
+                U16(body + OBJ_TIMER) = 0;
+                U8(GAME_FLAGS) |= 0x10;
+            }
+        }
+        effect_rider_update(obj);
+        return;
+    }
+    if (I32(body + OBJ_WRECK_TIME) > 0) {               /* fighting */
+        if (U8(body + OBJ_FLAGS) & 0x20)
+            U8(body + OBJ_FLAGS) &= 0xDF;
+        if (I16(body + OBJ_HITS) < I32(body + OBJ_WRECK_TIME)) {   /* hit: pushed back */
+            I32(body + OBJ_WRECK_TIME)--;
+            I32(body + OBJ_X) -= 3;
+        }
+        if (I32(body + OBJ_WRECK_TIME) <= 0) {
+            I32(body + OBJ_WRECK_TIME) = 0;
+            U16(body + OBJ_HITS) = 0;
+            U16(body + OBJ_STEPS) = 0;
+            I32(body + OBJ_X) = arena(0x10);
+        }
+        int16_t t = I16(body + OBJ_TIMER);              /* bobbing, a pixel each 5 frames */
+        if (t < 4)
+            U16(body + OBJ_TIMER)++;
+        else {
+            if (!(U8(body + 0xB0) & 1) ? I32(body + OBJ_Y) < I32(obj + 0x71)
+                                       : I32(body + OBJ_Y) > I32(obj + 0x75))
+                I32(body + OBJ_Y) += (U8(body + 0xB0) & 1) ? -1 : 1;
+            else
+                U8(body + 0xB0) ^= 1;
+            U16(body + OBJ_TIMER) = 0;
+        }
+        object_set_frame(body, stage_frames(EFFECT_SET, 0));
+        if (!(U8(shot + OBJ_FLAGS) & 0x40) && (int32_t)ASM0(RAND) % 0x46 == 0) {
+            U8(shot + OBJ_FLAGS) |= 0x48;
+            U32(shot + OBJ_TYPE) = 9;
+            U8(shot + OBJ_FACING) = U8(body + OBJ_FACING);
+            I32(shot + OBJ_X) = I32(body + OBJ_X);
+            I32(shot + OBJ_Y) = I32(body + OBJ_Y);
+            U16(shot + OBJ_DAMAGE) = 2;
+            U16(shot + OBJ_STEPS) = 0;
+            U16(shot + OBJ_TIMER) = 0;
+            object_set_frame(shot, stage_frames(EFFECT_SET, 5));
+            ASM(SOUND_PLAY, 0x30);
+        }
+        if (I16(burst + OBJ_TIMER)) {                   /* a burst: one each time it's free */
+            if (!(U8(burst + OBJ_FLAGS) & 0x40)) {
+                U8(burst + OBJ_FLAGS) |= 0x48;
+                U32(burst + OBJ_TYPE) = 0xA;
+                U8(burst + OBJ_FACING) = U8(body + OBJ_FACING);
+                I32(burst + OBJ_X) = I32(body + OBJ_X);
+                I32(burst + OBJ_Y) = I32(body + OBJ_Y);
+                U16(burst + OBJ_DAMAGE) = 1;
+                U16(burst + OBJ_STEPS) = 0;
+                U16(burst + OBJ_TIMER)--;
+                object_set_frame(burst, stage_frames(EFFECT_SET, 0xE));
+                ASM(SOUND_PLAY, 0x33);
+            }
+        } else if ((int32_t)ASM0(RAND) % 0x1E == 0)
+            U16(burst + OBJ_TIMER) = 0xA;
+        for (int i = 0; i < 2; i++) {
+            uint32_t s = sent[i];
+            if (U8(s + OBJ_FLAGS) & 0x40 || (ASM0(RAND) & 0xFF))
+                continue;
+            U32(s + OBJ_TYPE) = 0x11;
+            U8(s + OBJ_SPAWN_FACING) = U8(body + OBJ_FACING);
+            I32(s + OBJ_SPAWN_X) = I32(body + OBJ_MOUNT_X);
+            I32(s + OBJ_SPAWN_Y) = I32(body + OBJ_MOUNT_Y);
+            I32(s + OBJ_RANGE_LEFT) = I32(CAMERA_X) - 0xA0;
+            I32(s + OBJ_RANGE_RIGHT) = I32(CAMERA_X) + 0x1E0;
+            U8(s + OBJ_FLAGS) |= 0x40;
+            U8(s + OBJ_STATE + 1) |= 0x40;
+        }
+        object_hurt_player(body);
+        effect_rider_update(obj);
+        return;
+    }
+    int16_t step = I16(body + OBJ_STEPS);               /* beaten: crashing through the floor */
+    if (step >= 6) {
+        effect_rider_update(obj);
+        return;
+    }
+    I32(body + OBJ_LAST_LEFT) = I32(body + OBJ_LEFT);
+    I32(body + OBJ_LAST_TOP) = I32(body + OBJ_TOP);
+    I32(body + OBJ_LAST_RIGHT) = I32(body + OBJ_RIGHT);
+    I32(body + OBJ_LAST_BOTTOM) = I32(body + OBJ_BOTTOM);
+    if (step >= 0 && step <= 4) {
+        if (step == 0) {
+            U8(body + OBJ_FLAGS) |= 1;
+            if (!(U8(obj + OBJ_STATE) & 1))
+                U8(obj + OBJ_STATE) |= 1;
+        } else if (step == 1) {                         /* the hole opens, the wall goes */
+            midboss_blocks(arena(0x1C), arena(0x20), ARENA_BLOCKS_L);
+            midboss_blocks(arena(0x24), arena(0x28), ARENA_BLOCKS_R);
+            int32_t x0 = arena(0x2C), y0 = arena(0x30);
+            for (int32_t y = y0; y < y0 + 0x30; y += 0x10)
+                for (int32_t x = x0; x < x0 + 0xC0; x += 0x10)
+                    map_set_block(x, y, 1, 0);
+            U16(body + OBJ_STEPS)++;
+            U8(wall + OBJ_FLAGS) |= 0x49;
+            for (int i = 1; i < 14; i++)
+                U8(wall + i * OBJ_SIZE + OBJ_FLAGS) |= 9;
+        }
+        uint32_t hit = ASM(LAYER_RENDER, body, 1, 3);
+        I32(body + OBJ_Y) += I32(PUSH_Y);
+        int landed = step != 1 && (hit & 4);
+        if (!landed)
+            object_set_frame(body, stage_frames(EFFECT_SET, step == 0 ? 0 : step <= 2 ? 1 : 2));
+        else {
+            if (step == 0) {
+                object_set_frame(body, stage_frames(EFFECT_SET, 1));
+                object_spawn(body, 0xA);
+            } else if (step == 2)
+                object_set_frame(body, stage_frames(EFFECT_SET, 2));
+            else if (step == 3)
+                I32(body + OBJ_SPEED_Y) = -5;
+            else {                                      /* down: debris, and the rubble */
+                for (int i = 0; i < 4; i++) {
+                    I32(SPAWNER + OBJ_X) = I32(body + OBJ_X) + (int32_t)ASM0(RAND) % 0x14 - 0xA;
+                    I32(SPAWNER + OBJ_Y) = I32(body + OBJ_Y) + (int32_t)ASM0(RAND) % 0xA - 5;
+                    U32(SPAWNER + OBJ_FRAME) = stage_frames(EFFECT_SET,
+                                                            0x16 + (int32_t)ASM0(RAND) % 4);
+                    I32(SPAWNER + OBJ_AIM_X) = (int32_t)ASM0(RAND) % 0x23 - 0x11;
+                    I32(SPAWNER + OBJ_AIM_Y) = -10;
+                    object_spawn(SPAWNER, 1);
+                }
+                U16(body + OBJ_TIMER) = 0;
+                int32_t x0 = arena(0x34), y0 = arena(0x38);
+                uint16_t id = 0x28A;
+                for (int32_t x = x0 + 0x10; x < x0 + 0x70; x += 0x10)
+                    map_set_block(x, y0, 1, id++);
+                for (int32_t x = x0; x < x0 + 0x80; x += 0x10)
+                    map_set_block(x, y0 + 0x10, 1, id++);
+                for (int32_t x = x0 + 0x10; x < x0 + 0x80; x += 0x10)
+                    map_set_block(x, y0 + 0x20, 1, id++);
+            }
+            U16(body + OBJ_STEPS)++;
+            ASM(SOUND_PLAY, 0x34);
+        }
+    } else if (step == 5) {                             /* smoke, then the camera's let go */
+        if (I16(body + OBJ_TIMER) < 4) {
+            U16(body + OBJ_TIMER)++;
+            for (int i = 0; i < 4; i++) {
+                I32(SPAWNER + OBJ_X) = I32(body + OBJ_X) - 0x40 + (int32_t)ASM0(RAND) % 0x80;
+                I32(SPAWNER + OBJ_Y) = I32(body + OBJ_Y) + 0x10 + (int32_t)ASM0(RAND) % 4 - 2;
+                I32(SPAWNER + OBJ_AIM_X) = 0;
+                I32(SPAWNER + OBJ_AIM_Y) = 0;
+                object_spawn(SPAWNER, 4);
+            }
+        } else {
+            U16(body + OBJ_TIMER)++;
+            U16(CAMERA_FREE) = 1;
+            uint32_t scroll = U32(STAGE_SCROLL);
+            I32(scroll + 0x18) = 0;
+            I32(scroll + 0x1C) = I32(scroll) << 4;
+            U16(body + OBJ_FLAGS) = 0;
+            U16(body + OBJ_STATE) = 0;
+            U16(obj + OBJ_FLAGS) = 0;
+            U16(obj + OBJ_STATE) = 0;
+        }
+    }
+    if ((hitbox_collide(PLAYER, body) & 0xFFFF) && I32(PLAYER + OBJ_X) >= I32(body + OBJ_LEFT) &&
+        I32(PLAYER + OBJ_X) <= I32(body + OBJ_RIGHT) && I32(PLAYER + OBJ_Y) >= I32(body + OBJ_TOP))
+        U16(PLAYER_ENERGY) = 0;                         /* crushed */
+    if (!(ASM0(RAND) & 7)) {
+        I32(SPAWNER + OBJ_X) = I32(body + OBJ_X) + (int32_t)ASM0(RAND) % 0x64 - 0x32;
+        I32(SPAWNER + OBJ_Y) = I32(body + OBJ_Y);
+        object_spawn(SPAWNER, 0);
+    }
+    I32(body + OBJ_AIM_X) = I32(PUSH_X);
+    I32(body + OBJ_AIM_Y) = I32(PUSH_Y);
+    effect_rider_update(obj);
+}

@@ -545,6 +545,7 @@
 05504C enemy_02_update    ; a car of nine objects
 05310F enemy_11_update    ; the roller's rider on foot; mounts it (becomes 0x12)
 0587D9 enemy_05_update    ; a crane on a beam; drops the crusher where it lines up
+04EB07 enemy_07_update    ; the intro's mid-boss (7 and 8, by arena): holds the camera, crashes through the floor
 04BF13 enemy_1A_update    ; a wall cannon (also 0x67, in a wall that opens when it's destroyed)
 054748 enemy_01_update    ; an armoured car: turns when X gets behind; its gunner fires
 05AEF8 enemy_0D_update    ; a floor that breaks under X and falls
@@ -553,6 +554,9 @@
 29F134 crusher_set
 29F15C swooper_set
 13AFB8 cannon_script      ; the wall cannon's animation script
+13BCC0 arenas             ; 0x44 each: the mid-boss's arena (rubble_spots is +0x3C of it)
+13BD48 arena_blocks_left  ; 8 words: the hole it crashes through
+13BD58 arena_blocks_right
 13D048 gunner_steps       ; 6: the armoured car's gunner's frames
 13D844 cracks_left        ; 12 pairs: a floor block, the block it cracks to
 13D874 cracks_right
@@ -566,3 +570,7 @@
 2B2610 shot_side
 082AE6 shake              ; the screen shakes this many frames
 143540 rand_seed          ; the C library's rand seed
+29F1D8 camera_target_x    ; where the camera slides to, 4 pixels a frame
+082AD4 camera_sliding     ; (word) set while it slides there
+082AD0 camera_free        ; (word) 0 while a fight holds the camera
+1D98D4 stage_scroll       ; -> the stage's scroll: +0x18 its left, +0x1C its right

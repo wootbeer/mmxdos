@@ -901,6 +901,102 @@ def s_wall_cannon(m, r):
     return [obj]
 
 
+_seeds = {}
+
+
+def rand_seeds(test, n=6):
+    """Seeds for the game's rand whose first rolls (a list of 4) pass test; found once."""
+    if test not in _seeds:
+        found, s = [], 0
+        while len(found) < n:
+            s += 7919
+            v, rolls = s, []
+            for _ in range(4):
+                v = (v * 0x41C64E6D + 0x3039) & 0xFFFFFFFF
+                rolls.append((v >> 16) & 0x7FFF)
+            if test(rolls):
+                found.append(s)
+        _seeds[test] = found
+    return _seeds[test]
+
+
+ROLL_SHOT = lambda rolls: rolls[0] % 0x46 == 0
+ROLL_BURST = lambda rolls: rolls[0] % 0x1E == 0
+ROLL_SENT = lambda rolls: rolls[0] & 0xFF == 0
+
+
+def s_midboss(m, r):
+    """The intro's mid-boss (enemy 7 or 8, 21 objects): waiting for X at its arena, the camera
+    sliding, appearing, dropping in, fighting (bobbing, hit, firing each kind of shot), and
+    each step of its crash through the floor; X under it or not."""
+    obj = OBJECTS + r.randrange(0, 12) * OBJ_SIZE
+    body = obj + OBJ_SIZE
+    rnd_cams(m, r)
+    m.write(obj, bytes(r.randrange(256) for _ in range(21 * OBJ_SIZE)))
+    m.w32(obj, r.choice([7, 8]))
+    spot = r.choice([0, 0, 1, 1, 2])
+    m.write(body + 0x19, bytes([r.choice([0, spot + 1, spot + 1]) | r.choice([0, 0x10, 0x10, 0x20])]))
+    m.write(body + 0x1A, bytes([r.choice([0, r.randrange(256)])]))
+    ax = (0xA70, 0xCF0, 0xA70)[spot]                 # its arena's x
+    m.w32(0x29F214, (ax - r.randrange(0x40, 0x100)) & 0xFFFFFFFF)   # the camera there
+    m.w32(0x29F204, r.randrange(0, 0x100))
+    m.write(0x82AD4, struct.pack('<h', r.choice([0, 0, 1])))
+    for f, v in ((0x04, ax + r.randrange(-0x40, 0x40)), (0x08, r.randrange(0x60, 0x120)),
+                 (0x71, r.randrange(0x60, 0x120)), (0x75, r.randrange(0x60, 0x120))):
+        m.w32(obj + f, v & 0xFFFFFFFF)
+    bx, by = ax + r.randrange(-0x40, 0x40), r.randrange(0x40, 0x140)
+    m.w32(body + 0x25, bx)
+    m.w32(body + 0x31, by)
+    m.call(0x0121E9, body, 0x28A1C8 + r.randrange(60) * 0x58)
+    m.w32(body + 0x82, r.randrange(-3, 4) & 0xFFFFFFFF)
+    m.w32(body + 0x86, r.randrange(-3, 4) & 0xFFFFFFFF)
+    phase = r.choice(['wait', 'wait', 'fight', 'fight', 'fight', 'beaten', 'beaten', 'beaten'])
+    if phase == 'wait':
+        m.write(body + 0x1B, bytes([r.choice([0, 0x40, 0x08])]))
+        m.write(body + 0x7B, struct.pack('<h', r.choice([0, 0, 1, 1, 2])))
+        m.w32(body + 0x31, (m.u32(obj + 8) + r.choice([-4, -2, -1, 0, 1])) & 0xFFFFFFFF)
+        px = ax + r.choice([-1, 0, 0x10, 0x20, 0x21, r.randrange(-0x40, 0x60)])
+    else:
+        m.write(body + 0x1B, bytes([r.choice([0x8A, 0xAA, 0x8B, 0xCA])]))
+        px = bx + r.randrange(-0x30, 0x30)
+    if phase == 'fight':
+        w = r.choice([1, 2, 3, 0x10, 0x20])
+        m.w32(body + 0x0F, w)
+        m.write(body + 0x15, struct.pack('<h', r.choice([w, w, w - 1, 0])))
+        m.write(body + 0x7B, struct.pack('<h', r.choice([0, 3, 4, 5])))
+        m.write(body + 0xB0, bytes([r.randrange(2)]))
+        m.w32(body + 0x31, (m.u32(obj + r.choice([0x71, 0x75])) + r.choice([-1, 0, 1])) & 0xFFFFFFFF)
+        for p, flags in ((2, [0, 0x40]), (3, [0, 0x40]), (0x12, [0, 0x40]), (0x14, [0, 0x40])):
+            m.write(obj + p * OBJ_SIZE + 0x1B, bytes([r.choice(flags)]))
+        m.write(obj + 3 * OBJ_SIZE + 0x7B, struct.pack('<h', r.choice([0, 0, 1, 0xA])))
+        roll = r.choice([None, None, ROLL_SHOT, ROLL_BURST, ROLL_SENT])
+        if roll:
+            m.seed = r.choice(rand_seeds(roll))
+    elif phase == 'beaten':
+        es = r.randrange(0, 40)
+        m.w32(0x29F168, es)
+        m.write(body + 0x7D, struct.pack('<h', r.choice([0, 1, 2, 3, 4, 5, 5, 6, -1])))
+        if r.random() < 0.7 and over_floor(m, r, body, 4):      # about to land
+            m.call(0x0121E9, body, 0x28A1C8 + (es + r.randrange(3)) * 0x58)
+            bx, by = m.u32(body + 0x25), m.u32(body + 0x31)
+            m.write(body + 0x7D, struct.pack('<h', r.choice([0, 2, 3, 4])))
+        m.w32(body + 0x0F, r.choice([0, 0, -1]) & 0xFFFFFFFF)
+        m.write(body + 0x7B, struct.pack('<h', r.choice([0, 3, 4, 5])))
+        m.w32(body + 0x86, r.choice([0, 2, 4, -5]) & 0xFFFFFFFF)
+    m.w32(0x2AFE8C, px & 0xFFFFFFFF)
+    m.w32(0x2AFE98, (m.u32(body + 0x2D) + r.choice([-1, 0, 1, 0x10, -0x20])) & 0xFFFFFFFF)
+    if phase == 'beaten' and r.random() < 0.5:     # X under it, his box in its
+        px, py = m.u32(body + 0x25), m.u32(body + 0x31)
+        m.w32(0x2AFE8C, px)
+        m.w32(0x2AFE98, py)
+        for f, d in ((0x21, -8), (0x29, 8), (0x2D, -0x10), (0x35, 0x10)):
+            m.w32(0x2AFE67 + f, (px if f < 0x2D else py) + d & 0xFFFFFFFF)
+    m.write(0x2AFE7C, struct.pack('<h', 0x10))
+    if phase != 'beaten':
+        m.w32(0x29F168, r.randrange(0, 40))
+    return [obj]
+
+
 def s_breaking_floor(m, r):
     """A breaking floor: waiting for X (him about its range and its top), puffing, crumbling,
     breaking out of the map or falling; its blocks and edge blocks seeded where it looks."""
@@ -969,7 +1065,8 @@ STATES = {
     'enemy_02_update': s_car, 'enemy_06_update': s_crusher, 'enemy_0E_update': s_swooper, 'enemy_0B_update': s_falling_block, 'enemy_12_update': s_roller,
     'enemy_11_update': s_foot_rider,
     'enemy_05_update': s_crane, 'enemy_0D_update': s_breaking_floor,
-    'enemy_01_update': s_armoured_car, 'enemy_1A_update': s_wall_cannon, 'enemy_0F_update': s_bomber,
+    'enemy_01_update': s_armoured_car, 'enemy_1A_update': s_wall_cannon,
+    'enemy_07_update': s_midboss, 'enemy_0F_update': s_bomber,
     'type_14_update': s_grenade, 'type_24_update': s_type,
     'type_33_update': s_breaking_shot, 'type_30_update': s_missile,
     'type_34_update': s_breaking_shot, 'type_35_update': s_shot_at_x,
