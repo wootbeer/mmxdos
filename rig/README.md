@@ -125,6 +125,11 @@ sound calls the rig does in Python, as the main one does; under `-v` the C's run
 doesn't play its sounds a second time. Calls into drawing routines don't work this way yet:
 the second CPU doesn't have the VGA windows.
 
+A routine that keeps something on the original's stack and passes its address on (the meters
+build an object there) does the same in C: `rig_stack` is the game's stack pointer at the
+call, `LOCALS(n)` takes room below it, and the original's routines the C calls get their stack
+below that.
+
 `-c` charges each C call the original's average instructions, so over a long run its clock
 drifts from the original's and the game can go differently (the intro stage script ends on
 another screen with `-c`); `-v` keeps the original's time exactly.

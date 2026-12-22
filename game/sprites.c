@@ -60,3 +60,40 @@ uint32_t sprite_single(uint32_t x, uint32_t y, uint32_t obj, uint32_t frame)
     U32(SPRITE_SINGLE_SET) = taken;
     return taken;
 }
+
+/* The list for the status display (the meters). */
+uint32_t sprite_list_4(uint32_t x, uint32_t y, uint32_t obj, uint32_t frame)
+{
+    return sprite_list(0x29F008, 0x60, 0x2466D0, 0x082AB8, x, y, obj, frame);
+}
+
+/* A meter (an energy bar) at (x, y) on the screen: its cap `max` 2-pixel units up, its icon
+   (`frame`) at the bottom, and `units` segments from there up. With x past 0xA0 it's only
+   noted (METER_*), to be drawn elsewhere. The original builds an object on its stack to draw
+   the pieces with; so does this. */
+void meter_draw(int32_t x, int32_t y, int32_t units, int32_t max, uint32_t frame)
+{
+    if (x > 0xA0) {
+        U32(METER_NOTED) = 1;
+        U32(METER_X) = x;
+        U32(METER_Y) = y;
+        U32(METER_UNITS) = units;
+        return;
+    }
+    uint32_t obj = LOCALS(0xC8);            /* where the original's is: 0xC0 below its frame */
+    uint32_t cx = U32(CAMERA_X), cy = U32(CAMERA_Y);
+    I32(obj + OBJ_X) = (int32_t)cx + x;
+    I32(obj + OBJ_Y) = (int32_t)cy + y - (max * 2 - 0x20);
+    U8(obj + OBJ_FACING) = 0;
+    object_set_frame(obj, METER_CAP);
+    sprite_list_4(cx, cy, obj, U32(obj + OBJ_FRAME));
+    I32(obj + OBJ_Y) = (int32_t)cy + y;
+    object_set_frame(obj, frame);
+    sprite_list_4(cx, cy, obj, U32(obj + OBJ_FRAME));
+    object_set_frame(obj, METER_UNIT);
+    for (int32_t i = 0; i < units; i++) {
+        sprite_list_4(cx, cy, obj, U32(obj + OBJ_FRAME));
+        I32(obj + OBJ_Y) -= 2;
+    }
+    FREE(0xC8);
+}

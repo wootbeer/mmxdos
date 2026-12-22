@@ -195,7 +195,8 @@ class Game(Machine):
                 uc2.hook_add(UC_HOOK_CODE, count)   # the original's instructions, for its time
             # the C's calls to the original run there too, below the stack of the C's call
             self.c_esp = self.esp0
-            self.asm_fn = self.asm_callback(uc2, lambda: self.c_esp - 0x40)
+            self.rig_stack = ctypes.c_uint32.in_dll(lib, 'rig_stack')
+            self.asm_fn = self.asm_callback(uc2, lambda: self.rig_stack.value)
             lib.rig_set_asm(self.asm_fn)
         self.returns = {lib.rig_name(i).decode() for i in range(lib.rig_count())
                         if lib.rig_returns(i)}
@@ -212,6 +213,7 @@ class Game(Machine):
         args = [self.u32(esp + 4 + 4 * i) for i in range(8)]
         self.counts[name] += 1
         self.c_esp = esp
+        self.rig_stack.value = esp
         if not self.verify:
             r = self.lib.rig_call(addr, *args)
             if self.c_error:
@@ -246,6 +248,7 @@ class Game(Machine):
             sound = copy.deepcopy(self.sound)
             self.sound.g = sound_g
             pending = list(self.pending_callbacks)
+            self.rig_stack.value = esp
             got_eax = self.lib.rig_call(addr, *args)
             self.sound, self.sound.g, self.pending_callbacks = sound, sound_g, pending
             got = self.mem.raw

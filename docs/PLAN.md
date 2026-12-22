@@ -39,9 +39,10 @@ native program on that C with the extras.
 - [x] Sound recorded (`-A`): every sound effect and song event, by frame; the effects as a WAV
       (`-W`); C calls take the original's time, so a `-v` run's sound log is the original's
 - [ ] More test scripts, so every converted routine is called in play
-- [ ] Convert the game's routines to C (`game/`), the way mmdos-duo did. 40 routines so far:
+- [ ] Convert the game's routines to C (`game/`), the way mmdos-duo did. 48 routines so far:
       objects (frames, hitboxes, movement, aiming, spawning and removing, hurting X, riding
-      platforms, checkpoints, spawning by type, dropping items), the sprite lists, the
+      platforms, checkpoints, spawning by type, dropping items), the first object types (effects, the
+      energy pickup), the meters, the sprite lists, the
       animation scripts' jumps, collision, the palette, the map. The C calls what is still assembly
       through the rig (`ASM()`); in the port those calls go away as the routines become C ([its CONVERTING.md](https://github.com/wootbeer/mmdos-duo/blob/main/docs/CONVERTING.md))
 

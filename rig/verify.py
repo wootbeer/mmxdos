@@ -248,7 +248,8 @@ def s_copy_area(m, r):
 
 
 LISTS = {'sprite_list_0': (0x29F004, 0x10), 'sprite_list_1': (0x29F000, 0x38),
-         'sprite_list_2': (0x29EFF8, 0x38), 'sprite_list_3': (0x29EFFC, 0x60)}
+         'sprite_list_2': (0x29EFF8, 0x38), 'sprite_list_3': (0x29EFFC, 0x60),
+         'sprite_list_4': (0x29F008, 0x60)}
 
 
 def rnd_lists(m, r):
@@ -293,7 +294,69 @@ def s_drop(m, r):
     return [rnd_obj(m, r)]
 
 
+def s_type(m, r):
+    """An object of a type's own routine: new (not yet on screen) or under way."""
+    rnd_lists(m, r)
+    obj = rnd_obj(m, r)
+    near_cam(m, r, obj, 0x25, 0x31)
+    m.write(obj + 0x1B, bytes([r.choice([0, 0x40, 0xC0, 0xC8, r.randrange(256)])]))
+    m.write(obj + 0x7D, struct.pack('<h', r.choice([0, 1, 2, 3, 7, 0x17, 0x18, r.randrange(-5, 40)])))
+    m.w32(obj + 0x1D, rnd_frame(m, r))
+    for f in (0x82, 0x86, 0xA2, 0xA6):
+        m.w32(obj + f, r.choice([0, 1, -1, r.randrange(-9, 9)]) & 0xFFFFFFFF)
+    m.w32(0x29F168, r.randrange(0, 40))
+    return [obj]
+
+
+def s_meter(m, r):
+    rnd_lists(m, r)
+    return [r.choice([0x10, 0x20, 0xA0, 0xA1, 0x120, r.randrange(-20, 300)]) & 0xFFFFFFFF,
+            r.choice([0x18, 0x50, r.randrange(-20, 200)]) & 0xFFFFFFFF,
+            r.choice([0, 1, 16, 32, r.randrange(-3, 40)]) & 0xFFFFFFFF,
+            r.choice([16, 32, r.randrange(0, 40)]), rnd_frame(m, r)]
+
+
+def s_rider(m, r):
+    obj = OBJECTS + r.randrange(31) * OBJ_SIZE
+    s_type(m, r)
+    m.write(obj, bytes(r.randrange(256) for _ in range(2 * OBJ_SIZE)))
+    m.write(obj + 0x1B, bytes([r.choice([0, 8, 0xC8, r.randrange(256)])]))
+    m.write(obj + 0x7D, struct.pack('<h', r.choice([-1, 0, 1, 2, 3, 4])))
+    m.write(obj + 0x19, bytes([r.choice([0, 1, r.randrange(256)])]))
+    near_cam(m, r, obj, 0x25, 0x31)
+    m.w32(0x29F168, r.randrange(0, 40))
+    return [obj]
+
+
+def s_pickup(m, r):
+    obj, = s_type(m, r)
+    m.write(0x2AFE67, struct.pack('<I', r.choice([3, 0x11, 0])))
+    for o in [obj, 0x2AFE67] + [0x2AFAAC + i * OBJ_SIZE for i in range(3)]:
+        x, y = r.randrange(-20, 20), r.randrange(-20, 20)
+        w, h = r.randrange(0, 16), r.randrange(0, 16)
+        for f, v in ((0x25, x), (0x31, y), (0x21, x - w), (0x29, x + w), (0x2D, y - h),
+                     (0x35, y + h)):
+            m.w32(o + f, v & 0xFFFFFFFF)
+        if o != obj:
+            m.write(o + 0x1B, bytes([r.choice([0, 0x80, 0xC0])]))
+    m.write(obj + 0x7D, struct.pack('<h', r.choice([0, 0, 1, 1, r.randrange(-3, 3)])))
+    m.write(obj + 0x79, struct.pack('<h', r.choice([0, 1, 5, 6, r.randrange(-3, 9)])))
+    m.write(obj + 0x7B, struct.pack('<h', r.choice([0, 7, 8, 0xB, 0xC, r.randrange(-3, 20)])))
+    m.w32(0x29F19C, r.choice([0, 7, r.randrange(9)]))
+    mx = r.choice([16, 32, r.randrange(8, 33)])
+    m.w32(0x82AD8, mx)
+    m.write(0x2AFE7C, struct.pack('<h', r.choice([mx, mx - 1, 0, r.randrange(0, mx + 2)])))
+    m.w32(0x29F1CC, r.choice([0, 1, 4, r.randrange(0, 9)]))
+    for i in range(8):
+        m.w32(0x29EC20 + 4 * i, r.choice([0xE, 0xD, 0, r.randrange(0, 0x10)]))
+    return [obj]
+
+
 STATES = {
+    'effect_rider_update': s_rider, 'energy_pickup_update': s_pickup,
+    'sprite_list_4': s_sprite_list, 'meter_draw': s_meter,
+    'type_01_update': s_type, 'type_04_update': s_type, 'type_06_update': s_type,
+    'type_07_update': s_type,
     'sprite_single': s_sprite_list, 'drop_random_item': s_drop, 'object_spawn': s_spawn,
     'sprite_list_0': s_sprite_list, 'sprite_list_1': s_sprite_list,
     'sprite_list_2': s_sprite_list, 'sprite_list_3': s_sprite_list, 'object_draw': s_draw,
@@ -341,7 +404,7 @@ def main():
     def asm(addr, n, args):
         ctypes.memmove(m.mem, mem, MEM_SIZE)
         try:
-            eax = m.call_on(m.uc, addr, [args[i] for i in range(n)], m.esp0 - 0x100)
+            eax = m.call_on(m.uc, addr, [args[i] for i in range(n)], stack.value)
         except Stop as e:
             m.c_error = e
             eax = 0
@@ -351,6 +414,7 @@ def main():
     asm_fn = ctypes.CFUNCTYPE(ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32,
                               ctypes.POINTER(ctypes.c_uint32))(asm)
     lib.rig_set_asm(asm_fn)
+    stack = ctypes.c_uint32.in_dll(lib, 'rig_stack')
     r = random.Random(o.s)
     failed = 0
     for i in range(lib.rig_count()):
@@ -370,6 +434,7 @@ def main():
             eax = m.call(addr, *args)
             want = m.snapshot()
             ctypes.memmove(mem, before, MEM_SIZE)
+            stack.value = m.esp0 - 4            # m.call's: the return address there
             got_eax = lib.rig_call(addr, *(args + [0] * (8 - len(args))))
             got = mem.raw
             if m.c_error:

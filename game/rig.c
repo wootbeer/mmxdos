@@ -6,6 +6,7 @@ uint8_t *M;
 void rig_set_memory(uint8_t *mem) { M = mem; }
 
 uint32_t (*rig_asm)(uint32_t addr, uint32_t n, const uint32_t *args);
+uint32_t rig_stack;
 void rig_set_asm(void *fn) { rig_asm = (uint32_t (*)(uint32_t, uint32_t, const uint32_t *))fn; }
 
 typedef uint32_t (*routine)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,

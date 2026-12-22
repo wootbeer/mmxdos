@@ -438,3 +438,17 @@
 01BB10 sprite_single      ; (x, y, obj, frame): the one sprite outside the lists (248490)
 29F010 sprite_single_set
 143540 rand_seed
+01BC6D sprite_list_4      ; the status display's list (meters)
+01BCC9 meter_draw         ; (x, y, units, max, icon frame): an energy bar
+0232A1 type_01_update     ; thrown debris: falls, x speed runs down
+0234C2 type_04_update     ; 0x18 frames, moving by its aim
+023ABF type_06_update     ; the stage's effect frames 0xA on, 8 frames
+023B37 type_07_update     ; the stage's effect frames 0xF on, 4 frames
+04FB6F effect_rider_update ; a piece riding the next object, sound 0x32
+022BE5 energy_pickup_update ; gives 6 units: X's energy, then the stores
+29F168 effect_set         ; the stage's first effect frame
+29F19C weapon             ; X's weapon
+29EC20 stores             ; energy stores, up to 0xE each
+29F1CC stores_count
+082AD8 player_energy_max
+2AFAAC player_shots       ; X's three shots

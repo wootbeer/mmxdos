@@ -15,12 +15,21 @@ extern uint8_t *M;
    arguments. ASM(addr, args...) or ASM0(addr); the result is the routine's eax. */
 /* The original's routines the C calls (until they're C too) */
 #define RAND            0x072981
+#define SOUND_PLAY      0x0189C6
 #define OBJECT_INIT_TABLE 0x08346A   /* each type's start routine */
 
 extern uint32_t (*rig_asm)(uint32_t addr, uint32_t n, const uint32_t *args);
 #define ASM(addr, ...) rig_asm((addr), sizeof((uint32_t[]){__VA_ARGS__}) / 4, \
                                (const uint32_t[]){__VA_ARGS__})
 #define ASM0(addr) rig_asm((addr), 0, 0)
+
+/* The game's stack pointer at the call (pointing at the return address): where a routine
+   keeps what the original kept on its stack and passed to others by address, so the
+   addresses are the original's. LOCALS(n) takes n bytes below it; the original's routines the
+   C calls get their stack below that. FREE puts it back. */
+extern uint32_t rig_stack;
+#define LOCALS(n) (rig_stack -= (n))
+#define FREE(n)   (rig_stack += (n))
 
 #define U8(a)  (*(uint8_t  *)(M + (uint32_t)(a)))
 #define I8(a)  (*(int8_t   *)(M + (uint32_t)(a)))
@@ -68,6 +77,8 @@ extern uint32_t (*rig_asm)(uint32_t addr, uint32_t n, const uint32_t *args);
 #define OBJ_CHECK_BOTTOM 0x71
 #define OBJ_CHECK_TOP   0x75
 #define OBJ_DAMAGE      0x17
+#define OBJ_GIVE        0x79    /* (a pickup) units left to give */
+#define OBJ_TIMER       0x7B
 #define OBJ_STEPS       0x7D    /* how many moves the aimed path takes */
 #define OBJ_AIM_X       0xA2    /* pixels a move, from object_aim_at */
 #define OBJ_AIM_Y       0xA6
@@ -104,6 +115,17 @@ extern uint32_t (*rig_asm)(uint32_t addr, uint32_t n, const uint32_t *args);
 #define HIT_FLAGS       0x092915
 #define HIT_OVERLAP_X   0x0928FD
 #define HIT_OVERLAP_Y   0x092901
+#define PLAYER_ENERGY_MAX 0x082AD8
+#define PLAYER_SHOTS    0x2AFAAC   /* X's three shots, objects */
+#define WEAPON          0x29F19C   /* X's weapon */
+#define STORES          0x29EC20   /* stores of energy, up to 0xE each (dwords) */
+#define STORES_COUNT    0x29F1CC
+#define METER_NOTED     0x2B0390   /* a meter past x 0xA0, for later: 1, x, y, units */
+#define METER_X         0x2B0388
+#define METER_Y         0x2B038C
+#define METER_UNITS     0x2B0384
+#define METER_CAP       0x288478   /* the meters' frames */
+#define METER_UNIT      0x2884D0
 #define SPRITE_SINGLE   0x248490   /* a sprite entry outside the lists */
 #define SPRITE_SINGLE_SET 0x29F010
 #define AIM_DIRECTIONS  0x082B1A   /* 16 moves (x, y dwords) at speed 2 */
@@ -161,6 +183,14 @@ extern uint32_t (*rig_asm)(uint32_t addr, uint32_t n, const uint32_t *args);
     X(0x0217CB, drop_random_item,   void,     (uint32_t obj)) \
     X(0x0230B0, object_spawn,       void,     (uint32_t parent, uint32_t type)) \
     X(0x023197, object_draw,        void,     (uint32_t obj, uint32_t priority)) \
+    X(0x01BC6D, sprite_list_4,      uint32_t, (uint32_t x, uint32_t y, uint32_t obj, uint32_t frame)) \
+    X(0x01BCC9, meter_draw,         void,     (int32_t x, int32_t y, int32_t units, int32_t max, uint32_t frame)) \
+    X(0x04FB6F, effect_rider_update, void,    (uint32_t obj)) \
+    X(0x022BE5, energy_pickup_update, void,   (uint32_t obj)) \
+    X(0x0232A1, type_01_update,     void,     (uint32_t obj)) \
+    X(0x0234C2, type_04_update,     void,     (uint32_t obj)) \
+    X(0x023ABF, type_06_update,     void,     (uint32_t obj)) \
+    X(0x023B37, type_07_update,     void,     (uint32_t obj)) \
     X(0x022A56, map_copy_area,      void,     (int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t layer))
 
 #define DECLARE(addr, name, ret, args) ret name args;
