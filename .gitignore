@@ -1,0 +1,36 @@
+# game files: never committed, bring your own
+gamefiles/
+*.[Ee][Xx][Ee]
+*.[Ff][Rr][Ss]
+*.[Bb][Ll][Ss]
+*.[Ss][Cc][Ss]
+*.[Ss][Tt][Ss]
+*.[Oo][Vv][Ss]
+*.[Rr][Aa][Ww]
+*.[Xx][Mm][Ii]
+*.[Mm][Dd][Ii]
+*.[Dd][Ii][Gg]
+*.[Gg][Mm][Ss]
+*.[Oo][Pp][Tt]
+*.[Ff][Ll][Ii]
+*.iso
+*.zip
+
+# the game's assembly: made from your game files by tools/build.py, never committed
+decomp/*.ASM
+decomp/*.ASM.*
+
+# build output
+build/
+build-*/
+dist/
+__pycache__/
+*.pyc
+
+# editors
+.vs/
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

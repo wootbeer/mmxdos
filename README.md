@@ -1,2 +1,33 @@
-# mmxdos
-Mega Man X DOS Decomp and Port
+# Mega Man X DOS Decomp
+
+A decomp of Mega Man X for DOS (Capcom / Rainbow Arts, 1995), and in time a native port of it
+for Windows, Linux, the Steam Deck and Android, in the style of
+[mmdos-duo](https://github.com/wootbeer/mmdos-duo) and
+[opcarnagedecomp](https://github.com/wootbeer/opcarnagedecomp).
+
+Unofficial fan project, not affiliated with Capcom. **No game files are included.** You need
+your own copy of the game.
+
+## Status
+Early. See [docs/PLAN.md](docs/PLAN.md).
+
+- **Done:** the whole of `MMXRUN.EXE` builds from NASM source back to the original, byte for
+  byte (SHA-1 match), with every relocation made from the source.
+- **Next:** name the routines and data, convert the game's routines to C, then the port.
+
+## Game Files
+Copy your installed `MMX` folder into `gamefiles/` (or just `MMXRUN.EXE` for the decomp).
+
+| File | SHA-1 |
+|---|---|
+| `MMXRUN.EXE` | `f416de3dce75c5e42ff5356a80ee0698ce6e35b7` |
+
+Folder and file names can be in any letter case.
+
+## Building
+See [BUILDING.md](BUILDING.md).
+
+## Docs
+- [docs/PLAN.md](docs/PLAN.md): the road map and where things are
+- [docs/EXE.md](docs/EXE.md): how MMXRUN.EXE is put together
+- [docs/FORMATS.md](docs/FORMATS.md): the game's data files
