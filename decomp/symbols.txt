@@ -504,6 +504,13 @@
 13D8B4 anim_scripts       ; the scripted groups' (0x1C2 each, from type 0x14)
 082B9E type_bands         ; per type: palette_set_band's arguments
 29F258 probe_w            ; layer_render's probe: w, then dx at 29F230, h 29F25C, dy 29F234
+082ADC player_speed_limit ; (2 dwords) X's speed: the least, the most
+082ACB frame_parity       ; bit 1 flips every frame
+29F244 push_y             ; how far up or down X is moved this frame
+290718 x_frames           ; X's frames' records, 0x58 bytes each
+28A1B0 climb_frames       ; (6 pointers) X on a ladder, by step / 4
+01940A player_climb       ; (keys) X on a ladder: on, up and down, shooting, off
+29F240 push_x             ; how far a platform moved its rider
 2AFEE0 hurt_time
 2AFEB0 buster_x           ; where X's shots start; y at 2AFEB4
 0248EF type_15_update

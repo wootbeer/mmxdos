@@ -22,5 +22,5 @@ routines: each is checked at its own address.
 | File | Routines | Addresses | |
 |---|---|---|---|
 | `sound.c` | 17: start-up, loading, effects, music | 0186B7-018F8D | the whole file, and its strings |
-| `player.c` | 3: rubble, the buster's charge and its sound | 018F8E-0192D0 | the start of X's file |
+| `player.c` | 4: rubble, the buster's charge and its sound, X hurt | 018F8E-019409 | the start of X's file; `player_climb` (01940A) is close, not yet matching |
 | `ship.c` | 1: the battleship's engine sound | 05268E | |
