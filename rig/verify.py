@@ -1000,7 +1000,7 @@ def s_midboss(m, r):
 def s_battleship(m, r):
     """The battleship (enemy 0x13, its group of 37): X before or past its spot, the camera
     sliding there, loading, rising, sinking, afloat, keeping up with X, its hatch in each
-    state, each step of its script, the cars and Vile in and out of use; its timer hook
+    state, each step of its script, the cars and Vile in and out of use; its engine sound
     there or not."""
     rnd_cams(m, r)
     obj = OBJECTS + r.randrange(0, 4) * OBJ_SIZE

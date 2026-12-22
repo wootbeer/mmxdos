@@ -577,10 +577,11 @@
 1D98D4 stage_scroll       ; -> the stage's scroll: +0x18 its left, +0x1C its right
 13CA9C ship_script        ; the battleship's animation script
 2B262C ship_car           ; which of its three cars it lets out next
-13CE9E ship_rocking       ; (word) its rocking on the timer wanted
-13CEA0 ship_timer_id      ; the timer hook's id; 8 or more: none
-05268E ship_rock          ; the timer routine that rocks it
-018AB5 timer_hook         ; (rate, routine): runs a routine from the timer; returns its id
+13CE9E ship_engine_on    ; (word) its engine sound wanted
+13CEA0 ship_sample        ; the sample its engine sound is on; 8 or more: none
+05268E ship_engine        ; its engine sound, again each time it ends while X is there
+018AB5 sound_play_then    ; (sound, routine): plays a sound, the routine called when it ends; returns the sample
+018AE7 sound_replay       ; (sample, sound, routine): the sound on that sample, the routine called when it ends
 29F1A8 layer2_x           ; where the second layer is drawn from
 29F1A4 layer2_y
 29F154 ship_set           ; the stage's first frames for the battleship's parts

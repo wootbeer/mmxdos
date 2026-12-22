@@ -40,3 +40,27 @@ python3 rig/verify.py
 builds `game/*.c` and checks every converted routine against the original (see
 [rig/README.md](rig/README.md)). To convert a routine: write it in `game/`, add it to the
 `ROUTINES` list in `game/mmx.h`, add a state maker for it in `rig/verify.py`, and run the check.
+
+Byte-matching C (Watcom)
+------------------------
+
+The game was compiled with Watcom C/C++ 10.0a (the EXE's run-time banner says so, and C written
+for it compiles to the same bytes). `match/` holds routines written that way;
+`tools/wmatch.py` compiles them with the game's compiler and checks each one byte for byte
+against your EXE, with its relocations resolved from `decomp/symbols.txt`:
+
+```
+python3 tools/wmatch.py match/*.c
+```
+
+Needs DOSBox (`apt install dosbox`; it runs headless) and Watcom 10.0a from your own copy: the
+folder that holds `BINB`, `BIN` and `H` (on the 10.0a CD it is `WATCOM`). Point `WATCOM_DIR` at
+it, or put it (or a link to it) at `watcom/` here; it is not committed. `-v` prints both
+listings of a routine that differs.
+
+The options: `wcc386 -3r -s -d1+`, the optimizer on (the default; `-ox` gives the same code so
+far, `-od`, `-ot`, `-5r` and plain `-d1` don't match). The game's routines are `__syscall` and
+the Miles AIL routines `__cdecl` ([match/mmx.h](match/mmx.h)).
+
+`match/` and `game/` are two sides of the same work: `game/` is C the rig runs and checks by
+behaviour, `match/` is C that compiles to the original.

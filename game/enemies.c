@@ -2200,13 +2200,13 @@ void enemy_07_update(uint32_t obj)
 #define LOAD_STAGE_MAP  0x011CA2    /* (name, layer, flags): LVL\name.SCS into a layer */
 #define MUSIC_PLAY      0x018D32    /* (song, loops) */
 #define MUSIC_SET_VOLUME 0x018DD4
-#define TIMER_HOOK      0x018AB5    /* (rate, routine): a routine run from the timer; its id */
+#define SOUND_PLAY_THEN 0x018AB5    /* (sound, routine): plays it, the routine called at its end; the sample */
 #define LAYER2_SETUP    0x02CF3C
 #define SHIP_SCRIPT     0x13CA9C    /* the battleship's animation script */
 #define SHIP_CAR        0x2B262C    /* which of its three armoured cars it lets out next */
-#define SHIP_ROCKING    0x13CE9E    /* (word) its rocking on the timer (SHIP_ROCK), wanted */
-#define SHIP_TIMER_ID   0x13CEA0    /* the timer hook's id; 8 or more: none */
-#define SHIP_ROCK       0x05268E    /* the timer routine that rocks it */
+#define SHIP_ENGINE_ON  0x13CE9E    /* (word) its engine sound (SHIP_ENGINE) wanted */
+#define SHIP_SAMPLE     0x13CEA0    /* the sample its engine sound is on; 8 or more: none */
+#define SHIP_ENGINE     0x05268E    /* its engine sound again at each end, while X is there */
 #define LAYER2_X        0x29F1A8    /* where the second layer (the ship) is drawn from */
 #define LAYER2_Y        0x29F1A4
 #define SHIP_SET        0x29F154    /* the stage's first frames for the ship's parts */
@@ -2352,7 +2352,7 @@ static void ship_hatch(uint32_t ship, uint32_t hatch, uint32_t deck, uint32_t ca
             U8(vile + 0x80) |= 8;
             I32(ship + OBJ_Y) = 0;
             U8(ship + OBJ_X) &= 0xF0;
-            U16(SHIP_ROCKING) = 0;
+            U16(SHIP_ENGINE_ON) = 0;
             ASM(MUSIC_PLAY, 7, 0);
             break;
         case 11:
@@ -2360,7 +2360,7 @@ static void ship_hatch(uint32_t ship, uint32_t hatch, uint32_t deck, uint32_t ca
                 U8(ride + 0x80) &= 0xFE;
                 U8(ship + OBJ_STATE) |= 2;
                 I32(ship + OBJ_X) = I32(CAMERA_X);
-                U16(SHIP_ROCKING) = 1;
+                U16(SHIP_ENGINE_ON) = 1;
                 U32(ship + OBJ_ANIM_STEP)++;
             }
             break;
@@ -2385,7 +2385,7 @@ static void ship_hatch(uint32_t ship, uint32_t hatch, uint32_t deck, uint32_t ca
             I32(ship + OBJ_Y) = 0;
             U8(ship + OBJ_X) &= 0xF0;
             U8(STAGE_DONE) |= 1;
-            U16(SHIP_ROCKING) = 0;
+            U16(SHIP_ENGINE_ON) = 0;
             break;
         case 17:
             U8(ship + OBJ_STATE + 1) &= 0xFE;
@@ -2424,7 +2424,7 @@ void enemy_13_update(uint32_t obj)
             U16(ship + OBJ_STATE) = 0;
             U8(ship + OBJ_STATE) |= 1;
             U16(ship + OBJ_TIMER) = 0;
-            U16(SHIP_ROCKING) = 0;
+            U16(SHIP_ENGINE_ON) = 0;
             U16(CAMERA_SLIDING) = 1;
             I32(CAMERA_TARGET_X) = sx;
         } else if (U16(CAMERA_SLIDING) && (U8(ship + OBJ_STATE) & 1)) {
@@ -2455,7 +2455,7 @@ void enemy_13_update(uint32_t obj)
             I32(deck + OBJ_AIM_Y) = 0;
             I32(hatch + OBJ_AIM_X) = 0;
             I32(hatch + OBJ_AIM_Y) = 0;
-            U16(SHIP_ROCKING) = 1;
+            U16(SHIP_ENGINE_ON) = 1;
         }
     } else if (U8(ship + OBJ_FLAGS) & ON_SCREEN) {
         object_save_box(hatch);
@@ -2514,8 +2514,8 @@ void enemy_13_update(uint32_t obj)
     object_set_frame(hatch, stage_frames(SHIP_SET, 1));
     I32(LAYER2_X) = I32(CAMERA_X) - I32(ship + OBJ_X) + 0x280;
     I32(LAYER2_Y) = I32(CAMERA_Y) - I32(ship + OBJ_Y) + 0x50;
-    if (U16(SHIP_ROCKING) && I32(SHIP_TIMER_ID) >= 8)
-        U32(SHIP_TIMER_ID) = ASM(TIMER_HOOK, 0x36, SHIP_ROCK);
-    else if (!U16(SHIP_ROCKING) && I32(SHIP_TIMER_ID) < 8)
-        U32(SHIP_TIMER_ID) = 8;
+    if (U16(SHIP_ENGINE_ON) && I32(SHIP_SAMPLE) >= 8)
+        U32(SHIP_SAMPLE) = ASM(SOUND_PLAY_THEN, 0x36, SHIP_ENGINE);
+    else if (!U16(SHIP_ENGINE_ON) && I32(SHIP_SAMPLE) < 8)
+        U32(SHIP_SAMPLE) = 8;
 }
