@@ -25,7 +25,7 @@ static void all(state_part *part, int loading)
     machine_state(part, loading);
     vga_state(part);
     sound_state(part, loading);
-    wide_state(part);                           /* what's new goes at the end */
+    wide_state(part, loading);                  /* what's new goes at the end */
 }
 
 size_t state_size(void)

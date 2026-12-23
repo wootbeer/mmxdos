@@ -8,7 +8,7 @@ endif()
 # the game's memory is one block read as bytes, words and dwords
 add_library(game STATIC cpu.c exe.c machine.c vga.c sound.c music.c opl.c state.c wide.c script.c cgame.c
   ../game/effects.c ../game/enemies.c ../game/map.c ../game/objects.c ../game/player.c
-  ../game/sprites.c ../game/video.c)
+  ../game/sprites.c ../game/video.c ../game/view.c)
 if(MSVC)
   message(FATAL_ERROR "Build with GCC or Clang (on Windows: MSYS2/MinGW-w64)")
 endif()

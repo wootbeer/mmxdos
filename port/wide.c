@@ -1,7 +1,8 @@
 /* Widescreen. A stage's picture is made anew every frame, by a few calls: the background, the
  * sprite lists, the stage and what's before it, then the finished picture goes to the VGA. The
  * port notes the calls as the game makes them, and draws the same things wider. The game runs
- * just the same: a noted call takes no time of its clock, and nothing of it is changed. */
+ * just the same: a noted call takes no time of its clock, and nothing of it is changed, but in
+ * the Wide mode (WIDE_PLAY). */
 #include "machine.h"
 #include "wide.h"
 #include <string.h>
@@ -13,6 +14,9 @@
 #define SCREEN_PRESENT 0x03377Bu
 #define GAME_LOOP     0x0104BDu        /* the stages' loop, and what's after it */
 #define GAME_LOOP_END 0x011B65u
+#define ENEMIES_UPDATE 0x02154Fu
+#define SHOTS_UPDATE   0x01D5EFu
+#define ENEMIES_DRAW   0x0216B3u
 #define HOOK 0xF1
 
 #define PICTURE     0x123B81u       /* the game's: four planes, 80 bytes a row */
@@ -22,14 +26,41 @@
 #define ANIM_STEP   0x13851Au       /* by a block's attribute: which count, and the counts' blocks */
 #define ANIM_ADD    0x13852Au
 #define CAMERA_X    0x29F214u
+#define CAMERA_LAST_X 0x29F20Cu
+#define STAGE_SCROLL  0x1D98D4u     /* -> how far the camera goes: +0x18 left, +0x1C right */
+#define PLAYER      0x2AFE67u       /* his type first: 0 to 2 as he arrives */
+#define FRAMES_RUN  0x29EF8Cu       /* since the stage's start */
 
 static const struct { uint32_t address; uint8_t first; } hooks[] = {
     { SPRITE_SETUP, 0x55 }, { SPRITE_DRAW, 0x55 }, { BACK_DRAW, 0x55 }, { LAYER_DRAW, 0x55 },
-    { SCREEN_PRESENT, 0x60 },
+    { SCREEN_PRESENT, 0x60 }, { ENEMIES_UPDATE, 0 }, { SHOTS_UPDATE, 0 }, { ENEMIES_DRAW, 0 },
 };
 #define HOOKS ((int)(sizeof hooks / sizeof *hooks))
 
 static int is_on;
+
+/* Wide's play. The game measures what's in view from the camera: what appears, what's gone, what's
+ * hit, which sprites are on the screen. The C has view_left and view_right for it; the routines still
+ * the original's read the camera at these places, and are given another number there: the camera's
+ * place less or more those. */
+extern int32_t view_left, view_right, view_was_left, view_was_right;   /* game/view.c */
+extern uint8_t view_waiting[512];
+enum { NOW_LEFT, NOW_RIGHT, WAS_LEFT, WAS_RIGHT };
+#define CELLS 0x00FF00u             /* below the program, where it has nothing */
+static const struct { uint32_t at; int cell; } reads[] = {
+    { 0x022816, WAS_LEFT }, { 0x022824, WAS_RIGHT }, { 0x022854, NOW_LEFT }, { 0x022862, NOW_RIGHT },
+    { 0x0228AC, WAS_LEFT }, { 0x0228BA, WAS_RIGHT }, { 0x0228D2, NOW_LEFT }, { 0x0228E0, NOW_RIGHT },
+    { 0x022919, NOW_LEFT }, { 0x022927, NOW_RIGHT }, { 0x0229A4, NOW_LEFT }, { 0x0229B2, NOW_RIGHT },
+    { 0x022A06, NOW_LEFT }, { 0x022A14, NOW_RIGHT },    /* spawn_in_view to object_near_view */
+    { 0x01FF30, NOW_LEFT }, { 0x01FF3B, NOW_RIGHT },    /* Storm Tornado */
+    { 0x04F720, NOW_LEFT }, { 0x04F727, NOW_RIGHT },    /* enemies' own tests */
+    { 0x05F45B, NOW_LEFT }, { 0x05F46C, NOW_RIGHT }, { 0x0663F5, NOW_LEFT }, { 0x066410, NOW_RIGHT },
+    { 0x066F05, NOW_LEFT }, { 0x066F12, NOW_RIGHT }, { 0x0697CC, NOW_LEFT }, { 0x0697D7, NOW_RIGHT },
+    { 0x069A03, NOW_LEFT }, { 0x069A10, NOW_RIGHT }, { 0x069DF9, NOW_RIGHT }, { 0x06A20F, NOW_RIGHT },
+    { 0x06A255, NOW_RIGHT }, { 0x06F81A, NOW_LEFT }, { 0x06F82A, NOW_RIGHT },
+};
+#define SETUP_RIGHT 0x034CA7u       /* sprite_setup's 319, added and then taken away again */
+#define SETUP_LEFT  0x034CB2u
 
 /* What's drawn in a frame, in the order of the calls */
 enum { BACK, LAYER, SPRITE };
@@ -54,18 +85,65 @@ static int32_t made_shown, made_left, made_right;   /* how many of them are past
 uint32_t wide_frames, wide_wrong;
 uint8_t wide_wrong_at[320 * 200];
 
+static uint8_t first_byte[HOOKS];
+
 static int in_game(uint32_t a, uint32_t n) { return a < VGA && n <= VGA - a; }
 static int word(uint32_t a) { return M[a] | M[a + 1] << 8; }
 
-void wide_on(int on)
+/* the camera has moved */
+static void cells_set(void)
 {
-    int i;
+    set32(CELLS + 4 * NOW_LEFT, mem32(CAMERA_X) - view_left);
+    set32(CELLS + 4 * NOW_RIGHT, mem32(CAMERA_X) + view_right);
+    set32(CELLS + 4 * WAS_LEFT, mem32(CAMERA_LAST_X) - view_was_left);
+    set32(CELLS + 4 * WAS_RIGHT, mem32(CAMERA_LAST_X) + view_was_right);
+    set32(SETUP_RIGHT, 319 + view_right);
+    set32(SETUP_LEFT, 319 + view_right + view_left);
+}
 
-    is_on = on;
-    count = out_count = made_shown = 0;
-    for (i = 0; i < HOOKS; i++)                 /* only over what is expected there */
-        if (M[hooks[i].address] == (on ? hooks[i].first : HOOK))
-            M[hooks[i].address] = on ? HOOK : hooks[i].first;
+/* At a frame's start. It ends where the camera would have to stop, so nothing is woken that couldn't
+ * be reached, and in a boss's room, a screen wide, it's as the original. */
+static void view_set(void)
+{
+    uint32_t scroll = mem32(STAGE_SCROLL);
+    int camera = (int)mem32(CAMERA_X), left = 0, right = 0;
+
+    if (in_game(scroll, 0x20) && mem32(PLAYER) > 2) {   /* not while X beams in: they'd come early */
+        left = camera - (int)mem32(scroll + 0x18);
+        right = (int)mem32(scroll + 0x1C) - (camera + 320);
+    }
+    /* a stage begins with nothing seen yet at the sides */
+    view_was_left = mem32(FRAMES_RUN) ? view_left : 0;
+    view_was_right = mem32(FRAMES_RUN) ? view_right : 0;
+    if (!mem32(FRAMES_RUN))
+        memset(view_waiting, 0, sizeof view_waiting);
+    view_left = left < 0 ? 0 : left > WIDE_SIDE ? WIDE_SIDE : left;
+    view_right = right < 0 ? 0 : right > WIDE_SIDE ? WIDE_SIDE : right;
+}
+
+void wide_on(int how)
+{
+    int i, on = how != WIDE_OFF, play = how == WIDE_PLAY;
+
+    for (i = 0; i < HOOKS; i++) {               /* only over what is expected there */
+        uint8_t *at = M + hooks[i].address;
+        if (on && *at != HOOK && (!hooks[i].first || *at == hooks[i].first)) {
+            first_byte[i] = *at;
+            *at = HOOK;
+        } else if (!on && *at == HOOK)
+            *at = first_byte[i];
+    }
+    for (i = 0; i < (int)(sizeof reads / sizeof *reads); i++) {
+        uint32_t cell = CELLS + 4 * reads[i].cell, camera = reads[i].cell < WAS_LEFT ? CAMERA_X : CAMERA_LAST_X;
+        if (mem32(reads[i].at) == (play ? camera : cell))
+            set32(reads[i].at, play ? cell : camera);
+    }
+    if (is_on != how)
+        count = out_count = made_shown = 0;
+    if (!play)
+        view_left = view_right = view_was_left = view_was_right = 0;
+    is_on = how;
+    cells_set();
 }
 
 /* ---------------------------------------------------------------- drawing */
@@ -160,7 +238,7 @@ static void draw_layer(const struct call *c, int back)
 
 /* A frame's rows are groups of four pixels: a byte of who is there, then their colours. The game
  * mirrors a frame's pixels in place, and notes that in the byte before them. */
-static void draw_sprite(uint32_t data, int x, int row, int skip, int height, int width8, int turned)
+static void draw_sprite(uint32_t data, int x, int row, int skip, int height, int width8, int turned, int sides)
 {
     int line = width8 * 10, y, i;
 
@@ -175,6 +253,8 @@ static void draw_sprite(uint32_t data, int x, int row, int skip, int height, int
             continue;
         for (i = 0; i < width8 * 8; i++) {
             int k = turned ? width8 * 8 - 1 - i : i, sx = x + i + WIDE_SIDE;
+            if (sides && sx >= WIDE_SIDE && sx < WIDE_SIDE + 320)
+                continue;                       /* the game had it off the screen, and shook that */
             if (sx >= 0 && sx < WIDE_W && from[k / 4 * 5] >> (6 - k % 4 * 2) & 1)
                 picture[row][sx] = from[k / 4 * 5 + 1 + k % 4];
         }
@@ -191,7 +271,7 @@ static void draw_outs(int rank, uint32_t entry, int camera)
         if (o->done || !(o->rank < rank || (o->rank == rank && entry && o->entry <= entry)))
             continue;
         o->done = 1;
-        draw_sprite(o->data, o->x - camera, o->row, 0, o->height, o->width, o->turned);
+        draw_sprite(o->data, o->x - camera, o->row, 0, o->height, o->width, o->turned, 1);
     }
 }
 
@@ -218,7 +298,7 @@ static void finish(void)
             uint32_t e = c->entry;
             draw_outs(rank_of(e), e, c->x);
             draw_sprite(mem32(e + 0x1E), (int)mem32(e + 0x12) - c->x, (int)mem32(e + 0x16),
-                        (int)mem32(e + 0x1A), (int)mem32(e + 6), (int)mem32(e + 2), M[e + 1]);
+                        (int)mem32(e + 0x1A), (int)mem32(e + 6), (int)mem32(e + 2), M[e + 1], 0);
         } else {
             draw_outs(c->what == BACK ? RANK_BACK : c->n == 2 ? RANK_LAYER2 : RANK_LAYER1, 0, camera);
             draw_layer(c, c->what == BACK);
@@ -269,7 +349,7 @@ static void setup(void)
         x = -(x + width);
     x += (int)mem32(obj + 0x25);
     y = (int)(mem32(frame + 0x44) + mem32(obj + 0x31));
-    if (x <= camera + 319 && x + width > camera)
+    if (x <= camera + 319 + view_right && x + width > camera - view_left)
         return;                                 /* the game draws it */
     if (y > y0 + 223 || y + height <= y0 || x >= camera + 320 + WIDE_SIDE ||
         x + width <= camera - WIDE_SIDE)
@@ -289,6 +369,15 @@ static void setup(void)
 static void note_call(uint32_t address)
 {
     struct call *c = &calls[count];
+
+    if (address == ENEMIES_UPDATE || address == SHOTS_UPDATE || address == ENEMIES_DRAW) {
+        if (is_on == WIDE_PLAY) {
+            if (address == ENEMIES_UPDATE)
+                view_set();
+            cells_set();
+        }
+        return;
+    }
 
     if (address == SCREEN_PRESENT) {
         finish();
@@ -317,12 +406,12 @@ int wide_hook(uint32_t address)
     for (i = 0; i < HOOKS; i++)
         if (hooks[i].address == address) {
             note_call(address);
-            return hooks[i].first;
+            return first_byte[i];
         }
     return 0;
 }
 
-int wide_indexes(uint8_t *out, int side, int *left, int *right)
+int wide_indexes(uint8_t *out, int side, int *left, int *right, int active[2])
 {
     static uint8_t index[320 * 200];
     int y, shown = is_on && made_shown && !machine_in_menu(), past = WIDE_SIDE - side;
@@ -334,15 +423,27 @@ int wide_indexes(uint8_t *out, int side, int *left, int *right)
         memcpy(row + side, index + y * 320, 320);
         memcpy(row + side + 320, made[y] + WIDE_SIDE, (size_t)side);
     }
+    active[0] = view_left < side ? view_left : side;
+    active[1] = view_right < side ? view_right : side;
     *left = !shown ? side : made_left > past ? made_left - past : 0;
     *right = !shown ? side : made_right > past ? made_right - past : 0;
     return shown;
 }
 
-void wide_state(state_part *part)
+void wide_state(state_part *part, int loading)
 {
     part(&made_shown, sizeof made_shown);
     part(&made_left, sizeof made_left);
     part(&made_right, sizeof made_right);
     part(made, sizeof made);
+    part(&view_left, sizeof view_left);
+    part(&view_right, sizeof view_right);
+    part(&view_was_left, sizeof view_was_left);
+    part(&view_was_right, sizeof view_was_right);
+    part(view_waiting, sizeof view_waiting);
+    if (loading) {
+        if (is_on != WIDE_PLAY)                 /* saved in the Wide mode, but it's off now */
+            view_left = view_right = view_was_left = view_was_right = 0;
+        cells_set();
+    }
 }

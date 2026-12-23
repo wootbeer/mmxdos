@@ -19,7 +19,6 @@ enum {
     KEY_FIRE, KEY_UP = KEY_FIRE + UP, KEY_RIGHT = KEY_FIRE + RIGHT,
     SETTINGS
 };
-enum { WIDE_OFF, WIDE_DIMMED, WIDE_BRIGHT };
 enum { AS_4_3, AS_STRETCH, AS_INTEGER };
 
 struct setting {

@@ -8,7 +8,7 @@
 
 static const char *const off_on[] = { "off", "on" };
 static const char *const aspects[] = { "4:3", "stretch", "integer" };
-static const char *const wides[] = { "off", "dimmed", "bright" };
+static const char *const wides[] = { "off", "dimmed", "bright", "wide" };
 static const char *const filters[] = { "none", "lcd", "crt", "crt-curved", "scanlines", "smooth" };
 static const char *const actions[] = { "nothing", "fire", "jump", "dash", "weapon", "status",
                                        "settings", "save", "load", "rewind" };
@@ -20,7 +20,7 @@ static const char *const actions[] = { "nothing", "fire", "jump", "dash", "weapo
 struct setting settings[SETTINGS] = {
     { "fullscreen", "Full screen", 0, 0, 1, 1, off_on, 0, 0, 0 },
     { "scale", "Window size", 3, 1, 8, 1, 0, "x", 0, 0 },
-    { "widescreen", "Widescreen", 0, 0, 2, 1, wides, 0, 0, 0 },
+    { "widescreen", "Widescreen", 0, 0, 3, 1, wides, 0, 0, 0 },
     { "aspect", "Picture", AS_4_3, 0, 2, 1, aspects, 0, 0, 0 },
     { "filter", "Filter", 0, 0, 5, 1, filters, 0, 0, 0 },
     LEVEL("volume", "Volume"),

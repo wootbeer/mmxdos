@@ -221,7 +221,7 @@ void enemy_09_update(uint32_t obj)
         object_spawn(obj, 6);
     U8(obj + OBJ_STEPS) ^= 1;
     object_hurt_player(obj);
-    if (I32(obj + OBJ_X) < I32(CAMERA_X) || I32(CAMERA_X) + 0x140 < I32(obj + OBJ_X)) {
+    if (I32(obj + OBJ_X) < I32(CAMERA_X) - view_left || I32(CAMERA_X) + view_right + 0x140 < I32(obj + OBJ_X)) {
         U16(obj + OBJ_STATE) = 0;
         U8(obj + OBJ_FLAGS) &= 0xB7;
     }

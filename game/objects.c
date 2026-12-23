@@ -246,9 +246,9 @@ void object_spawn_at(uint32_t obj, uint32_t parent, int32_t dx, int32_t dy, uint
 }
 
 /* Whether x, y is in the screen around a camera position, with a margin. */
-static int in_view(int32_t x, int32_t y, int32_t cx, int32_t cy, int32_t margin)
+static int in_view(int32_t x, int32_t y, int32_t cx, int32_t cy, int32_t margin, int32_t left, int32_t right)
 {
-    return x >= cx - margin && x <= cx + 0x13F + margin &&
+    return x >= cx - left - margin && x <= cx + 0x13F + right + margin &&
            y >= cy - margin && y <= cy + 0xC7 + margin;
 }
 
@@ -257,11 +257,10 @@ static int in_view(int32_t x, int32_t y, int32_t cx, int32_t cy, int32_t margin)
 uint32_t spawn_in_view(uint32_t spot)
 {
     int32_t x = I32(spot + OBJ_SPAWN_X), y = I32(spot + OBJ_SPAWN_Y);
-    if (in_view(x, y, I32(CAMERA_LAST_X), I32(CAMERA_LAST_Y), 0x20))
-        return 0;
-    if (!in_view(x, y, I32(CAMERA_X), I32(CAMERA_Y), 0x20))
-        return 0;
-    return !(U8(GAME_FLAGS) & 8);
+    int32_t cx = I32(CAMERA_X), cy = I32(CAMERA_Y), lx = I32(CAMERA_LAST_X), ly = I32(CAMERA_LAST_Y);
+    return view_appears(spot, in_view(x, y, cx, cy, 0x20, 0, 0), in_view(x, y, lx, ly, 0x20, 0, 0),
+                        in_view(x, y, cx, cy, 0x20, view_left, view_right),
+                        in_view(x, y, lx, ly, 0x20, view_was_left, view_was_right));
 }
 
 /* The same by x only; with `again`, a spot already in view counts too. */
@@ -269,11 +268,11 @@ uint32_t spawn_in_view_x(uint32_t spot, uint32_t again)
 {
     int32_t x = I32(spot + OBJ_SPAWN_X);
     int32_t last = I32(CAMERA_LAST_X), now = I32(CAMERA_X);
-    if (x >= last - 0x20 && x <= last + 0x15F && (uint16_t)again == 0)
-        return 0;
-    if (x < now - 0x20 || x > now + 0x15F)
-        return 0;
-    return !(U8(GAME_FLAGS) & 8);
+    if ((uint16_t)again)
+        return !(U8(GAME_FLAGS) & 8) && x >= now - view_left - 0x20 && x <= now + view_right + 0x15F;
+    return view_appears(spot, x >= now - 0x20 && x <= now + 0x15F, x >= last - 0x20 && x <= last + 0x15F,
+                        x >= now - view_left - 0x20 && x <= now + view_right + 0x15F,
+                        x >= last - view_was_left - 0x20 && x <= last + view_was_right + 0x15F);
 }
 
 /* Frees an object's group: each of the type's slots from `group` on. */
@@ -294,8 +293,9 @@ uint32_t object_despawn_off(uint32_t obj, uint32_t group)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN))
         return 0;
-    if (in_view(I32(obj + OBJ_X), I32(obj + OBJ_Y), I32(CAMERA_X), I32(CAMERA_Y), 0x40) &&
-        !(U8(GAME_FLAGS) & 8))
+    int32_t x = I32(obj + OBJ_X), y = I32(obj + OBJ_Y), cx = I32(CAMERA_X), cy = I32(CAMERA_Y);
+    if (in_view(x, y, cx, cy, 0x40, view_left, view_right) && !(U8(GAME_FLAGS) & 8) &&
+        (in_view(x, y, cx, cy, 0x40, 0, 0) || !view_gives_way(obj)))
         return 0;
     free_group(group);
     return 1;
@@ -307,7 +307,8 @@ uint32_t object_despawn_off_x(uint32_t obj, uint32_t group)
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN))
         return 0;
     int32_t x = I32(obj + OBJ_X), cx = I32(CAMERA_X);
-    if (x >= cx - 0x40 && x <= cx + 0x17F && !(U8(GAME_FLAGS) & 8))
+    if (x >= cx - view_left - 0x40 && x <= cx + view_right + 0x17F && !(U8(GAME_FLAGS) & 8) &&
+        ((x >= cx - 0x40 && x <= cx + 0x17F) || !view_gives_way(obj)))
         return 0;
     free_group(group);
     return 1;
@@ -373,7 +374,7 @@ uint32_t object_near_view(uint32_t obj)
 {
     int32_t x = I32(obj + OBJ_X), y = I32(obj + OBJ_Y);
     int32_t cx = I32(CAMERA_X), cy = I32(CAMERA_Y);
-    if (cx - 0x40 > x || cx + 0x17F < x || cy - 0x40 > y || cy + 0x107 < y)
+    if (cx - view_left - 0x40 > x || cx + view_right + 0x17F < x || cy - 0x40 > y || cy + 0x107 < y)
         return 0;
     return (U8(GAME_FLAGS) & 8) ? 0 : 1;
 }

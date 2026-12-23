@@ -110,6 +110,13 @@ extern uint32_t rig_stack;
 #define CAMERA_Y        0x29F204
 #define CAMERA_LAST_X   0x29F20C
 #define CAMERA_LAST_Y   0x29F208
+/* The port's Wide mode: how much further than the screen things are active, left and right, this
+ * frame and at the one before. 0 as the original. */
+extern int32_t view_left, view_right, view_was_left, view_was_right;
+#define VIEW_SPOTS 512
+extern uint8_t view_waiting[VIEW_SPOTS];
+uint32_t view_appears(uint32_t spot, int now, int was, int wide_now, int wide_was);
+int view_gives_way(uint32_t obj);
 #define TYPE_SLOTS      0x083082
 #define LAYERS          0x1D98A0   /* the three layer records, 0x28 bytes each */
 #define LAYER_TABLE     0x1376AF

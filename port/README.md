@@ -64,7 +64,10 @@ plays as the original.
   - Widescreen (off as it comes): more of the stage left and right, up to 64 pixels a side, as much as the
     window or screen has room for. `dimmed` darkens what the original wouldn't show, `bright` doesn't. The
     game plays the same: enemies still come and go where they did, so near the edges some appear or vanish
-    in view. Past a stage's ends, and beside menus and cutscenes, it's black
+    in view. `wide` **changes play**: enemies and shots are active out to the edges. It goes only as far as
+    the camera could, so nothing beyond a door wakes early, and boss rooms stay as with `dimmed`. Two kinds
+    of enemies that need the same colours aren't both woken: one waits until the original's distance.
+    Past a stage's ends, and beside menus and cutscenes, it's black
   - Filter (none as it comes): LCD, CRT, curved CRT, scanlines, smooth
 - **Sound:** volume, and the music's and the effects' own
 - **Gamepad:** what each button does, and the stick's dead zone. The D-pad, Start and Back stay as they are
@@ -105,6 +108,7 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
 - `-w FILE` draws the stages wide as well and compares the middle with the game's own picture: in the
   2,400-frame runs of all 13 stages and in `tests/intro.txt`, over 11,000 frames, not a pixel
   differs, and the game's own data is the same with it on.
+- `-a FILE` is `-w` with the `wide` setting's play.
 - `-S FRAME FILE` saves a state, plays on, loads it and plays the same again, then once more after
   rewinding: in all 13 stages not a byte differs.
 - `-v` checks each call of a C routine against the original from the same state.

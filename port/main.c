@@ -429,24 +429,24 @@ static void draw(void)
     static uint8_t index[WIDE_W * 200];
     static uint32_t picture[WIDE_W * 200];
     uint32_t colour[256], dim[256];
-    int w, h, i, x, y, side, left, right, all;
+    int w, h, i, x, y, side, left, right, all, active[2];
     SDL_Rect to;
 
     for (i = 0; i < 256; i++) {
         int r = vga_dac[i * 3] * 255 / 63, g = vga_dac[i * 3 + 1] * 255 / 63, b = vga_dac[i * 3 + 2] * 255 / 63;
-        int part = SET(WIDESCREEN) == WIDE_DIMMED ? 55 : 100;
+        int part = SET(WIDESCREEN) == WIDE_BRIGHT ? 100 : 55;
         colour[i] = 0xFF000000u | (uint32_t)r << 16 | g << 8 | b;
         dim[i] = 0xFF000000u | (uint32_t)(r * part / 100) << 16 | (g * part / 100) << 8 | b * part / 100;
     }
     SDL_GetRendererOutputSize(renderer, &w, &h);
     to = place(w, h, &side);
     all = 320 + 2 * side;
-    wide_indexes(index, side, &left, &right);
+    wide_indexes(index, side, &left, &right, active);
     for (y = 0; y < 200; y++)
         for (x = 0; x < all; x++) {
             i = y * all + x;
             picture[i] = x < left || x >= all - right ? 0xFF000000u
-                         : (x < side || x >= side + 320 ? dim : colour)[index[i]];
+                         : (x < side - active[0] || x >= side + 320 + active[1] ? dim : colour)[index[i]];
         }
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
@@ -493,7 +493,7 @@ void setting_changed(int i)
             rewind_forget();
         break;
     case WIDESCREEN:
-        wide_on(SET(i) != WIDE_OFF);
+        wide_on(SET(i));
         /* fall through */
     case SCALE:
         if (i == SCALE && fitting(SET(i)) != SET(i))
@@ -693,7 +693,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "mmxdos: no sound: %s\n", SDL_GetError());
     }
     machine_start(folder);
-    wide_on(SET(WIDESCREEN) != WIDE_OFF);
+    wide_on(SET(WIDESCREEN));
     if (audio && !sound_music())
         fprintf(stderr, "mmxdos: no music: SAMPLE.OPL isn't in the game's folder\n");
     last = SDL_GetPerformanceCounter();

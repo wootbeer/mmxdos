@@ -1,10 +1,11 @@
 /* mmxdos-check: the game without a window, for tests: runs an input script and writes what's left:
  *
  *   mmxdos-check GAME_FOLDER FRAMES [-i SCRIPT] [-c | -v] [-m MEMORY_FILE] [-A SOUND_LOG] [-p PICTURE.ppm]
- *       [-w WIDE.ppm] [-W SOUND.wav] [-S FRAME STATE_FILE]
+ *       [-w | -a WIDE.ppm] [-W SOUND.wav] [-S FRAME STATE_FILE]
  *
  * -c runs the routines that are C as C; -v checks each of their calls against the original.
  * -w draws the stages wide too, and compares the middle with the game's own.
+ * -a is the same with the Wide mode's play: what's at the sides is active.
  * -S saves the state at a frame; at the end it loads that and plays on to the end again, also by
  * rewinding, and compares everything.
  * It prints the same hash of the screen as rig/run.py for the same run. */
@@ -72,7 +73,7 @@ static void check_states(uint64_t from, uint64_t end, const char *file)
     int back = 0;
 
     machine_run(from);
-    while (!state_ready() && now < end)
+    while (!state_ready() && now < end && !cpu_stopped)
         machine_run(now + FRAME);
     from = now;
     if (!state_save(file)) {
@@ -86,7 +87,7 @@ static void check_states(uint64_t from, uint64_t end, const char *file)
     compare("state", a, end);
     state_load(file);                           /* and in small steps, then all the way back */
     script_seek();
-    for (rewind_keep(); now < end;) {
+    for (rewind_keep(); now < end && !cpu_stopped;) {
         machine_run(now + FRAME < end ? now + FRAME : end);
         rewind_keep();
     }
@@ -104,13 +105,13 @@ int main(int argc, char **argv)
 {
     static uint8_t index[64000], rgb[64000 * 3];
     char path[1200], sum[41];
-    const char *memory = 0, *picture = 0, *wav = 0, *state = 0, *wide = 0, *error;
+    const char *memory = 0, *picture = 0, *wav = 0, *state = 0, *wide = 0, *play = 0, *error;
     uint64_t state_at = 0;
     clock_t t;
     int i, bad;
 
     if (argc < 3) {
-        fprintf(stderr, "mmxdos-check GAME_FOLDER FRAMES [-i SCRIPT] [-c | -v] [-m MEMORY] [-A LOG] [-p PPM] [-w PPM] [-W WAV] [-S FRAME FILE]\n");
+        fprintf(stderr, "mmxdos-check GAME_FOLDER FRAMES [-i SCRIPT] [-c | -v] [-m MEMORY] [-A LOG] [-p PPM] [-w | -a PPM] [-W WAV] [-S FRAME FILE]\n");
         return 2;
     }
     M = calloc(1, MEM_SIZE);
@@ -129,6 +130,7 @@ int main(int argc, char **argv)
         } else if (!strcmp(argv[i], "-m")) memory = argv[++i];
         else if (!strcmp(argv[i], "-p")) picture = argv[++i];
         else if (!strcmp(argv[i], "-w")) wide = argv[++i];
+        else if (!strcmp(argv[i], "-a")) wide = play = argv[++i];
         else if (!strcmp(argv[i], "-S") && i + 2 < argc) {
             state_at = strtoull(argv[++i], 0, 10) * FRAME;
             state = argv[++i];
@@ -142,7 +144,7 @@ int main(int argc, char **argv)
     }
     machine_start(argv[1]);
     if (wide)
-        wide_on(1);
+        wide_on(play ? WIDE_PLAY : WIDE_BRIGHT);
     t = clock();
     if (wav && !sound_music())
         fprintf(stderr, "no SAMPLE.OPL: no music\n");
@@ -190,7 +192,7 @@ int main(int argc, char **argv)
     if (wide) {
         static uint8_t out[200 * WIDE_W], colours[200 * WIDE_W * 3];
         FILE *f = fopen(wide, "wb");
-        int left, right, shown = wide_indexes(out, WIDE_SIDE, &left, &right);
+        int left, right, active[2], shown = wide_indexes(out, WIDE_SIDE, &left, &right, active);
         for (i = 0; i < 200 * WIDE_W * 3; i++)
             if (i / 3 % WIDE_W >= left && i / 3 % WIDE_W < WIDE_W - right)
                 colours[i] = vga_dac[out[i / 3] * 3 + i % 3] * 255 / 63;

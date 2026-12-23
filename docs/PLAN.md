@@ -104,7 +104,7 @@ mode with `portable.txt`.
 - [x] A renderer that rebuilds the picture from the game's tiles, map and sprites, so it can draw
   more than the original; screens it can't rebuild stay as the original draws them
 - [x] Widescreen, play unchanged: Dimmed or Bright sides
-- Widescreen, Wide (**changes play**:
+- [x] Widescreen, Wide (**changes play**:
   enemies and shots active out to the edges; boss rooms stay as with Dimmed)
 - HUD: Default, Edge (the energy bars at the widescreen edges) or Minimal
 - Interpolation for 120/144 Hz displays and slow game speeds
