@@ -339,6 +339,8 @@ int main(int argc, char **argv)
             fprintf(stderr, "mmxdos: no sound: %s\n", SDL_GetError());
     }
     machine_start(folder);
+    if (audio && !sound_music())
+        fprintf(stderr, "mmxdos: no music: SAMPLE.OPL isn't in the game's folder\n");
     last = SDL_GetPerformanceCounter();
     while (running && !cpu_stopped) {
         uint64_t at, second = SDL_GetPerformanceFrequency(), passed;

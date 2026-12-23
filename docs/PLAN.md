@@ -70,7 +70,9 @@ small 386 interpreter, so the whole game plays while the rest is converted.
 - [x] Input: keyboard, gamepad by the game's own key options
 - [ ] Input: remapping, touch on Android
 - [x] Sound effects
-- [ ] Music: the XMI songs without AIL (an OPL synth with the game's own instruments, General MIDI)
+- [x] Music: the XMI songs on an OPL3, with the game's own instruments; the same chip writes as the
+      original's driver
+- [ ] Music: MT-32 and General MIDI, as the original could
 - [x] Saves in `MMX.GMS` as the original
 - [ ] Settings in an ini, portable mode
 - [x] Every stage starts and runs as on the rig (`tests/stage.py`)

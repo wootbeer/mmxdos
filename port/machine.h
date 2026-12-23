@@ -54,6 +54,7 @@ void sound_update(void);            /* ends what has finished; callbacks wait fo
 void sound_callbacks(void);
 extern FILE *sound_log;
 #define SOUND_RATE 44100
+int sound_music(void);             /* have the music heard; 0: no SAMPLE.OPL in the game's folder */
 int sound_take(int16_t *out, int frames);   /* stereo samples made so far; how many */
 uint32_t arg(int n);                /* the nth argument of the routine just entered */
 #endif

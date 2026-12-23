@@ -6,13 +6,16 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 # the game's memory is one block read as bytes, words and dwords
-add_library(game STATIC cpu.c exe.c machine.c vga.c sound.c script.c cgame.c
+add_library(game STATIC cpu.c exe.c machine.c vga.c sound.c music.c opl.c script.c cgame.c
   ../game/effects.c ../game/enemies.c ../game/map.c ../game/objects.c ../game/player.c
   ../game/sprites.c ../game/video.c)
 if(MSVC)
   message(FATAL_ERROR "Build with GCC or Clang (on Windows: MSYS2/MinGW-w64)")
 endif()
 target_compile_options(game PUBLIC -Wall -Wextra -fno-strict-aliasing -Wno-cast-function-type)
+if(NOT WIN32)
+  target_link_libraries(game PUBLIC m)
+endif()
 target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_executable(mmxdos-check check.c)
