@@ -2,15 +2,16 @@
 
   python3 tools/wmatch.py match/sound.c [match/ship.c ...] [-o "-3s -s -olsa"] [-v]
 
-Each file is compiled with wcc386 in DOSBox. Every function in the object is then looked up by
+Each file is compiled with wcc386: on Windows, or with Wine, Watcom's own Windows build of it
+(BINNT), else the DOS one in DOSBox; both give the same code. Every function in the object is then looked up by
 name in decomp/symbols.txt (sub_XXXXXX and data_, byte_, word_, dword_XXXXXX names are their own address), and its bytes are compared
 with the game's: the object's relocations are resolved first, to the addresses symbols.txt gives
 the names they refer to. -v prints both listings of a function that differs.
 
-Needs DOSBox (apt install dosbox) and Watcom 10.0a, from your own copy: the folder that holds
-BINB, BIN and H (on the 10.0a CD it is WATCOM). Say where it is with WATCOM_DIR, or put it at
-watcom/ in the repo (it is not committed). The DOS-hosted compiler (BINB\\WCC386.EXE) is used,
-under DOS/4GW from BIN.
+Needs Watcom 10.0a, from your own copy: the folder that holds BINNT, BINB, BIN and H (on the
+10.0a CD it is WATCOM). Say where it is with WATCOM_DIR, or put it at watcom/ in the repo (it is
+not committed). Away from Windows it also needs Wine with 32-bit support (much the faster) or
+DOSBox (apt install dosbox).
 
 How the game was compiled, as far as the matches show: wcc386 -3s -s -olsa (stack calling, no
 stack checks, loop optimization, for size, relaxed aliasing: the size option is what gives the stack
@@ -34,8 +35,42 @@ def watcom_dir():
     raise SystemExit('Watcom 10.0a not found: set WATCOM_DIR to the folder with BINB, BIN and H')
 
 
+def compile_nt(exe, src, opts):
+    """compile_c with Watcom's Windows compiler (BINNT), run as it is or by Wine: the same code
+    as the DOS one's, some ten times as fast"""
+    win = os.name == 'nt'
+
+    def path(p):
+        p = os.path.abspath(p)
+        return p if win else 'Z:' + p.replace('/', '\\')
+    work = tempfile.mkdtemp(prefix='wmatch')
+    try:
+        shutil.copy(src, os.path.join(work, 'SRC.C'))
+        keep = os.environ if win else ('PATH', 'HOME', 'WINEPREFIX')
+        env = {k: os.environ[k] for k in keep if k in os.environ}
+        env.update(WATCOM=path(watcom_dir()),
+                   INCLUDE=path(os.path.dirname(os.path.abspath(src))) + ';' +
+                   path(os.path.join(watcom_dir(), 'H')))
+        r = subprocess.run(([] if win else ['wine']) + [exe] + opts.split() +
+                           ['-zq', 'SRC.C', '-fo=SRC.OBJ'], env=env, cwd=work, timeout=300,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT if win else subprocess.DEVNULL)
+        msgs = r.stdout.decode('latin-1')
+        obj = os.path.join(work, 'SRC.OBJ')
+        if not os.path.exists(obj):
+            raise SystemExit('%s did not compile:\n%s' % (src, msgs))
+        with open(obj, 'rb') as f:
+            return f.read(), msgs
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def compile_c(src, opts):
     """src -> the .OBJ's bytes, and the compiler's messages"""
+    if os.name == 'nt' or shutil.which('wine'):
+        nt = os.path.join(watcom_dir(), 'BINNT', 'WCC386.EXE')
+        if os.path.isfile(nt):
+            return compile_nt(nt, src, opts)
     if not shutil.which('dosbox'):
         raise SystemExit('needs DOSBox: apt install dosbox')
     work = tempfile.mkdtemp(prefix='wmatch')

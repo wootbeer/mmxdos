@@ -17,7 +17,7 @@ extern int sprite_most_0, sprite_most_1, sprite_most_top, sprite_most_2, sprite_
  * it did. */
 int sprite_list_0(int camera_x, int camera_y, struct object *obj, struct frame *frame)
 {
-    int added;
+    long added;
 
     added = 0;
     if (sprite_count_0 < 16 && sprite_setup(camera_x, camera_y, obj, frame, &sprites_0[sprite_count_0])) {
@@ -31,7 +31,7 @@ int sprite_list_0(int camera_x, int camera_y, struct object *obj, struct frame *
 
 int sprite_list_1(int camera_x, int camera_y, struct object *obj, struct frame *frame)
 {
-    int added;
+    long added;
 
     added = 0;
     if (sprite_count_1 < 56 && sprite_setup(camera_x, camera_y, obj, frame, &sprites_1[sprite_count_1])) {
@@ -43,9 +43,7 @@ int sprite_list_1(int camera_x, int camera_y, struct object *obj, struct frame *
     return added;
 }
 
-/* the one sprite drawn over the lists (X); sprite_single_set says whether it was.
- * NOT YET MATCHING: the original keeps `added` in ebx on both paths, with a return on each;
- * Watcom folds it to constants when written so, and shares the return when not. */
+/* the one sprite drawn over the lists (X); sprite_single_set says whether it was. */
 short sprite_single(int camera_x, int camera_y, struct object *obj, struct frame *frame)
 {
     short added;
@@ -59,11 +57,9 @@ short sprite_single(int camera_x, int camera_y, struct object *obj, struct frame
     return added;
 }
 
-/* NOT YET MATCHING by one register: the original compares the high-water mark in eax, this
- * in ebx. */
 int sprite_list_extra(int camera_x, int camera_y, struct object *obj, struct frame *frame)
 {
-    int added;
+    long added;
 
     added = 0;
     if (sprite_count_top < 15 && sprite_setup(camera_x, camera_y, obj, frame, &sprites_top[sprite_count_top + 1])) {
@@ -77,7 +73,7 @@ int sprite_list_extra(int camera_x, int camera_y, struct object *obj, struct fra
 
 int sprite_list_2(int camera_x, int camera_y, struct object *obj, struct frame *frame)
 {
-    int added;
+    long added;
 
     added = 0;
     if (sprite_count_2 < 56 && sprite_setup(camera_x, camera_y, obj, frame, &sprites_2[sprite_count_2])) {
@@ -91,7 +87,7 @@ int sprite_list_2(int camera_x, int camera_y, struct object *obj, struct frame *
 
 int sprite_list_3(int camera_x, int camera_y, struct object *obj, struct frame *frame)
 {
-    int added;
+    long added;
 
     added = 0;
     if (sprite_count_3 < 96 && sprite_setup(camera_x, camera_y, obj, frame, &sprites_3[sprite_count_3])) {
@@ -105,7 +101,7 @@ int sprite_list_3(int camera_x, int camera_y, struct object *obj, struct frame *
 
 int sprite_list_4(int camera_x, int camera_y, struct object *obj, struct frame *frame)
 {
-    int added;
+    long added;
 
     added = 0;
     if (sprite_count_4 < 96 && sprite_setup(camera_x, camera_y, obj, frame, &sprites_4[sprite_count_4])) {
@@ -125,7 +121,7 @@ extern int meter_later, meter_x, meter_y, meter_units;
 void meter_draw(int x, int y, int units, int max, struct frame *icon)
 {
     struct object m;
-    int i;
+    long i;
 
     if (x > 160) {
         meter_later = 1;
@@ -153,7 +149,7 @@ void meter_draw(int x, int y, int units, int max, struct frame *icon)
 void meter_draw_later(void)
 {
     struct object m;
-    int i;
+    long i;
 
     if (meter_later) {
         meter_later = 0;

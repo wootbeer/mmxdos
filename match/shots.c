@@ -28,11 +28,11 @@ extern short hit_sound, hit_big_sound, bounce_sound;    /* played already this f
  * the stack. */
 short object_take_shots(struct object *shot, int weapon)
 {
-    int x, i;
+    long x, i;
     short touch, damage;
-    int y;
+    long y;
     union attr a;
-    int n;
+    long n;
     short hit;
 
     nearest_enemy = -1;
@@ -138,7 +138,7 @@ short object_take_shots(struct object *shot, int weapon)
  * screen at most, 5 of weapon 4's) */
 void shot_fire(int weapon, int charge)
 {
-    int i, n, type;
+    long i, n, type;
 
     if (charge > 3) {
         weapon = 9;
@@ -167,7 +167,7 @@ extern void sound_stop(int sample);
 /* the shots' frame; and X's flicker with weapon 2 charged, which stops at 960 frames */
 void shots_update(void)
 {
-    int i;
+    long i;
 
     hit_big_sound = 0;
     hit_sound = 0;
@@ -239,7 +239,7 @@ void weapon_meter(void)
  * (back and up). */
 void buster_shot_update(struct object *shot)
 {
-    int i;
+    long i;
     short hit;
 
     if (!shot->flags.on_screen) {
@@ -287,11 +287,10 @@ void buster_shot_update(struct object *shot)
 
 extern int shooting;
 
-/* the first charge: 8 frames at the buster, then off, going through what it destroys.
- * NOT YET MATCHING: X's place is copied through esi here, through eax in the original. */
+/* the first charge: 8 frames at the buster, then off, going through what it destroys. */
 void charge_1_update(struct object *shot)
 {
-    int i;
+    long i;
     short hit;
 
     if (!shot->flags.on_screen) {
@@ -355,7 +354,7 @@ void charge_1_update(struct object *shot)
  * the same way) */
 void charge_2_update(struct object *shot)
 {
-    int i;
+    long i;
     short hit;
 
     if (!shot->flags.on_screen) {
@@ -423,7 +422,7 @@ void charge_3_update(struct object *shot)
 {
     struct object *balls[3];
     struct object *burst, *ring;
-    int i;
+    long i;
     short hit;
 
     push_x = 0;

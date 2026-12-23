@@ -53,9 +53,11 @@ against your EXE, with its relocations resolved from `decomp/symbols.txt`:
 python3 tools/wmatch.py match/*.c
 ```
 
-Needs DOSBox (`apt install dosbox`; it runs headless) and Watcom 10.0a from your own copy: the
-folder that holds `BINB`, `BIN` and `H` (on the 10.0a CD it is `WATCOM`). Point `WATCOM_DIR` at
-it, or put it (or a link to it) at `watcom/` here; it is not committed. `-v` prints both
+Needs Watcom 10.0a from your own copy: the folder that holds `BINNT`, `BINB`, `BIN` and `H` (on
+the 10.0a CD it is `WATCOM`). Point `WATCOM_DIR` at it, or put it (or a link to it) at `watcom/`
+here; it is not committed. On Windows its own Windows compiler is run; elsewhere the same through
+Wine if it is there (with 32-bit support), else the DOS one in DOSBox (`apt install dosbox`),
+which gives the same code but takes far longer. `-v` prints both
 listings of a routine that differs.
 
 The options: `wcc386 -3s -s -olsa`: the stack calling convention (and so the C library built

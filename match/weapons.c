@@ -25,7 +25,7 @@ extern signed char torpedo_half;        /* two torpedoes to a unit of energy */
  * trail. count is its direction, timer the frames till it turns again. */
 void torpedo_update(struct object *shot)
 {
-    int turn, to;
+    long turn, to;
     short hit;
 
     if (!shot->flags.on_screen && shot <= &player_shots[1] && weapon_energy[1] > 0) {
@@ -143,7 +143,8 @@ void torpedo_update(struct object *shot)
 /* Homing Torpedo charged: five at once, fanned out; the first shot runs them all */
 void torpedo_charged_update(struct object *shot)
 {
-    int i, n, turn, to;
+    long i;
+    long n, turn, to;
 
     if (!shot->flags.on_screen && shot == &player_shots[0] && weapon_energy[1] > 0) {
         TORPEDO(0, 0xC8, -4, -2, 5, 2, 3);
@@ -243,7 +244,7 @@ extern signed char sting_half;          /* two stings to a unit of energy */
  * then splits in three, shots 2-4 */
 void sting_update(struct object *shot)
 {
-    int i, n;
+    long i, n;
 
     if (!shot->flags.on_screen && shot == &player_shots[0] && weapon_energy[2] > 0) {
         FLAGS(&player_shots[0]) = 0;
@@ -588,7 +589,7 @@ void fire_update(struct object *shot)
  * starting the next 15 pixels on. timer 0-3 falling, 4-5 landing, 6 the pillar (steps). */
 void fire_charged_update(struct object *shot)
 {
-    int i, n;
+    long i, n;
     short touch;
     struct object *next;
 
@@ -701,7 +702,7 @@ void fire_charged_update(struct object *shot)
  * away; drawn every other frame. steps is its length so far. */
 void tornado_update(struct object *shot)
 {
-    int i, n;
+    long i, n;
 
     if (!shot->flags.on_screen && shot == &player_shots[0] && weapon_energy[5] > 0) {
         FLAGS(shot) |= 0xC8;
@@ -748,7 +749,7 @@ void tornado_update(struct object *shot)
  * high */
 void tornado_charged_update(struct object *shot)
 {
-    int i, n;
+    long i, n;
 
     if (!shot->flags.on_screen && shot == &player_shots[0] && weapon_energy[5] > 0) {
         FLAGS(shot) |= 0xC8;
@@ -852,8 +853,8 @@ void spark_charged_update(struct object *shot)
     if (player_shots[0].flags.on_screen) {
         if (player_shots[0].timer < (short)6) {
             object_set_frame(&player_shots[0], &fx_frames[2 - (player_shots[0].timer >> 1) + 64]);
-            player_shots[0].timer++;
-            sprite_list_2(camera_x, camera_y, &player_shots[0], player_shots[0].frame);
+            /* the count goes up between the arguments and the call in the original */
+            sprite_list_2((player_shots[0].timer++, camera_x), camera_y, &player_shots[0], player_shots[0].frame);
         } else if (player_shots[0].timer < (short)10) {
             spawner.x = player_shots[0].x;
             spawner.y = player_shots[0].y - (player_shots[0].timer - 6) * 8;
@@ -906,7 +907,7 @@ void spark_charged_update(struct object *shot)
  * 2 up, 4 the short way. */
 void cutter_update(struct object *shot)
 {
-    int turn;
+    long turn;
     short hit;
 
     if (!shot->flags.on_screen && shot <= &player_shots[2] && weapon_energy[7] > 0) {
@@ -985,7 +986,7 @@ void cutter_update(struct object *shot)
  * its wreck_time the picture. */
 void cutter_charged_update(struct object *shot)
 {
-    int i, n;
+    long i, n;
 
     if (!shot->flags.on_screen && shot == &player_shots[0] && weapon_energy[7] > 0) {
         FLAGS(&player_shots[0]) |= 0xC8;
@@ -1076,7 +1077,7 @@ void cutter_charged_update(struct object *shot)
  * hits once */
 void ice_update(struct object *shot)
 {
-    int i, n;
+    long i, n;
 
     if (!shot->flags.on_screen && shot == &player_shots[0] && weapon_energy[8] > 0) {
         FLAGS(shot) = 0;
@@ -1231,7 +1232,7 @@ void ice_charged_update(struct object *shot)
 /* the Hadouken: 8 pixels a frame, trying for a hit every 2; drawn 4 frames in 6 */
 void hadouken_update(struct object *shot)
 {
-    int i;
+    long i;
     short hit;
 
     if (!shot->flags.on_screen) {

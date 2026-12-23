@@ -9,21 +9,21 @@
 extern unsigned char byte_09291D, byte_092921, byte_092922;
 
 struct scroll {                         /* where a layer is, and may go */
-    int x, y;
-    int width, height;
-    int left_map, right_map;
-    int left, right;
+    long x, y;
+    long width, height;
+    long left_map, right_map;
+    long left, right;
 };
 struct layer {                          /* one of the stage's layers */
     char *blocks;                       /* 16x16 pixels each */
-    int block_count;
+    long block_count;
     short *map;                         /* rows of block numbers */
     struct scroll *scroll;
     int *rows;                          /* where each starts in map */
     int *attributes;
-    int attribute_count;
+    long attribute_count;
     char *flags, *flags_end;
-    int _24;
+    long _24;
 };
 extern struct layer layer[];
 extern struct scroll scrolls[];
@@ -255,7 +255,7 @@ int main(int argc, char **argv)
 /* one stage after another, until the game's won or left; lives below 1: to the stage select first */
 void game_loop(void)
 {
-    int n, i, k;
+    long n, i, k;
     unsigned level;
     char typed[12];
     unsigned char unbeatable, key;
@@ -893,7 +893,7 @@ void object_clear(struct object *obj)
 void install_check(void)
 {
     char there[81], here[81];
-    int i;
+    long i;
 
     game_file = fopen("\\CPXPC001.HPF", "rb");
     if (game_file) {
@@ -957,7 +957,7 @@ char *load_sprite_file(char *name, struct frame *frames, char *buf, int max, cha
 void load_stage_blocks(char *name, int n, int flags, char *colours)
 {
     char path[20];
-    int count;
+    long count;
 
     strcpy(path, "LVL\\");
     strcat(path, name);
@@ -1114,7 +1114,7 @@ int wait_key_or_time(void)
 {
     unsigned start;
     unsigned char key;
-    int nothing;
+    long nothing;
 
     start = ticks;
     key = last_key;
@@ -1124,14 +1124,14 @@ int wait_key_or_time(void)
 }
 
 #define SET(side, sign, from) { \
-    int n; \
+    long n; \
     n = from; \
     obj->side = at sign n; \
 }
 /* an object's frame: its hitboxes go with it, turned when it faces left */
 void object_set_frame(struct object *obj, struct frame *frame)
 {
-    int at;
+    long at;
 
     obj->frame = frame;
     at = obj->y;
@@ -1181,11 +1181,11 @@ extern void palette_set_band(int set, int band, int unused);
 /* the bands to change as X crosses one of the stage's lines; where he crossed it */
 int palette_zones(void)
 {
-    int i, count, count2, at;
-    int from, to;
+    long i, count, count2, at;
+    long from, to;
     short set, one, other, down, up;
-    int crossed;
-    int n;
+    long crossed;
+    long n;
 
     set = 0;
     crossed = player.x;
@@ -1502,7 +1502,7 @@ void palette_set_color(int i, unsigned char r, unsigned char g, unsigned char b)
 /* a set's 16 colours into a band; set -1: black */
 void palette_set_band(int set, int band, int unused)
 {
-    int i;
+    long i;
 
     if (set >= 0) {
         for (i = 0; i < 16; i++) {
@@ -1526,7 +1526,7 @@ extern int camera_last_x, camera_last_y, camera_target_x, camera_target_y;
 extern short camera_free, camera_free_y, camera_sliding, camera_sliding_y;
 #define SCROLL layer[1].scroll
 extern struct camera_areas {
-    int count;
+    long count;
     struct { int from, to, least, most; } at[13];
 } camera_areas_x[], camera_areas_y[];
 extern int sprite_single(int camera_x, int camera_y, struct object *obj, struct frame *frame);
@@ -1535,7 +1535,7 @@ extern int sprite_single(int camera_x, int camera_y, struct object *obj, struct 
 /* after X, 10 pixels a frame at most */
 void camera_follow_x(void)
 {
-    int x, away;
+    long x, away;
 
     x = player.x - 160;
     away = x - camera_x;
@@ -1550,7 +1550,7 @@ void camera_follow_x(void)
 /* after X, by his speed (push_y) */
 void camera_follow_y(int push_y)
 {
-    int y, to, away;
+    long y, to, away;
 
     y = camera_y;
     if (y + 96 > player.bottom && !(game_flags & 0x8000)) {
@@ -1743,8 +1743,8 @@ void camera_area_y(int *least, int *most, int from, int to)
 /* the camera after X, within the stage's areas */
 void camera_update(int push_y)
 {
-    int i, count;
-    int from, to, least, most;
+    long i, count;
+    long from, to, least, most;
 
     if (camera_free)
         camera_follow_x();
@@ -1892,11 +1892,11 @@ void boss_text_draw(int boss, unsigned column, int line)
 /* the stage chosen: 1-8, 9-12 the fortress; 0 before the intro's done */
 int stage_select(void)
 {
-    int page, last_row, last_column, held;
-    int k;
-    int i, j, line, typed;
-    int boss, cell, band, colour, row;
-    int bit, set, dot, y, n;
+    long page, last_row, last_column, held;
+    long k;
+    long i, j, line, typed;
+    long boss, cell, band, colour, row;
+    long bit, set, dot, y, n;
     short done;
     unsigned char all, beaten;
 
@@ -2254,7 +2254,7 @@ extern void weapon_load(int weapon);
 /* the next weapon X has */
 void weapon_next(void)
 {
-    int next, i, done;
+    long next, i, done;
 
     next = weapon;
     done = stages_done;
@@ -2300,9 +2300,9 @@ void status_screen(void)
 {
     short done;
     unsigned char using;
-    int held;
-    int i, n, x, y, sel, row, column;
-    int two, any, beaten;
+    long held;
+    long i, n, x, y, sel, row, column;
+    long two, any, beaten;
 
     done = 0;
     using = 0;
@@ -2565,7 +2565,7 @@ left_found:
 /* an energy bar on its side, 4 units a piece; off: the darker one */
 void status_bar(int x, int y, int have, int most, int off)
 {
-    int drawn, left;
+    long drawn, left;
 
     status_object.x = camera_x + x;
     status_object.y = camera_y + y;
@@ -2600,12 +2600,12 @@ void status_bar(int x, int y, int have, int most, int off)
 
 extern struct dialog {
     unsigned short block;               /* the box's first block */
-    int left, top, right, bottom;       /* the box, from layer 2's corner */
-    int talk_x, talk_y;                 /* from the camera's */
-    int speaker;                        /* 0x80: none */
-    int speaker_x, speaker_y;
+    long left, top, right, bottom;       /* the box, from layer 2's corner */
+    long talk_x, talk_y;                 /* from the camera's */
+    long speaker;                        /* 0x80: none */
+    long speaker_x, speaker_y;
     unsigned char speaker_facing;
-    int pages, lines[12];
+    long pages, lines[12];
     char text[12][5][30];
 } dialogs[];
 struct anim_step {
@@ -2659,7 +2659,7 @@ extern void anim_return(struct object *obj);
 int dialog_run(int n, short go)
 {
     struct dialog *d;
-    int i;
+    long i;
 
     dialog_state = 0;
     d = &dialogs[n];
@@ -2781,7 +2781,7 @@ void dialog_text_line(char *text)
 /* the page's lines so far, the last a character at a time; 1 at its end */
 short dialog_text(void)
 {
-    int i, j;
+    long i, j;
     unsigned char c;
 
     text_object.x = talk_x;
@@ -2869,8 +2869,8 @@ void dialog_box_start(int left, int top, int right, int bottom, unsigned short b
 /* from its middle, 8 pixels a side a frame; 1 when it's whole */
 short dialog_box_open(void)
 {
-    int high, wide;
-    int i, j;
+    long high, wide;
+    long i, j;
 
     wide = 0;
     high = 0;
@@ -2893,8 +2893,8 @@ short dialog_box_open(void)
 
 short dialog_box_close(void)
 {
-    int closed;
-    int i, j;
+    long closed;
+    long i, j;
 
     closed = 0;
     if (box_h > 0) {
@@ -2956,7 +2956,7 @@ void dialog_box_clear(int x, int y)
 void anim_run(struct anim_step *script, struct object *obj)
 {
     struct anim_step *step;
-    int n;
+    long n;
     int *set;                           /* a set and its first frame */
 
     for (;;) {
@@ -3028,7 +3028,7 @@ void anim_run(struct anim_step *script, struct object *obj)
 void anim_call(struct anim_step *script, struct object *obj, unsigned short label)
 {
     struct anim_step *step;
-    int i;
+    long i;
 
     obj->anim_waiting = 0;
     obj->anim_wait = 0;
@@ -3047,7 +3047,7 @@ void anim_call(struct anim_step *script, struct object *obj, unsigned short labe
 void anim_goto(struct anim_step *script, struct object *obj, unsigned short label)
 {
     struct anim_step *step;
-    int i;
+    long i;
 
     obj->anim_waiting = 0;
     obj->anim_wait = 0;
@@ -3101,7 +3101,7 @@ extern int colours_time_3, colours_time_4, colours_time_5, colours_time_5b, colo
 /* the colours that a stage changes as X goes along: lights, water, machines, darkness */
 void stage_colours(void)
 {
-    int n, set3;
+    long n, set3;
 
     palette_zones();
     switch (stage) {
@@ -3319,8 +3319,8 @@ void maverick_intro(void)
 {
     struct object part4, name, part2, part1, part3;
     unsigned start;
-    int sky_x, sky_y, i, j;
-    int x, y, n;
+    long sky_x, sky_y, i, j;
+    long x, y, n;
     short more, shining;
 
     shining = 0;
@@ -3768,7 +3768,7 @@ void boss_name_draw(int x, int y)
 /* a band of the picture's colours kept as a set */
 void palette_keep_band(int band)
 {
-    int i;
+    long i;
 
     for (i = 0; i < 16; i++) {
         palette_sets[115][i].r = ((unsigned char *)palette)[band * 48 + i * 3 + 0];
@@ -3814,7 +3814,7 @@ void weapon_x_tries(void);
 /* after a Maverick: X in his capsule gets the weapon, then comes down and tries it */
 void weapon_get(void)
 {
-    int i, j;
+    long i, j;
 
     load_stage_blocks("SUIT.BLS", 0, 0x80, (char *)palette_sets[32]);
     load_stage_map("SUIT.SCS", 0, 0x80);
@@ -3998,7 +3998,7 @@ short weapon_x_leaves(void)
 /* he fires it twice (the Fire Wave eight times), full of energy before and after */
 void weapon_x_tries(void)
 {
-    int k, j, tries, i, times;
+    long k, j, tries, i, times;
 
     player.type = 15;
     player.anim_step = 0;
@@ -4058,7 +4058,7 @@ void glyph_draw(int x, int y, signed char c);
 void text_type(int x, int y, signed char *s)
 {
     signed char *p;
-    int at;
+    long at;
 
     for (p = s, at = x; *p; p++, at += 8) {
         glyph_draw(at, y, *p);

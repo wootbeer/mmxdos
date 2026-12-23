@@ -22,18 +22,22 @@ so that the compiler lays them out as the original (it shares code between neigh
 routine can end by jumping into the one before). A file can be started with some of its
 routines: each is checked at its own address.
 
+The locals are `long`, not `int`: both are 32 bits, but where two registers would do equally well
+the compiler can choose differently for one and the other, and several routines only match with
+`long`.
+
 | File | Routines | Addresses | |
 |---|---|---|---|
 | `sound.c` | 17: start-up, loading, effects, music | 0186B7-018F8D | the whole file, and its strings |
 | `player.c` | 6: rubble, the buster's charge and its sound, X hurt, his frame after a big shot, X on the ground | 018F8E-019409, 01A3A9-01AE0E | the first of X's files, whole but for two; `player_climb` (01940A, the right size) and `player_air` (019798, four instructions off) are written but not yet matching |
 | `update.c` | 5: a solid enemy at a pixel, shooting, a frame's shooting form, the charge sparkles, X held | 01B55A-01BA57 | the second of X's files, from 01AE0F: its map attributes are 32 bits wide (`ATTR_INT`), player.c's 16; `player_update` (01AE0F, X's main routine) is written, two instructions off |
 | `sprite.c` | 9: the sprite lists, the energy bars | 01BA58-01BEBC | the lists the frame's sprites go in |
-| `xstates.c` | 13: X dropped in, standing, posed, talking, beaming out, gone, getting a part, shown, winning, frozen, stunned (types 4-7, 9-0D, 0E-11, 16); `cos_deg`, `sin_deg` | in 01C1C2-01D12B | X's states other than play, by `player.type` (`player_types`, 082D92). Written but registers off: `player_beam_in` (01BEBD), `player_beam_land` (01C002), `player_die` (01C738), `player_door` (01CB11) |
+| `xstates.c` | 15: X beaming in and landing, dropped in, standing, posed, talking, beaming out, gone, getting a part, shown, winning, frozen, stunned (types 4-7, 9-0D, 0E-11, 16); `cos_deg`, `sin_deg` | 01BEBD-01D12B | X's states other than play, by `player.type` (`player_types`, 082D92). Written but registers off: `player_die` (01C738), `player_door` (01CB11) |
 | `shots.c` | 7: X firing (`shot_fire`), the shots' frame, the weapon's energy bar, the plain shot, the charges | in 01D581-01E322 | X's shots, by `shot_types` (082DEE). Written but not matching: `object_take_shots` (01D12C, only stack places differ) |
-| `weapons.c` | 13: the special weapons' shots, plain and charged | in 01E323-02154E | written but registers or their order off: the charged torpedo, fire, spark and cutter, and the plain sting |
+| `weapons.c` | 17 of 18: the special weapons' shots, plain and charged | 01E323-02154E | whole but for the plain sting, which is written but has registers off |
 | `objects.c` | 35: running, touching and drawing the objects, items dropped, platforms, aimed flight, X hurt, objects in and out of view, the energy and life capsules | 02154F-023025 | whole |
 | `effects.c` | 107: the objects others spawn (types 0-0x6E): explosions, debris, enemy shots, items | 023026-028CD4 | whole, but two registers swapped in `type_50_update` and `type_5A_update` |
 | `stages.c` | 49: each stage's maps, music, sounds and sprites, its boss's; X's frames, the weapons' frames and sounds | 02C944-03365B | the whole file, and its strings |
 | `main.c` | 54 of 67: main, reading files, the timer, the keyboard, the camera, dialogs, animation scripts, the bosses' poses, X's new weapons | 010010-0186B6 | the whole file is written; the game's loop is off by one pair of registers, and the big screens (stage select, status, a boss's introduction) by registers and stack slots |
-| `menus.c` | 17 of 26: the options and MMX.OPT, text, pictures, the opening, the options menu, the credits, saved games | 028CD5-02C943 | the title, the ending, the save and load screens are written but a few registers off |
+| `menus.c` | 18 of 26: the options and MMX.OPT, text, pictures, the opening, the options menu, the credits, saved games | 028CD5-02C943 | the title, the ending, the save and load screens are written but a few registers off |
 | `ship.c` | 1: the battleship's engine sound | 05268E | |

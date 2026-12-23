@@ -17,21 +17,18 @@ extern char beam_script[];
 extern char beam_part_scripts[][0xB4];
 
 /* X beaming in at a stage's start (types 0 and 1): the beam's script places its parts; at its
- * end (command 3) X lands, type 2.
- * NOT YET MATCHING by one register: the first loop counts in eax in the original, in ebx here
- * (and so two bytes longer). */
+ * end (command 3) X lands, type 2. */
 void player_beam_in(void)
 {
     unsigned short cmd;
-    int i;
-    int parts;
-    int j;
+    long i;
+    long parts;
 
     if (player.type == 0) {
         dword_2B080E = 0;
         beam.anim_step = 0;
-        for (j = 0; j < 5; j++)
-            beam_parts[j].anim_step = 0;
+        for (parts = 0; parts < 5; parts++)
+            beam_parts[parts].anim_step = 0;
         player.type = 1;
     }
     anim_run(beam_script, &beam);
@@ -65,12 +62,10 @@ extern int beam_floor;                  /* how far down the beam brings X */
 extern unsigned short land_hit;         /* what X hit landing from a drop */
 
 /* X landing from the beam (type 2): down 16 pixels a frame to the floor (a splash if he lands
- * in water), then his landing frames; 1 when done, and on to type 3 (play).
- * NOT YET MATCHING: the original keeps done's 0 in ebx for player.steps = 0 at the end and pushes
- * a plain 0 to layer_render; Watcom here does the reverse (and adds ebx's 1 to player.type). */
-int player_beam_land(void)
+ * in water), then his landing frames; 1 when done, and on to type 3 (play). */
+short player_beam_land(void)
 {
-    int done;
+    short done;
 
     probe_w = 6;
     probe_dx = -16;
@@ -114,7 +109,7 @@ int player_beam_land(void)
 /* X dropped in, out of control until he lands (type 5) */
 void player_drop(void)
 {
-    int hit;
+    long hit;
 
     probe_w = 6;
     probe_dx = -16;
@@ -158,7 +153,7 @@ extern char talk_script[], leave_script[], upgrade_script[], win_script[];
  * 0x8000 it's over), 5 done. */
 void player_talk(void)
 {
-    int hit;
+    long hit;
 
     probe_w = 6;
     probe_dx = -16;
@@ -263,7 +258,7 @@ void player_gone(void)
  * the one with the parts he has */
 void player_upgrade(void)
 {
-    int hit;
+    long hit;
 
     probe_w = 6;
     probe_dx = -16;
@@ -341,7 +336,7 @@ extern struct object burst[10][3];      /* the balls of X's burst: by angle, by 
  * loops (and ebx and edi in the first). */
 void player_die(void)
 {
-    int i, x, j, angle, n, r, k, dy, y, dx;
+    long i, x, j, angle, n, r, k, dy, y, dx;
 
     if (!dying) {
         rings = 1;
@@ -439,7 +434,7 @@ extern short camera_sliding;            /* set while the camera slides through a
  * eax here. */
 void player_door(void)
 {
-    int hit;
+    long hit;
 
     probe_w = 6;
     probe_dx = -16;
@@ -609,7 +604,7 @@ extern short hurt_time;
 /* X knocked down (type 0x16): 64 frames, or until he's hurt, then back to play */
 void player_stunned(void)
 {
-    int hit;
+    long hit;
 
     probe_w = 6;
     probe_dx = -16;

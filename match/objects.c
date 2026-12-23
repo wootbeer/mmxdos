@@ -47,7 +47,7 @@ extern int flash_type;                  /* the type object_flash last flashed */
 /* run every object in use, and count down its flash */
 void enemies_update(void)
 {
-    int i, j, time;
+    long i, j, time;
 
     for (i = 0; i < enemy_count; i++) {
         if (enemies[i].flags.hurt && enemies[i].count <= (short)0) {
@@ -79,7 +79,7 @@ void enemies_update(void)
 /* after X has moved: the platforms and pushers (flags.f0) against him */
 void enemies_touch(void)
 {
-    int i;
+    long i;
 
     player.flags.landed = 0;
     if (!(AS_INT(player.status) & 0xE00) && !(AS_INT(player.state) & 0x18)) {
@@ -94,7 +94,7 @@ void enemies_touch(void)
 /* each object into the sprite list its flags name; one off the screen may stop being drawn */
 void enemies_draw(void)
 {
-    int i;
+    long i;
     short seen;
 
     for (i = 0; i < enemy_count; i++) {
@@ -116,7 +116,7 @@ void enemies_draw(void)
 /* one of the items, always: 14 chances in 57 each of the first four, 1 of the last */
 void drop_item(struct object *obj)
 {
-    int r;
+    long r;
 
     r = rand() % 57;
     if (r < 14)
@@ -134,7 +134,7 @@ void drop_item(struct object *obj)
 /* the same out of 128: mostly none */
 void drop_random_item(struct object *obj)
 {
-    int r;
+    long r;
 
     r = rand() & 0x7F;
     if (r < 14)
@@ -356,7 +356,7 @@ void object_ride(struct object *platform, struct object *rider);
 /* the other objects on a platform */
 void platform_carry_objects(struct object *obj)
 {
-    int i;
+    long i;
 
     obj->flags.f11 = 0;
     for (i = 0; i < enemy_count; i++)
@@ -419,7 +419,7 @@ void object_spawn_at(struct object *obj, struct object *from, int dx, int dy, st
  * aim_y, 256ths in step_x and step_y, the moves to get there in steps */
 void object_aim_at(struct object *obj, int x, int y, int speed)
 {
-    int dy, dx;
+    long dy, dx;
 
     dx = x - obj->x;
     dy = y - obj->y;
@@ -459,7 +459,7 @@ void object_aim_at(struct object *obj, int x, int y, int speed)
 /* the 256ths of an aimed move: a pixel more when they carry */
 void object_step(struct object *obj)
 {
-    int sum;
+    long sum;
 
     sum = obj->frac_x;
     sum += obj->step_x;
@@ -475,7 +475,7 @@ void object_step(struct object *obj)
 
 void object_step_back(struct object *obj)
 {
-    int left;
+    long left;
 
     left = obj->frac_x;
     left -= obj->step_x;
@@ -492,7 +492,7 @@ void object_step_back(struct object *obj)
 /* the whole of the next aimed move, in x */
 int object_next_x(struct object *obj)
 {
-    int sum;
+    long sum;
 
     sum = obj->frac_x + obj->step_x;
     obj->frac_x = sum;
@@ -503,7 +503,7 @@ int object_next_x(struct object *obj)
 
 int object_next_y(struct object *obj)
 {
-    int sum;
+    long sum;
 
     sum = obj->frac_y + obj->step_y;
     obj->frac_y = sum;
@@ -537,7 +537,7 @@ short object_hurt_player(struct object *obj)
 /* the same with the object's own box (boxes[0]-[3]) in place of its hitbox */
 short object_hurt_player_box(struct object *obj)
 {
-    int left, right, top, bottom;
+    long left, right, top, bottom;
     short hit;
 
     if ((player.type == 3 || player.type == 0x11 || player.type == 0x15)
@@ -604,7 +604,7 @@ short spawn_in_view_x(struct object *spot, short again)
 /* an object more than 64 pixels off the screen is over, and its group (if given) freed */
 short object_despawn_off(struct object *obj, struct object *group)
 {
-    int i;
+    long i;
 
     if (obj->flags.on_screen
         && (camera_x - 64 > obj->x || camera_x + 383 < obj->x || camera_y - 64 > obj->y
@@ -621,7 +621,7 @@ short object_despawn_off(struct object *obj, struct object *group)
 
 short object_despawn_off_x(struct object *obj, struct object *group)
 {
-    int i;
+    long i;
 
     if (obj->flags.on_screen
         && (camera_x - 64 > obj->x || camera_x + 383 < obj->x || game_flags & 8)) {
@@ -646,7 +646,7 @@ short object_near_view(struct object *obj)
 /* copy w by h blocks of the map from sx, sy to dx, dy (all in pixels but w, h) */
 void map_copy_area(int sx, int sy, int w, int h, int dx, int dy, int layer)
 {
-    int i, j;
+    long i, j;
 
     for (j = 0; j < h; j++)
         for (i = 0; i < w; i++)
@@ -669,7 +669,7 @@ short object_aim_dir(struct object *obj, int x, int y)
 /* a hurt object's palette bands: white two frames, its own (set 3) the next two */
 void object_flash(struct object *obj)
 {
-    int i, first;
+    long i, first;
 
     if (obj->flags.hurt && obj->count != (short)0) {
         if (!(AS_INT(obj->count) & 2)) {
@@ -699,7 +699,7 @@ void checkpoint_touch(struct object *obj)
  * frame, to him and then to his stores */
 void energy_pickup_update(struct object *obj)
 {
-    int i;
+    long i;
     short hit;
 
     if (!obj->flags.on_screen) {
@@ -756,7 +756,7 @@ void energy_pickup_update(struct object *obj)
 /* a weapon energy capsule, the same: six units to the weapon in use, or the first with room */
 void weapon_pickup_update(struct object *obj)
 {
-    int i;
+    long i;
     short hit;
 
     if (!obj->flags.on_screen) {
@@ -805,7 +805,7 @@ void weapon_pickup_update(struct object *obj)
 /* an extra life; ten are the most */
 void life_pickup_update(struct object *obj)
 {
-    int i;
+    long i;
     short hit;
 
     if (!obj->flags.on_screen) {

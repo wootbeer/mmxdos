@@ -67,7 +67,7 @@ void charge_sound(int sample)
  * fires; the charging sound on while it charges. */
 void buster_charge(struct keys keys, struct keys keys2)
 {
-    int i;
+    long i;
 
     if (keys.fire && CHARGE(0x80) && (weapon == 0 || upgrades.arms)) {
         if (!player.flags.f8) {

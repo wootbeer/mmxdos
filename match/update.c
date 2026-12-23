@@ -209,7 +209,7 @@ void player_update(void)
 /* 0x80 if a pixel is inside a solid enemy (a platform X stands on or walks into) */
 int solid_at(int x, int y)
 {
-    int i, solid;
+    long i, solid;
 
     solid = 0;
     for (i = 0; i < enemy_count; i++)
@@ -248,8 +248,8 @@ extern struct sparkle_start sparkle_starts[8];
  * and moving, two more each other frame, and X's colours flashing every fourth frame. */
 void buster_sparkles(void)
 {
-    int i;
-    int n;
+    long i;
+    long n;
     unsigned char r, g, b;
 
     if (charge_level < 1)

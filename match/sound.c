@@ -4,7 +4,7 @@
 /* Nothing loaded, no drivers. */
 void sound_tables_clear(void)
 {
-    int i;
+    long i;
 
     sound_started = 0;
     digital_driver = 0;
@@ -24,7 +24,7 @@ void sound_tables_clear(void)
  * samples for the effects, a sequence for the music. Without a driver, its sound is off. */
 void sound_init(void)
 {
-    int i;
+    long i;
 
     if (!sound_started) {
         AIL_startup();
@@ -87,7 +87,7 @@ void sound_shutdown(void)
 char *sound_load(char *name, int id, char *buf, int max)
 {
     char path[20];
-    int size;
+    long size;
 
     strcpy(path, "RAW\\");
     strcat(path, name);
@@ -120,7 +120,7 @@ char *sound_load(char *name, int id, char *buf, int max)
  * sample_count if none is free; 8 while sound effects are off. */
 int sound_play(int id)
 {
-    int i;
+    long i;
 
     if (sound_flags & 0x10)
         return 8;
@@ -172,7 +172,7 @@ void sound_stop(int sample)
 /* Sound effects off (the samples playing stopped) or on again. */
 void sound_effects_toggle(void)
 {
-    int i;
+    long i;
 
     if (sound_flags & 8) {
         if (!(sound_flags & 0x10)) {
@@ -193,7 +193,7 @@ void sound_effects_toggle(void)
 char *music_load(char *name, int id, char *buf, int max)
 {
     char path[20];
-    int size;
+    long size;
 
     strcpy(path, "XMI\\");
     strcat(path, name);

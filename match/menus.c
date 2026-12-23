@@ -18,10 +18,10 @@ struct options {
 };
 struct save {                           /* a saved game */
     char name[13];
-    int lives;
+    long lives;
     unsigned short upgrades;
-    int stages;                         /* the stages beaten, a bit each: so the weapons */
-    int hearts, tanks;                  /* a bit each */
+    long stages;                         /* the stages beaten, a bit each: so the weapons */
+    long hearts, tanks;                  /* a bit each */
 };
 struct menu_item { int x, y, text_x, text_y; char text[33]; };
 #pragma pack()
@@ -124,8 +124,8 @@ void save_draw(int n, short lit, int cursor, short blink);
 /* puts right what isn't an option, and fills in the names; 1 if something was wrong */
 short options_check(void)
 {
-    int i, j;
-    int wrong;
+    long i, j;
+    long wrong;
 
     wrong = 0;
     if (options.control == 3) {
@@ -202,7 +202,7 @@ void options_apply(void)
 
 void options_save(void)
 {
-    int i;
+    long i;
 
     file = fopen("MMX.OPT", "wb");
     if (file) {
@@ -222,7 +222,7 @@ extern void sound_init(void);
 
 void options_load(void)
 {
-    int i;
+    long i;
 
     file = fopen("MMX.OPT", "rb");
     if (file) {
@@ -295,11 +295,11 @@ void picture_show(char *name, int time, int song, int loops)
 /* the title's menu: 1-4, what is chosen; 0 when nobody does (the opening again) */
 int title_menu(void)
 {
-    int choice, x;
+    long choice, x;
     short chosen;
-    int result, y, held;
+    long result, y, held;
     unsigned idle;
-    int i;
+    long i;
 
     open_game_file("STAT\\TITLE.STS");
     picture_read(sprite_memory, 0);
@@ -395,9 +395,9 @@ int title_menu(void)
 short text_run(int x, int y, signed char *s, int mode)
 {
     char end;
-    int voice;
-    int px, py;
-    int i, j;
+    long voice;
+    long px, py;
+    long i, j;
     signed char *c;
 
     end = 0;
@@ -553,7 +553,7 @@ void opening_x_draw(int x, int y, int n)
 
 void opening_x(int x, int y, int time, int close)
 {
-    int i;
+    long i;
     short end;
 
     for (end = 0, i = 0; i < 16; i++) {
@@ -644,7 +644,7 @@ void opening_sound_2(int sample)
 /* the opening: what X is */
 void opening(void)
 {
-    int i, step;
+    long i, step;
     short end;
 
     load_stage_blocks("OPD.BLS", 0, 0x80, palette_sets[32]);
@@ -831,7 +831,7 @@ void opening(void)
 void options_buttons_draw(int line)
 {
     char s[32];
-    int i, y;
+    long i, y;
 
     text_draw(control_names[options.control], 0x28, 0x38, line == 0);
     y = 0x50;
@@ -882,8 +882,8 @@ void options_other_draw(int line)
 /* the options: line 0 the control, 1-5 the buttons, 6 the defaults, 7 the speed, 8 done */
 void options_menu(void)
 {
-    int held;
-    int line, i, j;
+    long held;
+    long line, i, j;
     unsigned char button, last, key, down;
     short done;
 
@@ -1057,7 +1057,7 @@ void options_menu(void)
 /* X beams down to the ending; 1 when he stands */
 int ending_x(void)
 {
-    int stands;
+    long stands;
 
     stands = 0;
     if (player.steps == (short)0) {
@@ -1085,7 +1085,7 @@ int ending_x(void)
 /* one of the ending's explosions, around (x, y) */
 void ending_boom(int x, int y, struct object *boom, int going)
 {
-    int n;
+    long n;
 
     if (!going) {
         FLAGS(boom) |= 0x80;
@@ -1167,8 +1167,8 @@ void ending_boom(int x, int y, struct object *boom, int going)
 void ending(void)
 {
     struct object booms[10], ship;
-    int step, x, set, dark, y, wait, count, flash;
-    int part, i, n;
+    long step, x, set, dark, y, wait, count, flash;
+    long part, i, n;
 
     part = 0;
     count = 0;
@@ -1363,7 +1363,7 @@ extern short word_2AF78C;
 /* who made it; then the last words of Sigma */
 void credits(void)
 {
-    int y, i;
+    long y, i;
     short end;
 
     y = 0;
@@ -1475,7 +1475,7 @@ void saves_write(void)
 void save_draw(int n, short lit, int cursor, short blink)
 {
     char s[44];
-    int has, i, count;
+    long has, i, count;
 
     sprintf(s, "%2i: %-12s  3HBAW OPAFEBSC 0H0E", n + 1, saves[n].name);
     if (cursor >= 0 && lit && blink)
@@ -1543,8 +1543,8 @@ extern void screen_fill(int colour);
 void save_screen(short paused)
 {
     struct save old;
-    int cursor, line, i;
-    int level, step, held, n;
+    long cursor, line, i;
+    long level, step, held, n;
     short done;
     unsigned char last, blink;
 
@@ -1764,7 +1764,7 @@ void save_screen(short paused)
 /* starts from a saved game; 0 when none was chosen */
 short load_screen(void)
 {
-    int line, i;
+    long line, i;
     unsigned short u;
     short held, done;
 

@@ -1021,7 +1021,7 @@ void stage_sigma2_maps(void)
 
 int stage_sigma2_sprites(void)
 {
-    int part;
+    long part;
 
     music_stop();
     MUSIC_FIRST(0, "CITY.XMI");
@@ -1121,7 +1121,7 @@ void stage_sigma3_maps(void)
 
 int stage_sigma3_sprites(void)
 {
-    int part;
+    long part;
 
     music_stop();
     MUSIC_FIRST(0, "BOSS.XMI");
@@ -1372,7 +1372,7 @@ void weapon_load(int id)
 
 void weapon_sounds_load(int id)
 {
-    int i;
+    long i;
 
     WEAPON_SOUNDS_CLEAR();
     switch (id) {
@@ -1413,7 +1413,7 @@ void weapon_sounds_load(int id)
 /* for talking (dialog_run) */
 void talk_sounds_load(void)
 {
-    int i;
+    long i;
 
     WEAPON_SOUNDS_CLEAR();
     WEAPON_SOUND_FIRST(14, "MMX36.RAW");
@@ -1424,7 +1424,7 @@ void talk_sounds_load(void)
 /* the winning pose's, in place of the weapon's */
 void win_sound_load(void)
 {
-    int i;
+    long i;
 
     WEAPON_SOUNDS_CLEAR();
     WEAPON_SOUND_FIRST(15, "MMX39.RAW");
@@ -1434,7 +1434,7 @@ void win_sound_load(void)
 /* for the save screen */
 void save_sounds_load(void)
 {
-    int i;
+    long i;
 
     WEAPON_SOUNDS_CLEAR();
     WEAPON_SOUND_FIRST(15, "MMX39.RAW");
@@ -1446,7 +1446,7 @@ void save_sounds_load(void)
 /* for the status screen */
 void status_sounds_load(void)
 {
-    int i;
+    long i;
 
     WEAPON_SOUNDS_CLEAR();
     WEAPON_SOUND_FIRST(15, "MMX39.RAW");
