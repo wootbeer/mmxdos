@@ -5,8 +5,9 @@ the game: nothing of it is in here.
 
 ## How it works
 It is one game made of two kinds of routines:
-- the ones that are C already run as C: 328, 125 written for it ([game/](../game)) and 203 made from the
-  byte-matching source ([match/](../match)) by `tools/port_c.py` (`engine/`);
+- the ones that are C already run as C: 468. 125 were written for it ([game/](../game)), 203 are made from the
+  byte-matching source ([match/](../match)) by `tools/port_c.py`, and 140, the other enemies and the bosses,
+  are read back from the machine code by `tools/port_asm.py` (both in `engine/`);
 - the rest run from your `MMXRUN.EXE`, on a small 386 interpreter (`cpu.c`).
 
 So the whole game plays now, and the second part shrinks as more routines become C. Both work on
@@ -23,6 +24,7 @@ the same memory, laid out as the original's.
 | `opl.c` | the sound chip they play on: a Yamaha OPL3, as on a Sound Blaster Pro 2 or 16 |
 | `cgame.c` | the C routines, by address |
 | `engine/` | routines made from `match/`: X, his weapons, the objects, the stages, sound. Not edited: change `match/` and run `tools/port_c.py` (needs pycparser and your `MMXRUN.EXE`) |
+| `engine/enemies_*.c` | the enemies and bosses, made by `tools/port_asm.py` from your `MMXRUN.EXE`. It's C that does the same, not the source as it was: most enemies are still `enemy_XX` (their type), their variables are named by what's read into them, and there are `goto`s. Not edited either |
 | `main.c` | the window, the sound device, keyboard, gamepads |
 | `settings.c` | the settings: `mmxdos.ini` and the command line |
 | `menu.c` | the settings menu |
@@ -114,14 +116,18 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
 - `-S FRAME FILE` saves a state, plays on, loads it and plays the same again, then once more after
   rewinding: in all 13 stages not a byte differs.
 - `-v` checks each call of a C routine against the original from the same state, and the calls inside
-  it as well: 158 of the 328 are called in the test stages, and all agree.
+  it as well: 214 of the 468 are called in the first 25 seconds of the 13 stages, and all agree.
 - `-t TIMES` tries each routine in `engine/` that many times from the game as it is, with what it takes
   and uses set to other values, original against C. Over 150,000 tries from all 13 stages, none differs;
   89% of the lines in `engine/` have been run. What the original does with a variable it never set
   isn't followed: it gets 0.
+- `-t -LIVES` does it for the enemies the way they live: each is woken with X near, then called 240 times,
+  each time from where the last call left it, with things happening to it in between (X moves, it's hit, its
+  state or step changes). Over 450,000 calls, no difference; 93% of the lines in `enemies_*.c` have been run.
+  Loading files and the dialogue are left out of it. No boss fight has been played through yet.
 - Still the original's: whatever waits (for a tick, a key, the end of a fade), as the game's clock only
   runs between the original's instructions: the menus, the opening, the game's main loop. Also the
-  enemies not in `game/` yet, and the hand-written assembly for the screen.
+  hand-written assembly for the screen.
 - With the C on, a long run ends elsewhere than the original's: the C takes none of the game's clock,
   as on a faster machine.
 

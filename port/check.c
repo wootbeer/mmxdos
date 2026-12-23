@@ -123,7 +123,7 @@ int main(int argc, char **argv)
         else if (i + 1 == argc)
             return 2;
         else if (!strcmp(argv[i], "-t")) {
-            times = atoi(argv[++i]);            /* TIMES or TIMES,ROUTINE */
+            times = atoi(argv[++i]);            /* TIMES or TIMES,ROUTINE or TIMES,K/N */
             only = strchr(argv[i], ',');
             only = only ? only + 1 : 0;
         }

@@ -10,11 +10,17 @@ typedef uint32_t (*routine)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, ui
 #define X(address, name, returns, args) uint32_t e_##name args;
 #include "engine/engine.inc"
 #undef X
+#define X(address, name, returns, type, args) type name args;
+#include "engine/enemies.inc"
+#undef X
 #define X(address, name, returns, args) { address, #name, (void *)e_##name, returns, #args },
 /* returns: 0 nothing, 1 all of eax, 2 its low 16 bits, 3 its low 8 */
 static const struct { uint32_t address; const char *name; void *run; int returns; const char *args; } entries[] = {
     ROUTINES(ENTRY)
 #include "engine/engine.inc"            /* the ones from match/ */
+#undef X
+#define X(address, name, returns, type, args) { address, #name, (void *)name, returns, #args },
+#include "engine/enemies.inc"           /* the enemies, from the machine code */
 };
 
 uint32_t (*rig_asm)(uint32_t addr, uint32_t n, const uint32_t *args);

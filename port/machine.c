@@ -9,6 +9,9 @@
 #include <dirent.h>
 #include <setjmp.h>
 #include <signal.h>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -356,12 +359,17 @@ static void checked_call(uint32_t i, const uint32_t *args)
 /* One routine from the game as try_start found it (and what's been set in M since): the original,
  * then the C. The sound library's answers are made up, and files aren't there. */
 static uint8_t *try_from, *try_set, *try_want;
+static int try_long;
 static jmp_buf try_out;            /* from the C when it's gone wrong */
 static struct cpu try_cpu;
 
 static void try_wild(int n)
 {
-    (void)n;
+    if (!in_check) {                /* the test's own fault */
+        signal(n, SIG_DFL);
+        return;
+    }
+    try_long = n != SIGSEGV;
 #ifndef _WIN32
     sigset_t s;
     sigemptyset(&s);
@@ -375,6 +383,9 @@ void try_start(void)
 {
     int k;
     signal(SIGSEGV, try_wild);
+#ifndef _WIN32
+    signal(SIGALRM, try_wild);
+#endif
     for (k = 0; k < c_routines(); k++)
         untrap((uint32_t)k, 1);
     try_from = malloc(VGA);
@@ -385,10 +396,13 @@ void try_start(void)
     trying = 1;
 }
 
-uint32_t try_call(int i, const uint32_t *args)
+
+/* go_on: memory is left as the original left it, for the next */
+uint32_t try_call(int i, const uint32_t *args, int go_on)
 {
     uint32_t n = c_arguments(i), esp = (try_cpu.r[ESP] & ~3u) - 0x400, k, r = 0, a = 0, back = 0xFE04;
     int gives;
+    const char *volatile broke = 0;
 
     memcpy(try_set, M, VGA);
     for (k = 0; k < n; k++)
@@ -399,8 +413,8 @@ uint32_t try_call(int i, const uint32_t *args)
     cpu.ip = c_address(i);
     answered = 0;
     original_run = 1;
-    cpu_vga_reads = 0;
-    if (cpu_run(3000000, back) != RAN && !cpu_stopped && answered <= 4096) {
+    cpu_past = 0;
+    if (cpu_run(3000000, back) != RAN && !cpu_stopped && !cpu_past && answered <= 4096) {
         struct cpu end = cpu;
         memcpy(try_want, M, VGA);
         memcpy(M, try_set, VGA);
@@ -410,16 +424,25 @@ uint32_t try_call(int i, const uint32_t *args)
         in_check = 1;
         answer_at = answers_wrong = 0;
         if (setjmp(try_out)) {
-            int past = !cpu_stopped && cpu_vga_reads;   /* the original went past the end as well */
-            if (!past) printf("  %s: %s\n", c_name(i), cpu_stopped ? cpu_why : "a wild address");
+#ifndef _WIN32
+            alarm(0);
+#endif
             in_check = 0;
+            broke = cpu_stopped ? cpu_why : try_long ? "no end" : "a wild address";
             cpu_stopped = 0;
-            memcpy(M, try_from, VGA);
-            return past ? 0 : 4;
+            a = 4;
+            goto broken;
         }
+#ifndef _WIN32
+        alarm(1);
+#endif
         gives = c_routine((uint32_t)i, args, esp, &r);
+#ifndef _WIN32
+        alarm(0);
+#endif
         in_check = 0;
         a = mem_differs(try_want, esp, n);
+        if (getenv("DUMP") && a < VGA) { int q, m = 0; for (q = 0; q < (int)VGA && m < 12; q += 2) if (*(uint16_t*)(M+q) != *(uint16_t*)(try_want+q) && !(q > (int)esp - 0x2000 && q < (int)esp+40)) printf("   %x: was %x want %x got %x\n", q, *(uint16_t*)(try_set+q), *(uint16_t*)(try_want+q), *(uint16_t*)(M+q)), m++; }
         r ^= end.r[EAX];
         if (a < VGA)
             ;
@@ -432,9 +455,24 @@ uint32_t try_call(int i, const uint32_t *args)
         if (a == 0x2AFE84 && mem32(a) < 0x10000 && *(uint32_t *)(try_want + a) < 0x10000)
             a = 1;          /* player_climb off any ladder sets no frame: what's in ebx then, keys */
     }
+broken:
+    if (a > 1) {                    /* does the original itself read what's never been set? With another stack, then: */
+        uint32_t was = answered;
+        memcpy(M, try_set, VGA);
+        memset(M + esp - 0x1000, 0x5A, 0x1000);
+        cpu = try_cpu;
+        cpu.r[ESP] = esp;
+        cpu.ip = c_address(i);
+        answered = 0;
+        original_run = 1;
+        if (cpu_run(3000000, back) == RAN || cpu_stopped || answered != was || mem_differs(try_want, esp, n) < VGA)
+            a = 0;
+        else if (broke)
+            printf("  %s: %s\n", c_name(i), broke);
+    }
     original_run = 0;
     cpu_stopped = 0;
-    memcpy(M, try_from, VGA);
+    memcpy(M, go_on && a == 1 ? try_want : try_from, VGA);
     return a;
 }
 
