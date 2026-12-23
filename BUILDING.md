@@ -58,11 +58,12 @@ folder that holds `BINB`, `BIN` and `H` (on the 10.0a CD it is `WATCOM`). Point 
 it, or put it (or a link to it) at `watcom/` here; it is not committed. `-v` prints both
 listings of a routine that differs.
 
-The options: `wcc386 -3s -s -ols`: the stack calling convention (and so the C library built
-for it), no stack checks, loop optimization and optimizing for size (which is what
-gives the routines their stack frames and `enter`), no instruction scheduling (`-or` reorders
-stores) and no debug information (`-d1+` turns the loop optimization off). `-oi`, `-oe` and
-`-om` aren't settled yet: no routine so far compiles differently with them. The Miles AIL routines are `__cdecl` ([match/mmx.h](match/mmx.h)).
+The options: `wcc386 -3s -s -olsa`: the stack calling convention (and so the C library built
+for it), no stack checks, loop optimization, optimizing for size (which is what gives the
+routines their stack frames and `enter`) and relaxed aliasing (`-oa`: it decides which register
+a value goes through in a dozen routines). Not `-or` (it reorders stores), `-oe` (a routine that
+matches no longer does) or debug information (`-d1+` turns the loop optimization off). `-oi` and
+`-om` aren't settled: nothing matching so far compiles differently with them. The Miles AIL routines are `__cdecl` ([match/mmx.h](match/mmx.h)).
 
 `match/` and `game/` are two sides of the same work: `game/` is C the rig runs and checks by
 behaviour, `match/` is C that compiles to the original.

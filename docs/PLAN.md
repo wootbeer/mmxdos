@@ -38,10 +38,11 @@ native program on that C with the extras.
       call against the original from the same state (`-v`)
 - [x] Sound recorded (`-A`): every sound effect and song event, by frame; the effects as a WAV
       (`-W`); C calls take the original's time, so a `-v` run's sound log is the original's
-- [x] The game's compiler: Watcom C/C++ 10.0a, `wcc386 -3s -s -ols`, the Miles routines `__cdecl`. `tools/wmatch.py` compiles `match/*.c` with it
+- [x] The game's compiler: Watcom C/C++ 10.0a, `wcc386 -3s -s -olsa`, the Miles routines `__cdecl`. `tools/wmatch.py` compiles `match/*.c` with it
       (in DOSBox) and checks each routine byte for byte against the EXE
 - [ ] Routines written to match the original byte for byte (`match/`), one file per source
-      file of the game: 54 so far, the sound file whole (0186B7-018F8D), the start of X's
+      file of the game: 101 so far, the sound file whole (0186B7-018F8D), most of X's files, his weapons'
+      shots, what all objects share
 - [ ] More test scripts, so every converted routine is called in play
 - [ ] Convert the game's routines to C (`game/`), the way mmdos-duo did. 125 routines so far:
       objects (frames, hitboxes, movement, aiming, spawning and removing, hurting X, riding

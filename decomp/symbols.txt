@@ -733,5 +733,48 @@
 2B1F40 bounce_sound       ; (word) played already this frame
 2B1F42 hit_sound
 2B1F44 hit_big_sound
-090BD4 flame_playing      ; (word) weapon 3's sound is on
-090BD6 flame_sample       ; its sample; 8 none
+090BD4 shield_playing      ; (word) weapon 3's sound is on
+090BD6 shield_sample       ; its sample; 8 none
+01E323 torpedo_update     ; Homing Torpedo
+01E6CE torpedo_charged_update
+01EE19 sting_update       ; Chameleon Sting
+01F3DB sting_charged_update
+01F427 shield_update      ; Rolling Shield
+01F679 shield_sound_end
+01F6CA shield_charged_update
+090BDA directions         ; 16: dx, dy, frame (0x80 facing left)
+090C9A torpedo_half       ; (byte) two torpedoes to a unit of energy
+090C9B sting_half
+090C9C shield_frames
+01F918 fire_update        ; Fire Wave
+01FA72 fire_charged_update
+01FEC2 tornado_update     ; Storm Tornado
+0200E9 tornado_charged_update
+020239 spark_update       ; Electric Spark
+0203A6 spark_charged_update
+090CD8 fire_count         ; (byte) twelve flames to a unit of energy
+02074A cutter_update      ; Boomerang Cutter
+02096E cutter_charged_update
+020D2C ice_update         ; Shotgun Ice
+0210D6 ice_charged_update ; the sled
+0213F3 hadouken_update
+021811 sled_carry         ; X on (or pushed by) the sled
+02154F enemies_update     ; runs every object in use
+02164D enemies_touch      ; the platforms against X, after he has moved
+0216B3 enemies_draw
+021781 drop_item          ; one of items 9-0xD, always
+021A37 platform_carry     ; the enemy_touch routines: X on a platform or against its side
+021C49 platform_carry_state
+021E3F block_carry
+0220F9 ledge_carry
+02221B platform_carry_objects
+082AF0 touching           ; (word) enemies_touch is running
+082E8E enemy_types        ; each object type's routine
+083276 enemy_touch        ; each object type's routine against X
+090CDC hurt_times         ; (words) type, frames it flashes; 0, 0 ends
+0928FD overlap_x          ; how far hitbox_collide's boxes are into each other
+092901 overlap_y
+29F218 last_left          ; X's box last frame
+29F21C last_right
+29F220 last_top
+022B2F object_flash       ; a hurt object's palette band, white and back

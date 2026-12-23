@@ -160,8 +160,8 @@ void shot_fire(int weapon, int charge)
 extern unsigned charge_time;
 extern int frame_count, game_flags;
 extern int weapon_bands[];
-extern short flame_playing;             /* weapon 3's sound is on */
-extern int flame_sample;                /* and its sample; 8 none */
+extern short shield_playing;             /* weapon 3's sound is on */
+extern int shield_sample;                /* and its sample; 8 none */
 extern void sound_stop(int sample);
 
 /* the shots' frame; and X's flicker with weapon 2 charged, which stops at 960 frames */
@@ -186,10 +186,10 @@ void shots_update(void)
         palette_set_band(weapon_bands[weapon], 8, 3);
         player.flags.f8 = 0;
     }
-    if (weapon != 3 && (flame_playing || flame_sample > 8)) {
-        sound_stop(flame_sample);
-        flame_sample = 8;
-        flame_playing = 0;
+    if (weapon != 3 && (shield_playing || shield_sample > 8)) {
+        sound_stop(shield_sample);
+        shield_sample = 8;
+        shield_playing = 0;
     }
     for (i = 0; i < 5; i++)
         if (game_flags & 0x8000)
@@ -340,10 +340,10 @@ void charge_1_update(struct object *shot)
         if (!sprite_list_2(camera_x, camera_y, shot, shot->frame))
             FLAGS(shot) = 0;
     } else if (shot->steps < (short)6) {
-        if (shot->steps >= (short)2 && shot->steps < (short)4)
-            shot->frame = &fx_frames[13];
-        else
+        if (shot->steps < (short)2 || shot->steps >= (short)4)
             shot->frame = &fx_frames[12];
+        else
+            shot->frame = &fx_frames[13];
         shot->steps++;
         object_set_frame(shot, shot->frame);
         sprite_list_3(camera_x, camera_y, shot, shot->frame);
@@ -404,10 +404,10 @@ void charge_2_update(struct object *shot)
         if (!sprite_list_2(camera_x, camera_y, shot, shot->frame))
             FLAGS(shot) = 0;
     } else if (shot->steps < (short)6) {
-        if (shot->steps >= (short)2 && shot->steps < (short)4)
-            shot->frame = &fx_frames[67];
-        else
+        if (shot->steps < (short)2 || shot->steps >= (short)4)
             shot->frame = &fx_frames[66];
+        else
+            shot->frame = &fx_frames[67];
         shot->steps++;
         object_set_frame(shot, shot->frame);
         sprite_list_3(camera_x, camera_y, shot, shot->frame);

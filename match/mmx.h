@@ -1,5 +1,5 @@
 /* For the C written to be compiled as the game was, with Watcom C/C++ 10.0a (tools/wmatch.py):
- * wcc386 -3s -s -ols. Names are ours (decomp/symbols.txt), and a name of the form sub_XXXXXX,
+ * wcc386 -3s -s -olsa. Names are ours (decomp/symbols.txt), and a name of the form sub_XXXXXX,
  * data_XXXXXX, byte_XXXXXX, word_XXXXXX or dword_XXXXXX stands for its address.
  *
  * -3s: every routine takes its arguments on the stack, the caller pops them, and keeps ebx,
@@ -84,7 +84,7 @@ extern struct frame stage_frames[];     /* the stage's frames, by set */
  * field's test to a mask and compare in the field's container. */
 struct object_flags {
     unsigned short f0:1, f1:1, f2:1, drawn:1, f4:1, hurt:1, in_use:1, on_screen:1;
-    unsigned short f8:1, f9:1, landed:1, f11:4, f15:1;
+    unsigned short f8:1, f9:1, landed:1, f11:1, f12:1, f13:1, f14:1, f15:1;
 };
 struct object {
     int type;

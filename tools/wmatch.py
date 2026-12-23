@@ -1,6 +1,6 @@
 """Compile C with Watcom C/C++ 10.0a, the game's own compiler, and check it byte for byte.
 
-  python3 tools/wmatch.py match/sound.c [match/ship.c ...] [-o "-3s -s -ols"] [-v]
+  python3 tools/wmatch.py match/sound.c [match/ship.c ...] [-o "-3s -s -olsa"] [-v]
 
 Each file is compiled with wcc386 in DOSBox. Every function in the object is then looked up by
 name in decomp/symbols.txt (sub_XXXXXX and data_, byte_, word_, dword_XXXXXX names are their own address), and its bytes are compared
@@ -12,18 +12,18 @@ BINB, BIN and H (on the 10.0a CD it is WATCOM). Say where it is with WATCOM_DIR,
 watcom/ in the repo (it is not committed). The DOS-hosted compiler (BINB\\WCC386.EXE) is used,
 under DOS/4GW from BIN.
 
-How the game was compiled, as far as the matches show: wcc386 -3s -s -ols (stack calling, no
-stack checks, loop optimization, for size: the size option is what gives the stack
-frames, ebp being the shorter way to the arguments, and enter). No instruction scheduling (-or)
-and no debug information (-d1+ turns the loop optimization off). Whether -oi, -oe and -om were
-on isn't settled: no routine so far compiles differently with them. The Miles sound library's
+How the game was compiled, as far as the matches show: wcc386 -3s -s -olsa (stack calling, no
+stack checks, loop optimization, for size, relaxed aliasing: the size option is what gives the stack
+frames, ebp being the shorter way to the arguments, and enter). No instruction scheduling (-or),
+no -oe and no debug information (-d1+ turns the loop optimization off). Whether -oi and -om were
+on isn't settled: no matching routine so far compiles differently with them. The Miles sound library's
 AIL_ routines are __cdecl (they may change ebx). See match/mmx.h.
 """
 import argparse, os, re, shutil, struct, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gen_asm import Image, load_symbols, ROOT
 
-OPTS = '-3s -s -ols'
+OPTS = '-3s -s -olsa'
 EXE = os.path.join(ROOT, 'gamefiles', 'MMXRUN.EXE')
 
 
