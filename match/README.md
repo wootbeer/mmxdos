@@ -43,8 +43,13 @@ Availability", March 1994) and 10.0a (September 1994) come before and after the 
 pre-release matches the same routines but four (`main`, `options_buttons_draw`, `title_menu`,
 `sound_init`) and no others, and on most of the near misses the two give the same differences. So the
 rest is more likely in how the C is written: the compiler's own temporaries coming after the
-locals on the stack (`dialog_box_open`, `ending`, `save_screen`, `status_screen`, `object_take_shots`),
+locals on the stack (`ending`, `save_screen`, `status_screen`, `object_take_shots`),
 and edx taken where eax is free (`player_door`, `type_5A_update`).
+
+What did move some of them: a `short` local instead of a `long` one also changes where the
+compiler puts its temporaries (`dialog_box_open`, matched by it), and one variable used for several
+loops (`stage_select`, closer by it). The game isn't C++: `wpp386` loses many of the routines that
+`wcc386` matches.
 
 | File | Routines | Addresses | |
 |---|---|---|---|
@@ -58,6 +63,6 @@ and edx taken where eax is free (`player_door`, `type_5A_update`).
 | `objects.c` | 35: running, touching and drawing the objects, items dropped, platforms, aimed flight, X hurt, objects in and out of view, the energy and life capsules | 02154F-023025 | whole |
 | `effects.c` | 107: the objects others spawn (types 0-0x6E): explosions, debris, enemy shots, items | 023026-028CD4 | whole, but one register differs in `type_5A_update` |
 | `stages.c` | 49: each stage's maps, music, sounds and sprites, its boss's; X's frames, the weapons' frames and sounds | 02C944-03365B | the whole file, and its strings |
-| `main.c` | 57 of 68: main and the game's loop, reading files, the timer, the keyboard, the camera, dialogs, animation scripts, the bosses' poses, X's new weapons | 010010-0186B6 | the whole file is written; the big screens (stage select, status, a boss's introduction) and a few small routines are off by registers and stack slots |
+| `main.c` | 59 of 67: main and the game's loop, reading files, the timer, the keyboard, the camera, dialogs, animation scripts, the bosses' poses, X's new weapons | 010010-0186B6 | the whole file is written; the big screens (stage select, status, a boss's introduction) and a few small routines are off by registers and stack slots |
 | `menus.c` | 24 of 27: the options and MMX.OPT, text, pictures, the opening, the options menu, the credits, saved games | 028CD5-02C943 | the ending and the save screen have a few locals in other places on the stack, `text_run` is one jump off |
 | `ship.c` | 1: the battleship's engine sound | 05268E | |

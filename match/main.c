@@ -255,14 +255,15 @@ int main(int argc, char **argv)
 /* one stage after another, until the game's won or left; lives below 1: to the stage select first */
 void game_loop(void)
 {
-    long i, n;
-    char typed[12];
-    unsigned char key;
-    unsigned tank;
+    long n;
     unsigned char unbeatable;
-    int j;
-    unsigned level;
+    long i;
     int k;
+    unsigned char key;
+    char typed[12];
+    int j;
+    long tank;
+    unsigned level;
 
     unbeatable = 0;
     charged = 0;
@@ -1894,13 +1895,25 @@ void boss_text_draw(int boss, unsigned column, int line)
 /* the stage chosen: 1-8, 9-12 the fortress; 0 before the intro's done */
 int stage_select(void)
 {
-    long page, last_row, last_column, held;
-    long k;
-    long i, j, line, typed;
-    long boss, cell, band, colour, row;
-    long bit, set, dot, y, n;
+    long page;
     short done;
-    unsigned char all, beaten;
+    long last_column;
+    long last_row;
+    long boss;
+    unsigned short k;
+    long colour;
+    long held;
+    long typed;
+    long band;
+    long row;
+    long set;
+    long n;
+    long y;
+    long dot;
+    unsigned char all;
+    long line;
+    unsigned char beaten;
+    long j;
 
     page = 0;
     last_row = 1;
@@ -1932,15 +1945,15 @@ int stage_select(void)
     SOUND(0x0F, "MMX39.RAW");
     SOUND(0x11, "MMX38.RAW");
     /* the beaten bosses' faces, darker */
-    bit = 2;
+    set = 2;
     all = 1;
     for (boss = 0; boss < 8; boss++) {
-        if (stages_done & bit) {
+        if (stages_done & set) {
             for (colour = 0; colour < 48; colour++)
                 ((unsigned char *)palette)[boss * 48 + colour] = ((unsigned char (*)[16][3])palette_sets)[boss + 32][colour / 3][colour % 3] * 2 / 3;
         } else
             all = 0;
-        bit <<= 1;
+        set <<= 1;
     }
     music_stop();
     if (all)
@@ -1956,16 +1969,16 @@ int stage_select(void)
         select_column = 3;
         select_row = 3;
     } else {
-        for (cell = 0; cell < 16; cell++) {
-            if (select_cells[cell >> 2][cell & 3].item == stage)
+        for (colour = 0; colour < 16; colour++) {
+            if (select_cells[colour >> 2][colour & 3].item == stage)
                 break;
         }
-        if (stage < 1 || stage > 8 || cell > 15) {
+        if (stage < 1 || stage > 8 || colour > 15) {
             select_column = 1;
             select_row = 0;
         } else {
-            select_column = cell & 3;
-            select_row = cell >> 2;
+            select_column = colour & 3;
+            select_row = colour >> 2;
         }
     }
     do {
@@ -2068,8 +2081,8 @@ int stage_select(void)
         select_portrait.y = 59;
         select_portrait.facing.all = 0;
         /* the corners: three pages' buttons, and the way to the fortress */
-        for (i = 0; i < 4; i++) {
-            switch (i) {
+        for (band = 0; band < 4; band++) {
+            switch (band) {
             case 0:
                 j = select_cells[0][0].x;
                 y = select_cells[0][0].y;
@@ -2090,8 +2103,8 @@ int stage_select(void)
             select_button.x = j;
             select_button.y = y;
             select_button.facing.b.left = 0;
-            if (i < 3) {
-                object_set_frame(&select_button, &stage_frames[page == i ? i * 2 + 3 : i * 2 + 2]);
+            if (band < 3) {
+                object_set_frame(&select_button, &stage_frames[page == band ? band * 2 + 3 : band * 2 + 2]);
             } else {
                 if (all)
                     object_set_frame(&select_button, &stage_frames[9]);
@@ -2876,8 +2889,9 @@ void dialog_box_start(int left, int top, int right, int bottom, unsigned short b
 /* from its middle, 8 pixels a side a frame; 1 when it's whole */
 short dialog_box_open(void)
 {
-    long high, wide;
+    short wide;
     long i, j;
+    short high;
 
     wide = 0;
     high = 0;
