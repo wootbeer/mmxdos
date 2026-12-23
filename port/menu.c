@@ -17,7 +17,7 @@ static const struct page {
     int first, last;                /* its settings */
 } pages[PAGES] = {
     { "Settings", 0, -1 },
-    { "Display", FULLSCREEN, ASPECT },
+    { "Display", FULLSCREEN, FILTER },
     { "Sound", VOLUME, EFFECTS },
     { "Gamepad", DEADZONE, PAD_RIGHT_STICK },
     { "Keyboard", KEY_FIRE, KEY_RIGHT },

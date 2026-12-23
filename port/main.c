@@ -1,5 +1,6 @@
 /* mmxdos: Mega Man X (DOS) as a native program. The window, the sound device, the keyboard and
  * gamepads (SDL2); the game itself is machine.c's. */
+#include "filter.h"
 #include "machine.h"
 #include "menu.h"
 #include "script.h"
@@ -14,10 +15,9 @@
 
 static SDL_Window *window;
 static SDL_Renderer *renderer;
-static SDL_Texture *screen, *big, *over;
+static SDL_Texture *over;
 static SDL_AudioDeviceID audio;
 static SDL_GameController *pad;
-static int big_scale;
 
 /* What can be held: the keyboard's keys, then the gamepad's buttons, the left stick's four ways and
  * the triggers */
@@ -418,43 +418,20 @@ static void draw_menu(int w, int h)
 static void draw(void)
 {
     static uint8_t index[320 * 200];
+    static uint32_t picture[320 * 200];
     uint32_t colour[256];
-    void *pixels;
-    int w, h, i, y, pitch, scale;
-    SDL_Rect to;
+    int w, h, i;
 
     for (i = 0; i < 256; i++)
         colour[i] = 0xFF000000u | (uint32_t)(vga_dac[i * 3] * 255 / 63) << 16 |
                     (vga_dac[i * 3 + 1] * 255 / 63) << 8 | vga_dac[i * 3 + 2] * 255 / 63;
     vga_indexes(index);
-    if (SDL_LockTexture(screen, 0, &pixels, &pitch) == 0) {
-        for (y = 0; y < 200; y++) {
-            uint32_t *row = (uint32_t *)((char *)pixels + y * pitch);
-            for (i = 0; i < 320; i++)
-                row[i] = colour[index[y * 320 + i]];
-        }
-        SDL_UnlockTexture(screen);
-    }
-    /* the pixels are made big first and then fitted, so they stay sharp and even at any size */
+    for (i = 0; i < 320 * 200; i++)
+        picture[i] = colour[index[i]];
     SDL_GetRendererOutputSize(renderer, &w, &h);
-    to = place(w, h);
-    scale = (to.h / 200 > to.w / 320 ? to.h / 200 : to.w / 320) + 1;
-    scale = scale > 6 ? 6 : scale;
-    if (scale != big_scale) {
-        if (big)
-            SDL_DestroyTexture(big);
-        SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
-        big = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET,
-                                320 * scale, 200 * scale);
-        big_scale = scale;
-    }
-    if (big && SDL_SetRenderTarget(renderer, big) == 0) {
-        SDL_RenderCopy(renderer, screen, 0, 0);
-        SDL_SetRenderTarget(renderer, 0);
-    }
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
-    SDL_RenderCopy(renderer, big && SET(ASPECT) != AS_INTEGER ? big : screen, 0, &to);
+    filter_draw(renderer, picture, 320, 200, SET(FILTER), place(w, h), SET(ASPECT) == AS_INTEGER);
     if (menu_open || menu_saying())
         draw_menu(w, h);
     SDL_RenderPresent(renderer);
@@ -664,11 +641,6 @@ int main(int argc, char **argv)
         renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
     if (!renderer)
         return failed(SDL_GetError());
-    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
-    screen = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
-                               320, 200);
-    if (!screen)
-        return failed(SDL_GetError());
     if (fitting(SET(SCALE)) != SET(SCALE)) {
         SET(SCALE) = fitting(SET(SCALE));
         SDL_SetWindowSize(window, 320 * SET(SCALE), 240 * SET(SCALE));
@@ -750,7 +722,10 @@ int main(int argc, char **argv)
                 break;
             case SDL_RENDER_TARGETS_RESET:
             case SDL_RENDER_DEVICE_RESET:
-                big_scale = 0;
+                filter_reset();
+                if (over)
+                    SDL_DestroyTexture(over);
+                over = 0;
                 break;
             }
         at = SDL_GetPerformanceCounter();
