@@ -254,7 +254,8 @@ void player_climb(struct keys keys, struct keys keys2)
     object_set_frame(&player, frame);
 }
 
-extern unsigned char last_key, byte_09291F, byte_092920, byte_2AFFE6;
+extern volatile unsigned char last_key, byte_09291F, byte_092920;
+extern unsigned char byte_2AFFE6;
 extern int dword_2B0374, dword_2B0378;
 extern short word_2B037C;
 
@@ -500,5 +501,256 @@ void player_shot_pose(void)
         frame = &x_frames[142];
     if (shooting <= 10)
         shooting = 0;
+    object_set_frame(&player, frame);
+}
+
+extern unsigned special_count;          /* counts towards the special shot's pose */
+extern unsigned byte_09291D;
+extern struct object dash_fx;           /* the dash's burst behind X */
+extern int stage;
+
+/* the low byte of a key parameter cleared */
+#define KEYS_CLEAR(k) (*(unsigned char *)&(k) = 0)
+#define FRAME2(s, n) (shooting ? &x_frames[s] : &x_frames[n])
+
+/* X on the ground: the special shot, jumping, walking (against a wall he stands), dashing with
+ * its burst and dust, skidding to a stop, landing, standing (blinking; panting when his energy
+ * is low, his breath showing in stage 2), and getting on a ladder at the top or the bottom. */
+void player_ground(unsigned keys, unsigned keys2)
+{
+    struct object dust;
+    struct frame *frame;
+    unsigned short wall;
+    short n;
+
+    if (((keys & 0x80) && special_count >= 24 || (byte_09291D & 8))
+        && !(AS_INT(player.status.all) & 0x6000)) {
+        byte_09291D &= ~8;
+        last_key &= ~0x80;
+        byte_09291F &= ~0x80;
+        byte_092920 &= ~0x80;
+        last_key &= ~0x40;
+        byte_09291F &= ~0x40;
+        byte_092920 &= ~0x40;
+        KEYS_CLEAR(keys);
+        KEYS_CLEAR(keys2);
+        special_count = 0;
+        shooting = 33;
+        frame = &x_frames[140];
+    } else if (keys & 0x80) {
+        player.status.all |= 0x80;
+        player_shoot();
+    }
+    if (keys & 0x40) {
+        last_key &= ~0x40;
+        byte_09291F &= ~0x40;
+        byte_092920 &= ~0x40;
+        byte_2AFFE6 &= 0xC0;
+        if (player.facing.b.left && player_speed_limit[0] < -7)
+            push_x = player_speed_limit[0];
+        else if (!player.facing.b.left && player_speed_limit[1] > 7)
+            push_x = player_speed_limit[1];
+        push_y = -11;
+        player.speed_y = 0;
+        player.steps = 0;
+        player.status.all &= 0xC0;
+        player.status.all |= 1;
+        frame = FRAME2(18, 8);
+        sound_play(0x16);
+    } else if ((keys & 3) && !(AS_INT(player.status.all) & 0x20) && !(upgrades.legs && (keys2 & 0x30))) {
+        player_speed_limit[0] = -3;
+        player_speed_limit[1] = 3;
+        player.status.all &= 0xC0;
+        if (keys & 1) {
+            push_x = 1;
+            player.facing.all = 0;
+            wall = map_attr_at(player.right + 1, player.y, 1).all & 0x80;
+        } else {
+            push_x = -1;
+            player.facing.all = 0x80;
+            wall = map_attr_at(player.left - 1, player.y, 1).all & 0x80;
+        }
+        if (wall) {
+            player.steps = 0;
+            player.status.all |= 0x1000;
+            frame = shooting_frame(&x_frames[0]);
+        } else if (player.steps++ < (short)4)
+            frame = shooting_frame(&x_frames[3]);
+        else {
+            if (++player.timer > (short)19)
+                player.timer = 0;
+            if (player.timer < (short)0)
+                player.timer = 0;
+            n = player.timer >> 1;
+            if (map_attr_at(player.x, player.bottom - 4, 1).b.slope)
+                n >>= 1;
+            frame = shooting ? &x_frames[n + 18] : &x_frames[n + 8];
+            player.steps = 4;
+        }
+    } else if ((keys2 & 0x30) && upgrades.legs || (AS_INT(player.status.all) & 0x20)) {
+        player.status.all &= 0xE0;
+        if (!(AS_INT(player.status.all) & 0x20)) {
+            player_speed_limit[0] = -7;
+            player_speed_limit[1] = 7;
+            player.status.all |= 0x20;
+            player.steps = 0;
+            player.timer = 0;
+            frame = FRAME2(62, 60);
+            dash_fx.y = player.y;
+            dash_fx.x = player.x;
+            dash_fx.facing.all = player.facing.all;
+            object_set_frame(&dash_fx, &x_frames[104]);
+            sprite_list_1(camera_x, camera_y, &dash_fx, dash_fx.frame);
+            sound_play(0x18);
+        } else if ((keys2 & 0x30) && player.steps < (short)20) {
+            if (!player.facing.b.left && (keys2 & 0x10) || player.facing.b.left && (keys2 & 0x20)) {
+                if (player.steps < (short)4)
+                    frame = FRAME2(62, 60);
+                else
+                    frame = FRAME2(63, 61);
+                if (player.facing.b.left)
+                    push_x = -10;
+                else
+                    push_x = 10;
+                if (player.steps < (short)15) {
+                    object_set_frame(&dash_fx, &x_frames[(player.steps >> 2) + 104]);
+                    sprite_list_1(camera_x, camera_y, &dash_fx, dash_fx.frame);
+                }
+                if (AS_INT(player.steps) & 1) {
+                    dust.x = player.left;
+                    dust.y = player.bottom;
+                    dust.aim_x = 0;
+                    dust.aim_y = -1;
+                    object_spawn(&dust, 4);
+                }
+                player.steps++;
+            } else {
+                byte_2AFFE6 &= 0xC0;
+                player.status.all &= ~0x4020;
+                player.status.all |= 0x4000;
+                player.steps = 0;
+                frame = FRAME2(63, 61);
+            }
+        } else {
+            byte_2AFFE6 &= 0xC0;
+            player.status.all &= ~0x4020;
+            player.status.all |= 0x4000;
+            player.steps = 0;
+            frame = FRAME2(63, 61);
+        }
+    } else if (AS_INT(player.status.all) & 0x4000) {
+        frame = FRAME2(62, 60);
+        if (player.steps++ < (short)4) {
+            player_speed_limit[0] = -3;
+            player_speed_limit[1] = 3;
+            player.status.all &= ~0x4000;
+            player.steps = 0;
+        }
+    } else if (AS_INT(player.status.all) & 0x2000) {
+        player_speed_limit[0] = -3;
+        player_speed_limit[1] = 3;
+        player.speed_x = 0;
+        if (++player.steps <= (short)3)
+            frame = FRAME2(40, 33);
+        else if (player.steps <= (short)6)
+            frame = FRAME2(41, 34);
+        else {
+            player.status.all &= ~0x2000;
+            frame = FRAME2(6, 0);
+            player.steps = 0;
+        }
+    } else if (!(AS_INT(player.status.all) & 0x1000)) {
+        player_speed_limit[0] = -3;
+        player_speed_limit[1] = 3;
+        player.status.all |= 0x1000;
+        player.timer = 0;
+        player.steps = 0;
+        frame = shooting_frame(&x_frames[0]);
+    }
+    if (AS_INT(player.status.all) & 0x1000) {
+        if (shooting)
+            frame = shooting_frame(&x_frames[0]);
+        else if (player.hits > (short)4) {
+            if (++player.timer > (short)103)
+                player.timer = 0;
+            if (player.timer >= (short)60 && player.timer <= (short)63)
+                frame = &x_frames[1];
+            else if (player.timer >= (short)64 && player.timer <= (short)67)
+                frame = &x_frames[2];
+            else if (player.timer >= (short)68 && player.timer <= (short)71)
+                frame = &x_frames[1];
+            else if (player.timer >= (short)90 && player.timer <= (short)91)
+                frame = &x_frames[1];
+            else if (player.timer >= (short)92 && player.timer <= (short)93)
+                frame = &x_frames[2];
+            else if (player.timer >= (short)94 && player.timer <= (short)95)
+                frame = &x_frames[1];
+            else if (player.timer >= (short)98 && player.timer <= (short)99)
+                frame = &x_frames[1];
+            else if (player.timer >= (short)100 && player.timer <= (short)101)
+                frame = &x_frames[2];
+            else if (player.timer >= (short)102 && player.timer <= (short)103)
+                frame = &x_frames[1];
+            else
+                frame = &x_frames[0];
+        } else {
+            if (++player.timer > (short)95)
+                player.timer = 0;
+            if (player.timer >= (short)8 && player.timer <= (short)15)
+                frame = &x_frames[5];
+            else if (player.timer >= (short)24 && player.timer <= (short)31)
+                frame = &x_frames[4];
+            else if (player.timer >= (short)40 && player.timer <= (short)47)
+                frame = &x_frames[5];
+            else if (player.timer >= (short)56 && player.timer <= (short)63)
+                frame = &x_frames[4];
+            else if (player.timer >= (short)72 && player.timer <= (short)79)
+                frame = &x_frames[5];
+            else if (player.timer >= (short)81 && player.timer <= (short)82)
+                frame = &x_frames[1];
+            else if (player.timer >= (short)83 && player.timer <= (short)84)
+                frame = &x_frames[2];
+            else if (player.timer >= (short)85 && player.timer <= (short)86)
+                frame = &x_frames[1];
+            else if (player.timer >= (short)88 && player.timer <= (short)95)
+                frame = &x_frames[4];
+            else
+                frame = &x_frames[0];
+            if (stage == 2 && (player.timer == (short)25 || player.timer == (short)57 || player.timer == (short)89)) {
+                dust.x = player.boxes[4];
+                dust.y = player.boxes[5];
+                dust.aim_x = 0;
+                dust.aim_y = -1;
+                object_spawn(&dust, 0x2E);
+            }
+        }
+        player.status.all &= 0x10C0;
+        player.steps = 0;
+    }
+    if (keys & 8) {
+        if (map_attr_at(player.x, player.y, 1).b.ladder) {
+            player.status.all &= 0xC0;
+            player.status.all |= 0x600;
+            player.speed_y = 0;
+            player.speed_x = 0;
+            player.steps = 0;
+            player.x = (player.x & ~0xF) + 8;
+            push_x = 0;
+            push_y = 0;
+            frame = &x_frames[52];
+        }
+    } else if (keys & 4) {
+        if (map_attr_at(player.x, player.bottom, 1).b.ladder) {
+            player.status.all &= 0xC0;
+            player.status.all |= 0xE00;
+            player.speed_y = 0;
+            player.speed_x = 0;
+            player.steps = 0;
+            player.x = (player.x & ~0xF) + 8;
+            push_x = 0;
+            push_y = 0;
+            frame = &x_frames[58];
+        }
+    }
     object_set_frame(&player, frame);
 }

@@ -649,3 +649,6 @@
 082AEA shake_time         ; set to 15 when X hits his head
 082AEE word_082AEE
 29F1AC shot_level         ; the shot's strength: the charge level, 4 the biggest
+29F238 special_count      ; counts towards the special shot's pose (frames 140-142)
+2AFF26 dash_fx            ; object: the dash's burst behind X
+09291D byte_09291D
