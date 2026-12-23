@@ -388,6 +388,7 @@ int cpu_run(uint32_t count, uint32_t until)
         left--;
 prefix:
         op = F8();
+decode:
         switch (op) {
         case 0x66: op16 = 1; goto prefix;
         case 0x26: case 0x2E: case 0x36: case 0x3E: case 0x64: case 0x65: goto prefix;
@@ -487,6 +488,10 @@ prefix:
             break;
         }
         case 0xC9: cpu.r[ESP] = cpu.r[EBP]; cpu.r[EBP] = pop(); break;
+        case 0xF1:                              /* put over a routine's first byte to see its calls */
+            if (!(op = (uint32_t)wide_hook(start)))
+                goto bad;
+            goto decode;
         case 0xCD: {
             uint32_t n = F8();
             cpu.ip = ip;

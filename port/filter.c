@@ -211,7 +211,8 @@ static int need(SDL_Renderer *r, struct kept *k, int w, int h, int access, int s
     return k->t != 0;
 }
 
-#define BORDER 8                    /* black around a bent picture, in its pixels */
+#define BORDER 16                   /* black around a bent picture, in its pixels: its corners reach 2.1%
+                                     * past it, and SDL draws nothing if any is off the texture */
 
 /* the picture in `to`, bent as the tube's glass or straight */
 static void put(SDL_Renderer *r, SDL_Texture *t, SDL_Rect to, int bent, int w, int h)

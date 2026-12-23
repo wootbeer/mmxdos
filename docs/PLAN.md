@@ -67,7 +67,7 @@ small 386 interpreter, so the whole game plays while the rest is converted.
       sounds as the test rig over the intro stage (`mmxdos-check`)
 - [x] Video: mode 13h and the scrolling mode to a 4:3 window, full screen
 - [x] Video: scaling choices (4:3, stretch, integer)
-- [ ] Video: filters
+- [x] Video: filters
 - [x] Input: keyboard, gamepad by the game's own key options
 - [x] Input: remapping, stick dead zone
 - [ ] Input: touch on Android
@@ -96,15 +96,16 @@ mode with `portable.txt`.
 
 ### Display
 - 4:3, Stretch or Integer scaling; full screen (F11, Alt+Enter)
-- Screen filters: LCD, CRT, CRT curved, Scanlines, Smooth (xBR)
+- [x] Screen filters: LCD, CRT, CRT curved, Scanlines, Smooth (after xBR)
 - Colour looks (Vivid, Warm, Cool, Cinematic, Muted, one for each stage), brightness
 - Frame rate counter
 
 ### Enhanced video
-- A renderer that rebuilds the picture from the game's tiles, map and sprites, so it can draw
+- [x] A renderer that rebuilds the picture from the game's tiles, map and sprites, so it can draw
   more than the original; screens it can't rebuild stay as the original draws them
-- Widescreen: Dimmed sides (more of the stage shown, play unchanged) or Wide (**changes play**:
-  enemies and shots active out to the edges; boss rooms stay Dimmed sides)
+- [x] Widescreen, play unchanged: Dimmed or Bright sides
+- Widescreen, Wide (**changes play**:
+  enemies and shots active out to the edges; boss rooms stay as with Dimmed)
 - HUD: Default, Edge (the energy bars at the widescreen edges) or Minimal
 - Interpolation for 120/144 Hz displays and slow game speeds
 - Upscale 2x-4x (Scale2x/3x or nearest) before the filter

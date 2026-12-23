@@ -2,6 +2,7 @@
  * packed as what differs from another one (or from nothing, in a file). */
 #include "machine.h"
 #include "state.h"
+#include "wide.h"
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -24,6 +25,7 @@ static void all(state_part *part, int loading)
     machine_state(part, loading);
     vga_state(part);
     sound_state(part, loading);
+    wide_state(part);                           /* what's new goes at the end */
 }
 
 size_t state_size(void)
@@ -106,7 +108,7 @@ static int unpack(const uint8_t *from, size_t length, uint8_t *to, size_t size)
 
 /* ---------------------------------------------------------------- files */
 
-#define VERSION 1                   /* another one when the variables change */
+#define VERSION 1                   /* another one when the variables change, but for more at the end */
 
 struct head {
     char mark[8];
@@ -189,14 +191,14 @@ const char *state_load(const char *path)
         return "Nothing saved there";
     if (!head_read(f, &h))
         wrong = "Not a save state";
-    else if (h.version != VERSION || h.size != size)
+    else if (h.version != VERSION || h.size > size || h.size < 3682272)
         wrong = "From another version";
     else if (h.packed > pack_room(size) || !(state = calloc(1, size)) ||
              !(packed = malloc(h.packed + 1)) || fread(packed, 1, h.packed, f) != h.packed ||
-             !unpack(packed, h.packed, state, size))
+             !unpack(packed, h.packed, state, h.size))
         wrong = "It's damaged";
     else {
-        sha1_hex(state, size, sum);
+        sha1_hex(state, h.size, sum);           /* an older one is shorter: the rest is 0 */
         if (memcmp(sum, h.sum, 40))
             wrong = "It's damaged";
         else

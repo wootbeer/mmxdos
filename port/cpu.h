@@ -30,6 +30,7 @@ extern char cpu_why[256];
 uint32_t port_in(uint32_t port, int size);
 void port_out(uint32_t port, uint32_t value, int size);
 void interrupt_call(int n);         /* int n; TRAP: a native routine, cpu.ip after the int */
+int wide_hook(uint32_t address);    /* the byte that was there */
 uint32_t vga_read(uint32_t offset, int size);
 void vga_write(uint32_t offset, uint32_t value, int size);
 

@@ -24,6 +24,8 @@ the same memory, laid out as the original's.
 | `main.c` | the window, the sound device, keyboard, gamepads |
 | `settings.c` | the settings: `mmxdos.ini` and the command line |
 | `menu.c` | the settings menu |
+| `filter.c` | the screen filters |
+| `wide.c` | widescreen: draws the stages again, wider |
 | `state.c` | save states and rewind |
 | `check.c`, `script.c` | `mmxdos-check`: the game without a window, for tests |
 
@@ -59,11 +61,15 @@ F12, or Back on a gamepad. The game waits while they're open. As they come, the 
 plays as the original.
 - **Display:** full screen, the window's size, and the picture: 4:3 (as on the monitors of the time),
   stretch, or integer (every pixel the same whole size, as near to 4:3 as that allows)
+  - Widescreen (off as it comes): more of the stage left and right, up to 64 pixels a side, as much as the
+    window or screen has room for. `dimmed` darkens what the original wouldn't show, `bright` doesn't. The
+    game plays the same: enemies still come and go where they did, so near the edges some appear or vanish
+    in view. Past a stage's ends, and beside menus and cutscenes, it's black
+  - Filter (none as it comes): LCD, CRT, curved CRT, scanlines, smooth
 - **Sound:** volume, and the music's and the effects' own
 - **Gamepad:** what each button does, and the stick's dead zone. The D-pad, Start and Back stay as they are
 - **Keyboard:** a second key for each of the game's buttons, the arrows too. The game's own keys go on
   working; its Options change those
-
 - **Save states:** nine slots, each with its picture. They keep the whole game at any moment, and are
   apart from the game's own saves. Two extras here are off until you turn them on:
   - Quick keys: F5 save, F7 load, F6 and F8 the slot before and after
@@ -96,6 +102,9 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
 - Both test programs run in one go up to the script's first key, so the game's timer, and with it the
   opening, starts only then. The window doesn't: its game starts about 10 seconds sooner than
   `tests/highway.txt`'s.
+- `-w FILE` draws the stages wide as well and compares the middle with the game's own picture: in the
+  2,400-frame runs of all 13 stages and in `tests/intro.txt`, over 11,000 frames, not a pixel
+  differs, and the game's own data is the same with it on.
 - `-S FRAME FILE` saves a state, plays on, loads it and plays the same again, then once more after
   rewinding: in all 13 stages not a byte differs.
 - `-v` checks each call of a C routine against the original from the same state.

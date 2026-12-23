@@ -6,6 +6,7 @@
 #include "script.h"
 #include "settings.h"
 #include "state.h"
+#include "wide.h"
 #include <SDL.h>
 #include <stdlib.h>
 #include <string.h>
@@ -367,24 +368,32 @@ static void pad_axis(int axis, int v)
 
 /* ---------------------------------------------------------------- picture */
 
-/* where the picture goes in a window of w x h */
-static SDL_Rect place(int w, int h)
+/* Where the picture goes in a window of w x h, and how much there is of it on each side of the
+ * game's 320 pixels: what fits the window's shape, with widescreen on */
+static SDL_Rect place(int w, int h, int *side)
 {
     SDL_Rect to = { 0, 0, w, h };
-    int x, y;
+    int x, y, most = SET(WIDESCREEN) ? WIDE_SIDE : 0;
 
-    if (SET(ASPECT) == AS_4_3) {                /* as on the monitors it was made for */
-        to.w = h * 4 / 3 < w ? h * 4 / 3 : w;
-        to.h = to.w * 3 / 4;
-    } else if (SET(ASPECT) == AS_INTEGER && w >= 320 && h >= 200) {
+    if (SET(ASPECT) == AS_INTEGER && w >= 320 && h >= 200) {
         /* every pixel the same whole size, with a shape as near to 4:3 as that allows */
         y = h / 200;
         x = (y * 12 + 5) / 10;
         x = x > w / 320 ? w / 320 : x;
         while (y > 1 && y > (x * 3 + 1) / 2)    /* a narrow window */
             y--;
-        to.w = 320 * x;
+        *side = (w / x - 320) / 2;
+        *side = *side > most ? most : *side;
+        to.w = (320 + 2 * *side) * x;
         to.h = 200 * y;
+    } else {
+        *side = h ? (240 * w / h - 320) / 2 : 0;
+        *side = *side < 0 ? 0 : *side > most ? most : *side;
+        if (SET(ASPECT) != AS_STRETCH) {        /* 4:3, as on the monitors it was made for */
+            int all = 320 + 2 * *side;
+            to.w = h * all / 240 < w ? h * all / 240 : w;
+            to.h = to.w * 240 / all;
+        }
     }
     to.x = (w - to.w) / 2;
     to.y = (h - to.h) / 2;
@@ -417,24 +426,40 @@ static void draw_menu(int w, int h)
 
 static void draw(void)
 {
-    static uint8_t index[320 * 200];
-    static uint32_t picture[320 * 200];
-    uint32_t colour[256];
-    int w, h, i;
+    static uint8_t index[WIDE_W * 200];
+    static uint32_t picture[WIDE_W * 200];
+    uint32_t colour[256], dim[256];
+    int w, h, i, x, y, side, left, right, all;
+    SDL_Rect to;
 
-    for (i = 0; i < 256; i++)
-        colour[i] = 0xFF000000u | (uint32_t)(vga_dac[i * 3] * 255 / 63) << 16 |
-                    (vga_dac[i * 3 + 1] * 255 / 63) << 8 | vga_dac[i * 3 + 2] * 255 / 63;
-    vga_indexes(index);
-    for (i = 0; i < 320 * 200; i++)
-        picture[i] = colour[index[i]];
+    for (i = 0; i < 256; i++) {
+        int r = vga_dac[i * 3] * 255 / 63, g = vga_dac[i * 3 + 1] * 255 / 63, b = vga_dac[i * 3 + 2] * 255 / 63;
+        int part = SET(WIDESCREEN) == WIDE_DIMMED ? 55 : 100;
+        colour[i] = 0xFF000000u | (uint32_t)r << 16 | g << 8 | b;
+        dim[i] = 0xFF000000u | (uint32_t)(r * part / 100) << 16 | (g * part / 100) << 8 | b * part / 100;
+    }
     SDL_GetRendererOutputSize(renderer, &w, &h);
+    to = place(w, h, &side);
+    all = 320 + 2 * side;
+    wide_indexes(index, side, &left, &right);
+    for (y = 0; y < 200; y++)
+        for (x = 0; x < all; x++) {
+            i = y * all + x;
+            picture[i] = x < left || x >= all - right ? 0xFF000000u
+                         : (x < side || x >= side + 320 ? dim : colour)[index[i]];
+        }
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
-    filter_draw(renderer, picture, 320, 200, SET(FILTER), place(w, h), SET(ASPECT) == AS_INTEGER);
+    filter_draw(renderer, picture, all, 200, SET(FILTER), to, SET(ASPECT) == AS_INTEGER);
     if (menu_open || menu_saying())
         draw_menu(w, h);
     SDL_RenderPresent(renderer);
+}
+
+/* the window's width at a size of 1: 4:3, or 16:9 */
+static int window_width(void)
+{
+    return SET(WIDESCREEN) ? 426 : 320;
 }
 
 static void full_screen(int on)
@@ -450,13 +475,15 @@ static int fitting(int scale)
     int on = SDL_GetWindowDisplayIndex(window);
 
     if (SDL_GetDisplayUsableBounds(on < 0 ? 0 : on, &room) == 0)
-        while (scale > 1 && (320 * scale > room.w || 240 * scale > room.h))
+        while (scale > 1 && (window_width() * scale > room.w || 240 * scale > room.h))
             scale--;
     return scale;
 }
 
 void setting_changed(int i)
 {
+    int w, h;
+
     switch (i) {
     case FULLSCREEN:
         full_screen(SET(i));
@@ -465,11 +492,17 @@ void setting_changed(int i)
         if (!SET(i))
             rewind_forget();
         break;
+    case WIDESCREEN:
+        wide_on(SET(i) != WIDE_OFF);
+        /* fall through */
     case SCALE:
-        if (fitting(SET(i)) != SET(i))
+        if (i == SCALE && fitting(SET(i)) != SET(i))
             settings_change(i, fitting(SET(i)));
         if (!SET(FULLSCREEN)) {
-            SDL_SetWindowSize(window, 320 * SET(i), 240 * SET(i));
+            SDL_GetWindowSize(window, &w, &h);
+            if (i == WIDESCREEN && 240 * w / (h ? h : 1) == window_width())
+                break;                          /* dimmed to bright */
+            SDL_SetWindowSize(window, window_width() * fitting(SET(SCALE)), 240 * fitting(SET(SCALE)));
             SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
         }
         break;
@@ -632,7 +665,7 @@ int main(int argc, char **argv)
         return failed(message);
     }
     window = SDL_CreateWindow("Mega Man X", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                              320 * SET(SCALE), 240 * SET(SCALE),
+                              window_width() * SET(SCALE), 240 * SET(SCALE),
                               SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
     if (!window)
         return failed(SDL_GetError());
@@ -643,7 +676,7 @@ int main(int argc, char **argv)
         return failed(SDL_GetError());
     if (fitting(SET(SCALE)) != SET(SCALE)) {
         SET(SCALE) = fitting(SET(SCALE));
-        SDL_SetWindowSize(window, 320 * SET(SCALE), 240 * SET(SCALE));
+        SDL_SetWindowSize(window, window_width() * SET(SCALE), 240 * SET(SCALE));
         SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
     }
     if (SET(FULLSCREEN))
@@ -660,6 +693,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "mmxdos: no sound: %s\n", SDL_GetError());
     }
     machine_start(folder);
+    wide_on(SET(WIDESCREEN) != WIDE_OFF);
     if (audio && !sound_music())
         fprintf(stderr, "mmxdos: no music: SAMPLE.OPL isn't in the game's folder\n");
     last = SDL_GetPerformanceCounter();
