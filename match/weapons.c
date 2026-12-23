@@ -390,13 +390,13 @@ void sting_charged_update(struct object *shot)
 }
 
 extern int probe_w, probe_dx, probe_h, probe_dy;
-extern int layer_render(struct object *obj, int layer, int flags);
+extern short layer_render(struct object *obj, int layer, int flags);
 
 /* Rolling Shield: it rolls along the floor, 4 pixels a frame, and turns back at a wall; at the
  * second it bursts */
 void shield_update(struct object *shot)
 {
-    int touch;
+    short touch;
     short hit;
 
     if (!shot->flags.on_screen && shot == &player_shots[0] && weapon_energy[3] > 0) {
@@ -440,11 +440,11 @@ void shield_update(struct object *shot)
         shot->x += push_x;
         shot->y += push_y;
         if (shot->facing.b.left) {
-            if (touch & 8) {
+            if ((short)(touch & 8)) {
                 shot->facing.all = 0;
                 shot->aim_x++;
             }
-        } else if (touch & 0x10) {
+        } else if ((short)(touch & 0x10)) {
             shot->facing.all = 0x80;
             shot->aim_x++;
         }
@@ -1193,10 +1193,10 @@ void ice_charged_update(struct object *shot)
             shot->x += push_x;
             shot->y += push_y;
             object_set_frame(shot, &fx_frames[72]);
-            if (AS_INT(hit) & 4)
+            if ((short)(hit & 4))
                 shot->timer++;
-            if ((shot->facing.b.left && AS_INT(touch) & 8)
-                || (!shot->facing.b.left && AS_INT(touch) & 0x10)) {
+            if ((shot->facing.b.left && (short)(touch & 8))
+                || (!shot->facing.b.left && (short)(touch & 0x10))) {
                 FLAGS(shot) = 0;
                 spawner.x = shot->x;
                 spawner.y = shot->y;

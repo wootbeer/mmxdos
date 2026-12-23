@@ -1,7 +1,7 @@
 /* The objects others spawn: explosions, debris, the marks of shots, items. Each routine is its
  * type's (object_init_table): called once to start it and then every frame, until it clears its
- * flags. Matching the original byte for byte, but for item_update (which stack slot each local
- * has), type_50_update and type_5A_update (two registers swapped). */
+ * flags. Matching the original byte for byte, but for type_50_update and
+ * type_5A_update (two registers swapped). */
 #include <stdlib.h>
 #include "mmx.h"
 
@@ -610,12 +610,13 @@ extern struct item_kind item_kinds[5];
 void item_update(struct object *obj)
 {
     int i;
+    short step;
 
     probe_w = 3;
     push_x = 0;
     push_y = 0;
     if (!obj->flags.on_screen) {
-        short kind, step, does;
+        short kind, does;
         struct frame *frame;
 
         FLAGS(obj) |= 0xC0;
@@ -631,15 +632,15 @@ void item_update(struct object *obj)
         frame = item_kinds[kind].steps[step].frame;
         does = item_kinds[kind].steps[step].does;
         object_set_frame(obj, frame);
-        if (AS_INT(does) & 0x20)
+        if ((short)(does & 0x20))
             obj->aim_x = 1;
-        if (AS_INT(does) & 0x10)
+        if ((short)(does & 0x10))
             obj->aim_x = -1;
-        if (AS_INT(does) & 5)
+        if ((short)(does & 5))
             obj->steps += obj->aim_x;
         sprite_list_2(camera_x, camera_y, obj, obj->frame);
     } else if (!(AS_INT(obj->state) & 1)) {
-        short kind, step, does, taken, hit;
+        short taken, kind, does, hit;
         struct frame *frame;
 
         layer_render(obj, 1, 3);
@@ -665,11 +666,11 @@ void item_update(struct object *obj)
         }
         if (obj->count >= (short)40 || AS_INT(obj->count) & 2)
             sprite_list_2(camera_x, camera_y, obj, obj->frame);
-        if (AS_INT(does) & 0x20)
+        if ((short)(does & 0x20))
             obj->aim_x = 1;
-        if (AS_INT(does) & 0x10)
+        if ((short)(does & 0x10))
             obj->aim_x = -1;
-        if (AS_INT(does) & 5)
+        if ((short)(does & 5))
             obj->steps += obj->aim_x;
         if (taken) {
             obj->state |= 1;

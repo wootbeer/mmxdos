@@ -46,9 +46,9 @@ int sprite_list_1(int camera_x, int camera_y, struct object *obj, struct frame *
 /* the one sprite drawn over the lists (X); sprite_single_set says whether it was.
  * NOT YET MATCHING: the original keeps `added` in ebx on both paths, with a return on each;
  * Watcom folds it to constants when written so, and shares the return when not. */
-int sprite_single(int camera_x, int camera_y, struct object *obj, struct frame *frame)
+short sprite_single(int camera_x, int camera_y, struct object *obj, struct frame *frame)
 {
-    int added;
+    short added;
 
     added = 0;
     if (sprite_setup(camera_x, camera_y, obj, frame, &sprites_top[0])) {

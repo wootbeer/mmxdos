@@ -31,7 +31,7 @@ Early. See [docs/PLAN.md](docs/PLAN.md).
   a WAV. With the C in, the sound log is the same as the original's.
 - **Done:** the game's compiler found and run: Watcom C/C++ 10.0a (`wcc386 -3s -s -olsa`), in
   DOSBox. C written in `match/` compiles to the original byte for byte (`tools/wmatch.py`, see
-  [BUILDING.md](BUILDING.md)): 210 routines so far, among them the whole of the sound source file
+  [BUILDING.md](BUILDING.md)): 213 routines so far, among them the whole of the sound source file
   (start-up, loading, effects, music) and its strings, most of X's, his shots and weapons, and what all objects share.
 - **Done:** an app icon for the port, original art (pixel letters, no game graphics):
   `icon/`, drawn by `tools/make_icon.py` (PNGs from 16 to 1024 pixels, and a Windows `.ico`).
