@@ -720,3 +720,18 @@
 2B1E78 ice
 29F0F4 ice_set
 07376F abs_               ; the C library's (abs alone is an assembler keyword)
+01D581 shot_fire          ; (weapon, charge): X fires, if a shot is free
+01D5EF shots_update       ; X's shots' frame
+01D760 weapon_meter       ; the weapon's energy bar
+01D95D charge_1_update    ; the first charge's shot
+01DB5A charge_2_update
+01DD57 charge_3_update    ; the third's: a burst and three balls in a wave
+082DEE shot_types         ; a shot's routine, by weapon * 4 + charge
+0362A4 map_block_flags    ; (x, y, layer): 0x10 a block shots break
+2B1F38 nearest_enemy
+2B1F3C nearest_distance
+2B1F40 bounce_sound       ; (word) played already this frame
+2B1F42 hit_sound
+2B1F44 hit_big_sound
+090BD4 flame_playing      ; (word) weapon 3's sound is on
+090BD6 flame_sample       ; its sample; 8 none
