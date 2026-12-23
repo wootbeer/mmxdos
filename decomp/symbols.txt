@@ -1046,3 +1046,91 @@
 033A14 screen_fill
 29F1D4 hearts_got         ; heart tanks, a bit each
 29F1D0 tanks_got          ; sub tanks, a bit each
+
+# reading files, the timer (match/main.c)
+011BA9 install_check      ; the game runs only from where it was installed
+0730CD getcwd
+073186 stricmp
+073565 strlen
+1D98A0 layer              ; 0x28 bytes each (struct layer in match/main.c)
+151B88 scrolls            ; a layer's: 0x20 bytes each
+093261 maps
+1D9918 map_rows
+1D90A8 attributes
+1DAE18 block_pixels
+244918 block_flags
+29EFC8 maps_end
+29EFC4 blocks_end
+082B9A common_blocks_end
+29EF98 attributes_end
+29EF94 block_flags_end
+29EF90 attribute_count
+082A88 maps_most
+082A78 blocks_most
+082A7C attributes_most
+082A80 block_flags_most
+29F22C ticks_240          ; the timer's: 240 a second
+29F24C ticks_2
+29F254 ticks_3
+083BEE timer_half
+29EFE0 timer
+2AF78A charged
+29F260 keyboard_old
+0123B1 palette_zones      ; the bands that change as X crosses one of the stage's lines
+083BEF palette_zones_y    ; 0x44 bytes a stage: a count, up to 4 lines
+083F63 palette_zones_x    ; 0x44 bytes a stage: a count, up to 8 lines
+2AF78C palette_changed
+012C2D camera_follow_x
+012C62 camera_follow_y
+012D4C camera_slide_x
+012DBA camera_slide_y
+012E0A camera_area_x      ; where a stage's camera area depends on more than X's height
+01311C camera_area_y
+0842D7 camera_areas_x     ; 0xD4 bytes a stage: a count, up to 13 of (X's height from, to; the camera's least x, most)
+084D9B camera_areas_y
+29F1E4 camera_target_y
+082AD2 camera_free_y
+082AD6 camera_sliding_y
+0145D1 weapon_next        ; the next weapon X has
+085AC7 weapon_items       ; 16 bytes a weapon: the stage it's won in (a bit)
+0155D2 dialog_text_start
+01560D dialog_text_line
+015631 dialog_text
+0157AC dialog_speaker_draw
+01588D dialog_wait
+0158F4 dialog_box_start
+015967 dialog_box_open
+015A1A dialog_box_close
+015AF2 dialog_box_set
+015B64 dialog_box_clear
+015DFB anim_return
+015E1E palette_set_colors
+0185F1 text_type
+086A93 dialogs            ; 0x763 bytes each (struct dialog in match/main.c)
+085B5F speaker_scripts
+2B0306 dialog_palette     ; the 16 colours a dialog replaces; the game indexes it by the palette's numbers, 0x270 past its end
+2B0336 dialog_page
+2B033A dialog_line
+2B033E dialog_step
+29EF7C dialog_state
+29EF74 dialog_speaker
+29EF68 cursor_x
+29EF64 cursor_y
+2AF7B0 speaker
+143960 talk_lines
+29EF78 talk_x
+29EF70 talk_y
+29EF60 talk_line
+29EF6C talk_chars
+086A8F talk_speed
+2AF788 box_block
+29EF54 box_left
+29EF50 box_top
+29EF48 box_x
+29EF4C box_y
+29EF58 box_w
+29EF5C box_h
+2AF78E anim_label
+092921 byte_092921
+092922 byte_092922
+1DAB18 palette_now

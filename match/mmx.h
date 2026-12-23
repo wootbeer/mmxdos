@@ -71,12 +71,16 @@ extern void sound_replay(int sample, int id, void (*fn)(int));
 
 /* the screen, the keyboard, leaving */
 extern void set_text_mode(void);
-extern void wait_key_or_time(void);
+extern int wait_key_or_time(void);          /* returns nothing in particular */
 extern void timer_start(void);
 extern void game_exit(int code);
 
 /* objects: 0xBF bytes each, packed */
-struct frame { char data[0x58]; };      /* a sprite frame's record */
+struct frame {                          /* a sprite frame's record */
+    int left, right, top, bottom;       /* the hitbox, from the object's place, facing right */
+    int boxes[12];
+    char _40[0x18];
+};
 extern struct frame stage_frames[];     /* the stage's frames, by set */
 
 #pragma pack(1)
@@ -121,8 +125,9 @@ struct object {
     unsigned char step_x, step_y, frac_x, frac_y;
     char _ae;
     signed char dir_x, dir_y;
-    int anim_step, anim_return, anim_time;
-    char _bd[2];
+    int anim_step, anim_return;
+    unsigned char anim_waiting, anim_wait;
+    int anim_loops;
 };
 #pragma pack()
 typedef char object_is_0xBF_bytes[sizeof(struct object) == 0xBF ? 1 : -1];

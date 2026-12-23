@@ -382,7 +382,7 @@ void object_ride(struct object *platform, struct object *rider)
 void object_place(struct object *obj, struct object *spot, struct frame *frame)
 {
     obj->x = spot->spawn_x;
-    obj->y = spot->spawn_y - *(int *)&frame->data[12];
+    obj->y = spot->spawn_y - frame->bottom;
     obj->facing.all = spot->spawn_facing;
     object_set_frame(obj, frame);
 }

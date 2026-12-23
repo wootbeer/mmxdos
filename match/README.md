@@ -34,5 +34,6 @@ routines: each is checked at its own address.
 | `objects.c` | 35: running, touching and drawing the objects, items dropped, platforms, aimed flight, X hurt, objects in and out of view, the energy and life capsules | 02154F-023025 | whole |
 | `effects.c` | 107: the objects others spawn (types 0-0x6E): explosions, debris, enemy shots, items | 023026-028CD4 | whole, but two registers swapped in `type_50_update` and `type_5A_update` |
 | `stages.c` | 49: each stage's maps, music, sounds and sprites, its boss's; X's frames, the weapons' frames and sounds | 02C944-03365B | the whole file, and its strings |
+| `main.c` | 38 of 45 written: reading files, the timer, the keyboard, palettes, the camera, dialogs, animation scripts | 011B65-0186B6 | main, game_loop and the big screens (stage select, status, a boss's introduction) aren't written yet |
 | `menus.c` | 17 of 26: the options and MMX.OPT, text, pictures, the opening, the options menu, the credits, saved games | 028CD5-02C943 | the title, the ending, the save and load screens are written but a few registers off |
 | `ship.c` | 1: the battleship's engine sound | 05268E | |
