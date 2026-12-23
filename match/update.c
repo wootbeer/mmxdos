@@ -28,7 +28,7 @@ union keys_byte {
 extern unsigned char script_keys, script_keys2;  /* the keys while X walks by himself */
 extern int probe_w, probe_dx, probe_h, probe_dy;
 extern unsigned short layer_render(struct object *obj, int layer, int flags);
-extern int stage, stage_done, frame_count, shot_level, shake_time;
+extern int stage, stages_done, frame_count, shot_level, shake_time;
 extern short word_082AEE;
 extern int last_x, last_y, last_bottom;   /* X's place the frame before */
 extern int game_flags;
@@ -121,7 +121,7 @@ void player_update(void)
         player.steps = 0;
         sound_play(0x17);
     }
-    if (!(AS_INT(player.flags) & 0x120) && (AS_INT(hit) & 0x402) && (!(stage_done & 4) || stage != 4)) {
+    if (!(AS_INT(player.flags) & 0x120) && (AS_INT(hit) & 0x402) && (!(stages_done & 4) || stage != 4)) {
         player.flags.hurt = 1;
         if (AS_INT(hit) & 0x400)
             player.hits = 0;

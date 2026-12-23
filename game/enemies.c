@@ -2210,7 +2210,7 @@ void enemy_07_update(uint32_t obj)
 #define LAYER2_X        0x29F1A8    /* where the second layer (the ship) is drawn from */
 #define LAYER2_Y        0x29F1A4
 #define SHIP_SET        0x29F154    /* the stage's first frames for the ship's parts */
-#define STAGE_DONE      0x29F1C8    /* 1: the stage is over */
+#define STAGES_DONE     0x29F1C8    /* a bit per stage beaten (0: the intro) */
 
 static inline void ship_rock(uint32_t ship)          /* up and down a pixel a frame */
 {
@@ -2384,7 +2384,7 @@ static void ship_hatch(uint32_t ship, uint32_t hatch, uint32_t deck, uint32_t ca
             I32(scroll + 0x1C) = I32(scroll) << 4;
             I32(ship + OBJ_Y) = 0;
             U8(ship + OBJ_X) &= 0xF0;
-            U8(STAGE_DONE) |= 1;
+            U8(STAGES_DONE) |= 1;
             U16(SHIP_ENGINE_ON) = 0;
             break;
         case 17:

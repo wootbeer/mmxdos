@@ -625,7 +625,7 @@
 29F1A8 layer2_x           ; where the second layer is drawn from
 29F1A4 layer2_y
 29F154 ship_set           ; the stage's first frames for the battleship's parts
-29F1C8 stage_done         ; 1: the stage is over
+29F1C8 stages_done        ; a bit per stage beaten (0: the intro)
 288370 fx_frames          ; effects' frames: dust (7), sparkles (35-44)
 28FB28 sparkles           ; 16 objects: the buster's charge sparkles
 29F228 sparkle_time       ; counts the sparkles out
@@ -877,3 +877,91 @@
 0911E0 blob_frames
 0911F0 ball_frames
 091204 bubble_frames
+
+# the stages' loaders (match/stages.c)
+083BBA stage_load_boss    ; 13 routines
+2B218C slot_next          ; the next free frame in stage_frames
+082A90 slots_most
+082A8C enemies_most
+082A6C sounds_most
+082A9C sprites_most
+137702 start_x            ; where X starts
+2B2188 start_x_kept
+2B2190 beam_floor_kept
+29EFF0 load_end           ; where the next file goes
+29EFE8 stage_part         ; the part of a fortress stage being loaded
+15DBE8 sprite_memory      ; the stage's sprites
+19BAE8 sprite_memory_end  ; (X's and the common ones follow)
+2486B0 effects_buffer     ; the sound effects
+29F024 worm_set
+29F028 spark_set
+29F030 roadster_set
+29F038 boulders_set
+29F050 pecker_set
+29F060 platform1_set
+29F068 tori_set
+29F070 boomer_set
+29F074 cannon_plate_set
+29F07C cannon_plate2_set
+29F084 faller_set
+29F08C skyclaw_set
+29F094 platform2_set
+29F098 yaddar_set
+29F0A4 laser_h_set
+29F0B0 laser_v_set
+29F0B4 burner_set
+29F0B8 mole_set
+29F0BC hogan_set
+29F0C0 elevator_set
+29F0CC rocky_set
+29F0D0 wing_set
+29F0D8 press_set
+29F0DC mineman_set
+29F0FC pipe_roller_set
+29F100 shelter_set
+29F104 factory_fire_set
+29F108 boss_bat_set
+29F118 axeman_set
+29F11C dragonfly_set
+29F120 etank_set
+29F124 heart_set
+29F128 democar1_set
+29F12C eel_set
+29F130 talk_icon_set
+29F138 whirl_set
+29F148 boss_door_set
+29F158 zero_set
+29F16C blade2_set
+29F170 blade3_set
+29F174 rider_set
+29F178 democar3_set
+29F180 democar2_set
+02CF3C stage_intro_boss
+02D719 stage_octopus_boss
+02DE2B stage_penguin_boss
+02E55A stage_armadillo_boss
+02ECBD stage_mammoth_boss
+02F518 stage_eagle_boss
+02FBFF stage_kuwanger_boss
+0302EA stage_mandrill_boss
+030B4B stage_chameleon_boss
+030E4A stage_sigma1_part
+031955 stage_sigma2_part
+03214F stage_sigma3_part
+032EED stage_no_boss
+1BAEE8 common_memory_end
+292450 extra_frames       ; MEGAXTRA.FRS
+293E18 vram_frames        ; VRAM.FRS
+29EFCC common_free        ; after the common sprites: the weapon's go there
+284330 weapon_sounds      ; 0x4000 bytes: the weapon's sounds
+082A70 weapon_sounds_most
+082A94 x_sprites_size
+082A98 common_most
+09258C x_files            ; X's frames' files, by his armour (33 bytes each)
+09279C weapon_files       ; per weapon: its frames' file, 33 bytes, and its colours' set
+033230 x_frames_load
+033276 weapon_load
+03330D weapon_sounds_load
+033479 talk_sounds_load
+03353E save_sounds_load
+0335CC status_sounds_load

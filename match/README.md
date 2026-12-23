@@ -14,7 +14,8 @@ The game's structures use bitfields, and the code shows it: a one-bit test compi
 `test`, which neither a `char` nor a `short` does (`mmx.h` has `struct object_flags`,
 `struct upgrades`; `struct keys` is a one-byte parameter of bits). A test of several bits at
 once (`test word [x], 0x210`, `test byte [x], 0x82`) comes from reading a 16-bit word as an
-int: `AS_INT` in `mmx.h`.
+int: `AS_INT` in `mmx.h`. On a 16-bit value in a register or a local it is a cast of the
+result instead: `(short)(hit & 4)`.
 
 One file here is one of the game's source files, its routines in the order the game has them,
 so that the compiler lays them out as the original (it shares code between neighbours: a
@@ -32,4 +33,5 @@ routines: each is checked at its own address.
 | `weapons.c` | 13: the special weapons' shots, plain and charged | in 01E323-02154E | written but registers or their order off: the charged torpedo, fire, spark and cutter, and the plain sting |
 | `objects.c` | 35: running, touching and drawing the objects, items dropped, platforms, aimed flight, X hurt, objects in and out of view, the energy and life capsules | 02154F-023025 | whole |
 | `effects.c` | 107: the objects others spawn (types 0-0x6E): explosions, debris, enemy shots, items | 023026-028CD4 | whole, but two registers swapped in `type_50_update` and `type_5A_update` |
+| `stages.c` | 49: each stage's maps, music, sounds and sprites, its boss's; X's frames, the weapons' frames and sounds | 02C944-03365B | the whole file, and its strings |
 | `ship.c` | 1: the battleship's engine sound | 05268E | |
