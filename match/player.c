@@ -134,8 +134,8 @@ void player_hurt(void)
         sprite_single_set = 0;
 }
 
-extern struct frame *sub_01B5DA(struct frame *frame);
-extern void sub_01B5B0(void);
+struct frame *shooting_frame(struct frame *frame);
+void player_shoot(void);
 
 /* X on a ladder: getting on at the top or the bottom, climbing with up and down, shooting
  * from it, getting off at either end or by jumping.
@@ -180,7 +180,7 @@ void player_climb(struct keys keys)
                 player.status.all &= ~0x600;
                 player.steps = 0;
                 frame = &x_frames[0];
-                frame = sub_01B5DA(frame);
+                frame = shooting_frame(frame);
             }
         } else {
             player.steps++;
@@ -199,7 +199,7 @@ void player_climb(struct keys keys)
             else if (keys.left)
                 player.facing.all = 0x80;
             player.status.all |= 0x80;
-            sub_01B5B0();
+            player_shoot();
             frame = &x_frames[59];
         } else if (shooting) {
             frame = &x_frames[59];
@@ -276,7 +276,7 @@ void player_air(unsigned keys)
 
     if (keys & 0x80) {
         player.status.all |= 0x80;
-        sub_01B5B0();
+        player_shoot();
     }
     if (word_2B037C) {
         if (word_2B037C < (short)5)
@@ -298,16 +298,16 @@ void player_air(unsigned keys)
     if (keys & 3) {
         if (keys & 1) {
             wall_r = map_attr_at(player.right + 1, player.y, 1).all;
-            wall_r |= sub_01B55A(player.right + 1, player.y);
+            wall_r |= solid_at(player.right + 1, player.y);
             wall_r |= map_attr_at(player.right + 1, player.bottom - 1, 1).all;
-            wall_r |= sub_01B55A(player.right + 1, player.bottom - 1);
+            wall_r |= solid_at(player.right + 1, player.bottom - 1);
             wall_r &= 0x80;
             push_x = 1;
         } else {
             wall_r = map_attr_at(player.left - 1, player.y, 1).all;
-            wall_r |= sub_01B55A(player.left - 1, player.y);
+            wall_r |= solid_at(player.left - 1, player.y);
             wall_r |= map_attr_at(player.left - 1, player.bottom - 1, 1).all;
-            wall_r |= sub_01B55A(player.left - 1, player.bottom - 1);
+            wall_r |= solid_at(player.left - 1, player.bottom - 1);
             wall_r &= 0x80;
             push_x = -1;
         }
@@ -407,23 +407,23 @@ void player_air(unsigned keys)
         wall_r |= map_attr_at(player.right + 3, player.y, 1).all;
         wall_r |= map_attr_at(player.right + 3, player.y + 8, 1).all;
         wall_r |= map_attr_at(player.right + 3, player.bottom - 1, 1).all;
-        wall_r |= sub_01B55A(player.right + 3, player.top);
-        wall_r |= sub_01B55A(player.right + 3, player.y - 6);
-        wall_r |= sub_01B55A(player.right + 3, player.y);
-        wall_r |= sub_01B55A(player.right + 3, player.y + 6);
-        wall_r |= sub_01B55A(player.right + 3, player.y + 12);
-        wall_r |= sub_01B55A(player.right + 3, player.bottom - 1);
+        wall_r |= solid_at(player.right + 3, player.top);
+        wall_r |= solid_at(player.right + 3, player.y - 6);
+        wall_r |= solid_at(player.right + 3, player.y);
+        wall_r |= solid_at(player.right + 3, player.y + 6);
+        wall_r |= solid_at(player.right + 3, player.y + 12);
+        wall_r |= solid_at(player.right + 3, player.bottom - 1);
         wall_r &= 0x80;
         wall_l = map_attr_at(player.left - 3, player.top, 1).all;
         wall_l |= map_attr_at(player.left - 3, player.y, 1).all;
         wall_l |= map_attr_at(player.left - 3, player.y + 8, 1).all;
         wall_l |= map_attr_at(player.left - 3, player.bottom - 1, 1).all;
-        wall_l |= sub_01B55A(player.left - 3, player.top);
-        wall_l |= sub_01B55A(player.left - 3, player.y - 6);
-        wall_l |= sub_01B55A(player.left - 3, player.y);
-        wall_l |= sub_01B55A(player.left - 3, player.y + 6);
-        wall_l |= sub_01B55A(player.left - 3, player.y + 12);
-        wall_l |= sub_01B55A(player.left - 3, player.bottom - 1);
+        wall_l |= solid_at(player.left - 3, player.top);
+        wall_l |= solid_at(player.left - 3, player.y - 6);
+        wall_l |= solid_at(player.left - 3, player.y);
+        wall_l |= solid_at(player.left - 3, player.y + 6);
+        wall_l |= solid_at(player.left - 3, player.y + 12);
+        wall_l |= solid_at(player.left - 3, player.bottom - 1);
         wall_l &= 0x80;
         if (wall_r || wall_l) {
             if ((wall_r && (keys & 2) || wall_l && (keys & 1)) && upgrades.legs) {
@@ -486,4 +486,54 @@ void player_air(unsigned keys)
         }
     }
     object_set_frame(&player, frame);
+}
+
+/* X's frame while a big shot's pose lasts */
+void player_shot_pose(void)
+{
+    struct frame *frame;
+
+    if (shooting > 30)
+        frame = &x_frames[140];
+    else if (shooting > 27)
+        frame = &x_frames[141];
+    else
+        frame = &x_frames[142];
+    if (shooting <= 10)
+        shooting = 0;
+    object_set_frame(&player, frame);
+}
+
+/* 0x80 if a pixel is inside a solid enemy (a platform X stands on or walks into) */
+int solid_at(int x, int y)
+{
+    int i, solid;
+
+    solid = 0;
+    for (i = 0; i < enemy_count; i++)
+        solid = (enemies[i].flags.f0 && x >= enemies[i].left && x <= enemies[i].right
+                 && y >= enemies[i].top && y <= enemies[i].bottom) ? 0x80 : solid;
+    return solid;
+}
+
+/* X shoots: the fire keys taken, and his shooting pose for 9 frames */
+void player_shoot(void)
+{
+    last_key &= ~0x80;
+    byte_09291F &= ~0x80;
+    byte_092920 &= ~0x80;
+    dword_29F1BC = 0;
+    shooting = 9;
+}
+
+/* a frame swapped for its shooting form while X shoots */
+struct frame *shooting_frame(struct frame *frame)
+{
+    if (shooting > 6)
+        return &x_frames[6];
+    if (shooting > 3)
+        return &x_frames[7];
+    if (shooting)
+        return &x_frames[6];
+    return frame;
 }

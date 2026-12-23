@@ -158,6 +158,8 @@ extern struct frame *climb_frames[6];   /* X on a ladder, by step / 4 */
 extern int push_y;                      /* how far up or down X is moved this frame */
 extern short word_2B0380;
 extern int shooting;                    /* X holds the shooting pose (his frames + 7) */
+extern struct object enemies[];
+extern int enemy_count;
 extern short word_2B037C;
 
 /* the keys held, as the player code has them */
@@ -176,7 +178,7 @@ union attr {
  * two bits reads the word as an int (AS_INT) */
 extern union attr map_attr_at(int x, int y, int layer);
 
-extern int sub_01B55A(int x, int y);    /* what is at a pixel besides the map's blocks */
+extern int solid_at(int x, int y);      /* 0x80 if a solid enemy (a platform) is at a pixel */
 extern unsigned short map_get_block(int x, int y, int layer);
 extern void map_set_block(int x, int y, int layer, unsigned short block);
 extern int camera_x, camera_y;

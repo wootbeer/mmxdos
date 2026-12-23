@@ -509,6 +509,10 @@
 29F244 push_y             ; how far up or down X is moved this frame
 290718 x_frames           ; X's frames' records, 0x58 bytes each
 28A1B0 climb_frames       ; (6 pointers) X on a ladder, by step / 4
+01A3A9 player_shot_pose   ; X's frame while a big shot's pose lasts
+01B55A solid_at           ; (x, y): 0x80 if a solid enemy is at a pixel
+01B5B0 player_shoot       ; X shoots: the fire keys taken, the pose for 9 frames
+01B5DA shooting_frame     ; (frame): its shooting form while X shoots
 019798 player_air         ; (keys) X in the air: wall slide, wall kick, grabbing a ladder
 01940A player_climb       ; (keys) X on a ladder: on, up and down, shooting, off
 29F1A0 shooting           ; X holds the shooting pose (his frames + 7)
