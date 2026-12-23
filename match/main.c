@@ -2587,10 +2587,11 @@ void status_bar(int x, int y, int have, int most, int off)
     }
     left = most - drawn;
     if (left > 0) {
-        if (have - drawn >= 2)
+        left = have - drawn;
+        if (left >= 2)
             object_set_frame(&status_object, &bar_frames[9] + off * 10);
-        else if (have - drawn > 0)
-            object_set_frame(&status_object, &bar_frames[have - drawn + 7] + 10 * off);
+        else if (left > 0)
+            object_set_frame(&status_object, &bar_frames[left + 7] + off * 10);
         else
             object_set_frame(&status_object, &bar_frames[7] + off * 10);
     } else
