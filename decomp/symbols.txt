@@ -1092,7 +1092,7 @@
 082AD2 camera_free_y
 082AD6 camera_sliding_y
 0145D1 weapon_next        ; the next weapon X has
-085AC7 weapon_items       ; 16 bytes a weapon: the stage it's won in (a bit)
+085ABF weapon_items       ; 16 bytes each: its place on the status screen, the stage it's won in (a bit), its colours
 0155D2 dialog_text_start
 01560D dialog_text_line
 015631 dialog_text
@@ -1134,3 +1134,87 @@
 092921 byte_092921
 092922 byte_092922
 1DAB18 palette_now
+01341F boss_text_draw     ; a letter of what's said of a boss
+01507F status_bar         ; an energy bar on its side
+08585F select_cells       ; the stage select's 4 by 4: x, y, what it is (1-8 a stage, below 0 a button)
+08591F select_dots        ; the stages on the map
+08595F boss_texts         ; 10 lines each
+2AFFE8 select_dot
+2B00A7 select_button
+2B0166 select_portrait
+2B0225 select_corner
+2B0302 select_column
+2B02FE select_row
+2B02E8 select_x
+2B02E4 select_y
+2B02F2 select_item
+2B02EE select_stage
+2B02F6 select_glow
+2B02FA select_frames
+2B02EC select_portrait_new
+2AF86F status_object
+085A9F store_places
+29B688 bar_frames         ; the status screen's (WPNSEL.FRS): 2 kinds of bar, 10 pieces each
+29BD68 store_frames       ; the stores, chosen or not, by units
+29C7B8 weapon_frames      ; each weapon's name, chosen or not
+015F04 stage_colours
+016E85 octopus_pose
+0172A7 penguin_pose
+01734D armadillo_pose
+0173C6 mammoth_pose
+01750B eagle_pose
+0175A5 kuwanger_pose
+01764C mandrill_pose
+017783 chameleon_pose
+0179C6 boss_name_draw
+017A6F palette_keep_band
+017AAC weapon_get
+01822D weapon_x_lands
+0182FF weapon_x_leaves
+018388 weapon_x_tries
+05F006 object_attach
+08FE4F colours_time_3
+08FE53 colours_time_4
+08FE57 colours_time_5
+08FE5B colours_time_5b
+08FE5F colours_time_7
+08FE63 boss_poses
+08FE87 boss_names
+08FF95 trying
+08FF99 weapons_given
+08FFA1 weapon_titles
+29EF30 gun_x
+29EF34 gun_y
+29EF38 capsule_x
+29EF3C capsule_y
+29EF40 sky_x
+29EF44 sky_y
+29EF80 shake_x
+29F18C leap_frames
+2AF7AA word_2AF7AA
+2AF7A8 game_on
+29EF9C clock_now
+072944 _bios_timeofday
+0729A3 srand
+0729C0 strcmp
+29EFB0 frames_timed
+29EFB4 time_taken
+29EFB8 back_drift_y
+29EFBC back_drift_x
+29EF8C frames_run
+29EF84 shake_y
+082AC2 frame_least
+082AC6 frame_most
+082ACA skip_now
+082ACD skip_even
+082ACE skip_odd
+082ACF byte_082ACF
+082AE4 layer2_shown
+2AF7A6 last_flags
+29F1E0 room_left
+29F1DC room_right
+29F1B4 sprites_loaded
+29EFAC frame_average
+29EFA0 rate_drawn
+29EFA4 rate_run
+083B0A cheats

@@ -1,10 +1,12 @@
 /* The start of the game: from main and the game's loop down to reading files, the timer, the
- * keyboard and object_set_frame. main and game_loop aren't written yet. */
+ * keyboard and object_set_frame. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <dos.h>
 #include "mmx.h"
+
+extern unsigned char byte_09291D, byte_092921, byte_092922;
 
 struct scroll {                         /* where a layer is, and may go */
     int x, y;
@@ -61,6 +63,818 @@ extern void read_controls(void);
 extern void keyboard_read(void);
 extern char *getcwd(char *buf, int size);
 extern int stricmp(const char *a, const char *b);
+
+/* ---- main, and the game's loop ---- */
+
+struct sprite { char _[0x22]; };        /* what sprite_setup fills in */
+extern struct sprite sprites_0[], sprites_1[], sprites_top[], sprites_2[], sprites_3[], sprites_4[];
+extern int sprite_count_0, sprite_count_1, sprite_count_top, sprite_count_2, sprite_count_3, sprite_count_4;
+extern int sprite_single_set;
+extern struct layer *layer_table[];
+extern struct scroll *stage_scroll;
+extern struct frame lit_frames[], fx_frames[], *leap_frames[3];
+extern char *load_end, *effects_end, effects_buffer[];
+extern int sounds_most;
+extern short word_2AF7AA, game_on;
+extern long clock_now;
+extern int lives, stage_part, start_x, beam_floor, restart_x, restart_y;
+extern int light, light_next, weapon, shot_level, shake, shake_time, shake_x, shake_y;
+extern int stores_count, stores[], weapon_energy[], bits[], hearts_got, tanks_got;
+extern int stage, stages_done, frame_count, fade_time, charge_level;
+extern struct object player_shots[];
+extern short dying, fading, charge_flash, palette_changed, stage_leave, sound_effects_on;
+extern int last_x, last_y, last_left, last_top, last_right, last_bottom;
+extern unsigned short last_flags;
+extern int camera_last_x, camera_last_y;
+extern short camera_free, camera_free_y, camera_sliding, camera_sliding_y;
+extern int layer2_x, layer2_y;
+extern short layer2_shown;
+extern int meter_later, weapon_bands[], screen_fine_y;
+extern struct object spawner;
+extern int back_drift_x, back_drift_y;  /* the clouds behind Storm Eagle's stage */
+extern int room_left, room_right, sprites_loaded;
+extern char cheats[12][6];              /* key codes */
+
+/* how many frames are left out, by how long the last ones took (in 240ths of a second) */
+extern unsigned frame_least, frame_most, frame_average;
+extern int frames_timed, frames_run;
+extern unsigned time_taken;
+extern unsigned char skip_now, skip_even, skip_odd, byte_082ACF;
+extern unsigned rate_drawn, rate_run;
+
+extern int (*stage_load_sprites[])(void);
+extern int (*stage_load_boss[])(void);
+extern void (*stage_load_maps[])(void);
+extern void (*player_types[])(void);
+
+extern void set_mode_13h(void), set_text_mode(void), sound_tables_clear(void), options_load(void);
+extern void keyboard_install(void), load_common_assets(void);
+extern void picture_show(char *name, int time, int song, int loops);
+extern void x_frames_load(int upgrades), weapon_load(int weapon);
+extern void opening(void), options_menu(void), ending(void), credits(void);
+extern short title_menu(void), load_screen(void);
+extern void save_screen(short paused);
+extern int stage_select(void);
+extern void maverick_intro(void), status_screen(void), weapon_get(void), stage_colours(void), weapon_next(void);
+extern char *music_load(char *name, int id, char *buf, int max);
+extern char *sound_load(char *name, int id, char *buf, int max);
+extern void music_play(int song, int loops), music_stop(void), music_set_volume(int volume, int ms);
+extern void music_toggle(void), sound_effects_toggle(void);
+extern unsigned _bios_timeofday(unsigned cmd, long *time);
+extern void map_copy_area(int x, int y, int w, int h, int to_x, int to_y, int layer);
+extern void palette_set_band(int set, int band, int unused);
+extern int palette_zones(void);
+extern void palette_fade_out(void), palette_glow(int most, int light), palette_dim(int most, int light);
+extern void camera_update(int push_y), camera_slide_x(void), camera_slide_y(void);
+extern void enemies_update(void), enemies_touch(void), enemies_draw(void), objects_restart(void);
+extern void player_update(void), shot_fire(int weapon, int level), shots_update(void);
+extern void meter_draw(int x, int y, int units, int max, struct frame *icon);
+extern void weapon_meter(void), meter_draw_later(void);
+extern int sprite_list_3(int camera_x, int camera_y, struct object *obj, struct frame *frame);
+extern void sprite_draw(int camera_x, struct sprite *sprite);
+extern void back_draw(int x, int y, int a), layer_draw(int x, int y, int layer, int a);
+extern void screen_present(void);
+extern void game_loop(void);
+
+#define KEYS_CLEAR_2() \
+    scan_code = 0; \
+    last_key &= 0x30; \
+    byte_09291D = 0; \
+    byte_09291F &= 0x30; \
+    byte_092920 &= 0x30; \
+    byte_092921 = 0; \
+    byte_092922 = 0
+#define KEYS_CLEAR() \
+    skip_key = 0; \
+    KEYS_CLEAR_2()
+#define MUSIC(id, file) load_end = music_load(file, id, load_end, (char *)lit_frames - load_end)
+#define SOUND(id, file) load_end = sound_load(file, id, load_end, (char *)sound_table - load_end)
+#define UPGRADES (*(unsigned short *)&upgrades)
+
+/* skip_key: -1 F10, out of whatever runs; -2 back from a game */
+int main(int argc, char **argv)
+{
+    short choice;
+    unsigned rate;
+
+    layer_table[0] = &layer[0];
+    layer_table[1] = &layer[1];
+    layer_table[2] = &layer[2];
+    climb_frames[0] = &x_frames[53];
+    climb_frames[1] = &x_frames[54];
+    climb_frames[2] = &x_frames[55];
+    climb_frames[3] = &x_frames[56];
+    climb_frames[4] = &x_frames[55];
+    climb_frames[5] = &x_frames[54];
+    leap_frames[0] = &x_frames[17];
+    leap_frames[1] = &x_frames[18];
+    leap_frames[2] = &x_frames[19];
+    set_mode_13h();
+    light = 0;
+    palette_fade_out();
+    sound_tables_clear();
+    options_load();
+    keyboard_install();
+    load_common_assets();
+    skip_key = 0;
+    word_2AF7AA = 2;
+    picture_show("TRADE.STS", 200, -1, 0);
+    if (!skip_key)
+        picture_show("RLSGLOGO.STS", 200, -1, 0);
+    if (!skip_key)
+        picture_show("CAPCOM.STS", 300, -1, 0);
+    while (skip_key != -1) {
+        x_frames_load(0);
+        weapon_load(0);
+        music_stop();
+        load_end = music_load("TITLE.XMI", 0, song_buffer, 0x5400);
+        MUSIC(1, "S_DEMO.XMI");
+        MUSIC(2, "PASS.XMI");
+        load_end = sound_load("MMX9M.RAW", 48, effects_end, (char *)sound_table - effects_end);
+        SOUND(49, "MMX9N.RAW");
+        SOUND(50, "MMX9O.RAW");
+        SOUND(51, "MMX9P.RAW");
+        SOUND(52, "MMX9Q.RAW");
+        SOUND(53, "MMX9S.RAW");
+        SOUND(54, "MMX9T.RAW");
+        SOUND(55, "MMX9U.RAW");
+        SOUND(56, "MMX9V.RAW");
+        SOUND(57, "MMX9W.RAW");
+        SOUND(15, "MMX39.RAW");
+        SOUND(17, "MMX38.RAW");
+        SOUND(18, "MMX9B.RAW");
+        SOUND(16, "MMX10.RAW");
+        SOUND(19, "MMX9R.RAW");
+        if (load_end - effects_buffer > sounds_most)
+            sounds_most = load_end - effects_buffer;
+        while (skip_key != -1) {
+            if (!skip_key)
+                opening();
+            if (skip_key == -1)
+                continue;
+            choice = title_menu();
+            if (skip_key != -1)
+                skip_key = 0;
+            if (choice == (short)4)
+                skip_key = -1;
+            else if (choice == (short)3) {
+                options_menu();
+                skip_key = 0;
+            } else if (choice == (short)2) {
+                if (load_screen())
+                    break;
+                skip_key = 0;
+            } else if (choice == (short)1) {
+                lives = -3;
+                UPGRADES = 0;
+                stages_done = 0;
+                hearts_got = 0;
+                tanks_got = 0;
+                break;
+            }
+        }
+        _bios_timeofday(0, &clock_now);
+        srand(clock_now);
+        if (skip_key != -1) {
+            game_loop();
+            if (skip_key == -1)
+                skip_key = -2;
+            else
+                skip_key = 0;
+        }
+    }
+    rate = frame_count * 10000 / ticks;
+    set_text_mode();
+    game_exit(0);
+}
+
+#define SPRITES_DRAW(list, count) \
+    for (i = 0; i < count; i++) \
+        sprite_draw(camera_x + shake_x, &list[i])
+
+/* one stage after another, until the game's won or left; lives below 1: to the stage select first */
+void game_loop(void)
+{
+    int n, i, k;
+    unsigned level;
+    char typed[12];
+    unsigned char unbeatable, key;
+
+    unbeatable = 0;
+    charged = 0;
+    stores[0] = 0;
+    stores[1] = 0;
+    stores[2] = 0;
+    stores[3] = 0;
+    game_on = 1;
+    stage = 0;
+    stages_done &= 0x1FF;
+    x_frames_load(UPGRADES & 15);
+    weapon_load(0);
+    while (game_on && skip_key != -1) {
+        if (lives <= 0) {
+            game_flags = 0;
+            stages_done &= ~0x10000;
+            lives = -lives;
+            i = 0;
+            do {
+                weapon_energy[i] = 28;
+                i++;
+            } while (i < 10);
+            for (;;) {
+                stage = stage_select();
+                if (skip_key != -1)
+                    break;
+                save_screen(1);
+                if (skip_key == -1)
+                    return;
+            }
+            maverick_intro();
+            x_frames_load(UPGRADES & 15);
+            stage_part = 0;
+            sprites_loaded = stage_load_sprites[stage]();
+        }
+        fading = 0;
+        light_next = 15;
+        for (i = 0; i < 350; i++)
+            object_clear(&enemies[i]);
+        for (i = 0; i < 5; i++)
+            object_clear(&player_shots[i]);
+        stage_load_maps[stage]();
+        room_left = stage_scroll->left;
+        room_right = stage_scroll->right;
+        game_flags &= 6;
+        game_flags |= 0x8000;
+        if (stage > 8 && stage < 13)
+            stage_load_sprites[stage]();
+        if (game_flags & 6) {           /* half way: 2; at the boss: 4 */
+            start_x = restart_x;
+            beam_floor = restart_y;
+            if (game_flags & 4) {
+                switch (stage) {
+                case 5:
+                    map_copy_area(0x1A00, 0, 48, 20, 0x1600, 0, 1);
+                    stage_scroll->left = 0x1600;
+                    stage_scroll->height = 56;
+                    break;
+                case 6:
+                    stage_scroll->left = start_x - 160;
+                    stage_scroll->right = start_x + 160;
+                    stage_scroll->height = 16;
+                    palette_set_band(40, 0, 3);
+                    palette_set_band(41, 1, 3);
+                    palette_set_band(42, 2, 3);
+                    palette_set_band(43, 3, 3);
+                    palette_set_band(44, 4, 3);
+                    palette_set_band(45, 5, 3);
+                    palette_set_band(46, 6, 3);
+                    palette_set_band(47, 7, 3);
+                    break;
+                default:
+                    stage_scroll->left = start_x - 160;
+                    stage_scroll->right = start_x + 160;
+                    break;
+                }
+            } else {
+                switch (stage) {
+                case 0: case 1: case 7: case 10:
+                    stage_scroll->left = start_x - 160;
+                    break;
+                case 6:
+                    stage_scroll->left = 0x5F0;
+                    stage_scroll->right = 0x730;
+                    break;
+                }
+            }
+        }
+        camera_x = camera_last_x = start_x - 160;
+        camera_y = camera_last_y = beam_floor - 136;
+        object_clear(&player);
+        player.type = 0;
+        *(short *)&player.flags = 0;
+        player.state = 0;
+        *(short *)&player.flags = 4;
+        player.status.all = 0;
+        player_energy_max = 16;
+        for (i = 0; i < 13; i++)
+            if (hearts_got & bits[i])
+                player_energy_max += 2;
+        stores_count = 0;
+        n = 0;
+        for (i = 0; i < 13; i++)
+            if (tanks_got & bits[i]) {
+                if (stores[n] > 14)
+                    stores[n] = 0;
+                n++;
+                stores_count++;
+            }
+        for (i = 0; i < 4; i++)
+            if (i >= stores_count)
+                stores[i] = 0;
+        player.hits = player_energy_max;
+        player.speed_x = 0;
+        player.speed_y = 0;
+        player.timer = 0;
+        player.steps = 0;
+        player.count = 0;
+        player.x = start_x;
+        player.y = beam_floor - 136;
+        if (player.y < 0)
+            player.y = 0;
+        player.facing.all = 0;
+        object_set_frame(&player, x_frames);
+        last_flags = *(unsigned short *)&player.flags;
+        last_x = player.x;
+        last_y = player.y;
+        last_left = player.left;
+        last_top = player.top;
+        last_right = player.right;
+        last_bottom = player.bottom;
+        player_speed_limit[0] = -3;
+        player_speed_limit[1] = 3;
+        dying = 0;
+        fade_time = 120;
+        weapon = 0;
+        weapon_load(0);
+        charged = 1;
+        charge_time = 0;
+        palette_changed = 0;
+        palette_set_band(0, 8, 3);
+        palette_set_band(1, 9, 3);
+        palette_set_band(2, 10, 3);
+        last_x = 0;
+        do                              /* the zones' colours up to where he starts */
+            last_x = palette_zones();
+        while (last_x != player.x);
+        shake_time = 0;
+        shake_x = 0;
+        shake = 0;
+        shake_y = 0;
+        camera_sliding = 0;
+        camera_sliding_y = 0;
+        camera_free = 0;
+        camera_free_y = 0;
+        camera_update(0);
+        camera_free = 1;
+        camera_free_y = 1;
+        ticks = 0;
+        frame_count = 0;
+        frames_run = 0;
+        frames_timed = 0;
+        time_taken = 0;
+        byte_082ACF = 0;
+        skip_even = 0;
+        skip_odd = 0;
+        skip_now = 0;
+        *(unsigned char *)&frame_parity = 0;
+        n = 0;
+        typed[0] = 0;
+        stage_leave = 0;
+        music_stop();
+        music_play(0, 0);
+        sound_effects_on = 1;
+        KEYS_CLEAR();
+        while (fade_time > 0 && !stage_leave) {
+            ticks_240 = 0;
+            ticks_2 = 0;
+            meter_later = 0;
+            sprite_count_0 = 0;
+            sprite_count_1 = 0;
+            sprite_single_set = 0;
+            sprite_count_top = 0;
+            sprite_count_2 = 0;
+            sprite_count_3 = 0;
+            sprite_count_4 = 0;
+            last_x = player.x;
+            last_left = player.left;
+            last_right = player.right;
+            last_y = player.y;
+            last_top = player.top;
+            last_bottom = player.bottom;
+            last_flags = *(unsigned short *)&player.flags;
+            enemies_update();
+            camera_last_x = camera_x;
+            camera_last_y = camera_y;
+            if (unbeatable && player.hits <= 0 && player.type != 11)
+                player.hits = player_energy_max;
+            shot_level = -1;
+            if (player_types[player.type] != player_update) {
+                if (charge_flash & screen_lit)
+                    palette_set_band(weapon_bands[weapon], 8, 3);
+                charge_flash = 0;
+                if (!(game_flags & 8)) {
+                    player.status.all &= 0xFF3F;
+                    charge_time = 0;
+                    charge_level = 0;
+                }
+                if (player.type != 17 && player.type != 21) {
+                    *(unsigned short *)&player.flags &= 0xFFDF;
+                    player.count = 0;
+                }
+            }
+            player_types[player.type]();
+            enemies_touch();
+            player.last_left = player.x;
+            if (camera_y + 200 < player.top && player.type != 11) {     /* down a hole */
+                player.type = 11;
+                player.hits = 0;
+                fade_time = 60;
+                sound_play(27);
+            }
+            if (shot_level >= 0)
+                shot_fire(weapon, shot_level);
+            shots_update();
+            stage_colours();
+            if (camera_sliding)
+                camera_slide_x();
+            if (camera_sliding_y)
+                camera_slide_y();
+            enemies_draw();
+            objects_restart();
+            meter_draw(4, 56, player.hits, player_energy_max, fx_frames);
+            weapon_meter();
+            meter_draw_later();
+            if (unbeatable) {
+                spawner.x = camera_x + 288;
+                spawner.y = camera_y + 32;
+                spawner.facing.all = 0;
+                sprite_list_3(camera_x, camera_y, &spawner, &fx_frames[59]);
+            }
+            frame_count++;
+            frames_run++;
+            if (shake_time) {
+                shake_x = *(unsigned char *)&frame_parity & 2;
+                shake_time--;
+            } else
+                shake_x = 0;
+            if (shake) {
+                shake_y = *(unsigned char *)&frame_parity & 2;
+                shake--;
+            } else
+                shake_y = 0;
+            if (skip_now > (unsigned char)0) {
+                time_taken += ticks_240;
+                frames_timed++;
+                skip_now--;
+            } else {
+                if ((camera_y & 15) + shake_y > 15 || (camera_y & 15) + shake_y < 0)
+                    shake_y = -shake_y;
+                screen_fine_y = (camera_y + shake_y) & 15;
+                switch (stage) {
+                case 1: case 8:
+                    back_draw((camera_x + shake_x) / 2, camera_y + shake_y, 0);
+                    break;
+                case 5:
+                    if (player.y < 0x500) {
+                        back_drift_x += 2;
+                        if (player.x > 0x1600)
+                            back_drift_y += 12;
+                        else if (player.x > 0x15F0)
+                            back_drift_y += 8;
+                        else if (player.x > 0x15E0)
+                            back_drift_y += 4;
+                        else
+                            back_drift_y += 2;
+                        back_draw(((camera_x + back_drift_x) & 255) + 768, ((camera_y - back_drift_y) & 255) + 768, 0);
+                    } else
+                        back_draw((camera_x + shake_x) / 2, (camera_y + shake_y) / 2, 0);
+                    break;
+                case 6: case 11:
+                    back_draw(camera_x + shake_x, camera_y + shake_y, 0);
+                    break;
+                default:
+                    back_draw((camera_x + shake_x) / 2, (camera_y + shake_y) / 2, 0);
+                    break;
+                }
+                for (k = 0; k < sprite_count_0; k++)
+                    sprite_draw(camera_x + shake_x, &sprites_0[k]);
+                if (sprite_single_set > 0 && player.flags.f15)
+                    sprite_draw(camera_x + shake_x, sprites_top);
+                screen_fine_y = (camera_y + shake_y) & 15;
+                layer_draw(camera_x + shake_x, camera_y + shake_y, 1, 0);
+                SPRITES_DRAW(sprites_1, sprite_count_1);
+                if (sprite_single_set > 0 && !player.flags.f15)
+                    sprite_draw(camera_x + shake_x, sprites_top);
+                if (sprite_single_set > 1)
+                    for (i = 1; i < sprite_single_set; i++)
+                        sprite_draw(camera_x + shake_x, &sprites_top[i]);
+                for (i = 0; i < sprite_count_top; i++)
+                    sprite_draw(camera_x + shake_x, &sprites_top[i + 1]);
+                SPRITES_DRAW(sprites_2, sprite_count_2);
+                if (layer2_shown) {
+                    screen_fine_y = (camera_y + shake_y) & 15;
+                    if (!(game_flags & 1)) {
+                        layer2_x = camera_x;
+                        layer2_y = camera_y;
+                    }
+                    if ((layer2_y & 15) + shake_y > 15 || (layer2_y & 15) + shake_y < 0)
+                        shake_y = -shake_y;
+                    layer2_x += shake_x;
+                    layer2_y += shake_y;
+                    switch (stage) {
+                    case 1:
+                        if (!(game_flags & 4))
+                            layer_draw((camera_x + frame_count) % 640, layer2_y, 2, 1);
+                        break;
+                    case 11:
+                        if (player.x >= 0x770 && player.x < 0xC70)
+                            layer_draw((camera_x + frame_count) % 640, layer2_y, 2, 1);
+                        break;
+                    default:
+                        layer_draw(layer2_x, layer2_y, 2, 1);
+                        break;
+                    }
+                }
+                SPRITES_DRAW(sprites_3, sprite_count_3);
+                for (i = 0; i < sprite_count_4; i++)
+                    sprite_draw(camera_x, &sprites_4[i]);
+                screen_present();
+                if (fading && screen_lit && fade_time < 16)
+                    palette_glow(fade_time, fade_time);
+                else if (!screen_lit || palette_changed || (light_next & 15) != light) {
+                    level = light_next & 15;
+                    if (!screen_lit) {
+                        if (level > light) {
+                            level = light + 1;
+                            if (light_next < 16)
+                                palette_dim(level, level);
+                            else if (light_next < 32)
+                                palette_glow(level, level);
+                            else
+                                palette_glow(level, level);
+                        } else {
+                            if (light_next < 16)
+                                palette_dim(level, 15);
+                            else if (light_next < 32)
+                                palette_glow(level, 15);
+                            else
+                                palette_glow(level, level);
+                            screen_lit = 1;
+                        }
+                    } else if (light_next < 16)
+                        palette_dim(level, 15);
+                    else if (light_next < 32)
+                        palette_glow(level, 15);
+                    else
+                        palette_glow(level, level);
+                    palette_changed = 0;
+                }
+                while (ticks_240 < frame_least)
+                    ;
+                time_taken += ticks_240;
+                frames_timed++;
+                frame_average = time_taken / frames_timed;
+                if (frame_average > frame_most) {
+                    if (skip_even != skip_odd)
+                        skip_even++;
+                    else if (skip_even < (unsigned char)2)
+                        skip_odd++;
+                } else if (frame_average < frame_least) {
+                    if (skip_even != skip_odd)
+                        skip_odd--;
+                    else if (skip_even > (unsigned char)0)
+                        skip_even--;
+                }
+                frames_timed = 0;
+                time_taken = 0;
+                (*(unsigned char *)&frame_parity)++;
+                if (!(frame_parity & 1))
+                    skip_now = skip_even;
+                else
+                    skip_now = skip_odd;
+            }
+            key = scan_code;
+            switch (key) {
+            case 0x0C:                  /* - */
+                music_toggle();
+                scan_code = 0;
+                break;
+            case 0x0D:                  /* = */
+                sound_effects_toggle();
+                scan_code = 0;
+                break;
+            case 0x44:                  /* F10 */
+                skip_key = -1;
+                scan_code = 0;
+                break;
+            case 0x0E:                  /* backspace */
+                n = 0;
+                typed[0] = 0;
+                scan_code = 0;
+                break;
+            case 0x37:
+                scan_code = 0;
+                break;
+            default:
+                if (player.type != 3)
+                    break;
+                if (key && !(char)(key & 0x80) && n < 11) {
+                    typed[n] = key;
+                    n++;
+                    typed[n] = 0;
+                }
+                if (n == 5) {
+                    for (n = 0, i = 0; n < 12; i++, n++)
+                        if (!strcmp(cheats[i], typed)) {
+                            switch (n) {
+                            case 0:
+                                UPGRADES ^= 1;
+                                x_frames_load(UPGRADES & 15);
+                                break;
+                            case 1:
+                                UPGRADES ^= 2;
+                                x_frames_load(UPGRADES & 15);
+                                break;
+                            case 2:
+                                UPGRADES ^= 4;
+                                x_frames_load(UPGRADES & 15);
+                                break;
+                            case 3:
+                                UPGRADES ^= 8;
+                                x_frames_load(UPGRADES & 15);
+                                break;
+                            case 4:     /* the stage is beaten */
+                                if (stage == 0)
+                                    stages_done |= 1;
+                                else if (stage == 1)
+                                    stages_done |= 2;
+                                else if (stage == 2)
+                                    stages_done |= 4;
+                                else if (stage == 3)
+                                    stages_done |= 8;
+                                else if (stage == 4)
+                                    stages_done |= 0x10;
+                                else if (stage == 5)
+                                    stages_done |= 0x20;
+                                else if (stage == 6)
+                                    stages_done |= 0x40;
+                                else if (stage == 7)
+                                    stages_done |= 0x80;
+                                else if (stage == 8)
+                                    stages_done |= 0x100;
+                                else if (stage == 9)
+                                    stages_done |= 0x200;
+                                else if (stage == 10)
+                                    stages_done |= 0x400;
+                                else if (stage == 11)
+                                    stages_done |= 0x800;
+                                else if (stage == 12)
+                                    stages_done |= 0x1000;
+                                if (stage > 0 && stage < 9)
+                                    game_flags |= 0x20;
+                            case 5:     /* left */
+                                stage_leave = 1;
+                                break;
+                            case 6:     /* all full */
+                                player.hits = player_energy_max;
+                                for (n = 1; n < 9; n++)
+                                    weapon_energy[n] = 28;
+                                for (n = 0; n < stores_count; n++)
+                                    stores[n] = 14;
+                                n = 6;
+                                break;
+                            case 7:     /* to the first half-way mark */
+                                if (stage > 9)
+                                    break;
+                                for (n = 0; n < enemy_count; n++)
+                                    if (enemies[n].type == 0x5D) {
+                                        game_flags |= 2;
+                                        if (stage > 0 && stage < 10 && game_flags & 4) {
+                                            game_flags &= 0xFFFB;
+                                            sprites_loaded = stage_load_sprites[stage]();
+                                        }
+                                        if (stage == 9)
+                                            stages_done |= 0x6000;
+                                        restart_x = enemies[n].spawn_x - 8;
+                                        restart_y = enemies[n].spawn_y;
+                                        break;
+                                    }
+                                player.hits = 0;
+                                fade_time = 0;
+                                n = 7;
+                                lives++;
+                                break;
+                            case 8:     /* to the last, the boss's */
+                                for (n = enemy_count - 1; n >= 0; n--)
+                                    if (enemies[n].type == 0x5D) {
+                                        game_flags |= 2;
+                                        if (stage > 0 && stage < 9) {
+                                            game_flags |= 4;
+                                            sprites_loaded = stage_load_boss[stage]();
+                                        } else if (stage > 8 && stage < 12) {
+                                            game_flags |= 4;
+                                            sprites_loaded = stage_load_sprites[stage]();
+                                        }
+                                        restart_x = enemies[n].spawn_x - 8;
+                                        restart_y = enemies[n].spawn_y;
+                                        break;
+                                    } else if (enemies[n].type == 0x6E) {
+                                        game_flags |= 6;
+                                        sprites_loaded = stage_load_boss[stage]();
+                                        restart_x = 0x1688;
+                                        restart_y = 0;
+                                        break;
+                                    }
+                                player.hits = 0;
+                                fade_time = 0;
+                                n = 8;
+                                lives++;
+                                break;
+                            case 9:
+                                unbeatable ^= 1;
+                                break;
+                            case 10:    /* everything */
+                                lives = 10;
+                                for (n = 1; n < 9; n++)
+                                    hearts_got |= bits[n];
+                                player_energy_max = 32;
+                                player.hits = 32;
+                                for (n = 1; n < 9; n++)
+                                    stages_done |= bits[n];
+                                for (n = 1; n < 9; n++)
+                                    weapon_energy[n] = 28;
+                                tanks_got |= 0xB8;
+                                stores_count = 4;
+                                stores[0] = 14;
+                                stores[1] = 14;
+                                stores[2] = 14;
+                                stores[3] = 14;
+                                UPGRADES |= 31;
+                                x_frames_load(UPGRADES & 15);
+                                n = 10;
+                                break;
+                            case 11:
+                                UPGRADES ^= 0x10;
+                                if (AS_INT(upgrades) & 0x10)
+                                    UPGRADES |= 8;
+                                x_frames_load(UPGRADES & 15);
+                                break;
+                            }
+                            break;
+                        }
+                    if (n < 12)
+                        sound_play(33);
+                    n = 0;
+                    typed[0] = 0;
+                }
+                scan_code = 0;
+                break;
+            }
+            if (player.type == 3) {
+                if (AS_INT(byte_09291D) & 0x40) {
+                    byte_09291D &= 0xBF;
+                    byte_092921 &= 0xBF;
+                    byte_092922 &= 0xBF;
+                    weapon_next();
+                } else if (AS_INT(byte_09291D) & 0x80) {
+                    byte_09291D &= 0x7F;
+                    byte_092921 &= 0x7F;
+                    byte_092922 &= 0x7F;
+                    charged = 0;
+                    status_screen();
+                    charged = 1;
+                    frame_count = 0;
+                    skip_key = 0;
+                }
+            }
+            if (skip_key == -1) {
+                rate_drawn = frames_timed * 14400 / ticks;
+                rate_run = frames_run * 14400 / ticks;
+                charged = 0;
+                save_screen(1);
+                charged = 1;
+                frame_count = 0;
+                if (skip_key == -1)
+                    break;
+            }
+            if (game_flags & 0x8000)
+                game_flags ^= 0x8000;
+        }
+        charged = 0;
+        sound_effects_on = 0;
+        music_set_volume(0, 500);
+        palette_fade_out();
+        fading = 0;
+        light_next = 0;
+        if (game_flags & 0x20)
+            weapon_get();
+        if (stage_leave) {
+            if (!(stages_done & 0x1000))
+                save_screen(0);
+            lives = -lives;
+        } else {
+            lives--;
+            if (lives <= 0)
+                lives = -3;
+        }
+        if (stages_done & 0x1000) {
+            ending();
+            if (skip_key != -1)
+                credits();
+            return;
+        }
+    }
+}
 
 /* back to DOS */
 void game_exit(int code)
@@ -359,7 +1173,7 @@ extern struct { int count; struct palette_zone_y at[4]; } palette_zones_y[];
 extern struct { int count; struct palette_zone_x at[8]; } palette_zones_x[];
 extern int stage, stages_done;
 extern int last_x, last_y;
-extern struct rgb { unsigned char r, g, b; } palette[256], palette_now[256], palette_sets[][16];
+extern struct rgb { unsigned char r, g, b; } palette[256], palette_now[256], palette_kept[256], palette_sets[][16];
 extern short palette_changed;
 extern void palette_set_band(int set, int band, int unused);
 #define ON ((unsigned)stage >= 0 ? 3 : 0)        /* always 3, but the compiler shows a test was there */
@@ -1016,9 +1830,422 @@ void camera_update(int push_y)
         camera_y = 0;
 }
 
-/* stage_select, sub_013C74 */
+/* ---- the stage select ---- */
 
-extern struct weapon_item { int stages; int _4[3]; } weapon_items[];
+extern int sprite_setup(int camera_x, int camera_y, struct object *obj, struct frame *frame, void *out);
+extern void sprite_draw(int camera_x, void *sprite);
+extern void screen_present(void);
+extern void wait_vretrace(void);
+extern void palette_fade_in(void);
+extern void palette_fade_out(void);
+extern void palette_dim(int most, int light);
+extern void palette_glow(int most, int light);
+extern void picture_read(char *to, int a);
+extern void picture_draw(char *from, int a);
+extern char *music_load(char *name, int id, char *buf, int max);
+extern char *sound_load(char *name, int id, char *buf, int max);
+extern void music_play(int song, int loops);
+extern void music_set_volume(int volume, int ms);
+extern void music_fade(int volume, int ms);
+extern void music_unfade(int ms);
+extern void music_stop(void);
+extern void wait_ticks(int n, short no_skip);
+extern char *load_end, *effects_end;
+extern char sprite_memory[], sprite_memory_end[];
+extern struct frame lit_frames[], x_frames[];
+extern int screen_fine_y;
+
+extern struct { int x, y, item; } select_cells[4][4];   /* 1-8 a stage; -1 to -3 the pages; -4 the end */
+extern struct { int x, y; } select_dots[8];             /* a stage's place on the map */
+extern char *boss_texts[8][10];
+extern struct object select_dot, select_button, select_portrait, select_corner;
+extern int select_column, select_row;
+extern int select_x, select_y, select_item;
+extern int select_stage;                /* the last one pointed at */
+extern int select_glow, select_frames;
+extern short select_portrait_new;
+
+#define SPRITE(o) \
+    sprite_setup(camera_x, camera_y, &o, o.frame, sprites_top); \
+    sprite_draw(camera_x, sprites_top)
+#define SPRITE_1(o) \
+    sprite_setup(camera_x, camera_y, &o, o.frame, sprites_1); \
+    sprite_draw(camera_x, sprites_1)
+#define SPRITES(file, set, colours) \
+    load_end = load_sprite_file(file, &stage_frames[set], load_end, sprite_memory_end - load_end, (char *)palette_sets[colours])
+
+/* a letter of what's said of a boss */
+void boss_text_draw(int boss, unsigned column, int line)
+{
+    struct object letter;
+
+    line += boss * 10;
+    if (boss_texts[0][line][column] != (char)' ' && strlen(boss_texts[0][line]) > column) {
+        letter.frame = &stage_frames[(unsigned char)boss_texts[0][line][column] - 8];
+        letter.facing.b.left = 0;
+        letter.x = column * 10 + 112;
+        letter.y = line % 10 * 7 + 72;
+        SPRITE(letter);
+    }
+}
+
+/* the stage chosen: 1-8, 9-12 the fortress; 0 before the intro's done */
+int stage_select(void)
+{
+    int page, last_row, last_column, held;
+    int k;
+    int i, j, line, typed;
+    int boss, cell, band, colour, row;
+    int bit, set, dot, y, n;
+    short done;
+    unsigned char all, beaten;
+
+    page = 0;
+    last_row = 1;
+    last_column = 1;
+    held = 0;
+    camera_x = 0;
+    camera_y = 0;
+    select_column = 1;
+    select_row = 0;
+    select_portrait_new = 0;
+    palette_fade_out();
+    done = 0;
+    select_glow = 0;
+    if (!(AS_INT(stages_done) & 1))
+        return 0;
+    install_check();
+    open_game_file("STAT\\WBOSSHED.STS");
+    picture_read(block_pixels, 0);
+    open_game_file("STAT\\BOSSCRN2.OVS");
+    picture_read(block_pixels + 0x10000, 1);
+    load_end = load_sprite_file("STGSLT.FRS", stage_frames, sprite_memory, 0x3DF00, (char *)palette_sets[32]);
+    SPRITES("CORNER.FRS", 2, 40);
+    SPRITES("STGSCN.FRS", 10, 3);
+    SPRITES("DOT.FRS", 20, 13);
+    SPRITES("VRAM2.FRS", 24, 13);
+    load_end = sound_load("MMX33.RAW", 0x30, effects_end, (char *)sound_table - effects_end);
+    SOUND(0x31, "MMXA6.RAW");
+    SOUND(0x32, "MMXA7.RAW");
+    SOUND(0x0F, "MMX39.RAW");
+    SOUND(0x11, "MMX38.RAW");
+    /* the beaten bosses' faces, darker */
+    bit = 2;
+    all = 1;
+    for (boss = 0; boss < 8; boss++) {
+        if (stages_done & bit) {
+            for (colour = 0; colour < 48; colour++)
+                ((unsigned char *)palette)[boss * 48 + colour] = ((unsigned char (*)[16][3])palette_sets)[boss + 32][colour / 3][colour % 3] * 2 / 3;
+        } else
+            all = 0;
+        bit <<= 1;
+    }
+    music_stop();
+    if (all)
+        load_end = music_load("S_SELB.XMI", 0, song_buffer, 0x5400);
+    else
+        load_end = music_load("S_SEL.XMI", 0, song_buffer, 0x5400);
+    load_end = music_load("S_DEMO.XMI", 1, load_end, (char *)lit_frames - load_end);
+    music_play(0, 0);
+    KEYS_CLEAR();
+    for (band = 8; band < 16; band++)
+        palette_set_band(band + 32, band, 3);
+    if (all) {
+        select_column = 3;
+        select_row = 3;
+    } else {
+        for (cell = 0; cell < 16; cell++) {
+            if (select_cells[cell >> 2][cell & 3].item == stage)
+                break;
+        }
+        if (stage < 1 || stage > 8 || cell > 15) {
+            select_column = 1;
+            select_row = 0;
+        } else {
+            select_column = cell & 3;
+            select_row = cell >> 2;
+        }
+    }
+    do {
+        beaten = 0;
+        /* the middle's two by two cells are one, the page's buttons */
+        if (AS_INT(last_key) & 3 && !done) {
+            if (AS_INT(last_key) & 1 && !(AS_INT(held) & 1)) {
+                sound_play(0x11);
+                typed = 0;
+                line = 0;
+                held = 1;
+                if (select_row == 0 || select_row == 3) {
+                    if (select_column < 3)
+                        select_column++;
+                    else
+                        select_column = 0;
+                } else if (select_row == 1 && select_column == 1) {
+                    select_column = 3;
+                    select_row = last_row;
+                } else if (select_column == 0) {
+                    last_row = select_row;
+                    select_column = 1;
+                    select_row = 1;
+                } else
+                    select_column = 0;
+            } else if (AS_INT(last_key) & 2 && !(AS_INT(held) & 2)) {
+                sound_play(0x11);
+                typed = 0;
+                line = 0;
+                held = 2;
+                if (select_row == 0 || select_row == 3) {
+                    if (select_column > 0)
+                        select_column--;
+                    else
+                        select_column = 3;
+                } else if (select_row == 1 && select_column == 1) {
+                    select_column = 0;
+                    select_row = last_row;
+                } else if (select_column == 3) {
+                    last_row = select_row;
+                    select_column = 1;
+                    select_row = 1;
+                } else
+                    select_column = 3;
+            }
+        } else if (AS_INT(last_key) & 12 && !done) {
+            if (AS_INT(last_key) & 4 && !(AS_INT(held) & 4)) {
+                sound_play(0x11);
+                typed = 0;
+                line = 0;
+                held = 4;
+                if (select_column == 0 || select_column == 3) {
+                    if (select_row < 3)
+                        select_row++;
+                    else
+                        select_row = 0;
+                } else if (select_row == 1 && select_column == 1) {
+                    select_row = 3;
+                    select_column = last_column;
+                } else if (select_row == 0) {
+                    last_column = select_column;
+                    select_column = 1;
+                    select_row = 1;
+                } else
+                    select_row = 0;
+            } else if (AS_INT(last_key) & 8 && !(AS_INT(held) & 8)) {
+                sound_play(0x11);
+                typed = 0;
+                line = 0;
+                held = 8;
+                if (select_column == 0 || select_column == 3) {
+                    if (select_row > 0)
+                        select_row--;
+                    else
+                        select_row = 3;
+                } else if (select_row == 1 && select_column == 1) {
+                    select_row = 0;
+                    select_column = last_column;
+                } else if (select_row == 3) {
+                    last_column = select_column;
+                    select_column = 1;
+                    select_row = 1;
+                } else
+                    select_row = 3;
+            }
+        } else
+            held = 0;
+        if (!done) {
+            select_x = select_cells[select_row][select_column].x;
+            select_y = select_cells[select_row][select_column].y;
+            select_item = select_cells[select_row][select_column].item;
+            if (select_item > 0)
+                select_stage = select_item;
+            else if (all && select_item == -4)
+                select_stage = 9;
+        }
+        screen_fine_y = 0;
+        picture_draw(block_pixels, 0);
+        select_portrait.x = 104;
+        select_portrait.y = 59;
+        select_portrait.facing.all = 0;
+        /* the corners: three pages' buttons, and the way to the fortress */
+        for (i = 0; i < 4; i++) {
+            switch (i) {
+            case 0:
+                j = select_cells[0][0].x;
+                y = select_cells[0][0].y;
+                break;
+            case 1:
+                j = select_cells[0][3].x;
+                y = select_cells[0][3].y;
+                break;
+            case 2:
+                j = select_cells[3][0].x;
+                y = select_cells[3][0].y;
+                break;
+            case 3:
+                j = select_cells[3][3].x;
+                y = select_cells[3][3].y;
+                break;
+            }
+            select_button.x = j;
+            select_button.y = y;
+            select_button.facing.b.left = 0;
+            if (i < 3) {
+                object_set_frame(&select_button, &stage_frames[page == i ? i * 2 + 3 : i * 2 + 2]);
+            } else {
+                if (all)
+                    object_set_frame(&select_button, &stage_frames[9]);
+                else
+                    object_set_frame(&select_button, &stage_frames[8]);
+            }
+            SPRITE(select_button);
+        }
+        switch (page) {
+        case 0:                         /* the boss */
+            if (select_item > 0 && select_item < 9) {
+                object_set_frame(&select_portrait, &stage_frames[select_item + 9]);
+                select_portrait_new = 1;
+                if (stages_done & (2 << (select_item - 1)))
+                    beaten = 1;
+                set = select_item - 1;
+            } else if (select_item > 8 || (select_item == -4 && all)) {
+                object_set_frame(&select_portrait, &stage_frames[19]);
+                select_portrait_new = 1;
+                set = 9;
+            }
+            SPRITE(select_portrait);
+            break;
+        case 1:                         /* the map */
+            object_set_frame(&select_portrait, &stage_frames[18]);
+            select_portrait_new = 1;
+            set = 8;
+            SPRITE(select_portrait);
+            if (select_item > 0 && select_item < 9) {
+                select_dot.x = select_portrait.x + select_dots[select_item - 1].x;
+                select_dot.y = select_portrait.y;
+                select_dot.y += select_dots[select_item - 1].y;
+                select_dot.facing.b.left = 0;
+                dot++;
+                dot %= 3;
+                object_set_frame(&select_dot, &stage_frames[dot + 20]);
+                SPRITE(select_dot);
+            }
+            break;
+        case 2:                         /* what's known of the boss */
+            if (select_item > 0 && select_item < 9) {
+                for (row = 0; row <= line; row++) {
+                    for (j = 0; j < 10; j++) {
+                        if (row != line || j <= typed)
+                            boss_text_draw(select_item - 1, j, row);
+                    }
+                }
+                n = (select_item - 1) * 10 + line;
+                if (++typed >= strlen(boss_texts[0][n])) {
+                    if (line < 9) {
+                        typed = 0;
+                        line++;
+                    } else
+                        typed--;
+                }
+            }
+            break;
+        }
+        if (!done && AS_INT(last_key) & 0x80 && select_item < 0 && select_item >= -3
+            && -select_item - 1 != page) {
+            last_key &= 0x7F;
+            byte_09291F &= 0x7F;
+            byte_092920 &= 0x7F;
+            sound_play(0x30);
+            page = -select_item - 1;
+            if (select_item == -1) {
+                object_set_frame(&select_portrait, &stage_frames[10]);
+                select_portrait_new = 1;
+                set = 0;
+            } else if (select_item == -2) {
+                object_set_frame(&select_portrait, &stage_frames[18]);
+                select_portrait_new = 1;
+                set = 8;
+            }
+            SPRITE(select_portrait);
+        }
+#define CORNER(x_wide, y_wide, x_small, y_small, way, f) \
+        if (select_row == 1 && select_column == 1) { \
+            select_corner.x = select_x + x_wide; \
+            select_corner.y = select_y + y_wide; \
+        } else { \
+            select_corner.x = select_x + x_small; \
+            select_corner.y = select_y + y_small; \
+        } \
+        select_corner.facing.all = way; \
+        object_set_frame(&select_corner, &stage_frames[f]); \
+        SPRITE(select_corner)
+        CORNER(1, 2, 0, 0, 0, 0);
+        CORNER(111, 2, 53, 0, 0x80, 0);
+        CORNER(1, 80, 0, 37, 0, 1);
+        CORNER(111, 80, 53, 37, 0x80, 1);
+        palette_set_color(0xD1, palette_sets[45][1].r, palette_sets[45][1].g, palette_sets[45][1].b);
+        palette_set_color(0xD2, palette_sets[45][(select_frames & 3) * 2 + 2].r, palette_sets[45][(select_frames & 3) * 2 + 2].g,
+                          palette_sets[45][(select_frames & 3) * 2 + 2].b);
+        palette_set_color(0xD3, palette_sets[45][(select_frames & 3) * 2 + 3].r, palette_sets[45][(select_frames & 3) * 2 + 3].g,
+                          palette_sets[45][(select_frames & 3) * 2 + 3].b);
+        if (select_portrait_new) {
+            n = set + 3;
+            if (beaten) {
+                for (k = 0; k < 48; k++)
+                    ((unsigned char *)palette)[14 * 48 + k] = ((unsigned char (*)[16][3])palette_sets)[n][k / 3][k % 3] * 3 / 4;
+            } else
+                palette_set_band(n, 14, 3);
+            select_portrait_new = 0;
+        }
+        picture_draw(block_pixels + 0x10000, 1);
+        wait_vretrace();
+        screen_present();
+        if (!screen_lit)
+            palette_fade_in();
+        else if (done) {
+            if (select_glow == 0 || select_glow == 5)
+                palette_glow(8, 8);
+            else if (select_glow == 1 || select_glow == 6)
+                palette_glow(0, 0);
+            else if (select_glow == 2 || select_glow == 7)
+                palette_glow(15, 15);
+            else
+                palette_dim(15, 15);
+            select_glow++;
+        } else
+            palette_dim(15, 15);
+        if (!done && AS_INT(last_key) & 0x80 && (select_item < -3 || select_item >= 0)) {
+            last_key &= 0x7F;
+            byte_09291F &= 0x7F;
+            byte_092920 &= 0x7F;
+            if ((all && select_item == -4) || (select_item == 0 && page == 0 && select_stage > 8)) {
+                if (stages_done & 0x800)
+                    select_item = 12;
+                else if (stages_done & 0x400)
+                    select_item = 11;
+                else if (stages_done & 0x200)
+                    select_item = 10;
+                else
+                    select_item = 9;
+            } else if (select_item == 0 && page == 0 && select_stage > 0)
+                select_item = select_stage;
+            if (select_item > 0) {
+                sound_play(15);
+                done = 1;
+            }
+        }
+        if (!done && skip_key == -1) {
+            select_glow = 8;
+            done = 1;
+        }
+        select_frames++;
+    } while (!done || select_glow < 8);
+    music_set_volume(0, 500);
+    wait_ticks(100, 0);
+    palette_fade_out();
+    return select_item;
+}
+
+/* the weapons on the status screen (9: the way out of the stage) */
+extern struct { int x, y, stages, colours; } weapon_items[10];
 extern int weapon;
 extern int weapon_bands[];
 extern struct object player_shots[5];
@@ -1048,7 +2275,326 @@ void weapon_next(void)
     }
 }
 
-/* status_screen, sub_01507F */
+/* ---- the status screen: weapons, stores, leaving the stage ---- */
+
+extern struct object status_object;
+/* WPNSEL.FRS, at lit_frames: X's lives (10), then these */
+extern struct frame bar_frames[], store_frames[], weapon_frames[];
+extern struct { int x, y; } store_places[4];
+extern int stores_count, stores[];
+extern int weapon_energy[];
+extern int lives;
+extern int bits[];
+extern int lit_most;
+extern char lit_sprites[];
+extern short sound_effects_on, stage_leave;
+extern int sprite_count_0, sprite_count_1, sprite_count_2, sprite_count_3, sprite_count_4, sprite_count_top;
+extern void status_sounds_load(void);
+extern void sub_0338C9(void);
+extern void weapon_sounds_load(int weapon);
+void status_bar(int x, int y, int have, int most, int off);
+
+#define HAVE_WEAPON(n) (!weapon_items[n].stages || weapon_items[n].stages & stages_done)
+
+void status_screen(void)
+{
+    short done;
+    unsigned char using;
+    int held;
+    int i, n, x, y, sel, row, column;
+    int two, any, beaten;
+
+    done = 0;
+    using = 0;
+    sound_effects_on = 0;
+    music_fade(90, 500);
+    for (i = 0; i < 256; i++) {
+        palette_kept[i].r = palette[i].r;
+        palette_kept[i].g = palette[i].g;
+        palette_kept[i].b = palette[i].b;
+    }
+    palette_fade_out();
+    load_end = load_sprite_file("WPNSEL.FRS", lit_frames, lit_sprites, 0xC000, (char *)palette_sets[96]);
+    if (load_end - lit_sprites > lit_most)
+        lit_most = load_end - lit_sprites;
+    status_sounds_load();
+    open_game_file("STAT\\WPNSEL.STS");
+    sub_0338C9();
+    sel = weapon;
+    row = sel / 5;
+    column = sel % 5;
+    KEYS_CLEAR();
+    held = 0;
+    do {
+        sprite_count_0 = 0;
+        sprite_count_1 = 0;
+        sprite_single_set = 0;
+        sprite_count_top = 0;
+        sprite_count_2 = 0;
+        sprite_count_3 = 0;
+        sprite_count_4 = 0;
+        for (i = 0; i < 10; i++) {
+            if (!weapon_items[i].stages || stages_done & weapon_items[i].stages) {
+                x = weapon_items[i].x;
+                y = weapon_items[i].y;
+                status_object.x = camera_x + x;
+                status_object.y = camera_y + y;
+                status_object.facing.all = 0;
+                if (sel == i)
+                    object_set_frame(&status_object, &weapon_frames[i * 2]);
+                else
+                    object_set_frame(&status_object, &weapon_frames[i * 2] + 1);
+                SPRITE_1(status_object);
+                status_bar(x + 24, y, weapon_energy[i], 28, sel != i);
+            }
+        }
+        for (i = 0; i < 4; i++) {
+            if (i < stores_count) {
+                x = store_places[i].x;
+                y = store_places[i].y;
+                status_object.x = x + camera_x;
+                status_object.y = y + camera_y;
+                status_object.facing.all = 0;
+                if (sel == i + 10)
+                    object_set_frame(&status_object, &store_frames[stores[i]]);
+                else
+                    object_set_frame(&status_object, &store_frames[stores[i]] + 15);
+                SPRITE_1(status_object);
+            }
+        }
+        if (!using && AS_INT(last_key) & 3) {
+            if (AS_INT(last_key) & 1 && !(AS_INT(held) & 1)) {
+                held = 1;
+                sel = row;
+                row++; if (row > 1) row = 0;
+                for (;;) {
+                    if (column < 5) {
+                        if (!weapon_items[row * 5 + column].stages || stages_done & weapon_items[row * 5 + column].stages)
+                            goto right_found;
+                    } else if (column == 5) {
+                        if (row < stores_count && stores[row] > 0)
+                            goto right_found;
+                    } else if (column == 6) {
+                        if (row + 2 < stores_count && stores[row + 2] > 0)
+                            goto right_found;
+                    }
+                    if (column >= 5) {
+                        row++; if (row > 1) row = 0;
+                    } else {
+                        column++;
+                        if (column > 4)
+                            column = 0;
+                    }
+                }
+right_found:
+                if (row != sel)
+                    sound_play(17);
+            } else if (AS_INT(last_key) & 2 && !(AS_INT(held) & 2)) {
+                held = 2;
+                sel = row;
+                row--; if (row < 0) row = 1;
+                for (;;) {
+                    if (column < 5) {
+                        if (!weapon_items[row * 5 + column].stages || weapon_items[row * 5 + column].stages & stages_done)
+                            goto left_found;
+                    } else if (column == 5) {
+                        if (row < stores_count && stores[row] > 0)
+                            goto left_found;
+                    } else if (column == 6) {
+                        if (row + 2 < stores_count && stores[row + 2] > 0)
+                            goto left_found;
+                    }
+                    if (column >= 5) {
+                        row--; if (row < 0) row = 1;
+                    } else {
+                        column++;
+                        if (column > 4)
+                            column = 0;
+                    }
+                }
+left_found:
+                if (row != sel)
+                    sound_play(17);
+            }
+        } else if (!using && AS_INT(last_key) & 12) {
+            if (AS_INT(last_key) & 4 && !(AS_INT(held) & 4)) {
+                held = 4;
+                sel = column;
+                two = stores[2] + stores[3];
+                any = stores[0] + stores[1] + stores[2] + stores[3];
+                beaten = stages_done;
+                for (;;) {
+                    column++;
+                    if (column > 6) {
+                        column = 0;
+                        if (sel > 4)
+                            row = 0;
+                    }
+                    if (column < 5) {
+                        if (!weapon_items[row * 5 + column].stages || beaten & weapon_items[row * 5 + column].stages)
+                            break;
+                    } else if ((sel > 4 || row == 0) && stores_count > 0 && any > 0) {
+                        if (column == 5)
+                            break;
+                        if (stores_count > 2 && two > 0) {
+                            if (stores_count < 4 || stores[3] <= 0)
+                                row = 0;
+                            break;
+                        }
+                    }
+                }
+                if (column != sel)
+                    sound_play(17);
+            } else if (AS_INT(last_key) & 8 && !(AS_INT(held) & 8)) {
+                held = 8;
+                sel = column;
+                two = stores[2] + stores[3];
+                any = stores[0] + stores[1] + stores[2] + stores[3];
+                beaten = stages_done;
+                for (;;) {
+                    column--;
+                    if (column < 0)
+                        column = 6;
+                    if (column < 5) {
+                        if (sel > 4)
+                            row = 0;
+                        if (!weapon_items[row * 5 + column].stages || beaten & weapon_items[row * 5 + column].stages)
+                            break;
+                    } else if ((sel > 4 || row == 0) && stores_count > 0 && any > 0) {
+                        if (column == 5) {
+                            if (stores_count < 2 || stores[1] <= 0)
+                                row = 0;
+                            break;
+                        }
+                        if (stores_count > 2 && two > 0)
+                            break;
+                    }
+                }
+                if (column != sel)
+                    sound_play(17);
+            }
+        } else
+            held = 0;
+        if (column < 5)
+            sel = row * 5 + column;
+        else
+            sel = column * 2 + row;
+        if (AS_INT(byte_09291D) & 0x80 || AS_INT(last_key) & 0x80 || using) {
+            last_key &= 0x7F;
+            byte_09291F &= 0x7F;
+            byte_092920 &= 0x7F;
+            byte_09291D &= 0x7F;
+            byte_092921 &= 0x7F;
+            byte_092922 &= 0x7F;
+            scan_code = 0;
+            if (sel < 9)
+                done = 1;
+            else if (sel == 9) {
+                if (stages_done & bits[stage]) {
+                    sound_play(15);
+                    done = 1;
+                } else
+                    sound_play(18);
+            } else if (using || player.hits < player_energy_max) {
+                if (player.hits < player_energy_max)
+                    player.hits++;
+                using++;
+                if (using > (unsigned char)2) {
+                    weapon_energy[sel]--;
+                    if (weapon_energy[sel] <= 0) {
+                        sel -= 10;
+                        for (; sel < 3; sel++)
+                            stores[sel] = stores[sel + 1];
+                        stores[3] = 0;
+                        sel = weapon;
+                        row = sel / 5;
+                        column = sel % 5;
+                        using = 0;
+                    } else
+                        using = 1;
+                }
+                sound_play(30);
+            }
+        }
+        status_object.x = camera_x + 160;
+        status_object.y = camera_y + 150;
+        status_object.facing.all = 0x80;
+        object_set_frame(&status_object, x_frames);
+        SPRITE_1(status_object);
+        status_bar(120, 184, player.hits, player_energy_max, 0);
+        status_object.x = camera_x + 256;
+        status_object.y = camera_y + 176;
+        status_object.facing.all = 0;
+        object_set_frame(&status_object, lives > 0 ? &lit_frames[lives - 1] : lit_frames);
+        SPRITE_1(status_object);
+        screen_present();
+        if (!screen_lit)
+            palette_fade_in();
+        else if (sel >= 0 && sel < 10 && weapon_items[sel].colours >= 0) {
+            palette_set_band(weapon_items[sel].colours, 8, 3);
+            wait_vretrace();
+            palette_dim(15, 15);
+        }
+    } while (!done);
+    wait_ticks(100, 1);
+    KEYS_CLEAR_2();
+    palette_fade_out();
+    for (i = 0; i < 256; i++) {
+        palette[i].r = palette_kept[i].r;
+        palette[i].g = palette_kept[i].g;
+        palette[i].b = palette_kept[i].b;
+    }
+    if (sel < 9) {
+        if (sel != weapon) {
+            for (i = 0; i < 5; i++) {
+                *(short *)&player_shots[i].flags = 0;
+                player_shots[i].state = 0;
+            }
+            weapon_load(sel);
+        }
+        weapon = sel;
+    } else if (sel == 9)
+        stage_leave = 1;
+    palette_set_band(weapon_bands[weapon], 8, 3);
+    palette_set_band(weapon_bands[weapon] + 2, 10, 3);
+    weapon_sounds_load(weapon);
+    music_unfade(500);
+    sound_effects_on = 1;
+}
+
+/* an energy bar on its side, 4 units a piece; off: the darker one */
+void status_bar(int x, int y, int have, int most, int off)
+{
+    int drawn, left;
+
+    status_object.x = camera_x + x;
+    status_object.y = camera_y + y;
+    status_object.facing.all = 0;
+    object_set_frame(&status_object, &bar_frames[0] + off * 10);
+    SPRITE_1(status_object);
+    status_object.x += 8;
+    for (drawn = 0; drawn + 3 < most; drawn += 4) {
+        if (have - drawn >= 4)
+            object_set_frame(&status_object, &bar_frames[5] + off * 10);
+        else if (have - drawn > 0)
+            object_set_frame(&status_object, &bar_frames[have - drawn + 1] + off * 10);
+        else
+            object_set_frame(&status_object, &bar_frames[1] + off * 10);
+        SPRITE_1(status_object);
+        status_object.x += 8;
+    }
+    left = most - drawn;
+    if (left > 0) {
+        if (have - drawn >= 2)
+            object_set_frame(&status_object, &bar_frames[9] + off * 10);
+        else if (have - drawn > 0)
+            object_set_frame(&status_object, &bar_frames[have - drawn + 7] + 10 * off);
+        else
+            object_set_frame(&status_object, &bar_frames[7] + off * 10);
+    } else
+        object_set_frame(&status_object, &bar_frames[6] + off * 10);
+    SPRITE_1(status_object);
+}
 
 /* ---- dialogs ---- */
 
@@ -1076,7 +2622,6 @@ extern unsigned short dialog_step;
 extern int dialog_state, dialog_speaker;
 extern int cursor_x, cursor_y;
 extern struct object speaker;
-extern unsigned char byte_09291D, byte_092921, byte_092922;
 extern struct object text_object;
 extern struct frame vram_frames[];
 extern char *talk_lines[];
@@ -1544,7 +3089,400 @@ void palette_set_colors(int set, unsigned short from, unsigned short to, unsigne
     }
 }
 
-/* sub_015F04, maverick_intro */
+/* ---- a stage's moving colours, the boss's introduction, the new weapon ---- */
+
+extern int frame_count, light_next, shake_time;
+extern int colours_time_3, colours_time_4, colours_time_5, colours_time_5b, colours_time_7;
+
+#define X player.x
+#define BAND(set, band) palette_set_band(set, band, 3)
+#define BANDS(set, band, set2, band2) BAND(set, band); palette_set_band(set2, band2, set3 = 3)
+
+/* the colours that a stage changes as X goes along: lights, water, machines, darkness */
+void stage_colours(void)
+{
+    int n, set3;
+
+    palette_zones();
+    switch (stage) {
+    case 3:
+        colours_time_3++;
+        if (X < 0x1F60) {
+            BANDS(34, 2, 38, 6);
+        } else {
+            switch (colours_time_3 >> 2 & 3) {
+            case 0: BANDS(56, 2, 60, 6); break;
+            case 1: BANDS(57, 2, 61, 6); break;
+            case 2: BANDS(58, 2, 62, 6); break;
+            case 3: BANDS(59, 2, 63, 6); break;
+            }
+        }
+        break;
+    case 4:
+        colours_time_4++;
+        if (X < 0x860 || (X >= 0x1080 && X < 0x1590) || X >= 0x1D70) {
+            if (stages_done & 4 && X < 0x1D70) {
+                colours_time_4 %= 24;
+                n = colours_time_4 / 6;
+                if (n == 0)
+                    BAND(49, 5);
+                else if (n == 1)
+                    BAND(55, 5);
+                else if (n == 2)
+                    BAND(32, 5);
+                else
+                    BAND(39, 5);
+            } else {
+                colours_time_4 %= 18;
+                n = colours_time_4 / 6;
+                if (n == 0)
+                    BAND(40, 5);
+                else if (n == 1)
+                    BAND(41, 5);
+                else
+                    BAND(42, 5);
+            }
+        } else if (!(stages_done & 4)) {
+            colours_time_4 %= 72;
+            n = colours_time_4 / 6;
+            if (n < 4)
+                BAND(n + 44, 5);
+            else
+                BAND(n + 52, 5);
+        } else
+            BAND(53, 5);
+        break;
+    case 5:
+        if (X > 0x1600 && !shake_time && !(rand() & 31))
+            shake_time = 32;
+        colours_time_5++;
+        colours_time_5 &= 15;
+        n = colours_time_5 >> 1;
+        colours_time_5b++;
+        if (n < 2)
+            BAND(33, 1);
+        else if (n < 3)
+            BAND(56, 1);
+        else if (n < 4)
+            BAND(57, 1);
+        else if (n < 6)
+            BAND(58, 1);
+        else if (n < 7)
+            BAND(57, 1);
+        else
+            BAND(56, 1);
+        if (X < 0x480) {
+            colours_time_5b &= 3;
+            n = colours_time_5b;
+            if (n < 1) {
+                BANDS(37, 5, 34, 2);
+            } else if (n < 2) {
+                BANDS(40, 5, 43, 2);
+            } else if (n < 3) {
+                BANDS(41, 5, 44, 2);
+            } else {
+                BANDS(42, 5, 45, 2);
+            }
+        }
+        break;
+    case 7:
+        colours_time_7++;
+        if (colours_time_7 > 5)
+            colours_time_7 = 0;
+        n = colours_time_7 >> 1;
+        if (X < 0x1200) {
+            if (!(stages_done & 0x20)) {
+                if (n == 0)
+                    BAND(34, 2);
+                else if (n == 1)
+                    BAND(40, 2);
+                else
+                    BAND(41, 2);
+            }
+        } else if (X < 0x1CC0) {
+            if (!(stages_done & 0x20)) {
+                if (n == 0)
+                    BAND(42, 2);
+                else if (n == 1)
+                    BAND(43, 2);
+                else
+                    BAND(44, 2);
+            }
+        }
+        /* the lights: down in the dark parts, up while something shines (game_flags 0x10) */
+        if (!(stages_done & 0x20)) {
+            if ((X >= 0x4E0 && X < 0xA00) || (X >= 0x1880 && X < 0x1B40)) {
+                if (game_flags & 0x10) {
+                    if ((light_next < 15) & !(frame_count & 1))
+                        light_next++;
+                } else {
+                    if ((light_next > 6) & !(frame_count & 3))
+                        light_next--;
+                }
+            } else if (X < 0x1C40 && light_next < 15 && !(frame_count & 3))
+                light_next++;
+        } else {
+            if ((X >= 0x200 && X < 0xA00) || (X >= 0xEE0 && X < 0x1B40)) {
+                if (game_flags & 0x10) {
+                    if ((light_next < 15) & !(frame_count & 1))
+                        light_next++;
+                } else {
+                    if ((light_next > 6) & !(frame_count & 3))
+                        light_next--;
+                    else if (frame_count & 0x80 && light_next > 0 && !(frame_count & 3))
+                        light_next--;
+                    else if (!(frame_count & 0x80) && light_next < 6 && !(frame_count & 3))
+                        light_next++;
+                }
+            } else if (X < 0x1C40 && light_next < 15 && !(frame_count & 3))
+                light_next++;
+        }
+        game_flags &= 0xFFEF;
+        break;
+    case 8:
+        switch (frame_count >> 2 & 3) {
+        case 0: BAND(56, 1); break;
+        case 1: BAND(57, 1); break;
+        case 2: BAND(58, 1); break;
+        case 3: BAND(59, 1); break;
+        }
+        break;
+    case 9:
+        n = frame_count >> 2 & 3;
+        if (X < 0x7D0) {
+            switch (n) {
+            case 0: BAND(39, 7); break;
+            case 1: BAND(40, 7); break;
+            case 2: BAND(41, 7); break;
+            case 3: BAND(40, 7); break;
+            }
+        } else {
+            switch (n) {
+            case 0: BAND(42, 7); break;
+            case 1: BAND(43, 7); break;
+            case 2: BAND(44, 7); break;
+            case 3: BAND(43, 7); break;
+            }
+        }
+        break;
+    case 10:
+        switch ((frame_count >> 1) % 3) {
+        case 0: BAND(34, 2); break;
+        case 1: BAND(40, 2); break;
+        case 2: BAND(41, 2); break;
+        }
+        break;
+    case 11:
+        if (X > 0x750) {
+            switch ((frame_count >> 1) % 3) {
+            case 0: BAND(37, 5); break;
+            case 1: BAND(40, 5); break;
+            case 2: BAND(41, 5); break;
+            }
+        }
+        if (X > 0xC80) {
+            switch (frame_count >> 1 & 3) {
+            case 0: BAND(38, 6); break;
+            case 1: BAND(42, 6); break;
+            case 2: BAND(43, 6); break;
+            case 3: BAND(44, 6); break;
+            }
+        }
+        break;
+    }
+}
+
+#undef X
+#undef BAND
+#undef BANDS
+
+extern int missile_set, ice_set, wheel_set, flare_set, egg_set, boomer_set, spark_set, drop_set;
+extern char common_memory_end[];
+extern void back_draw(int x, int y, int a);
+extern void layer_draw(int x, int y, int layer, int a);
+extern short (*boss_poses[])(int x, int y, int time);      /* by stage; 0 when the pose is struck */
+extern unsigned char boss_names[][30];
+
+#define SPRITE_AT(x, y, o) \
+    sprite_setup(x, y, &o, o.frame, sprites_1); \
+    sprite_draw(x, sprites_1)
+#define BOSS(done, set, file) \
+    if (stages_done & done) \
+        return; \
+    set = 0; \
+    load_end = load_sprite_file(file, stage_frames, sprite_memory, 0x3DF00, (char *)palette_sets[8])
+
+void boss_name_draw(int x, int y);
+
+/* the screen before a Maverick's stage: a gate closes in, the boss comes down and strikes a pose */
+void maverick_intro(void)
+{
+    struct object part4, name, part2, part1, part3;
+    unsigned start;
+    int sky_x, sky_y, i, j;
+    int x, y, n;
+    short more, shining;
+
+    shining = 0;
+    music_stop();
+    switch (stage) {
+    case 1: BOSS(2, missile_set, "OCTOBOSS.FRS"); break;
+    case 2: BOSS(4, ice_set, "PENGBOSS.FRS"); break;
+    case 3: BOSS(8, wheel_set, "DILOBOSS.FRS"); break;
+    case 4: BOSS(0x10, flare_set, "FLAMBOSS.FRS"); break;
+    case 5: BOSS(0x20, egg_set, "EAGLBOSS.FRS"); break;
+    case 6: BOSS(0x40, boomer_set, "BOOMER.FRS"); break;
+    case 7: BOSS(0x80, spark_set, "SPRKBOSS.FRS"); break;
+    case 8: BOSS(0x100, drop_set, "STNGBOSS.FRS"); break;
+    default: return;
+    }
+    load_sprite_file("BOSSOPEN.FRS", &stage_frames[100], load_end, sprite_memory_end - load_end, (char *)palette_sets[48]);
+    load_stage_blocks("BOSSDEMO.BLS", 0, 0x80, (char *)palette_sets[32]);
+    load_stage_map("BSSDML0.SCS", 0, 0x80);
+    load_stage_blocks("BOSSDEMO.BLS", 1, 1, (char *)palette_sets[32]);
+    load_stage_map("BSSDML1.SCS", 1, 0);
+    open_game_file("STAT\\BLANK.STS");
+    picture_read(common_memory_end, 0);
+    music_play(1, 1);
+    memset(palette, 0, 0x300);
+    palette_set_band(48, 8, 3);
+    screen_fine_y = y & 15;             /* y isn't set yet */
+    picture_draw(common_memory_end, 0);
+    KEYS_CLEAR();
+    screen_present();
+    palette_fade_in();
+    sky_x = 0;
+    sky_y = 400;
+    x = 0;
+    y = 0;
+    for (i = 0; i < 3; i++) {
+        start = ticks;
+        part1.x = 32;
+        part1.y = 0;
+        part1.facing.all = 0;
+        part2.x = 288;
+        part2.y = 0;
+        part2.facing.all = 0;
+        part3.x = 32;
+        part3.y = 200;
+        part3.facing.all = 0;
+        part4.x = 288;
+        part4.y = 200;
+        part4.facing.all = 0;
+        sound_play(49);
+        for (j = 0; j < 8; j++) {
+            part1.x += 32;
+            part1.y += 24;
+            part2.x -= 32;
+            part2.y += 24;
+            part3.x += 32;
+            part3.y -= 24;
+            part4.x -= 32;
+            part4.y -= 24;
+            if (j < 14) {
+                object_set_frame(&part1, &stage_frames[100]);
+                object_set_frame(&part2, &stage_frames[101]);
+                object_set_frame(&part3, &stage_frames[102]);
+                object_set_frame(&part4, &stage_frames[103]);
+            } else {
+                object_set_frame(&part1, &stage_frames[104]);
+                object_set_frame(&part2, &stage_frames[105]);
+                object_set_frame(&part3, &stage_frames[106]);
+                object_set_frame(&part4, &stage_frames[107]);
+            }
+            screen_fine_y = 0;
+            picture_draw(common_memory_end, 0);
+            if (j < 4) {
+                SPRITE_AT(0, 0, part1);
+                SPRITE_AT(0, 0, part2);
+                SPRITE_AT(0, 0, part3);
+                SPRITE_AT(0, 0, part4);
+            }
+            if (j >= 4) {
+                name.x = 160;
+                name.y = 100;
+                object_set_frame(&name, &stage_frames[108]);
+                SPRITE_AT(0, 0, name);
+            }
+            boss_poses[stage](0, 0, 0);
+            screen_present();
+            if (shining && (unsigned)n <= 15) {
+                palette_glow(n, n);
+                n--;
+            }
+        }
+        screen_fine_y = 0;
+        picture_draw(common_memory_end, 0);
+        screen_present();
+        while (shining && n) {
+            wait_vretrace();
+            palette_glow(n, n);
+            n--;
+        }
+        if (i < 1) {
+            while (ticks - start < 50 && ticks >= start)
+                ;
+        } else if (i < 2) {
+            while (ticks - start < 75 && ticks >= start)
+                ;
+        }
+        if (i == 1) {
+            n = 15;
+            shining = 1;
+        }
+    }
+    for (n = 0; n < 8; n++)
+        palette_set_band(n + 32, n, 2);
+    palette_set_band(8, 11, 2);
+    palette_set_band(114, 13, 2);
+    for (n = 0; n < 16; n++) {
+        screen_fine_y = y & 15;
+        back_draw(sky_x, sky_y, 0);
+        layer_draw(x, y, 1, 0);
+        boss_poses[stage](x, y, 0);
+        screen_fine_y = y & 15;
+        screen_present();
+        palette_glow(n, n);
+    }
+    while (y < 232) {
+        sky_y -= 4;
+        y += 4;
+        screen_fine_y = y & 15;
+        back_draw(sky_x, sky_y, 0);
+        layer_draw(x, y, 1, 0);
+        n = stage;
+        boss_poses[n](x, y, 0);
+        screen_fine_y = y & 15;
+        screen_present();
+    }
+    while (y != 200) {
+        sky_y += 4;
+        y -= 4;
+        screen_fine_y = y & 15;
+        back_draw(sky_x, sky_y, 0);
+        layer_draw(x, y, 1, 0);
+        boss_poses[stage](x, y, 0);
+        screen_fine_y = y & 15;
+        screen_present();
+    }
+    sound_play(50);
+    n = 0;
+    do {
+        screen_fine_y = y & 15;
+        back_draw(sky_x, sky_y, 0);
+        layer_draw(x, y, 1, 0);
+        more = boss_poses[stage](x, y, n);
+        boss_name_draw(x, y);
+        screen_fine_y = y & 15;
+        screen_present();
+        if (n < 24)
+            palette_set_band((n >> 2) + 40, 2, 3);
+        n++;
+    } while (more);
+    wait_ticks(400, 0);
+    music_set_volume(0, 500);
+    palette_fade_out();
+}
 
 /* n / 120 s, or till a key that skips */
 void wait_ticks(int n, short no_skip)
@@ -1556,12 +3494,564 @@ void wait_ticks(int n, short no_skip)
         ;
 }
 
-/* 016E85-018388 */
+/* ---- how a boss stands in his introduction ---- */
 
-extern int sprites_top[];
-extern int sprite_setup(int camera_x, int camera_y, struct object *obj, struct frame *frame, int *out);
-extern void sprite_draw(int camera_x, int *sprite);
-extern void screen_present(void);
+extern void object_attach(struct object *part, struct object *to, struct frame *frame, short place);
+
+/* Launch Octopus: his arms at the four places his frame gives */
+short octopus_pose(int x, int y, int time)
+{
+    struct object back, left1, left2, body, right1, right2;
+    short more;
+
+    more = 1;
+    back.x = x + 160;
+    back.y = y + 100;
+    back.facing.all = 0x80;
+    object_set_frame(&back, &stage_frames[missile_set + 1]);
+    body.x = x + 160;
+    body.y = y + 100;
+    body.facing.all = 0x80;
+    object_set_frame(&body, &stage_frames[missile_set]);
+    switch (time >> 1) {
+    case 0:
+        object_attach(&right1, &body, &stage_frames[missile_set + 19], 1);
+        object_attach(&left1, &body, &stage_frames[missile_set + 19], 2);
+        object_attach(&right2, &body, &stage_frames[missile_set + 61], 3);
+        object_attach(&left2, &body, &stage_frames[missile_set + 61], 4);
+        break;
+    case 1: case 2: case 3:
+        object_attach(&right1, &body, &stage_frames[missile_set + 26 + ((time - 2) >> 1)], 1);
+        object_attach(&left1, &body, &stage_frames[missile_set + 26 + ((time - 2) >> 1)], 2);
+        object_attach(&right2, &body, &stage_frames[missile_set + 68 + ((time - 2) >> 1)], 3);
+        object_attach(&left2, &body, &stage_frames[missile_set + 68 + ((time - 2) >> 1)], 4);
+        /* and on: these are drawn over */
+    case 4: case 5: case 6: case 7: case 8: case 9: case 10: case 11: case 12: case 13: case 14: case 15:
+        object_attach(&right1, &body, &stage_frames[missile_set + 29 + ((time - 8) >> 1)], 1);
+        object_attach(&left1, &body, &stage_frames[missile_set + 29 + ((time - 8) >> 1)], 2);
+        object_attach(&right2, &body, &stage_frames[missile_set + 71 + ((time - 8) >> 1)], 3);
+        object_attach(&left2, &body, &stage_frames[missile_set + 71 + ((time - 8) >> 1)], 4);
+        break;
+    default:
+        more = 0;
+        object_attach(&right1, &body, &stage_frames[missile_set + 19], 1);
+        object_attach(&left1, &body, &stage_frames[missile_set + 19], 2);
+        object_attach(&right2, &body, &stage_frames[missile_set + 61], 3);
+        object_attach(&left2, &body, &stage_frames[missile_set + 61], 4);
+        break;
+    }
+    SPRITE_AT(x, y, back);
+    SPRITE_AT(x, y, left1);
+    SPRITE_AT(x, y, left2);
+    SPRITE_AT(x, y, body);
+    SPRITE_AT(x, y, right1);
+    SPRITE_AT(x, y, right2);
+    return more;
+}
+
+#define POSE(n) object_set_frame(&boss, &stage_frames[n])
+
+short penguin_pose(int x, int y, int time)
+{
+    struct object boss;
+    short more;
+
+    more = 1;
+    boss.x = x + 170;
+    boss.y = y + 100;
+    boss.facing.all = 0x80;
+    switch (time >> 3) {
+    case 0: POSE(ice_set); break;
+    case 1: POSE(ice_set + 1); break;
+    case 2: POSE(ice_set + 2); break;
+    case 3: POSE(ice_set + 10); break;
+    case 4: POSE(ice_set + 16); more = 0; break;
+    }
+    SPRITE_AT(x, y, boss);
+    return more;
+}
+
+short armadillo_pose(int x, int y, int time)
+{
+    struct object boss;
+    short more;
+
+    more = 1;
+    boss.x = x + 160;
+    boss.y = y + 100;
+    boss.facing.all = 0x80;
+    switch (time >> 3) {
+    case 0: POSE(wheel_set); break;
+    case 1: POSE(wheel_set + 2); break;
+    case 2: POSE(wheel_set + 3); break;
+    case 3: more = 0; POSE(wheel_set + 4); break;
+    }
+    SPRITE_AT(x, y, boss);
+    return more;
+}
+
+/* Flame Mammoth: his trunk's a sprite of its own */
+short mammoth_pose(int x, int y, int time)
+{
+    struct object boss, trunk;
+    short more;
+
+    more = 1;
+    boss.x = x + 160;
+    boss.y = y + 100;
+    boss.facing.all = 0x80;
+    switch (time >> 2) {
+    case 0: case 1: case 2:
+        boss.frame = &stage_frames[flare_set + 6];
+        trunk.frame = &stage_frames[flare_set + 15];
+        break;
+    case 3: case 4:
+        boss.frame = &stage_frames[flare_set + 6];
+        trunk.frame = &stage_frames[flare_set + 19];
+        break;
+    case 5:
+        boss.frame = &stage_frames[flare_set + 6];
+        trunk.frame = &stage_frames[flare_set + 21];
+        break;
+    case 6:
+        boss.frame = &stage_frames[flare_set + 12];
+        trunk.frame = &stage_frames[flare_set + 16];
+        break;
+    case 7:
+        more = 0;
+        boss.frame = &stage_frames[flare_set + 12];
+        trunk.frame = &stage_frames[flare_set + 17];
+        break;
+    }
+    object_set_frame(&boss, boss.frame);
+    trunk.facing.all = boss.facing.all;
+    trunk.x = boss.boxes[4];
+    trunk.y = boss.boxes[5];
+    SPRITE_AT(x, y, boss);
+    SPRITE_AT(x, y, trunk);
+    return more;
+}
+
+short eagle_pose(int x, int y, int time)
+{
+    struct object boss;
+    short more;
+
+    more = 1;
+    boss.x = x + 156;
+    boss.y = y + 100;
+    boss.facing.all = 0x80;
+    switch (time >> 2) {
+    case 0: case 1: POSE(egg_set); break;
+    case 2: case 3: POSE(egg_set + 2); break;
+    case 4: POSE(egg_set + 14); break;
+    case 5: more = 0; POSE(egg_set + 15); break;
+    }
+    SPRITE_AT(x, y, boss);
+    return more;
+}
+
+short kuwanger_pose(int x, int y, int time)
+{
+    struct object boss;
+    short more;
+
+    more = 1;
+    boss.x = x + 164;
+    boss.y = y + 100;
+    boss.facing.all = 0x80;
+    switch (time >> 2) {
+    case 0: case 1: POSE(boomer_set); break;
+    case 2: POSE(boomer_set + 1); break;
+    case 3: POSE(boomer_set + 2); break;
+    case 4: POSE(boomer_set + 3); break;
+    case 5: POSE(boomer_set + 4); break;
+    case 6: more = 0; POSE(boomer_set + 5); break;
+    }
+    SPRITE_AT(x, y, boss);
+    return more;
+}
+
+short mandrill_pose(int x, int y, int time)
+{
+    struct object boss;
+    short more;
+
+    more = 1;
+    boss.x = x + 158;
+    boss.y = y + 100;
+    boss.facing.all = 0x80;
+    switch (time >> 2) {
+    case 0: case 1: POSE(spark_set + 2); break;
+    case 2: POSE(spark_set + 3); break;
+    case 3: POSE(spark_set + 4); break;
+    case 4: POSE(spark_set + 3); break;
+    case 5: POSE(spark_set + 2); break;
+    case 6: more = 0; POSE(spark_set + 5); break;
+    }
+    SPRITE_AT(x, y, boss);
+    return more;
+}
+
+#undef POSE
+
+/* Sting Chameleon: his tongue comes out and goes back, twice */
+short chameleon_pose(int x, int y, int time)
+{
+    struct object boss, tongue;
+    short more;
+
+#define POSE(n) boss.frame = &stage_frames[drop_set + n]
+#define TONGUE(n) tongue.frame = &stage_frames[drop_set + n]
+    more = 1;
+    boss.x = x + 160;
+    boss.y = y + 100;
+    boss.facing.all = 0x80;
+    tongue.frame = 0;
+    switch (time >> 2) {
+    case 0: POSE(15); break;
+    case 1: POSE(16); break;
+    case 2: POSE(17); break;
+    case 3: POSE(18); break;
+    case 4: case 5: POSE(19); break;
+    case 6: POSE(18); break;
+    case 7: case 8: POSE(16); break;
+    case 9: POSE(17); break;
+    case 10: case 11: POSE(20); break;
+    case 12: POSE(17); break;
+    case 13: case 14: POSE(21); break;
+    case 15: case 16: POSE(16); break;
+    case 17: POSE(22); TONGUE(23); break;
+    case 18: POSE(22); TONGUE(24); break;
+    case 19: POSE(22); TONGUE(25); break;
+    case 20: POSE(22); TONGUE(24); break;
+    case 21: POSE(22); TONGUE(23); break;
+    case 22: POSE(17); break;
+    case 23: POSE(22); TONGUE(23); break;
+    case 24: POSE(22); TONGUE(24); break;
+    case 25: POSE(22); TONGUE(25); break;
+    case 26: POSE(22); TONGUE(24); break;
+    case 27: POSE(22); TONGUE(23); break;
+    case 28: more = 0; POSE(16); break;
+    }
+#undef POSE
+#undef TONGUE
+    object_set_frame(&boss, boss.frame);
+    SPRITE_AT(x, y, boss);
+    if (tongue.frame) {
+        tongue.facing.all = boss.facing.all;
+        tongue.x = boss.boxes[4];
+        tongue.y = boss.boxes[5];
+        SPRITE_AT(x, y, tongue);
+    }
+    return more;
+}
+
+/* his name under him, in the middle */
+void boss_name_draw(int x, int y)
+{
+    unsigned char *s, c;
+
+    s = boss_names[stage];
+    text_object.x = x + (160 - strlen((char *)s) * 8 / 2);
+    text_object.y = y + 184;
+    text_object.facing.all = 0;
+    while ((c = *s++) != 0) {
+        if (c != (unsigned char)' ') {
+            object_set_frame(&text_object, &vram_frames[c - 32]);
+            SPRITE_AT(x, y, text_object);
+        }
+        text_object.x += 8;
+    }
+}
+
+/* a band of the picture's colours kept as a set */
+void palette_keep_band(int band)
+{
+    int i;
+
+    for (i = 0; i < 16; i++) {
+        palette_sets[115][i].r = ((unsigned char *)palette)[band * 48 + i * 3 + 0];
+        palette_sets[115][i].g = ((unsigned char *)palette)[band * 48 + i * 3 + 1];
+        palette_sets[115][i].b = ((unsigned char *)palette)[band * 48 + i * 3 + 2];
+    }
+}
+
+extern int capsule_x, capsule_y;        /* where the new weapon's picture is drawn from (layer 1) */
+extern int gun_x, gun_y;                /* the floor X tries it on (layer 2) */
+extern int sky_x, sky_y;                /* and behind them */
+extern int shake_x;
+extern int trying;                      /* he has fired */
+extern signed char weapons_given[8];           /* by stage, from 1 */
+extern char *weapon_titles[8][2];
+extern int weapon, beam_floor, shot_level;
+extern unsigned char script_keys, script_keys2;
+extern void weapon_load(int weapon);
+extern int weapon_bands[];
+extern void player_update(void);
+extern void shot_fire(int weapon, int level);
+extern void shots_update(void);
+extern void objects_restart(void);
+
+#define VIEW_DRAW() \
+    screen_fine_y = capsule_y & 15; \
+    back_draw(sky_x, sky_y, 0); \
+    layer_draw(capsule_x, capsule_y, 1, 0)
+#define VIEW_SHOW() \
+    screen_fine_y = capsule_y & 15; \
+    screen_present()
+#define VIEW_CAMERA() \
+    camera_x = capsule_x; \
+    camera_y = capsule_y
+#define SPRITE_LIST(list, count) \
+    for (i = 0; i < count; i++) \
+        sprite_draw(camera_x + shake_x, &list[i])
+
+short weapon_x_lands(void);
+short weapon_x_leaves(void);
+void weapon_x_tries(void);
+
+/* after a Maverick: X in his capsule gets the weapon, then comes down and tries it */
+void weapon_get(void)
+{
+    int i, j;
+
+    load_stage_blocks("SUIT.BLS", 0, 0x80, (char *)palette_sets[32]);
+    load_stage_map("SUIT.SCS", 0, 0x80);
+    load_stage_blocks("GUN.BLS", 1, 1, (char *)palette_sets[32]);
+    load_stage_map("GUN.SCS", 1, 0);
+    copy_layer(2, 1);
+    load_stage_map("WPNGL2.SCS", 2, 0);
+    for (i = 0; i < 8; i++)
+        palette_set_band(i + 32, i, 2);
+    music_stop();
+    load_end = music_load("WEP_GET.XMI", 1, song_buffer, 0x5400);
+    load_end = sound_load("MMX39.RAW", 15, effects_end, (char *)sound_table - effects_end);
+    music_play(1, 0);
+    palette_keep_band(8);
+    palette_set_band(43, 11, 2);
+    palette_set_colors(115, 5, 37, 5);
+    palette_set_band(114, 13, 2);
+    KEYS_CLEAR();
+    sky_x = 0;
+    sky_y = 208;
+    capsule_x = 0;
+    capsule_y = 0;
+    for (i = 0; i < 27; i++) {
+        VIEW_DRAW();
+        VIEW_CAMERA();
+        VIEW_SHOW();
+        if (!screen_lit)
+            palette_fade_in();
+        sky_y -= 8;
+        capsule_y += 8;
+    }
+    sky_y += 8;
+    capsule_y -= 8;
+    wait_ticks(100, 0);
+    if (skip_key < -1)
+        goto end;
+    sound_play(15);
+    for (i = 0; i < 16; i++) {
+        wait_vretrace();
+        palette_glow(i ^ 15, 15);
+    }
+    /* the picture with the armour X has */
+    sky_x += (*(unsigned short *)&upgrades & 15) * 320 + 320;
+    if (upgrades.arms)
+        capsule_x += 640;
+    else
+        capsule_x += 320;
+    VIEW_DRAW();
+    VIEW_CAMERA();
+    VIEW_SHOW();
+    for (i = 0; i < 16; i++) {
+        wait_vretrace();
+        palette_glow(i, 15);
+    }
+    text_type(216, 24, "YOU GET");
+    i = stage;
+    text_type(216, 40, weapon_titles[i - 1][0]);
+    i = stage;
+    text_type(216, 48, weapon_titles[i - 1][1]);
+    wait_ticks(100, 0);
+    if (skip_key < -1)
+        goto end;
+    i = stage;
+    weapon = weapons_given[i - 1];
+    weapon_load(weapon);
+    palette_set_band(weapon_bands[i = weapon], 8, 3);
+    palette_set_band(weapon_bands[i = weapon] + 2, 10, 3);
+    for (i = 0; i < 16; i++)
+        palette_glow(i ^ 15, 15);
+    palette_set_colors(weapon_bands[i = weapon], 5, 37, 5);
+    for (i = 0; i < 16; i++)
+        palette_glow(i, 15);
+    wait_ticks(400, 0);
+    if (skip_key < -1)
+        goto end;
+    for (i = 0; i < 12; i++) {
+        wait_vretrace();
+        palette_dim(i ^ 15, 15);
+    }
+    gun_x = 320;
+    gun_y = 208;
+    for (i = 0; i < 41; i++) {
+        VIEW_DRAW();
+        layer_draw(gun_x, gun_y, 2, 1);
+        VIEW_CAMERA();
+        VIEW_SHOW();
+        gun_x -= 8;
+    }
+    VIEW_CAMERA();
+    gun_x += 8;
+    beam_floor = capsule_y + 120;
+    player.x = capsule_x + 32;
+    player.y = capsule_y - 16;
+    player.steps = 0;
+    player.facing.all = 0;
+    object_set_frame(&player, &x_frames[138]);
+    sprite_single_set = 0;
+    sound_play(28);
+    while (!weapon_x_lands()) {
+        VIEW_DRAW();
+        layer_draw(gun_x, gun_y, 2, 1);
+        if (sprite_single_set > 0)
+            for (j = 0; j < sprite_single_set; j++)
+                sprite_draw(i = camera_x + shake_x, &sprites_top[j]);
+        VIEW_SHOW();
+        sprite_single_set = 0;
+    }
+    weapon_x_tries();
+    VIEW_CAMERA();
+    sprite_single_set = 0;
+    player.steps = 4;
+    sound_play(29);
+    while (!weapon_x_leaves()) {
+        VIEW_DRAW();
+        layer_draw(gun_x, gun_y, 2, 1);
+        if (sprite_single_set > 0)
+            for (i = 0; i < sprite_single_set; i++)
+                sprite_draw(j = camera_x + shake_x, &sprites_top[i]);
+        VIEW_SHOW();
+        sprite_single_set = 0;
+    }
+    music_set_volume(0, 500);
+    for (i = 0; i < 27; i++) {
+        VIEW_DRAW();
+        layer_draw(gun_x, gun_y, 2, 1);
+        VIEW_SHOW();
+        sky_y += 8;
+        capsule_y += 8;
+        gun_y -= 8;
+    }
+end:
+    palette_fade_out();
+    game_flags &= 0xFFDF;
+}
+
+/* X beams down: 1 once he stands */
+short weapon_x_lands(void)
+{
+    short done;
+
+    done = 0;
+    if (player.steps == 0) {
+        push_y = 16;
+        if (player.bottom + 16 >= beam_floor) {
+            sound_play(23);
+            player.steps++;
+            player.y += push_y;
+        } else
+            player.y += 16;
+        object_set_frame(&player, &x_frames[138]);
+    } else if (player.steps < (short)2)
+        object_set_frame(&player, &x_frames[player.steps++ + 138]);
+    else if (player.steps <= (short)4)
+        object_set_frame(&player, &x_frames[player.steps++ + 80]);
+    else
+        done = 1;
+    sprite_single(camera_x, camera_y, &player, player.frame);
+    return done;
+}
+
+/* and up again: 1 once he's gone */
+short weapon_x_leaves(void)
+{
+    short done;
+
+    done = 0;
+    if (player.bottom >= camera_y) {
+        if (player.steps == 0) {
+            player.y -= 16;
+            object_set_frame(&player, &x_frames[138]);
+        } else if (player.steps < (short)2)
+            object_set_frame(&player, &x_frames[player.steps-- + 138]);
+        else if (player.steps <= (short)4)
+            object_set_frame(&player, &x_frames[player.steps-- + 80]);
+    } else
+        done = 1;
+    sprite_single(camera_x, camera_y, &player, player.frame);
+    return done;
+}
+
+/* he fires it twice (the Fire Wave eight times), full of energy before and after */
+void weapon_x_tries(void)
+{
+    int k, j, tries, i, times;
+
+    player.type = 15;
+    player.anim_step = 0;
+    for (i = 0; i < 5; i++) {
+        *(short *)&player_shots[i].flags = 0;
+        player_shots[i].state = 0;
+    }
+    weapon_energy[stage] = 28;
+    if (stage == 4)
+        times = 8;
+    else
+        times = 2;
+    trying = 0;
+    for (tries = 0; tries < times; tries++) {
+        do {
+            sprite_single_set = 0;
+            sprite_count_2 = 0;
+            sprite_count_3 = 0;
+            shot_level = -1;
+            VIEW_DRAW();
+            layer_draw(gun_x, gun_y, 2, 1);
+            player.state |= 8;
+            script_keys2 = 0;
+            if (!trying) {
+                script_keys = 0xA0;
+                trying = 1;
+            } else if (stage == 4)
+                script_keys = 0x20;
+            else
+                script_keys = 0;
+            player_update();
+            VIEW_CAMERA();
+            if (shot_level >= 0)
+                shot_fire(weapon, shot_level);
+            shots_update();
+            objects_restart();
+            sprite_single(camera_x, camera_y, &player, player.frame);
+            if (sprite_single_set > 0)
+            for (i = 0; i < sprite_single_set; i++)
+                sprite_draw(camera_x + shake_x, &sprites_top[i]);
+            for (j = 0; j < sprite_count_2; j++)
+                sprite_draw(camera_x + shake_x, &sprites_2[j]);
+            for (k = 0; k < sprite_count_3; k++)
+                sprite_draw(camera_x + shake_x, &sprites_3[k]);
+            VIEW_SHOW();
+            frame_count++;
+            (*(unsigned char *)&frame_parity)++;
+        } while (player_shots[0].flags.on_screen);
+        trying = 0;
+    }
+    weapon_energy[stage] = 28;
+}
+
 void glyph_draw(int x, int y, signed char c);
 
 /* text a character at a time */
