@@ -24,5 +24,5 @@ routines: each is checked at its own address.
 | File | Routines | Addresses | |
 |---|---|---|---|
 | `sound.c` | 17: start-up, loading, effects, music | 0186B7-018F8D | the whole file, and its strings |
-| `player.c` | 8: rubble, the buster's charge and its sound, X hurt; X's frame after a big shot, a solid enemy at a pixel, shooting, a frame's shooting form | 018F8E-019409, 01A3A9-01A3E9, 01B55A-01B60A | X's file, in part; `player_climb` (01940A, the right size) and `player_air` (019798, four instructions off) are written but not yet matching |
+| `player.c` | 9: rubble, the buster's charge and its sound, X hurt; X's frame after a big shot, a solid enemy at a pixel, shooting, a frame's shooting form, the charge sparkles | 018F8E-019409, 01A3A9-01A3E9, 01B55A-01B9C7 | X's file, in part; `player_climb` (01940A, the right size) and `player_air` (019798, four instructions off) are written but not yet matching |
 | `ship.c` | 1: the battleship's engine sound | 05268E | |

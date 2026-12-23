@@ -4,11 +4,11 @@
 extern int rubble_set;                  /* the stage's first rubble frame */
 extern int charge_sample;               /* the sample the charging sound is on; 8 or more: none */
 extern unsigned charge_time;            /* frames since the charge was full */
-extern struct object data_28FB28[16];
-extern int data_082AF2[];               /* each weapon's colours (a palette band) */
-extern int dword_29F228;
-extern short word_2B037E;
-extern int dword_29F1BC;
+extern struct object sparkles[16];       /* the buster's charge sparkles, round X */
+extern int weapon_bands[];               /* each weapon's colours (a palette band) */
+extern unsigned sparkle_time;            /* counts the sparkles out, 2 a frame on even ones */
+extern short charge_flash;               /* X flashes with the charge */
+extern int charge_level;                 /* 1-3: the sparkles' colour, the shot's strength */
 
 
 /* Four pieces of rubble at a block (x, y), the colours the stage's. */
@@ -79,13 +79,13 @@ void buster_charge(struct keys keys)
             player.status.all &= ~0x80;
             charge_time = 0;
             for (i = 0; i < 16; i++)
-                data_28FB28[i].flags.on_screen = 0;
-            dword_29F228 = 0;
+                sparkles[i].flags.on_screen = 0;
+            sparkle_time = 0;
         }
     } else if (!keys.fire && player.type != 0x12) {
-        palette_set_band(data_082AF2[weapon], 8, 3);
-        word_2B037E = 0;
-        if (dword_29F1BC) {
+        palette_set_band(weapon_bands[weapon], 8, 3);
+        charge_flash = 0;
+        if (charge_level) {
             if (keys.right)
                 player.facing.all = 0;
             else if (keys.left)
@@ -257,7 +257,6 @@ void player_climb(struct keys keys)
 extern unsigned char last_key, byte_09291F, byte_092920, byte_2AFFE6;
 extern int dword_2B0374, dword_2B0378;
 extern short word_2B037C;
-extern struct frame data_2885D8[];
 
 #define BREAK_BLOCK(x, y) \
     (map_set_block(x, y, 1, map_get_block(x, y, 1) + 1), rubble_throw(x, y), sound_play(0x28))
@@ -471,7 +470,7 @@ void player_air(unsigned keys)
             dust.x = wall_r ? player.right : player.left;
             dust.y = player.bottom;
             dust.facing.all = 0;
-            object_set_frame(&dust, data_2885D8);
+            object_set_frame(&dust, &fx_frames[7]);
             sprite_list_1(camera_x, camera_y, &dust, dust.frame);
             sound_play(0x16);
         } else if (AS_INT(player.state) & 0x40) {
@@ -522,7 +521,7 @@ void player_shoot(void)
     last_key &= ~0x80;
     byte_09291F &= ~0x80;
     byte_092920 &= ~0x80;
-    dword_29F1BC = 0;
+    charge_level = 0;
     shooting = 9;
 }
 
@@ -536,4 +535,95 @@ struct frame *shooting_frame(struct frame *frame)
     if (shooting)
         return &x_frames[6];
     return frame;
+}
+
+/* the eight places the sparkles start, by pairs (the second of each mirrored), and their moves */
+struct sparkle_start { int x, y, aim_x, aim_y; };
+extern struct sparkle_start sparkle_starts[8];
+
+/* The buster's charge sparkles: the level from the charge time, the sparkles drawn in round X
+ * and moving, two more each other frame, and X's colours flashing every fourth frame. */
+void buster_sparkles(void)
+{
+    int i;
+    int n;
+    unsigned char r, g, b;
+
+    if (charge_level < 1)
+        charge_level = 1;
+    if (charge_time >= 120 && charge_level < 2)
+        charge_level = 2;
+    if (charge_time >= 280 && charge_level < 3 && upgrades.arms)
+        charge_level = 3;
+    for (i = 0; i < 16; i++) {
+        if (sparkles[i].flags.on_screen) {
+            if (!(sparkle_time & 1)) {
+                sparkles[i].speed_x += sparkles[i].aim_x;
+                sparkles[i].speed_y += sparkles[i].aim_y;
+                sparkles[i].timer++;
+            }
+            sparkles[i].x = player.x + sparkles[i].speed_x;
+            sparkles[i].y = player.y + sparkles[i].speed_y;
+            if (sparkles[i].timer < (short)4) {
+                if (charge_level > 2)
+                    object_set_frame(&sparkles[i], &fx_frames[sparkles[i].timer + 41]);
+                else if (charge_level > 1)
+                    object_set_frame(&sparkles[i], &fx_frames[sparkles[i].timer + 37]);
+                else if (charge_level > 0)
+                    object_set_frame(&sparkles[i], &fx_frames[(sparkles[i].timer >> 1) + 35]);
+            } else
+                sparkles[i].flags.on_screen = 0;
+        }
+    }
+    if (sparkle_time < 16 && !(sparkle_time & 1)) {
+        n = sparkle_time >> 1;
+        sparkles[sparkle_time].flags.on_screen = 1;
+        sparkles[sparkle_time].x = player.x + sparkle_starts[n].x;
+        sparkles[sparkle_time].y = player.y + sparkle_starts[n].y;
+        sparkles[sparkle_time].speed_x = sparkle_starts[n].x;
+        sparkles[sparkle_time].speed_y = sparkle_starts[n].y;
+        sparkles[sparkle_time].aim_x = sparkle_starts[n].aim_x;
+        sparkles[sparkle_time].aim_y = sparkle_starts[n].aim_y;
+        sparkles[sparkle_time].facing.all = 0;
+        sparkles[sparkle_time].timer = 0;
+        if (charge_level > 2)
+            object_set_frame(&sparkles[sparkle_time], &fx_frames[41]);
+        else if (charge_level > 1)
+            object_set_frame(&sparkles[sparkle_time], &fx_frames[37]);
+        else if (charge_level > 0)
+            object_set_frame(&sparkles[sparkle_time], &fx_frames[35]);
+        sparkles[sparkle_time + 1].flags.on_screen = 1;
+        sparkles[sparkle_time + 1].x = player.x - sparkle_starts[n].x;
+        sparkles[sparkle_time + 1].y = player.y - sparkle_starts[n].y;
+        sparkles[sparkle_time + 1].speed_x = -sparkle_starts[n].x;
+        sparkles[sparkle_time + 1].speed_y = -sparkle_starts[n].y;
+        sparkles[sparkle_time + 1].aim_x = -sparkle_starts[n].aim_x;
+        sparkles[sparkle_time + 1].aim_y = -sparkle_starts[n].aim_y;
+        sparkles[sparkle_time + 1].facing.all = 0;
+        sparkles[sparkle_time + 1].timer = 0;
+        if (charge_level > 2)
+            object_set_frame(&sparkles[sparkle_time + 1], &fx_frames[41]);
+        else if (charge_level > 1)
+            object_set_frame(&sparkles[sparkle_time + 1], &fx_frames[37]);
+        else if (charge_level > 0)
+            object_set_frame(&sparkles[sparkle_time + 1], &fx_frames[35]);
+    }
+    if (++sparkle_time > 19) {
+        if (!sparkles[15].flags.on_screen)
+            sparkle_time = 0;
+        else
+            sparkle_time = 16;
+    }
+    for (i = 0; i < 16; i++)
+        if (sparkles[i].flags.on_screen)
+            sprite_list_extra(camera_x, camera_y, &sparkles[i], sparkles[i].frame);
+    if (!(sparkle_time & 3)) {
+        charge_flash = 1;
+        if (charge_level < 3)
+            palette_get_color(0xAD, &r, &g, &b);
+        else
+            palette_get_color(0xAA, &r, &g, &b);
+        palette_set_color(0x8F, r, g, b);
+    } else
+        palette_set_band(weapon_bands[weapon], 8, 3);
 }
