@@ -116,3 +116,59 @@ int sprite_list_4(int camera_x, int camera_y, struct object *obj, struct frame *
     }
     return added;
 }
+
+/* a bar put off till the status display is drawn (meter_draw_later) */
+extern int meter_later, meter_x, meter_y, meter_units;
+
+/* An energy bar at (x, y) on the screen: its cap (above the bar's full height), the icon at the
+ * bottom, and a 2-pixel segment for each unit. A bar right of x = 160 is drawn later. */
+void meter_draw(int x, int y, int units, int max, struct frame *icon)
+{
+    struct object m;
+    int i;
+
+    if (x > 160) {
+        meter_later = 1;
+        meter_x = x;
+        meter_y = y;
+        meter_units = units;
+        return;
+    }
+    m.x = camera_x + x;
+    m.y = camera_y + y - (max * 2 - 32);
+    m.facing.all = 0;
+    object_set_frame(&m, &fx_frames[3]);
+    sprite_list_4(camera_x, camera_y, &m, m.frame);
+    m.y = camera_y + y;
+    object_set_frame(&m, icon);
+    sprite_list_4(camera_x, camera_y, &m, m.frame);
+    object_set_frame(&m, &fx_frames[4]);
+    for (i = 0; i < units; i++) {
+        sprite_list_4(camera_x, camera_y, &m, m.frame);
+        m.y -= 2;
+    }
+}
+
+/* the bar meter_draw put off, with the boss's icon */
+void meter_draw_later(void)
+{
+    struct object m;
+    int i;
+
+    if (meter_later) {
+        meter_later = 0;
+        m.x = camera_x + meter_x;
+        m.y = camera_y + meter_y - 32;
+        m.facing.all = 0;
+        object_set_frame(&m, &fx_frames[3]);
+        sprite_list_4(camera_x, camera_y, &m, m.frame);
+        m.y = camera_y + meter_y;
+        object_set_frame(&m, &fx_frames[2]);
+        sprite_list_4(camera_x, camera_y, &m, m.frame);
+        object_set_frame(&m, &fx_frames[4]);
+        for (i = 0; i < meter_units; i++) {
+            sprite_list_4(camera_x, camera_y, &m, m.frame);
+            m.y -= 2;
+        }
+    }
+}

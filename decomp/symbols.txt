@@ -670,3 +670,17 @@
 082AB0 sprite_most_2
 082AB4 sprite_most_3
 082AB8 sprite_most_4
+01BDD2 meter_draw_later   ; the bar meter_draw put off (x > 160)
+2B0390 meter_later
+2B0388 meter_x
+2B038C meter_y
+2B0384 meter_units
+01BEBD player_beam_in     ; X types 0, 1: beaming in at a stage's start
+082D92 player_types       ; X's routine by player.type
+2B0394 beam               ; the beam-in's script's object
+2B0453 beam_parts         ; 5 objects: the beam's parts
+090068 beam_script
+09036E beam_part_scripts  ; 0xB4 bytes each
+2AF796 anim_args          ; anim_run's command's arguments (words)
+29F1B0 anim_frame         ; the frame anim_run chose
+2B080E dword_2B080E
