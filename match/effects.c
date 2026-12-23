@@ -1378,11 +1378,6 @@ void type_4F_update(struct object *obj)
 /* the same, 6 frames */
 void type_50_update(struct object *obj)
 {
-    long second, first, third;
-
-    second = capsule_set + 16;
-    first = capsule_set + 7;
-    third = capsule_set + 34;
     if (!obj->flags.on_screen) {
         FLAGS(obj) |= 0xC0;
         obj->x = player.x;
@@ -1391,13 +1386,13 @@ void type_50_update(struct object *obj)
         obj->steps = 0;
         switch (stage) {
         case 5:
-            obj->frame = &stage_frames[first];
+            obj->frame = &stage_frames[capsule_set + 7];
             break;
         case 2:
-            obj->frame = &stage_frames[second];
+            obj->frame = &stage_frames[capsule_set + 16];
             break;
         case 8:
-            obj->frame = &stage_frames[third];
+            obj->frame = &stage_frames[capsule_set + 34];
             break;
         default:
             obj->frame = &stage_frames[capsule_set + 25];
@@ -1408,7 +1403,7 @@ void type_50_update(struct object *obj)
         switch (stage) {
         case 5:
             if (obj->steps < (short)2)
-                obj->frame = &stage_frames[first];
+                obj->frame = &stage_frames[capsule_set + 7];
             else if (obj->steps < (short)4)
                 obj->frame = &stage_frames[capsule_set + 6];
             else
@@ -1416,7 +1411,7 @@ void type_50_update(struct object *obj)
             break;
         case 2:
             if (obj->steps < (short)2)
-                obj->frame = &stage_frames[second];
+                obj->frame = &stage_frames[capsule_set + 16];
             else if (obj->steps < (short)4)
                 obj->frame = &stage_frames[capsule_set + 15];
             else
@@ -1424,7 +1419,7 @@ void type_50_update(struct object *obj)
             break;
         case 8:
             if (obj->steps < (short)2)
-                obj->frame = &stage_frames[third];
+                obj->frame = &stage_frames[capsule_set + 34];
             else if (obj->steps < (short)4)
                 obj->frame = &stage_frames[capsule_set + 33];
             else

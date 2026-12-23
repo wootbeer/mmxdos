@@ -44,8 +44,9 @@ builds `game/*.c` and checks every converted routine against the original (see
 Byte-matching C (Watcom)
 ------------------------
 
-The game was compiled with Watcom C/C++ 10.0a (the EXE's run-time banner says so, and C written
-for it compiles to the same bytes). `match/` holds routines written that way;
+The game was compiled with Watcom C/C++ 10.0 (the EXE's run-time banner is of 1988-1994, and C
+written for 10.0a compiles to the same bytes; which release of 10.0 is not settled, see
+`match/README.md`). `match/` holds routines written that way;
 `tools/wmatch.py` compiles them with the game's compiler and checks each one byte for byte
 against your EXE, with its relocations resolved from `decomp/symbols.txt`:
 

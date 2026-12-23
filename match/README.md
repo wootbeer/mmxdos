@@ -30,6 +30,17 @@ The locals are `long`, not `int`: both are 32 bits, but where two registers woul
 the compiler can choose differently for one and the other, and several routines only match with
 `long`.
 
+Sums a routine repeats (`set + 16`) are written out where they are used: the compiler works them out
+once, at the top, by itself. Keeping them in locals gives them other registers.
+
+**The compiler may not be exactly 10.0a.** 10.0a compiles the routines below to the game's bytes, but
+its C library is not quite the game's: in the module `timeutil` (the time zone's summer time) 10.0a
+tests a string for being empty before it works out the dates, and the game does not. That test looks
+like a later fix, so the game may come from the first 10.0. The same could be behind what
+no form of the source has changed so far: the compiler's own temporaries coming after the locals on
+the stack (`dialog_box_open`, `ending`, `save_screen`, `object_take_shots`), and edx taken where eax is free
+(`player_door`, `type_5A_update`). Not tested: only 10.0a has been at hand.
+
 | File | Routines | Addresses | |
 |---|---|---|---|
 | `sound.c` | 17: start-up, loading, effects, music | 0186B7-018F8D | the whole file, and its strings |
@@ -40,7 +51,7 @@ the compiler can choose differently for one and the other, and several routines 
 | `shots.c` | 7: X firing (`shot_fire`), the shots' frame, the weapon's energy bar, the plain shot, the charges | in 01D581-01E322 | X's shots, by `shot_types` (082DEE). Written but not matching: `object_take_shots` (01D12C, only stack places differ) |
 | `weapons.c` | 17 of 18: the special weapons' shots, plain and charged | 01E323-02154E | whole but for the plain sting, which is written but has registers off |
 | `objects.c` | 35: running, touching and drawing the objects, items dropped, platforms, aimed flight, X hurt, objects in and out of view, the energy and life capsules | 02154F-023025 | whole |
-| `effects.c` | 107: the objects others spawn (types 0-0x6E): explosions, debris, enemy shots, items | 023026-028CD4 | whole, but two registers swapped in `type_50_update` and `type_5A_update` |
+| `effects.c` | 107: the objects others spawn (types 0-0x6E): explosions, debris, enemy shots, items | 023026-028CD4 | whole, but one register differs in `type_5A_update` |
 | `stages.c` | 49: each stage's maps, music, sounds and sprites, its boss's; X's frames, the weapons' frames and sounds | 02C944-03365B | the whole file, and its strings |
 | `main.c` | 57 of 68: main and the game's loop, reading files, the timer, the keyboard, the camera, dialogs, animation scripts, the bosses' poses, X's new weapons | 010010-0186B6 | the whole file is written; the big screens (stage select, status, a boss's introduction) and a few small routines are off by registers and stack slots |
 | `menus.c` | 24 of 27: the options and MMX.OPT, text, pictures, the opening, the options menu, the credits, saved games | 028CD5-02C943 | the ending and the save screen have a few locals in other places on the stack, `text_run` is one jump off |
