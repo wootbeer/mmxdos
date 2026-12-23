@@ -60,6 +60,14 @@ Wine if it is there (with 32-bit support), else the DOS one in DOSBox (`apt inst
 which gives the same code but takes far longer. `-v` prints both
 listings of a routine that differs.
 
+When a routine has the right instructions but registers or stack slots the other way round,
+`tools/permute.py` tries small edits that don't change its meaning (the order and types of the
+locals, which counter a loop uses) until it matches:
+
+```
+python3 tools/permute.py match/weapons.c sting_update -t 120
+```
+
 The options: `wcc386 -3s -s -olsa`: the stack calling convention (and so the C library built
 for it), no stack checks, loop optimization, optimizing for size (which is what gives the
 routines their stack frames and `enter`) and relaxed aliasing (`-oa`: it decides which register

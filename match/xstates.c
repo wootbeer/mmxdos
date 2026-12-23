@@ -332,11 +332,11 @@ extern struct object burst[10][3];      /* the balls of X's burst: by angle, by 
 
 /* X's death (type 8): 20 frames of him breaking up, then rings of 10 balls going out, turning,
  * the next one started as each gets 50 pixels away; and the fade when the time is up.
- * NOT YET MATCHING: the same instructions, but esi and edi are the other way round in the second
- * loops (and ebx and edi in the first). */
+ * NOT YET MATCHING: the same instructions and registers, but k and angle have each other's places
+ * on the stack. */
 void player_die(void)
 {
-    long i, x, j, angle, n, r, k, dy, y, dx;
+    long dx, dy, angle, y, j, i, n, x, r, k;
 
     if (!dying) {
         rings = 1;
@@ -347,9 +347,9 @@ void player_die(void)
         object_set_frame(&player, &x_frames[72]);
         dying = 1;
         for (i = 0; i < 10; i++)
-            for (j = 0; j < 3; j++) {
-                burst[i][j].steps = 0;
-                burst[i][j].timer = 0;
+            for (k = 0; k < 3; k++) {
+                burst[i][k].steps = 0;
+                burst[i][k].timer = 0;
             }
         sound_play(0x1B);
     } else if (player.steps == (short)0) {
