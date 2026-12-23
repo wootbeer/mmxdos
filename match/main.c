@@ -6,7 +6,7 @@
 #include <dos.h>
 #include "mmx.h"
 
-extern unsigned char byte_09291D, byte_092921, byte_092922;
+extern volatile unsigned char byte_09291D, byte_092921, byte_092922;
 
 struct scroll {                         /* where a layer is, and may go */
     long x, y;
@@ -48,10 +48,10 @@ extern volatile unsigned special_count;
 extern unsigned char timer_half;
 extern int timer;
 extern short charged, screen_lit;
-extern int skip_key;
+extern volatile int skip_key;       /* the keyboard interrupt sets it */
 extern int player_energy_max;
-extern unsigned char scan_code, byte_09291F, byte_092920, byte_2AFFE6;
-extern unsigned char last_key;
+extern volatile unsigned char scan_code, byte_09291F, byte_092920, byte_2AFFE6;
+extern volatile unsigned char last_key;
 extern int game_flags;
 extern void (__interrupt __far *keyboard_old)(void);
 
@@ -825,12 +825,12 @@ void game_loop(void)
                 break;
             }
             if (player.type == 3) {
-                if (AS_INT(byte_09291D) & 0x40) {
+                if (KEY(byte_09291D, 0x40)) {
                     byte_09291D &= 0xBF;
                     byte_092921 &= 0xBF;
                     byte_092922 &= 0xBF;
                     weapon_next();
-                } else if (AS_INT(byte_09291D) & 0x80) {
+                } else if (KEY(byte_09291D, 0x80)) {
                     byte_09291D &= 0x7F;
                     byte_092921 &= 0x7F;
                     byte_092922 &= 0x7F;
@@ -1033,14 +1033,14 @@ void timer_tick(void)
             read_controls();
             if (scan_code == (unsigned char)0x44)       /* F10 */
                 skip_key = -1;
-            else if ((AS_INT(byte_09291F) & 0x80 || AS_INT(byte_092920) & 0x80) && skip_key != -1)
+            else if ((KEY(byte_09291F, 0x80) || KEY(byte_092920, 0x80)) && skip_key != -1)
                 skip_key = -2;
-            else if ((AS_INT(byte_09291F) & 0x40 || AS_INT(byte_092920) & 0x40) && skip_key != -1)
+            else if ((KEY(byte_09291F, 0x40) || KEY(byte_092920, 0x40)) && skip_key != -1)
                 skip_key = -3;
            
             /* the special shot's: down, down and forwards, forwards */
 #define DIRECTIONS (unsigned char)(last_key & 0xF)
-#define FIRE (AS_INT(last_key) & 0x20)
+#define FIRE (KEY(last_key, 0x20))
             if (special_count <= 0) {
                 if (DIRECTIONS == (unsigned char)4)
                     special_count = 1;
@@ -1053,7 +1053,7 @@ void timer_tick(void)
                     else if (AS_INT(player.facing) & 0x80) {
                         if (DIRECTIONS == (unsigned char)2)
                             special_count = 32;
-                        else if (AS_INT(last_key) & 2 && !(AS_INT(last_key) & 8))
+                        else if (KEY(last_key, 2) && !KEY(last_key, 8))
                             special_count = 16;
                         else if (DIRECTIONS == (unsigned char)4 && special_count < 15)
                             special_count++;
@@ -1062,7 +1062,7 @@ void timer_tick(void)
                     } else {
                         if (DIRECTIONS == (unsigned char)1)
                             special_count = 32;
-                        else if (AS_INT(last_key) & 1 && !(AS_INT(last_key) & 8))
+                        else if (KEY(last_key, 1) && !KEY(last_key, 8))
                             special_count = 16;
                         else if (DIRECTIONS == (unsigned char)4 && special_count < 15)
                             special_count++;
@@ -1075,14 +1075,14 @@ void timer_tick(void)
                     else if (AS_INT(player.facing) & 0x80) {
                         if (DIRECTIONS == (unsigned char)2)
                             special_count = 32;
-                        else if (AS_INT(last_key) & 2 && !(AS_INT(last_key) & 8) && special_count < 31)
+                        else if (KEY(last_key, 2) && !KEY(last_key, 8) && special_count < 31)
                             special_count++;
                         else
                             special_count = 0;
                     } else {
                         if (DIRECTIONS == (unsigned char)1)
                             special_count = 32;
-                        else if (AS_INT(last_key) & 1 && !(AS_INT(last_key) & 8) && special_count < 31)
+                        else if (KEY(last_key, 1) && !KEY(last_key, 8) && special_count < 31)
                             special_count++;
                         else
                             special_count = 0;
@@ -1116,8 +1116,8 @@ void __interrupt __far keyboard_isr(void)
 
 int wait_key_or_time(void)
 {
-    unsigned start;
     unsigned char key;
+    unsigned start;
     long nothing;
 
     start = ticks;
@@ -1973,8 +1973,8 @@ int stage_select(void)
     do {
         beaten = 0;
         /* the middle's two by two cells are one, the page's buttons */
-        if (AS_INT(last_key) & 3 && !done) {
-            if (AS_INT(last_key) & 1 && !(AS_INT(held) & 1)) {
+        if (KEY(last_key, 3) && !done) {
+            if (KEY(last_key, 1) && !(AS_INT(held) & 1)) {
                 sound_play(0x11);
                 typed = 0;
                 line = 0;
@@ -1993,7 +1993,7 @@ int stage_select(void)
                     select_row = 1;
                 } else
                     select_column = 0;
-            } else if (AS_INT(last_key) & 2 && !(AS_INT(held) & 2)) {
+            } else if (KEY(last_key, 2) && !(AS_INT(held) & 2)) {
                 sound_play(0x11);
                 typed = 0;
                 line = 0;
@@ -2013,8 +2013,8 @@ int stage_select(void)
                 } else
                     select_column = 3;
             }
-        } else if (AS_INT(last_key) & 12 && !done) {
-            if (AS_INT(last_key) & 4 && !(AS_INT(held) & 4)) {
+        } else if (KEY(last_key, 12) && !done) {
+            if (KEY(last_key, 4) && !(AS_INT(held) & 4)) {
                 sound_play(0x11);
                 typed = 0;
                 line = 0;
@@ -2033,7 +2033,7 @@ int stage_select(void)
                     select_row = 1;
                 } else
                     select_row = 0;
-            } else if (AS_INT(last_key) & 8 && !(AS_INT(held) & 8)) {
+            } else if (KEY(last_key, 8) && !(AS_INT(held) & 8)) {
                 sound_play(0x11);
                 typed = 0;
                 line = 0;
@@ -2152,7 +2152,7 @@ int stage_select(void)
             }
             break;
         }
-        if (!done && AS_INT(last_key) & 0x80 && select_item < 0 && select_item >= -3
+        if (!done && KEY(last_key, 0x80) && select_item < 0 && select_item >= -3
             && -select_item - 1 != page) {
             last_key &= 0x7F;
             byte_09291F &= 0x7F;
@@ -2216,7 +2216,7 @@ int stage_select(void)
             select_glow++;
         } else
             palette_dim(15, 15);
-        if (!done && AS_INT(last_key) & 0x80 && (select_item < -3 || select_item >= 0)) {
+        if (!done && KEY(last_key, 0x80) && (select_item < -3 || select_item >= 0)) {
             last_key &= 0x7F;
             byte_09291F &= 0x7F;
             byte_092920 &= 0x7F;
@@ -2366,8 +2366,8 @@ void status_screen(void)
                 SPRITE_1(status_object);
             }
         }
-        if (!using && AS_INT(last_key) & 3) {
-            if (AS_INT(last_key) & 1 && !(AS_INT(held) & 1)) {
+        if (!using && KEY(last_key, 3)) {
+            if (KEY(last_key, 1) && !(AS_INT(held) & 1)) {
                 held = 1;
                 sel = row;
                 row++; if (row > 1) row = 0;
@@ -2393,7 +2393,7 @@ void status_screen(void)
 right_found:
                 if (row != sel)
                     sound_play(17);
-            } else if (AS_INT(last_key) & 2 && !(AS_INT(held) & 2)) {
+            } else if (KEY(last_key, 2) && !(AS_INT(held) & 2)) {
                 held = 2;
                 sel = row;
                 row--; if (row < 0) row = 1;
@@ -2420,8 +2420,8 @@ left_found:
                 if (row != sel)
                     sound_play(17);
             }
-        } else if (!using && AS_INT(last_key) & 12) {
-            if (AS_INT(last_key) & 4 && !(AS_INT(held) & 4)) {
+        } else if (!using && KEY(last_key, 12)) {
+            if (KEY(last_key, 4) && !(AS_INT(held) & 4)) {
                 held = 4;
                 sel = column;
                 two = stores[2] + stores[3];
@@ -2449,7 +2449,7 @@ left_found:
                 }
                 if (column != sel)
                     sound_play(17);
-            } else if (AS_INT(last_key) & 8 && !(AS_INT(held) & 8)) {
+            } else if (KEY(last_key, 8) && !(AS_INT(held) & 8)) {
                 held = 8;
                 sel = column;
                 two = stores[2] + stores[3];
@@ -2483,7 +2483,7 @@ left_found:
             sel = row * 5 + column;
         else
             sel = column * 2 + row;
-        if (AS_INT(byte_09291D) & 0x80 || AS_INT(last_key) & 0x80 || using) {
+        if (KEY(byte_09291D, 0x80) || KEY(last_key, 0x80) || using) {
             last_key &= 0x7F;
             byte_09291F &= 0x7F;
             byte_092920 &= 0x7F;
@@ -2811,7 +2811,7 @@ short dialog_text(void)
     dialog_speaker_draw();
     if (!c)
         return 1;
-    if (AS_INT(last_key) & 0x20)
+    if (KEY(last_key, 0x20))
         talk_chars += 4;
     else if (!(frame_count % talk_speed))
         talk_chars++;
@@ -2856,7 +2856,7 @@ short dialog_wait(void)
     object_set_frame(&cursor, vram_frames);
     if (!(AS_INT(frame_count) & 8))
         sprite_list_3(camera_x, camera_y, &cursor, cursor.frame);
-    return (AS_INT(last_key) & 0x20) != 0;
+    return KEY(last_key, 0x20) != 0;
 }
 
 void dialog_box_start(int left, int top, int right, int bottom, unsigned short block)
@@ -3874,21 +3874,19 @@ void weapon_get(void)
         palette_glow(i, 15);
     }
     text_type(216, 24, "YOU GET");
-    i = stage;
-    text_type(216, 40, weapon_titles[i - 1][0]);
-    i = stage;
-    text_type(216, 48, weapon_titles[i - 1][1]);
+    text_type(216, 40, weapon_titles[stage - 1][0]);
+    text_type(216, 48, weapon_titles[stage - 1][1]);
     wait_ticks(100, 0);
     if (skip_key < -1)
         goto end;
     i = stage;
     weapon = weapons_given[i - 1];
     weapon_load(weapon);
-    palette_set_band(weapon_bands[i = weapon], 8, 3);
-    palette_set_band(weapon_bands[i = weapon] + 2, 10, 3);
+    palette_set_band(weapon_bands[weapon], 8, 3);
+    palette_set_band(weapon_bands[weapon] + 2, 10, 3);
     for (i = 0; i < 16; i++)
         palette_glow(i ^ 15, 15);
-    palette_set_colors(weapon_bands[i = weapon], 5, 37, 5);
+    palette_set_colors(weapon_bands[weapon], 5, 37, 5);
     for (i = 0; i < 16; i++)
         palette_glow(i, 15);
     wait_ticks(400, 0);
@@ -3922,7 +3920,7 @@ void weapon_get(void)
         layer_draw(gun_x, gun_y, 2, 1);
         if (sprite_single_set > 0)
             for (j = 0; j < sprite_single_set; j++)
-                sprite_draw(i = camera_x + shake_x, &sprites_top[j]);
+                sprite_draw(camera_x + shake_x, &sprites_top[j]);
         VIEW_SHOW();
         sprite_single_set = 0;
     }

@@ -23,7 +23,7 @@ extern int stage;
 extern int belt_left;                   /* the belt under a fight runs left */
 extern struct { int left, right; } oil[4];          /* the floor each type 0x41 covers */
 extern int oil_count, arena_left, arena_right;
-extern unsigned char last_key;          /* 3: left, right */
+extern volatile unsigned char last_key;          /* 3: left, right */
 extern int blob_frames[4], ball_frames[5], bubble_frames[4];
 extern struct { int dx, dy; } aim_directions[16];
 extern unsigned short missile_frames[2][16];        /* by the way it faces, and its direction */
@@ -2872,7 +2872,7 @@ void type_5D_update(struct object *obj)
                                                 + bubble_frames[(obj->timer >> 2) & 3]]);
         obj->timer++;
         if (player.type == 0x15 && (short)(hitbox_collide(&player, obj) & 2)
-            && AS_INT(last_key) & 3)
+            && KEY(last_key, 3))
             obj->timer++;
     } else {
         if (player.type == 0x15 && (short)(hitbox_collide(&player, obj) & 2))

@@ -43,8 +43,8 @@ extern char sprite_memory[];
 extern char lit_sprites[];
 extern char *load_end;
 
-extern unsigned char scan_code, last_key, byte_09291D, byte_09291F, byte_092920, byte_092921, byte_092922;
-extern int skip_key;
+extern volatile unsigned char scan_code, last_key, byte_09291D, byte_09291F, byte_092920, byte_092921, byte_092922;
+extern volatile int skip_key;       /* the keyboard interrupt sets it */
 extern unsigned ticks;
 extern short screen_lit;                /* the picture is faded in */
 extern int dword_0923B7, dword_0923BB;
@@ -286,7 +286,7 @@ void picture_show(char *name, int time, int song, int loops)
     palette_fade_in();
     KEYS_CLEAR();
     end = ticks + time;
-    while (!(AS_INT(last_key) & 0x80) && (time <= 0 || end > ticks))
+    while (!KEY(last_key, 0x80) && (time <= 0 || end > ticks))
         ;
     music_set_volume(0, 500);
     palette_fade_out();
@@ -319,21 +319,21 @@ int title_menu(void)
     y = 0;
     idle = ticks;
     do {
-        if (!chosen && AS_INT(last_key) & 4 && !(held & 4)) {
+        if (!chosen && KEY(last_key, 4) && !(held & 4)) {
             sound_play(17);
             held = 4;
             choice++;
             if (choice > 3)
                 choice = 0;
             idle = ticks;
-        } else if (!chosen && AS_INT(last_key) & 8 && !(held & 8)) {
+        } else if (!chosen && KEY(last_key, 8) && !(held & 8)) {
             sound_play(17);
             held = 8;
             choice--;
             if (choice < 0)
                 choice = 3;
             idle = ticks;
-        } else if (!(AS_INT(last_key) & 0xC))
+        } else if (!KEY(last_key, 0xC))
             held = 0;
         screen_fine_y = 0;
         picture_draw(sprite_memory, 0);
@@ -355,7 +355,7 @@ int title_menu(void)
             object_set_frame(&text_object, &x_frames[0]);
         sprite_setup(0, 0, &text_object, text_object.frame, sprites_2);
         sprite_draw(0, sprites_2);
-        if (!chosen && screen_lit && AS_INT(last_key) & 0x80) {
+        if (!chosen && screen_lit && KEY(last_key, 0x80)) {
             last_key &= ~0x80;
             byte_09291F &= ~0x80;
             byte_092920 &= ~0x80;
@@ -900,20 +900,20 @@ void options_menu(void)
     done = 0;
     last = 0;
     do {
-        if (AS_INT(last_key) & 4 && !(short)(held & 4)) {
+        if (KEY(last_key, 4) && !(short)(held & 4)) {
             sound_play(0x11);
             held = 4;
             line++;
             if (line > 8)
                 line = 0;
-        } else if (AS_INT(last_key) & 8 && !(short)(held & 8)) {
+        } else if (KEY(last_key, 8) && !(short)(held & 8)) {
             sound_play(0x11);
             held = 8;
             line--;
             if (line < 0)
                 line = 8;
-        } else if (!(AS_INT(last_key) & 0xC)) {
-            if (AS_INT(last_key) & 2 && !(short)(held & 2)) {
+        } else if (!KEY(last_key, 0xC)) {
+            if (KEY(last_key, 2) && !(short)(held & 2)) {
                 held = 2;
                 switch (line) {
                 case 0:
@@ -938,7 +938,7 @@ void options_menu(void)
                     options_check();
                     break;
                 }
-            } else if (AS_INT(last_key) & 1 && !(short)(held & 1)) {
+            } else if (KEY(last_key, 1) && !(short)(held & 1)) {
                 held = 1;
                 switch (line) {
                 case 0:
@@ -962,7 +962,7 @@ void options_menu(void)
                     options_check();
                     break;
                 }
-            } else if (!(AS_INT(last_key) & 0xF))
+            } else if (!KEY(last_key, 0xF))
                 held = 0;
         }
         if (line >= 1 && line <= 5) {
@@ -1027,7 +1027,7 @@ void options_menu(void)
                 }
             }
         }
-        if (AS_INT(last_key) & 0x80 && line == 6) {
+        if (KEY(last_key, 0x80) && line == 6) {
             KEY_USED();
             options_defaults();
             options_apply();
@@ -1039,7 +1039,7 @@ void options_menu(void)
         screen_present();
         if (!screen_lit)
             palette_fade_in();
-        if (screen_lit && AS_INT(last_key) & 0x80 && line == 8) {
+        if (screen_lit && KEY(last_key, 0x80) && line == 8) {
             KEY_USED();
             sound_play(15);
             done = 1;
@@ -1615,7 +1615,7 @@ void save_screen(short paused)
                 } else
                     sound_play(0x23);
             }
-        } else if (AS_INT(last_key) & 4 && !(held & 4)) {
+        } else if (KEY(last_key, 4) && !(held & 4)) {
             held = 4;
             if (cursor < 0) {
                 sound_play(0x11);
@@ -1635,7 +1635,7 @@ void save_screen(short paused)
                 else
                     NAME(cursor)--;
             }
-        } else if (AS_INT(last_key) & 8 && !(held & 8)) {
+        } else if (KEY(last_key, 8) && !(held & 8)) {
             held = 8;
             if (cursor < 0) {
                 sound_play(0x11);
@@ -1655,7 +1655,7 @@ void save_screen(short paused)
                 else
                     NAME(cursor)++;
             }
-        } else if (AS_INT(last_key) & 2 && !(held & 2)) {
+        } else if (KEY(last_key, 2) && !(held & 2)) {
             held = 2;
             if (cursor >= 0) {
                 sound_play(0x11);
@@ -1664,7 +1664,7 @@ void save_screen(short paused)
                 else
                     NAME(cursor) = ' ';
             }
-        } else if (AS_INT(last_key) & 1 && !(held & 1)) {
+        } else if (KEY(last_key, 1) && !(held & 1)) {
             held = 1;
             if (cursor >= 0 && cursor < 11) {
                 sound_play(0x11);
@@ -1672,9 +1672,9 @@ void save_screen(short paused)
                 NAME(cursor) = ' ';
                 NAME(cursor + 1) = 0;
             }
-        } else if (!(AS_INT(last_key) & 0xF))
+        } else if (!KEY(last_key, 0xF))
             held = 0;
-        if (screen_lit && line > 1 && (AS_INT(last_key) & 0x80 || scan_code == (unsigned char)0x1C)) {
+        if (screen_lit && line > 1 && (KEY(last_key, 0x80) || scan_code == (unsigned char)0x1C)) {
             KEY_USED();
             if (cursor >= 0) {
                 sound_play(15);
@@ -1730,7 +1730,7 @@ void save_screen(short paused)
             else if (level == 31)
                 step = -1;
         }
-        if (screen_lit && line < 2 && (AS_INT(last_key) & 0x80 || scan_code == (unsigned char)0x1C)) {
+        if (screen_lit && line < 2 && (KEY(last_key, 0x80) || scan_code == (unsigned char)0x1C)) {
             KEY_USED();
             sound_play(15);
             done = 1;
@@ -1764,9 +1764,10 @@ void save_screen(short paused)
 /* starts from a saved game; 0 when none was chosen */
 short load_screen(void)
 {
-    long line, i;
+    int line, i;
     unsigned short u;
     short held, done;
+    long beaten, tanks;
 
     done = 0;
     music_stop();
@@ -1781,19 +1782,19 @@ short load_screen(void)
     KEYS_CLEAR();
     held = 0;
     do {
-        if (AS_INT(last_key) & 4 && !(short)(held & 4)) {
+        if (KEY(last_key, 4) && !(short)(held & 4)) {
             held = 4;
             sound_play(0x11);
             line++;
             if (line > 10)
                 line = 0;
-        } else if (AS_INT(last_key) & 8 && !(short)(held & 8)) {
+        } else if (KEY(last_key, 8) && !(short)(held & 8)) {
             held = 8;
             sound_play(0x11);
             line--;
             if (line < 0)
                 line = 10;
-        } else if (!(AS_INT(last_key) & 0xF))
+        } else if (!KEY(last_key, 0xF))
             held = 0;
         screen_fine_y = 0;
         picture_draw(picture, 0);
@@ -1803,7 +1804,7 @@ short load_screen(void)
         screen_present();
         if (!screen_lit)
             palette_fade_in();
-        if (screen_lit && AS_INT(last_key) & 0x80) {
+        if (screen_lit && KEY(last_key, 0x80)) {
             KEY_USED();
             sound_play(15);
             if (line > 0) {
@@ -1811,9 +1812,11 @@ short load_screen(void)
                 lives = i;
                 u = saves[line - 1].upgrades;
                 *(unsigned short *)&upgrades = u;
-                stages_done = saves[line - 1].stages;
+                beaten = saves[line - 1].stages;
+                stages_done = beaten;
                 hearts_got = saves[line - 1].hearts;
-                tanks_got = saves[line - 1].tanks;
+                tanks = saves[line - 1].tanks;
+                tanks_got = tanks;
             }
             done = 1;
             skip_key = 0;

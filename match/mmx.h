@@ -139,6 +139,8 @@ extern struct object player;            /* X */
 /* Some tests read a 16-bit word as an int, so that a mask of bits in both bytes compiles to
  * one word test (as `test word [x], 0x210`). */
 #define AS_INT(w) (*(int *)&(w))
+/* keys down, tested as a byte: the keyboard's variables are volatile, its interrupt sets them */
+#define KEY(keys, which) ((unsigned char)((keys) & (which)))
 
 /* X's charge: 0x40 charging, 0x80 ready, 0xC0 full; compared as 16 bits */
 #define CHARGE(c) ((unsigned short)(player.status.all & 0xC0) == (unsigned short)(c))

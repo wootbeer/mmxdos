@@ -10,7 +10,7 @@ extern int weapon_bands[];              /* each weapon's colours (a palette band
 extern unsigned sparkle_time;           /* counts the sparkles out, 2 a frame on even ones */
 extern short charge_flash;              /* X flashes with the charge */
 extern int charge_level;                /* 1-3: the sparkles' colour, the shot's strength */
-extern unsigned char last_key, byte_09291F, byte_092920, byte_2AFFE6;
+extern volatile unsigned char last_key, byte_09291F, byte_092920, byte_2AFFE6;
 
 /* player.c */
 extern void rubble_throw(int x, int y);

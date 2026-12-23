@@ -331,12 +331,10 @@ extern struct object burst[10][3];      /* the balls of X's burst: by angle, by 
                                            angle in timer, its distance in steps */
 
 /* X's death (type 8): 20 frames of him breaking up, then rings of 10 balls going out, turning,
- * the next one started as each gets 50 pixels away; and the fade when the time is up.
- * NOT YET MATCHING: the same instructions and registers, but k and angle have each other's places
- * on the stack. */
+ * the next one started as each gets 50 pixels away; and the fade when the time is up. */
 void player_die(void)
 {
-    long dx, dy, angle, y, j, i, n, x, r, k;
+    long i, dx, j, r, y, dy, n, angle, x;
 
     if (!dying) {
         rings = 1;
@@ -347,9 +345,9 @@ void player_die(void)
         object_set_frame(&player, &x_frames[72]);
         dying = 1;
         for (i = 0; i < 10; i++)
-            for (k = 0; k < 3; k++) {
-                burst[i][k].steps = 0;
-                burst[i][k].timer = 0;
+            for (j = 0; j < 3; j++) {
+                burst[i][j].steps = 0;
+                burst[i][j].timer = 0;
             }
         sound_play(0x1B);
     } else if (player.steps == (short)0) {
@@ -374,33 +372,33 @@ void player_die(void)
             rings = 2;
         else if (ring_2 && ring_3)
             rings = 3;
-        for (k = 0; k < rings; k++)
+        for (i = 0; i < rings; i++)
             for (n = 0; n < 10; n++) {
-                angle = burst[n][k].timer + n * 36;
-                r = burst[n][k].steps;
-                if (burst[n][k].steps < (short)50)
-                    burst[n][k].steps += 10;
-                else if (burst[n][k].steps < (short)140) {
-                    burst[n][k].steps += 5;
-                    if (burst[n][k].aim_x < 5)
-                        burst[n][k].aim_x++;
+                angle = burst[n][i].timer + n * 36;
+                r = burst[n][i].steps;
+                if (burst[n][i].steps < (short)50)
+                    burst[n][i].steps += 10;
+                else if (burst[n][i].steps < (short)140) {
+                    burst[n][i].steps += 5;
+                    if (burst[n][i].aim_x < 5)
+                        burst[n][i].aim_x++;
                     if (!ring_2)
                         ring_2 = 1;
                     else if (!ring_3)
                         ring_3 = 1;
-                } else if (burst[n][k].steps < (short)150)
-                    burst[n][k].steps++;
+                } else if (burst[n][i].steps < (short)150)
+                    burst[n][i].steps++;
                 else {
-                    burst[n][k].steps = 0;
-                    burst[n][k].aim_x = 0;
+                    burst[n][i].steps = 0;
+                    burst[n][i].aim_x = 0;
                 }
-                burst[n][k].timer += 3;
+                burst[n][i].timer += 3;
                 dx = cos_deg(angle) * r / 256;
                 dy = sin_deg(angle) * r / 256;
-                burst[n][k].x = x + dx;
-                burst[n][k].y = y + dy;
-                object_set_frame(&burst[n][k], &x_frames[burst[n][k].aim_x + 110]);
-                sprite_list_1(camera_x, camera_y, &burst[n][k], burst[n][k].frame);
+                burst[n][i].x = x + dx;
+                burst[n][i].y = y + dy;
+                object_set_frame(&burst[n][i], &x_frames[burst[n][i].aim_x + 110]);
+                sprite_list_1(camera_x, camera_y, &burst[n][i], burst[n][i].frame);
             }
     }
     camera_update(0);
@@ -530,7 +528,7 @@ void player_win(void)
 
 extern struct object ice;               /* the ice round X: hits to break it, its time in steps */
 extern int ice_set;                     /* its first frame (in stage_frames) */
-extern unsigned char last_key, byte_09291F, byte_092920;
+extern volatile unsigned char last_key, byte_09291F, byte_092920;
 extern void player_hurt(void);
 extern int sprite_list_2(int camera_x, int camera_y, struct object *obj, struct frame *frame);
 
@@ -563,8 +561,8 @@ void player_frozen(void)
         sprite_single(camera_x, camera_y, &player, player.frame);
         if (ice.steps-- == (short)0)
             ice.hits = 0;
-        if (AS_INT(last_key) & 0x83) {
-            if (AS_INT(last_key) & 0x80) {
+        if (KEY(last_key, 0x83)) {
+            if (KEY(last_key, 0x80)) {
                 last_key &= ~0x80;
                 byte_09291F &= ~0x80;
                 byte_092920 &= ~0x80;
