@@ -187,7 +187,7 @@ extern int solid_at(int x, int y);      /* 0x80 if a solid enemy (a platform) is
 extern unsigned short map_get_block(int x, int y, int layer);
 extern void map_set_block(int x, int y, int layer, unsigned short block);
 extern int camera_x, camera_y;
-extern void sprite_list_1(int camera_x, int camera_y, struct object *obj, struct frame *frame);
+extern int sprite_list_1(int camera_x, int camera_y, struct object *obj, struct frame *frame);
 /* up to 15 sprites after the single one; 1 if there was room */
 extern int sprite_list_extra(int camera_x, int camera_y, struct object *obj, struct frame *frame);
 extern void palette_get_color(int colour, unsigned char *r, unsigned char *g, unsigned char *b);

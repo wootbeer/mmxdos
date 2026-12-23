@@ -652,3 +652,21 @@
 29F238 special_count      ; counts towards the special shot's pose (frames 140-142)
 2AFF26 dash_fx            ; object: the dash's burst behind X
 09291D byte_09291D
+247390 sprites_0          ; sprite lists: 0x22 bytes an entry
+2475B0 sprites_1
+248490 sprites_top        ; the single sprite (X), then up to 15 more
+247D20 sprites_2
+1D83E8 sprites_3
+2466D0 sprites_4
+29F004 sprite_count_0
+29F000 sprite_count_1
+29EFF4 sprite_count_top
+29EFF8 sprite_count_2
+29EFFC sprite_count_3
+29F008 sprite_count_4
+082AA4 sprite_most_0      ; the most each list has held
+082AA8 sprite_most_1
+082AAC sprite_most_top
+082AB0 sprite_most_2
+082AB4 sprite_most_3
+082AB8 sprite_most_4

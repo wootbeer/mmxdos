@@ -32,7 +32,7 @@ extern int stage, stage_done, frame_count, shot_level, shake_time;
 extern short word_082AEE;
 extern int last_x, last_y, last_bottom;   /* X's place the frame before */
 extern int game_flags;
-extern void sprite_single(int camera_x, int camera_y, struct object *obj, struct frame *frame);
+extern int sprite_single(int camera_x, int camera_y, struct object *obj, struct frame *frame);
 extern void camera_update(int push_y);
 extern void player_ground(unsigned keys, unsigned keys2);
 void player_grabbed(unsigned keys, unsigned keys2);
