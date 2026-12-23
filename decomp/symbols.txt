@@ -684,3 +684,9 @@
 2AF796 anim_args          ; anim_run's command's arguments (words)
 29F1B0 anim_frame         ; the frame anim_run chose
 2B080E dword_2B080E
+01C002 player_beam_land   ; X type 2: down from the beam, landing; 1 when done
+01C1C2 player_drop        ; X type 5: dropped in, out of control until he lands
+01C27C player_stand       ; X type 4: standing, facing right
+01C28A player_pose        ; X type 6: held in frame 81
+137706 beam_floor
+2AF794 land_hit

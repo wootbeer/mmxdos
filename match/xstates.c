@@ -56,3 +56,95 @@ void player_beam_in(void)
         break;
     }
 }
+
+extern int probe_w, probe_dx, probe_h, probe_dy;
+extern int layer_render(struct object *obj, int layer, int flags);
+extern void camera_update(int push_y);
+extern int sprite_single(int camera_x, int camera_y, struct object *obj, struct frame *frame);
+extern int beam_floor;                  /* how far down the beam brings X */
+extern unsigned short land_hit;         /* what X hit landing from a drop */
+
+/* X landing from the beam (type 2): down 16 pixels a frame to the floor (a splash if he lands
+ * in water), then his landing frames; 1 when done, and on to type 3 (play).
+ * NOT YET MATCHING: the original keeps done's 0 in ebx for player.steps = 0 at the end and pushes
+ * a plain 0 to layer_render; Watcom here does the reverse (and adds ebx's 1 to player.type). */
+int player_beam_land(void)
+{
+    int done;
+
+    probe_w = 6;
+    probe_dx = -16;
+    probe_h = 3;
+    probe_dy = -3;
+    push_x = 0;
+    push_y = 0;
+    done = 0;
+    if (player.steps == (short)0) {
+        push_y = 16;
+        if (player.bottom + 16 >= beam_floor) {
+            if (layer_render(&player, 1, 0) & 4) {
+                sound_play(0x17);
+                player.steps++;
+            }
+            player.y += push_y;
+            camera_update(push_y);
+        } else
+            player.y += 16;
+        object_set_frame(&player, &x_frames[138]);
+        if (!map_attr_at(player.x, player.bottom - 17, 1).b.water
+            && map_attr_at(player.x, player.bottom - 1, 1).b.water) {
+            spawner.x = player.x;
+            spawner.y = (player.bottom - 1) & ~0xF;
+            spawner.facing.all = 0;
+            object_spawn(&spawner, 0x4C);
+        }
+    } else if (player.steps < (short)2)
+        object_set_frame(&player, &x_frames[player.steps++ + 138]);
+    else if (player.steps <= (short)4)
+        object_set_frame(&player, &x_frames[player.steps++ + 80]);
+    else {
+        player.steps = 0;
+        done = 1;
+        player.type++;
+    }
+    sprite_single(camera_x, camera_y, &player, player.frame);
+    return done;
+}
+
+/* X dropped in, out of control until he lands (type 5) */
+void player_drop(void)
+{
+    int hit;
+
+    probe_w = 6;
+    probe_dx = -16;
+    probe_h = 3;
+    probe_dy = -3;
+    push_x = 0;
+    push_y = 0;
+    land_hit = hit = layer_render(&player, 1, 3);
+    player.x += push_x;
+    player.y += push_y;
+    if (hit & 4) {
+        player.status.all = 0;
+        player.steps = 0;
+        object_set_frame(&player, &x_frames[76]);
+    } else
+        object_set_frame(&player, &x_frames[73]);
+    sprite_single(camera_x, camera_y, &player, player.frame);
+}
+
+/* X standing, facing right, with no control (type 4) */
+void player_stand(void)
+{
+    player.facing.all = 0;
+    object_set_frame(&player, &x_frames[0]);
+    sprite_single(camera_x, camera_y, &player, player.frame);
+}
+
+/* X held in frame 81 (type 6) */
+void player_pose(void)
+{
+    object_set_frame(&player, &x_frames[81]);
+    sprite_single(camera_x, camera_y, &player, player.frame);
+}

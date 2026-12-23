@@ -27,5 +27,5 @@ routines: each is checked at its own address.
 | `player.c` | 6: rubble, the buster's charge and its sound, X hurt, his frame after a big shot, X on the ground | 018F8E-019409, 01A3A9-01AE0E | the first of X's files, whole but for two; `player_climb` (01940A, the right size) and `player_air` (019798, four instructions off) are written but not yet matching |
 | `update.c` | 5: a solid enemy at a pixel, shooting, a frame's shooting form, the charge sparkles, X held | 01B55A-01BA57 | the second of X's files, from 01AE0F: its map attributes are 32 bits wide (`ATTR_INT`), player.c's 16; `player_update` (01AE0F, X's main routine) is written, two instructions off |
 | `sprite.c` | 7: the sprite lists 0-4, the energy bars | 01BA58-01BB0F, 01BBB5-01BEBC | the lists the frame's sprites go in; `sprite_single` (01BB10) and `sprite_list_extra` (01BB57) are written, a register off |
-| `xstates.c` | 0 | | X's states other than play, by `player.type` (`player_types`, 082D92); `player_beam_in` (01BEBD) is written, a register off |
+| `xstates.c` | 3: X dropped in, standing, posed (types 5, 4, 6) | 01C1C2-01C2A4 | X's states other than play, by `player.type` (`player_types`, 082D92); `player_beam_in` (01BEBD) and `player_beam_land` (01C002) are written, a register off |
 | `ship.c` | 1: the battleship's engine sound | 05268E | |
