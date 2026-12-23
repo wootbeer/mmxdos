@@ -33,6 +33,8 @@ Early. See [docs/PLAN.md](docs/PLAN.md).
   DOSBox. C written in `match/` compiles to the original byte for byte (`tools/wmatch.py`, see
   [BUILDING.md](BUILDING.md)): 29 routines so far, among them the whole of the sound source file
   (start-up, loading, effects, music) and its strings, and the start of X's.
+- **Done:** an app icon for the port, original art (pixel letters, no game graphics):
+  `icon/`, drawn by `tools/make_icon.py` (PNGs from 16 to 1024 pixels, and a Windows `.ico`).
 - **Next:** more routines to C; then the port.
 
 ## Game Files
