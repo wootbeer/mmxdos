@@ -255,10 +255,14 @@ int main(int argc, char **argv)
 /* one stage after another, until the game's won or left; lives below 1: to the stage select first */
 void game_loop(void)
 {
-    long n, i, k;
-    unsigned level;
+    long i, n;
     char typed[12];
-    unsigned char unbeatable, key;
+    unsigned char key;
+    unsigned tank;
+    unsigned char unbeatable;
+    int j;
+    unsigned level;
+    int k;
 
     unbeatable = 0;
     charged = 0;
@@ -298,8 +302,8 @@ void game_loop(void)
         light_next = 15;
         for (i = 0; i < 350; i++)
             object_clear(&enemies[i]);
-        for (i = 0; i < 5; i++)
-            object_clear(&player_shots[i]);
+        for (j = 0; j < 5; j++)
+            object_clear(&player_shots[j]);
         stage_load_maps[stage]();
         room_left = stage_scroll->left;
         room_right = stage_scroll->right;
@@ -361,8 +365,8 @@ void game_loop(void)
                 player_energy_max += 2;
         stores_count = 0;
         n = 0;
-        for (i = 0; i < 13; i++)
-            if (tanks_got & bits[i]) {
+        for (tank = 0; tank < 13; tank++)
+            if (tanks_got & bits[tank]) {
                 if (stores[n] > 14)
                     stores[n] = 0;
                 n++;
@@ -727,8 +731,8 @@ void game_loop(void)
                                 break;
                             case 6:     /* all full */
                                 player.hits = player_energy_max;
-                                for (n = 1; n < 9; n++)
-                                    weapon_energy[n] = 28;
+                                for (j = 1; j < 9; j++)
+                                    weapon_energy[j] = 28;
                                 for (n = 0; n < stores_count; n++)
                                     stores[n] = 14;
                                 n = 6;
@@ -791,8 +795,8 @@ void game_loop(void)
                                 player.hits = 32;
                                 for (n = 1; n < 9; n++)
                                     stages_done |= bits[n];
-                                for (n = 1; n < 9; n++)
-                                    weapon_energy[n] = 28;
+                                for (j = 1; j < 9; j++)
+                                    weapon_energy[j] = 28;
                                 tanks_got |= 0xB8;
                                 stores_count = 4;
                                 stores[0] = 14;

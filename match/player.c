@@ -138,12 +138,7 @@ struct frame *shooting_frame(struct frame *frame);
 void player_shoot(void);
 
 /* X on a ladder: getting on at the top or the bottom, climbing with up and down, shooting
- * from it, getting off at either end or by jumping.
- * NOT YET MATCHING, though the size is right. What differs: the attributes above and at X are
- * stored after the call's `add esp` (the original stores them before, which a union-valued
- * assignment does, but then the two-bit test 0x82 is no longer one byte test), their two stack
- * slots are swapped, the attribute below is copied to ebx, and the climbing-down branch's frame
- * lookup is merged with the others here (the original's stands alone, as sar/shl/[ebx+table]). */
+ * from it, getting off at either end or by jumping. */
 void player_climb(struct keys keys, struct keys keys2)
 {
     union attr above, at;
@@ -192,7 +187,7 @@ void player_climb(struct keys keys, struct keys keys2)
                 frame = shooting ? &x_frames[59] : climb_frames[0];
             }
         }
-    } else if (AS_INT(at) & 0x100) {
+    } else if (at.b.ladder) {
         if (keys.k7) {
             if (keys.right)
                 player.facing.all = 0;
@@ -204,7 +199,7 @@ void player_climb(struct keys keys, struct keys keys2)
         } else if (shooting) {
             frame = &x_frames[59];
         } else if (keys.up) {
-            if (!(AS_INT(above) & 0x82) || (AS_INT(above) & 0x100)) {
+            if (!(unsigned short)((int)above.all & 0x82) || above.b.ladder) {
                 push_y = -2;
                 player.steps++;
             }
@@ -214,7 +209,7 @@ void player_climb(struct keys keys, struct keys keys2)
                 player.steps = 0;
             frame = climb_frames[player.steps >> 2];
         } else if (keys.down) {
-            if (((int)below.all & 0x81) && !below.b.ladder) {
+            if ((unsigned short)(below.b.solid & 0x81) && !below.b.ladder) {
                 player.status.all &= ~0xA00;
                 player.steps = 0;
                 player.timer = 0;
@@ -246,7 +241,7 @@ void player_climb(struct keys keys, struct keys keys2)
         player.steps = 0;
         push_y = ((player.y + 0x10) & ~0xF) - player.bottom;
         frame = &x_frames[57];
-    } else if (AS_INT(above) & 0x100) {
+    } else if (above.b.ladder) {
         player.status.all &= 0xC0;
         player.status.all |= 0x10;
         frame = shooting ? &x_frames[38] : &x_frames[31];

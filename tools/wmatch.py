@@ -235,9 +235,11 @@ def check(path, opts, syms, img, verbose):
     unknown = set()
     wild = set()
     placed = []
+    fixed = set()                   # where there is a relocation
     for seg, off, rel, kind, tm, ti, disp in o.fixups:
         if seg != text:
             continue
+        fixed.add(off)
         size = 4 if kind in (9, 13) else 2 if kind in (1, 5) else 1 if kind == 0 else None
         addend = int.from_bytes(code[off:off + (size or 4)], 'little')
         site = text_va(off)
@@ -263,14 +265,15 @@ def check(path, opts, syms, img, verbose):
             continue
         v = tgt - (site + size) if rel else tgt
         code[off:off + size] = (v & ((1 << 8 * size) - 1)).to_bytes(size, 'little')
-    # a jump from one routine into another (shared endings) has no relocation: point it where that
-    # place is in the game
+    # a jump from one routine into another (shared endings), and some calls within the file, have no
+    # relocation: point them where that place is in the game
     from capstone import Cs, CS_ARCH_X86, CS_MODE_32
     if len(funcs) > 1:
         for k, (off, n, va) in enumerate(funcs):
             end = funcs[k + 1][0] if k + 1 < len(funcs) else len(code)
             for i in Cs(CS_ARCH_X86, CS_MODE_32).disasm(bytes(code[off:end]), off):
-                if i.mnemonic[0] != 'j' or not i.op_str.startswith('0x'):
+                if not (i.mnemonic[0] == 'j' or i.mnemonic == 'call') or \
+                        not i.op_str.startswith('0x') or i.address + i.size - 4 in fixed:
                     continue
                 to = int(i.op_str, 16)
                 at = i.address + i.size

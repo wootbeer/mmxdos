@@ -325,7 +325,7 @@ void sting_update(struct object *shot)
     } else if (player_shots[0].flags.on_screen && player_shots[0].flags.f4) {
         if (player_shots[0].steps < (short)6) {
             player_shots[0].frame = &fx_frames[(player_shots[0].steps >> 1) + 6];
-            player_shots[0].steps++;
+            player_shots[0].steps++;    /* (between the arguments and the call in the original) */
             object_set_frame(&player_shots[0], player_shots[0].frame);
             sprite_list_3(camera_x, camera_y, &player_shots[0], player_shots[0].frame);
         } else
