@@ -3321,11 +3321,22 @@ void boss_name_draw(int x, int y);
 /* the screen before a Maverick's stage: a gate closes in, the boss comes down and strikes a pose */
 void maverick_intro(void)
 {
-    struct object part4, name, part2, part1, part3;
-    unsigned start;
-    long sky_x, sky_y, i, j;
-    long x, y, n;
-    short more, shining;
+    short more;
+    long y;
+    struct object part3;
+    long n;
+    struct object part1;
+    long sky_y;
+    long start;
+    short shining;
+    long sky_x;
+    long j;
+    long i;
+    long x;
+    struct object name;
+    struct object part4;
+    struct object part2;
+    long k;
 
     shining = 0;
     music_stop();
@@ -3435,18 +3446,18 @@ void maverick_intro(void)
             shining = 1;
         }
     }
-    for (n = 0; n < 8; n++)
-        palette_set_band(n + 32, n, 2);
+    for (k = 0; k < 8; k++)
+        palette_set_band(k + 32, k, 2);
     palette_set_band(8, 11, 2);
     palette_set_band(114, 13, 2);
-    for (n = 0; n < 16; n++) {
+    for (i = 0; i < 16; i++) {
         screen_fine_y = y & 15;
         back_draw(sky_x, sky_y, 0);
         layer_draw(x, y, 1, 0);
         boss_poses[stage](x, y, 0);
         screen_fine_y = y & 15;
         screen_present();
-        palette_glow(n, n);
+        palette_glow(i, i);
     }
     while (y < 232) {
         sky_y -= 4;
@@ -3454,8 +3465,7 @@ void maverick_intro(void)
         screen_fine_y = y & 15;
         back_draw(sky_x, sky_y, 0);
         layer_draw(x, y, 1, 0);
-        n = stage;
-        boss_poses[n](x, y, 0);
+        boss_poses[stage](x, y, 0);
         screen_fine_y = y & 15;
         screen_present();
     }
@@ -3470,18 +3480,18 @@ void maverick_intro(void)
         screen_present();
     }
     sound_play(50);
-    n = 0;
+    i = 0;
     do {
         screen_fine_y = y & 15;
         back_draw(sky_x, sky_y, 0);
         layer_draw(x, y, 1, 0);
-        more = boss_poses[stage](x, y, n);
+        more = boss_poses[stage](x, y, i);
         boss_name_draw(x, y);
         screen_fine_y = y & 15;
         screen_present();
-        if (n < 24)
-            palette_set_band((n >> 2) + 40, 2, 3);
-        n++;
+        if (i < 24)
+            palette_set_band((i >> 2) + 40, 2, 3);
+        i++;
     } while (more);
     wait_ticks(400, 0);
     music_set_volume(0, 500);

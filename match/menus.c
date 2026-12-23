@@ -45,7 +45,7 @@ extern char *load_end;
 
 extern volatile unsigned char scan_code, last_key, byte_09291D, byte_09291F, byte_092920, byte_092921, byte_092922;
 extern volatile int skip_key;       /* the keyboard interrupt sets it */
-extern unsigned ticks;
+extern volatile unsigned ticks;
 extern short screen_lit;                /* the picture is faded in */
 extern int dword_0923B7, dword_0923BB;
 extern int screen_fine_y;
@@ -295,9 +295,12 @@ void picture_show(char *name, int time, int song, int loops)
 /* the title's menu: 1-4, what is chosen; 0 when nobody does (the opening again) */
 int title_menu(void)
 {
-    long choice, x;
+    long choice;
+    long x;
+    long result;
+    long y;
     short chosen;
-    long result, y, held;
+    long held;
     unsigned idle;
     long i;
 
@@ -391,14 +394,19 @@ int title_menu(void)
 /* text a letter at a time, on the world's screen. mode 1: starts one; 2: draws what is out; 3: one
  * letter more; 4: the rest of the line; 0x1000: with sounds.
  * 1: a line ended, 2: the text did, 3: a page did (\p). \u: the rest of the line at once; \1-\9:
- * a sound */
+ * a sound.
+ * NOT YET MATCHING by one jump: past an empty letter the original goes on after `k = j`, this to it. */
 short text_run(int x, int y, signed char *s, int mode)
 {
-    char end;
+    signed char *p;
     long voice;
-    long px, py;
-    long i, j;
+    long px;
+    long i;
+    long py;
+    long k;
+    signed char end;
     signed char *c;
+    long j;
 
     end = 0;
     voice = 0;
@@ -415,33 +423,35 @@ short text_run(int x, int y, signed char *s, int mode)
     } else {
         px = text_x;
         py = text_y;
-        i = text_top;
-        while (i < text_pos) {
+        for (i = text_top; i < text_pos; ) {
             if (text[i] == CH('\\') && text[i + 1] == CH('u')) {
-                j = i + 2;
+                k = i + 2;
                 while (text[i++] != CH('\n'))
                     ;
                 if (i > text_pos) {
                     do {
-                        if (text[j] == CH('\\') && text[j + 1] == CH('p'))
-                            j += 2;
-                        else if (text[j] == CH('\\') && text[j + 1] >= CH('0') && text[j + 1] <= CH('9'))
-                            j += 2;
+                        if (text[k] == CH('\\') && text[k + 1] == CH('p'))
+                            k += 2;
+                        else if (text[k] == CH('\\') && text[k + 1] >= CH('0') && text[k + 1] <= CH('9'))
+                            k += 2;
                         else {
-                            c = &text[j++];
+                            c = &text[k];
+                            j = ++k;
                             if (*c) {
                                 glyph_draw(px, py, *c);
                                 px += 8;
                             }
+                            k = j;
                         }
-                    } while (text[j] != CH('\n'));
+                    } while (text[k] != CH('\n'));
                 }
             } else if (text[i] == CH('\\') && text[i + 1] == CH('p'))
                 i += 2;
             else if (text[i] == CH('\\') && text[i + 1] >= CH('0') && text[i + 1] <= CH('9'))
                 i += 2;
             else {
-                c = &text[i++];
+                c = &text[i];
+                i++;
                 if (*c == CH('\n')) {
                     px = text_x;
                     py += 8;
@@ -454,10 +464,11 @@ short text_run(int x, int y, signed char *s, int mode)
         if ((mode & 0xFFF) == 2)
             return 0;
         do {
-            if (text[text_pos] == CH('\t')) {
+            c = &text[text_pos];
+            if (*c == CH('\t')) {
                 end = 2;
                 break;
-            } else if (text[text_pos] == CH('\n')) {
+            } else if (*c == CH('\n')) {
                 end = 1;
                 py += 8;
                 if (py >= 200) {
@@ -483,24 +494,28 @@ short text_run(int x, int y, signed char *s, int mode)
                 }
                 text_pos++;
                 break;
-            } else if (text[text_pos] == CH('\\') && text[text_pos + 1] == CH('p')) {
+            } else if (*c == CH('\\') && c[1] == CH('p')) {
                 end = 3;
                 text_pos += 2;
                 break;
             } else if (text[text_pos] == CH('\\') && text[text_pos + 1] == CH('u')) {
                 mode = (mode & 0xF000) | 4;
                 text_pos += 2;
-            } else if (text[text_pos] == CH('\\') && text[text_pos + 1] >= CH('0') && text[text_pos + 1] <= CH('9')) {
-                voice = text[text_pos + 1] - '0';
-                text_pos += 2;
             } else {
-                if (text[text_pos]) {
-                    if (!voice && mode & 0x1000 && text[text_pos] != CH(' '))
-                        voice = (rand() & 3) + 11;
-                    glyph_draw(px, py, text[text_pos]);
-                    px += 8;
+                p = &text[text_pos];
+                if (*p == CH('\\') && p[1] >= CH('0') && p[1] <= CH('9')) {
+                    voice = p[1] - '0';
+                    text_pos += 2;
+                } else {
+                    p = &text[text_pos];
+                    if (*p) {
+                        if (!voice && mode & 0x1000 && *p != CH(' '))
+                            voice = (rand() & 3) + 11;
+                        glyph_draw(px, py, text[text_pos]);
+                        px += 8;
+                    }
+                    text_pos++;
                 }
-                text_pos++;
             }
         } while ((mode & 0xFFF) == 3 || (mode & 0xFFF) == 4);
         switch (voice) {
@@ -1764,10 +1779,10 @@ void save_screen(short paused)
 /* starts from a saved game; 0 when none was chosen */
 short load_screen(void)
 {
-    int line, i;
-    unsigned short u;
-    short held, done;
-    long beaten, tanks;
+    short done;
+    long tanks, beaten;
+    short held;
+    long hearts, i, stages, u, line;
 
     done = 0;
     music_stop();
@@ -1808,13 +1823,15 @@ short load_screen(void)
             KEY_USED();
             sound_play(15);
             if (line > 0) {
-                i = -saves[line - 1].lives;
-                lives = i;
+                stages = -saves[line - 1].lives;
+                lives = stages;
                 u = saves[line - 1].upgrades;
-                *(unsigned short *)&upgrades = u;
-                beaten = saves[line - 1].stages;
+                *(unsigned short *)&upgrades = (i = u);
+                stages = saves[line - 1].stages;
+                beaten = stages;
                 stages_done = beaten;
-                hearts_got = saves[line - 1].hearts;
+                hearts = saves[line - 1].hearts;
+                hearts_got = hearts;
                 tanks = saves[line - 1].tanks;
                 tanks_got = tanks;
             }

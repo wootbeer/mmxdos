@@ -250,7 +250,7 @@ void player_climb(struct keys keys, struct keys keys2)
 }
 
 extern volatile unsigned char last_key, byte_09291F, byte_092920;
-extern unsigned char byte_2AFFE6;
+extern volatile unsigned char byte_2AFFE6;
 extern int dword_2B0374, dword_2B0378;
 extern short word_2B037C;
 
@@ -259,7 +259,7 @@ extern short word_2B037C;
 
 /* X in the air: the frames by his speed, sliding down a wall and the dust it raises, grabbing
  * a ladder, the jump held, and kicking off a wall (breaking blocks with the helmet).
- * NOT YET MATCHING by four instructions: in the second and third block tests the original
+ * NOT YET MATCHING by four instructions: in the third block test on the right the original
  * keeps right + 3 in edx, this in edi (the register allocator's choice; the order the locals are
  * declared in moves it, and this order is the closest found). */
 void player_air(unsigned keys, unsigned keys2)
@@ -499,7 +499,7 @@ void player_shot_pose(void)
     object_set_frame(&player, frame);
 }
 
-extern unsigned special_count;          /* counts towards the special shot's pose */
+extern volatile unsigned special_count;          /* counts towards the special shot's pose */
 extern unsigned byte_09291D;
 extern struct object dash_fx;           /* the dash's burst behind X */
 extern int stage;
