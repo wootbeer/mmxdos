@@ -22,6 +22,8 @@ the same memory, laid out as the original's.
 | `opl.c` | the sound chip they play on: a Yamaha OPL3, as on a Sound Blaster Pro 2 or 16 |
 | `cgame.c` | the C routines, by address |
 | `main.c` | the window, the sound device, keyboard, gamepads |
+| `settings.c` | the settings: `mmxdos.ini` and the command line |
+| `menu.c` | the settings menu |
 | `check.c`, `script.c` | `mmxdos-check`: the game without a window, for tests |
 
 The game's clock counts instructions (25 million a second, a fast 486), so the same input always
@@ -45,11 +47,26 @@ as the original does.
 
 ## Controls
 The keys are the game's own, as set in its Options: Space fire, Alt jump, Ctrl dash, Tab weapon, Esc
-the status screen, and the arrows. F11 or Alt+Enter: full screen.
+the status screen, and the arrows. F11 or Alt+Enter: full screen. F12: the settings.
 
 Gamepad (it follows the game's options too): A jump, B and X fire, right shoulder dash, left
-shoulder weapon, Y and Start the status screen, the D-pad or left stick. In menus A and Start pick,
-and B is Esc.
+shoulder weapon, Y and Start the status screen, the D-pad or left stick, Back the settings. In menus
+A and Start pick, and B is Esc.
+
+## Settings
+F12, or Back on a gamepad. The game waits while they're open. As they come, the game looks, sounds and
+plays as the original.
+- **Display:** full screen, the window's size, and the picture: 4:3 (as on the monitors of the time),
+  stretch, or integer (every pixel the same whole size, as near to 4:3 as that allows)
+- **Sound:** volume, and the music's and the effects' own
+- **Gamepad:** what each button does, and the stick's dead zone. The D-pad, Start and Back stay as they are
+- **Keyboard:** a second key for each of the game's buttons, the arrows too. The game's own keys go on
+  working; its Options change those
+
+They are kept in `mmxdos.ini`, in your user folder (Windows: `%APPDATA%\mmxdos`, Linux:
+`~/.local/share/mmxdos`). With a file named `portable.txt` beside the program, they are kept there
+instead. Every setting works on the command line too, for that run only: `mmxdos --aspect integer
+--music 50`. `--help` lists them.
 
 ## Checked against the original
 `mmxdos-check` runs an input script and prints the same hash of the screen as the test rig
@@ -67,6 +84,9 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
   note, instrument, voice and volume is the same. Played on `opl.c`, the
   loudness is typically within 0.2 dB, and `opl.c` against DOSBox's chip within about 0.5 dB by pitch range.
 - `-W FILE` records the sound of a run as a WAV.
+- Both test programs run in one go up to the script's first key, so the game's timer, and with it the
+  opening, starts only then. The window doesn't: its game starts about 10 seconds sooner than
+  `tests/highway.txt`'s.
 - `-v` checks each call of a C routine against the original from the same state.
 - With the C on, a long run ends elsewhere than the original's: the C takes none of the game's clock,
   as on a faster machine.

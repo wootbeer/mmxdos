@@ -10,28 +10,28 @@
 #include <string.h>
 #include <time.h>
 
-/* runs to `end` a few frames at a time, with the sound to a WAV file */
-static void run_recorded(uint64_t end, const char *name)
+/* the sound of the whole run to a WAV file */
+static void wav_start(const char *name)
 {
-    static int16_t out[8192][2];
     static const uint8_t head[44] = "RIFF    WAVEfmt \20\0\0\0\1\0\2\0\x44\xAC\0\0\x10\xB1\2\0\4\0\20\0data";
-    FILE *f = fopen(name, "wb");
-    uint32_t size = 0, riff, n;
 
-    if (!f)
-        return;
-    fwrite(head, 1, 44, f);
-    while (now < end && !cpu_stopped) {
-        machine_run(now + 5 * FRAME < end ? now + 5 * FRAME : end);
-        while ((n = (uint32_t)sound_take(out[0], 8192)) > 0)
-            size += 4 * (uint32_t)fwrite(out, 4, n, f);
-    }
+    if ((sound_wav = fopen(name, "wb")))
+        fwrite(head, 1, 44, sound_wav);
+}
+
+static void wav_end(void)
+{
+    int16_t last[2];
+    uint32_t size, riff;
+
+    sound_take(last, 1);                        /* what is still to be mixed */
+    size = (uint32_t)ftell(sound_wav) - 44;
     riff = size + 36;
-    fseek(f, 4, SEEK_SET);
-    fwrite(&riff, 4, 1, f);
-    fseek(f, 40, SEEK_SET);
-    fwrite(&size, 4, 1, f);
-    fclose(f);
+    fseek(sound_wav, 4, SEEK_SET);
+    fwrite(&riff, 4, 1, sound_wav);
+    fseek(sound_wav, 40, SEEK_SET);
+    fwrite(&size, 4, 1, sound_wav);
+    fclose(sound_wav);
 }
 
 int main(int argc, char **argv)
@@ -74,9 +74,10 @@ int main(int argc, char **argv)
     if (wav && !sound_music())
         fprintf(stderr, "no SAMPLE.OPL: no music\n");
     if (wav)
-        run_recorded((uint64_t)strtoull(argv[2], 0, 10) * FRAME, wav);
-    else
-        machine_run((uint64_t)strtoull(argv[2], 0, 10) * FRAME);
+        wav_start(wav);
+    machine_run((uint64_t)strtoull(argv[2], 0, 10) * FRAME);
+    if (sound_wav)
+        wav_end();
     vga_indexes(index);
     for (i = 0; i < 64000 * 3; i++)
         rgb[i] = vga_dac[index[i / 3] * 3 + i % 3] * 255 / 63;

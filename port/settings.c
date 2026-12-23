@@ -1,0 +1,194 @@
+/* The settings and their file, mmxdos.ini. It is beside the program if there's a portable.txt (or
+ * already an mmxdos.ini) there, else in the user's own folder. */
+#include "settings.h"
+#include <SDL.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static const char *const off_on[] = { "off", "on" };
+static const char *const aspects[] = { "4:3", "stretch", "integer" };
+static const char *const actions[] = { "nothing", "fire", "jump", "dash", "weapon", "status",
+                                       "settings" };
+
+#define LEVEL(name, label) { name, label, 100, 0, 100, 10, 0, "%", 0, 0 }
+#define PAD(name, label, usual) { name, label, usual, 0, OPEN_SETTINGS, 1, actions, 0, 0, 0 }
+#define KEY(name, label) { name, label, 0, 0, SDL_NUM_SCANCODES - 1, 0, 0, 0, 0, 0 }
+
+struct setting settings[SETTINGS] = {
+    { "fullscreen", "Full screen", 0, 0, 1, 1, off_on, 0, 0, 0 },
+    { "scale", "Window size", 3, 1, 8, 1, 0, "x", 0, 0 },
+    { "aspect", "Picture", AS_4_3, 0, 2, 1, aspects, 0, 0, 0 },
+    LEVEL("volume", "Volume"),
+    LEVEL("music", "Music"),
+    LEVEL("effects", "Sound effects"),
+    { "deadzone", "Stick dead zone", 35, 10, 90, 5, 0, "%", 0, 0 },
+    PAD("pad_a", "A", JUMP + 1),
+    PAD("pad_b", "B", FIRE + 1),
+    PAD("pad_x", "X", FIRE + 1),
+    PAD("pad_y", "Y", STATUS + 1),
+    PAD("pad_lb", "Left shoulder", WEAPON + 1),
+    PAD("pad_rb", "Right shoulder", DASH + 1),
+    PAD("pad_lt", "Left trigger", 0),
+    PAD("pad_rt", "Right trigger", 0),
+    PAD("pad_ls", "Left stick click", 0),
+    PAD("pad_rs", "Right stick click", 0),
+    KEY("key_fire", "Fire"),
+    KEY("key_jump", "Jump"),
+    KEY("key_dash", "Dash"),
+    KEY("key_weapon", "Weapon"),
+    KEY("key_status", "Status screen"),
+    KEY("key_up", "Up"),
+    KEY("key_down", "Down"),
+    KEY("key_left", "Left"),
+    KEY("key_right", "Right"),
+};
+
+static char path[1200];
+static int changed;
+
+static int is_key(int i)
+{
+    return i >= KEY_FIRE;
+}
+
+int settings_find(const char *name)
+{
+    int i;
+
+    for (i = 0; i < SETTINGS; i++)
+        if (!SDL_strcasecmp(settings[i].name, name))
+            return i;
+    return -1;
+}
+
+void settings_text(int i, int value, char *out, size_t size)
+{
+    const struct setting *s = &settings[i];
+
+    if (is_key(i))
+        snprintf(out, size, "%s", value ? SDL_GetScancodeName((SDL_Scancode)value) : "none");
+    else if (s->words)
+        snprintf(out, size, "%s", s->words[value]);
+    else
+        snprintf(out, size, "%d", value);
+}
+
+int settings_read(int i, const char *text)
+{
+    struct setting *s = &settings[i];
+    char *end;
+    long n;
+
+    if (is_key(i)) {
+        n = SDL_GetScancodeFromName(text);
+        if (!n && SDL_strcasecmp(text, "none"))
+            return 0;
+        s->value = (int)n;
+        return 1;
+    }
+    for (n = 0; s->words && n <= s->high; n++)
+        if (!SDL_strcasecmp(s->words[n], text)) {
+            s->value = (int)n;
+            return 1;
+        }
+    n = strtol(text, &end, 10);
+    if (end == text || *end || n < s->low || n > s->high)
+        return 0;
+    s->value = (int)n;
+    return 1;
+}
+
+void settings_change(int i, int value)
+{
+    if (settings[i].filed != value)
+        changed = 1;
+    settings[i].value = settings[i].filed = value;
+}
+
+const char *settings_path(void)
+{
+    return path;
+}
+
+static int exists(const char *name)
+{
+    FILE *f = fopen(name, "rb");
+
+    if (f)
+        fclose(f);
+    return f != 0;
+}
+
+static void find_path(void)
+{
+    char *base = SDL_GetBasePath(), *own, mark[1200];
+
+    snprintf(path, sizeof path, "%smmxdos.ini", base ? base : "");
+    snprintf(mark, sizeof mark, "%sportable.txt", base ? base : "");
+    if (!exists(path) && !exists(mark) && (own = SDL_GetPrefPath(0, "mmxdos"))) {
+        snprintf(path, sizeof path, "%smmxdos.ini", own);
+        SDL_free(own);
+    }
+    SDL_free(base);
+}
+
+static char *trim(char *s)
+{
+    size_t n;
+
+    while (*s == ' ' || *s == '\t')
+        s++;
+    for (n = strlen(s); n && strchr(" \t\r\n", s[n - 1]); n--)
+        s[n - 1] = 0;
+    return s;
+}
+
+void settings_load(void)
+{
+    char line[300], *equals, *name, *value;
+    int i;
+    FILE *f;
+
+    for (i = 0; i < SETTINGS; i++)
+        settings[i].value = settings[i].usual;
+    find_path();
+    f = fopen(path, "r");
+    while (f && fgets(line, sizeof line, f)) {
+        name = trim(line);
+        if (!*name || *name == '#' || *name == ';' || !(equals = strchr(name, '=')))
+            continue;
+        *equals = 0;
+        name = trim(name);
+        value = trim(equals + 1);
+        i = settings_find(name);
+        if (i < 0 || !settings_read(i, value))
+            fprintf(stderr, "mmxdos: %s: can't use \"%s = %s\"\n", path, name, value);
+    }
+    if (f)
+        fclose(f);
+    for (i = 0; i < SETTINGS; i++)
+        settings[i].filed = settings[i].value;
+}
+
+void settings_save(void)
+{
+    char text[100];
+    int i;
+    FILE *f;
+
+    if (!changed)
+        return;
+    f = fopen(path, "w");
+    if (!f) {
+        fprintf(stderr, "mmxdos: can't write %s\n", path);
+        return;
+    }
+    fputs("# mmxdos settings. F12 in the game changes them; delete this file for the usual ones.\n", f);
+    for (i = 0; i < SETTINGS; i++) {
+        settings_text(i, settings[i].filed, text, sizeof text);
+        fprintf(f, "%s = %s\n", settings[i].name, text);
+    }
+    fclose(f);
+    changed = 0;
+}

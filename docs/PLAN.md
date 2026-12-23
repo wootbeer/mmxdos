@@ -66,15 +66,19 @@ small 386 interpreter, so the whole game plays while the rest is converted.
 - [x] The machine: EXE loader, interpreter, DOS files, timer, keyboard; the same screen, memory and
       sounds as the test rig over the intro stage (`mmxdos-check`)
 - [x] Video: mode 13h and the scrolling mode to a 4:3 window, full screen
-- [ ] Video: scaling choices, filters
+- [x] Video: scaling choices (4:3, stretch, integer)
+- [ ] Video: filters
 - [x] Input: keyboard, gamepad by the game's own key options
-- [ ] Input: remapping, touch on Android
+- [x] Input: remapping, stick dead zone
+- [ ] Input: touch on Android
 - [x] Sound effects
 - [x] Music: the XMI songs on an OPL3, with the game's own instruments; the same chip writes as the
       original's driver
 - [ ] Music: MT-32 and General MIDI, as the original could
 - [x] Saves in `MMX.GMS` as the original
-- [ ] Settings in an ini, portable mode
+- [x] Settings: the menu (F12), `mmxdos.ini`, the command line, portable mode
+- [ ] The test programs start the game's timer on time, not at the script's first key (moves every
+      script and its reference)
 - [x] Every stage starts and runs as on the rig (`tests/stage.py`)
 - [ ] Play every stage through on the port
 - [ ] A Windows build and an Android APK to download

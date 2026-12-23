@@ -23,7 +23,7 @@ target_link_libraries(mmxdos-check game)
 
 find_package(SDL2 QUIET CONFIG)
 if(SDL2_FOUND)
-  add_executable(mmxdos main.c)
+  add_executable(mmxdos main.c menu.c settings.c)
   if(WIN32)
     file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../icon/mmxdos.ico" ICON)
     file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/icon.rc "1 ICON \"${ICON}\"\n")

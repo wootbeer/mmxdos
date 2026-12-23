@@ -45,6 +45,9 @@ int sound_music(void)
     return music = music_open(game_path("SAMPLE.OPL", path, sizeof path));
 }
 
+FILE *sound_wav;
+int sound_level[3] = { 100, 100, 100 };
+
 /* the chip's next sample at our rate; the song moves on 120 times a second */
 static void music_sample(int32_t out[2])
 {
@@ -71,6 +74,31 @@ static int16_t clip(int32_t v)
     return (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
 }
 
+/* the two together, by the settings */
+static int16_t level(int32_t effects, int32_t chip)
+{
+    return clip((effects * sound_level[2] / 100 + chip * sound_level[1] / 100) * 3 / 4
+                * sound_level[0] / 100);
+}
+
+/* The settings' sound page: the song goes on while the game waits, and a tone stands for the
+ * effects, so a change can be heard. */
+void sound_preview(int16_t *out, int frames, int *tone)
+{
+    int32_t chip[2] = { 0, 0 };
+    int i, n;
+
+    for (n = 0; n < frames; n++) {
+        int32_t effect = *tone > 0 ? (*tone / 50 & 1 ? 8000 : -8000) * (*tone > 2000 ? 2000 : *tone) / 2000 : 0;
+        if (*tone > 0)
+            --*tone;
+        if (music)
+            music_sample(chip);
+        for (i = 0; i < 2; i++)
+            *out++ = level(effect, chip[i]);
+    }
+}
+
 static void mix(void)
 {
     uint64_t to = now * SOUND_RATE / IPS;
@@ -93,8 +121,10 @@ static void mix(void)
          * on a Sound Blaster 16 in DOSBox, with room for all of it */
         if (music)
             music_sample(chip);
-        ring[ring_in % RING][0] = clip((sum + chip[0]) * 3 / 4);
-        ring[ring_in % RING][1] = clip((sum + chip[1]) * 3 / 4);
+        for (i = 0; i < 2; i++)
+            ring[ring_in % RING][i] = level(sum, chip[i]);
+        if (sound_wav)
+            fwrite(ring[ring_in % RING], sizeof ring[0], 1, sound_wav);
         ring_in++;
         if (ring_in - ring_out > RING)
             ring_out = ring_in - RING;

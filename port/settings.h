@@ -1,0 +1,40 @@
+/* The settings: one table for mmxdos.ini, the command line (--volume 50) and the menu. */
+#ifndef SETTINGS_H
+#define SETTINGS_H
+#include <stddef.h>
+
+/* the game's buttons, in the order of its own table of keys */
+enum { FIRE, JUMP, DASH, WEAPON, STATUS, UP, DOWN, LEFT, RIGHT, BUTTONS };
+
+/* what a gamepad button can do: nothing, FIRE + 1 to STATUS + 1, or this */
+#define OPEN_SETTINGS (STATUS + 2)
+
+enum {
+    FULLSCREEN, SCALE, ASPECT,
+    VOLUME, MUSIC, EFFECTS,
+    DEADZONE, PAD_A, PAD_B, PAD_X, PAD_Y, PAD_LEFT, PAD_RIGHT, PAD_LEFT_TRIGGER, PAD_RIGHT_TRIGGER,
+    PAD_LEFT_STICK, PAD_RIGHT_STICK,
+    KEY_FIRE, KEY_UP = KEY_FIRE + UP, KEY_RIGHT = KEY_FIRE + RIGHT,
+    SETTINGS
+};
+enum { AS_4_3, AS_STRETCH, AS_INTEGER };
+
+struct setting {
+    const char *name, *label;
+    int usual, low, high, step;
+    const char *const *words;       /* the values' names, else a number */
+    const char *unit;
+    int value;                      /* now */
+    int filed;                      /* in the file: the command line changes only `value` */
+};
+extern struct setting settings[SETTINGS];
+#define SET(i) (settings[i].value)
+
+void settings_load(void);
+void settings_save(void);           /* if they have changed */
+void settings_change(int i, int value);
+int settings_find(const char *name);                    /* -1: no such setting */
+int settings_read(int i, const char *text);             /* 0: not a value of it */
+void settings_text(int i, int value, char *out, size_t size);
+const char *settings_path(void);
+#endif

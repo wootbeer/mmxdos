@@ -1,23 +1,31 @@
 /* mmxdos: Mega Man X (DOS) as a native program. The window, the sound device, the keyboard and
  * gamepads (SDL2); the game itself is machine.c's. */
 #include "machine.h"
+#include "menu.h"
 #include "script.h"
+#include "settings.h"
 #include <SDL.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define KEY_CODES 0x09292Bu         /* the game's keys as set in its options: fire, jump, dash,
                                        weapon, status, then up, down, left, right */
-enum { FIRE, JUMP, DASH, WEAPON, STATUS, UP, DOWN, LEFT, RIGHT, BUTTONS };
 
 static SDL_Window *window;
 static SDL_Renderer *renderer;
-static SDL_Texture *screen, *big;
+static SDL_Texture *screen, *big, *over;
 static SDL_AudioDeviceID audio;
 static SDL_GameController *pad;
 static int big_scale;
 static uint8_t down[0x200];         /* scan codes held, + 0x100 for the extended ones */
-static int pad_code[SDL_CONTROLLER_BUTTON_MAX + 4];     /* what each gamepad control holds */
+
+/* What can be held: the keyboard's keys, then the gamepad's buttons, the left stick's four ways and
+ * the triggers */
+enum { PAD = SDL_NUM_SCANCODES, STICK = PAD + SDL_CONTROLLER_BUTTON_MAX, TRIGGERS = STICK + 4,
+       CONTROLS = TRIGGERS + 2 };
+static int held[CONTROLS];          /* the scan code each holds */
+static uint8_t pad_on[CONTROLS];
+static int tone;                    /* samples left of the sound page's */
 
 static void key(int code, int on)
 {
@@ -71,7 +79,7 @@ static int scan_code(SDL_Scancode s)
     }
 }
 
-/* ---------------------------------------------------------------- gamepad */
+/* ---------------------------------------------------------------- controls */
 
 /* the scan code of a game button, as the game's options have it */
 static int button_code(int b)
@@ -84,69 +92,230 @@ static int button_code(int b)
     return b >= UP ? 0x100 + c : c;
 }
 
-/* A gamepad control (a button, or a stick's direction after them) goes on or off. It lets go of
- * the key it pressed, whatever the options say by then. */
-static void pad_control(int control, int button, int on)
+const char *own_key_name(int button)
+{
+    int code = button_code(button) & 0xFF, s, ways;
+
+    for (ways = button >= UP ? 0x100 : 0; ways <= 0x100; ways += 0x100)
+        for (s = 0; s < SDL_NUM_SCANCODES; s++)
+            if (scan_code((SDL_Scancode)s) == ways + code)
+                return SDL_GetScancodeName((SDL_Scancode)s);
+    return 0;
+}
+
+/* A control goes down with a scan code, or up. It lets go of the key it pressed, whatever the
+ * settings and the game's options say by then. */
+static void hold(int control, int code, int on)
 {
     int other;
 
-    if (on == (pad_code[control] != 0))
+    if (on == (held[control] != 0))
         return;
     if (on) {
-        pad_code[control] = button_code(button);
-        key(pad_code[control], 1);
+        held[control] = code;
+        key(code, 1);
         return;
     }
-    button = pad_code[control];
-    pad_code[control] = 0;
-    for (other = 0; other < (int)(sizeof pad_code / sizeof *pad_code); other++)
-        if (pad_code[other] == button)          /* still held by another control */
+    code = held[control];
+    held[control] = 0;
+    for (other = 0; other < CONTROLS; other++)
+        if (held[other] == code)                /* still held by another control */
             return;
-    key(button, 0);
-}
-
-static void pad_button(int b, int on)
-{
-    int menu = machine_in_menu(), to = -1;      /* fire is what picks in the menus */
-
-    switch (b) {
-    case SDL_CONTROLLER_BUTTON_A: to = menu ? FIRE : JUMP; break;
-    case SDL_CONTROLLER_BUTTON_B: to = menu ? STATUS : FIRE; break;
-    case SDL_CONTROLLER_BUTTON_X: to = FIRE; break;
-    case SDL_CONTROLLER_BUTTON_Y: to = STATUS; break;
-    case SDL_CONTROLLER_BUTTON_START: to = menu ? FIRE : STATUS; break;
-    case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: to = WEAPON; break;
-    case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: to = DASH; break;
-    case SDL_CONTROLLER_BUTTON_DPAD_UP: to = UP; break;
-    case SDL_CONTROLLER_BUTTON_DPAD_DOWN: to = DOWN; break;
-    case SDL_CONTROLLER_BUTTON_DPAD_LEFT: to = LEFT; break;
-    case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: to = RIGHT; break;
-    }
-    if (to >= 0)
-        pad_control(b, to, on);
-}
-
-static void pad_axis(int axis, int v)
-{
-    if (axis == SDL_CONTROLLER_AXIS_LEFTX) {
-        pad_control(SDL_CONTROLLER_BUTTON_MAX, LEFT, v < -12000);
-        pad_control(SDL_CONTROLLER_BUTTON_MAX + 1, RIGHT, v > 12000);
-    } else if (axis == SDL_CONTROLLER_AXIS_LEFTY) {
-        pad_control(SDL_CONTROLLER_BUTTON_MAX + 2, UP, v < -16000);
-        pad_control(SDL_CONTROLLER_BUTTON_MAX + 3, DOWN, v > 16000);
-    }
+    key(code, 0);
 }
 
 static void let_go(void)
 {
     int i;
 
-    memset(pad_code, 0, sizeof pad_code);
+    memset(held, 0, sizeof held);
     for (i = 0; i < (int)sizeof down; i++)
         key(i, 0);
 }
 
+static void menu_toggle(void)
+{
+    if (menu_open) {
+        menu_open = 0;
+        settings_save();
+    } else {
+        let_go();
+        menu_show();
+    }
+}
+
+static void menu_do(int what)
+{
+    menu_press(what);
+    if (!menu_open)
+        settings_save();
+}
+
+static void game_key(int s, int on)
+{
+    int code = scan_code((SDL_Scancode)s), i;
+
+    for (i = 0; i < BUTTONS; i++)
+        if (s && SET(KEY_FIRE + i) == s)
+            code = button_code(i);
+    hold(s, code, on);
+}
+
+static void menu_keyboard(int s, int repeat)
+{
+    if (menu_wants_key()) {
+        if (!repeat)
+            menu_key(s == SDL_SCANCODE_ESCAPE ? 0 : s);
+        return;
+    }
+    switch (s) {
+    case SDL_SCANCODE_UP: menu_do(MENU_UP); break;
+    case SDL_SCANCODE_DOWN: menu_do(MENU_DOWN); break;
+    case SDL_SCANCODE_LEFT: menu_do(MENU_LEFT); break;
+    case SDL_SCANCODE_RIGHT: menu_do(MENU_RIGHT); break;
+    case SDL_SCANCODE_RETURN: case SDL_SCANCODE_KP_ENTER: case SDL_SCANCODE_SPACE:
+        if (!repeat) menu_do(MENU_PICK);
+        break;
+    case SDL_SCANCODE_ESCAPE:
+        if (!repeat) menu_do(MENU_BACK);
+        break;
+    case SDL_SCANCODE_DELETE: case SDL_SCANCODE_BACKSPACE: menu_do(MENU_CLEAR); break;
+    }
+}
+
+/* what a gamepad control does in the game: a button of it + 1, OPEN_SETTINGS or 0 */
+static int pad_action(int control)
+{
+    static const struct { int control, setting; } set[] = {
+        { PAD + SDL_CONTROLLER_BUTTON_A, PAD_A },
+        { PAD + SDL_CONTROLLER_BUTTON_B, PAD_B },
+        { PAD + SDL_CONTROLLER_BUTTON_X, PAD_X },
+        { PAD + SDL_CONTROLLER_BUTTON_Y, PAD_Y },
+        { PAD + SDL_CONTROLLER_BUTTON_LEFTSHOULDER, PAD_LEFT },
+        { PAD + SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, PAD_RIGHT },
+        { PAD + SDL_CONTROLLER_BUTTON_LEFTSTICK, PAD_LEFT_STICK },
+        { PAD + SDL_CONTROLLER_BUTTON_RIGHTSTICK, PAD_RIGHT_STICK },
+        { TRIGGERS, PAD_LEFT_TRIGGER },
+        { TRIGGERS + 1, PAD_RIGHT_TRIGGER },
+    };
+    int i, menu = machine_in_menu();            /* fire is what picks in the game's menus */
+
+    switch (control) {
+    case PAD + SDL_CONTROLLER_BUTTON_BACK: return OPEN_SETTINGS;
+    case PAD + SDL_CONTROLLER_BUTTON_START: return (menu ? FIRE : STATUS) + 1;
+    case PAD + SDL_CONTROLLER_BUTTON_A: if (menu) return FIRE + 1; break;
+    case PAD + SDL_CONTROLLER_BUTTON_B: if (menu) return STATUS + 1; break;
+    case PAD + SDL_CONTROLLER_BUTTON_DPAD_UP: case STICK: return UP + 1;
+    case PAD + SDL_CONTROLLER_BUTTON_DPAD_DOWN: case STICK + 1: return DOWN + 1;
+    case PAD + SDL_CONTROLLER_BUTTON_DPAD_LEFT: case STICK + 2: return LEFT + 1;
+    case PAD + SDL_CONTROLLER_BUTTON_DPAD_RIGHT: case STICK + 3: return RIGHT + 1;
+    }
+    for (i = 0; i < (int)(sizeof set / sizeof *set); i++)
+        if (set[i].control == control)
+            return SET(set[i].setting);
+    return 0;
+}
+
+static void pad_control(int control, int on)
+{
+    int pressed = on && !pad_on[control], action;
+
+    pad_on[control] = (uint8_t)on;
+    if (!on) {
+        hold(control, 0, 0);
+        return;
+    }
+    if (menu_open) {
+        if (!pressed)
+            return;
+        switch (control) {
+        case PAD + SDL_CONTROLLER_BUTTON_BACK: menu_toggle(); break;
+        case PAD + SDL_CONTROLLER_BUTTON_A:
+        case PAD + SDL_CONTROLLER_BUTTON_START: menu_do(MENU_PICK); break;
+        case PAD + SDL_CONTROLLER_BUTTON_B: menu_do(MENU_BACK); break;
+        case PAD + SDL_CONTROLLER_BUTTON_X: menu_do(MENU_CLEAR); break;
+        case PAD + SDL_CONTROLLER_BUTTON_DPAD_UP: case STICK: menu_do(MENU_UP); break;
+        case PAD + SDL_CONTROLLER_BUTTON_DPAD_DOWN: case STICK + 1: menu_do(MENU_DOWN); break;
+        case PAD + SDL_CONTROLLER_BUTTON_DPAD_LEFT: case STICK + 2: menu_do(MENU_LEFT); break;
+        case PAD + SDL_CONTROLLER_BUTTON_DPAD_RIGHT: case STICK + 3: menu_do(MENU_RIGHT); break;
+        }
+        return;
+    }
+    if (held[control])
+        return;
+    action = pad_action(control);
+    if (action == OPEN_SETTINGS) {
+        if (pressed)
+            menu_toggle();
+    } else if (action)
+        hold(control, button_code(action - 1), 1);
+}
+
+static void pad_axis(int axis, int v)
+{
+    int x = SET(DEADZONE) * 32767 / 100, y = x + (32767 - x) / 5;   /* up and down take more */
+
+    if (axis == SDL_CONTROLLER_AXIS_LEFTX) {
+        pad_control(STICK + 2, v < -x);
+        pad_control(STICK + 3, v > x);
+    } else if (axis == SDL_CONTROLLER_AXIS_LEFTY) {
+        pad_control(STICK, v < -y);
+        pad_control(STICK + 1, v > y);
+    } else if (axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT)
+        pad_control(TRIGGERS, v > 12000);
+    else if (axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT)
+        pad_control(TRIGGERS + 1, v > 12000);
+}
+
 /* ---------------------------------------------------------------- picture */
+
+/* where the picture goes in a window of w x h */
+static SDL_Rect place(int w, int h)
+{
+    SDL_Rect to = { 0, 0, w, h };
+    int x, y;
+
+    if (SET(ASPECT) == AS_4_3) {                /* as on the monitors it was made for */
+        to.w = h * 4 / 3 < w ? h * 4 / 3 : w;
+        to.h = to.w * 3 / 4;
+    } else if (SET(ASPECT) == AS_INTEGER && w >= 320 && h >= 200) {
+        /* every pixel the same whole size, with a shape as near to 4:3 as that allows */
+        y = h / 200;
+        x = (y * 12 + 5) / 10;
+        x = x > w / 320 ? w / 320 : x;
+        while (y > 1 && y > (x * 3 + 1) / 2)    /* a narrow window */
+            y--;
+        to.w = 320 * x;
+        to.h = 200 * y;
+    }
+    to.x = (w - to.w) / 2;
+    to.y = (h - to.h) / 2;
+    return to;
+}
+
+/* the settings menu over the game, at a whole size so its letters are even */
+static void draw_menu(int w, int h)
+{
+    static uint32_t pixels[MENU_W * MENU_H_];
+    int size = w / MENU_W < h / MENU_H_ ? w / MENU_W : h / MENU_H_;
+    SDL_Rect to;
+
+    if (!over) {
+        SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
+        over = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
+                                 MENU_W, MENU_H_);
+        if (!over)
+            return;
+        SDL_SetTextureBlendMode(over, SDL_BLENDMODE_BLEND);
+    }
+    menu_draw(pixels);
+    SDL_UpdateTexture(over, 0, pixels, MENU_W * 4);
+    to.w = size ? MENU_W * size : w;            /* smaller than the menu: squeezed in */
+    to.h = size ? MENU_H_ * size : h;
+    to.x = (w - to.w) / 2;
+    to.y = (h - to.h) / 2;
+    SDL_RenderCopy(renderer, over, 0, &to);
+}
 
 static void draw(void)
 {
@@ -168,14 +337,10 @@ static void draw(void)
         }
         SDL_UnlockTexture(screen);
     }
-    /* 4:3, as on the monitors it was made for. The pixels are made big first and then fitted,
-     * so they stay sharp and even at any window size */
+    /* the pixels are made big first and then fitted, so they stay sharp and even at any size */
     SDL_GetRendererOutputSize(renderer, &w, &h);
-    to.w = h * 4 / 3 < w ? h * 4 / 3 : w;
-    to.h = to.w * 3 / 4;
-    to.x = (w - to.w) / 2;
-    to.y = (h - to.h) / 2;
-    scale = to.h / 200 + 1;
+    to = place(w, h);
+    scale = (to.h / 200 > to.w / 320 ? to.h / 200 : to.w / 320) + 1;
     scale = scale > 6 ? 6 : scale;
     if (scale != big_scale) {
         if (big)
@@ -191,36 +356,83 @@ static void draw(void)
     }
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
-    SDL_RenderCopy(renderer, big ? big : screen, 0, &to);
+    SDL_RenderCopy(renderer, big && SET(ASPECT) != AS_INTEGER ? big : screen, 0, &to);
+    if (menu_open)
+        draw_menu(w, h);
     SDL_RenderPresent(renderer);
 }
 
-static void full_screen(void)
+static void full_screen(int on)
 {
-    int on = SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN_DESKTOP;
+    SDL_SetWindowFullscreen(window, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+    SDL_ShowCursor(on ? SDL_DISABLE : SDL_ENABLE);
+}
 
-    SDL_SetWindowFullscreen(window, on ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
-    SDL_ShowCursor(on ? SDL_ENABLE : SDL_DISABLE);
+/* the largest window size that fits the display */
+static int fitting(int scale)
+{
+    SDL_Rect room;
+    int on = SDL_GetWindowDisplayIndex(window);
+
+    if (SDL_GetDisplayUsableBounds(on < 0 ? 0 : on, &room) == 0)
+        while (scale > 1 && (320 * scale > room.w || 240 * scale > room.h))
+            scale--;
+    return scale;
+}
+
+void setting_changed(int i)
+{
+    switch (i) {
+    case FULLSCREEN:
+        full_screen(SET(i));
+        break;
+    case SCALE:
+        if (fitting(SET(i)) != SET(i))
+            settings_change(i, fitting(SET(i)));
+        if (!SET(FULLSCREEN)) {
+            SDL_SetWindowSize(window, 320 * SET(i), 240 * SET(i));
+            SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+        }
+        break;
+    case EFFECTS: case VOLUME:
+        tone = SOUND_RATE / 10;
+        /* fall through */
+    case MUSIC:
+        sound_level[i - VOLUME] = SET(i);
+        break;
+    }
 }
 
 /* ---------------------------------------------------------------- sound */
 
+static void queue(const int16_t *out, int n)
+{
+    uint32_t queued = SDL_GetQueuedAudioSize(audio) / 4;
+
+    if (!audio || queued > SOUND_RATE / 8)
+        return;                                 /* far behind (a debugger, a sleep): drop it */
+    if (!queued) {                              /* starting, or run dry: 25 ms in hand first */
+        static const int16_t silence[SOUND_RATE / 40][2];
+        SDL_QueueAudio(audio, silence, sizeof silence);
+    }
+    SDL_QueueAudio(audio, out, (uint32_t)n * 4);
+}
+
 static void play(void)
 {
-    int16_t out[2048][2];
-    uint32_t queued = SDL_GetQueuedAudioSize(audio) / 4;
+    static int16_t out[2048][2];
     int n;
 
-    while ((n = sound_take(out[0], 2048)) > 0) {
-        if (!audio || queued > SOUND_RATE / 8)
-            continue;                           /* far behind (a debugger, a sleep): drop it */
-        if (!queued) {                          /* starting, or run dry: 25 ms in hand first */
-            static const int16_t silence[SOUND_RATE / 40][2];
-            SDL_QueueAudio(audio, silence, sizeof silence);
+    while ((n = sound_take(out[0], 2048)) > 0)
+        queue(out[0], n);
+    if (menu_sound_page() && audio) {
+        n = SOUND_RATE / 20 - (int)(SDL_GetQueuedAudioSize(audio) / 4);
+        if (n > 0) {
+            sound_preview(out[0], n > 2048 ? 2048 : n, &tone);
+            queue(out[0], n > 2048 ? 2048 : n);
         }
-        SDL_QueueAudio(audio, out, (uint32_t)n * 4);
-        queued += (uint32_t)n;
-    }
+    } else
+        tone = 0;
 }
 
 /* ---------------------------------------------------------------- start */
@@ -260,19 +472,39 @@ static const char *find_game(const char *given, char *folder, size_t size)
 }
 
 static const char help[] =
-    "mmxdos [--game FOLDER] [--fullscreen] [--scale N] [--original] [--script FILE] [--mute]\n"
+    "mmxdos [--game FOLDER] [--original] [--script FILE] [--mute] [--SETTING VALUE ...]\n"
     "  --game FOLDER   where your Mega Man X (DOS) is; else gamefiles/ beside the program\n"
-    "  --fullscreen    start full screen (F11 or Alt+Enter changes it)\n"
-    "  --scale N       the window's size, 1 to 8 times 320x240 (3)\n"
     "  --original      every routine from MMXRUN.EXE, none of the ones that are C\n"
     "  --script FILE   play an input script (tests/)\n"
-    "  --mute          no sound\n";
+    "  --mute          no sound\n"
+    "Settings, for this run only (F12 in the game changes them for good):\n";
+
+static void print_help(void)
+{
+    char usual[100], values[200];
+    int i, k;
+
+    fputs(help, stderr);
+    for (i = 0; i < SETTINGS; i++) {
+        const struct setting *s = &settings[i];
+        if (i >= KEY_FIRE)
+            snprintf(values, sizeof values, "a key's name");
+        else if (s->words)
+            for (k = 0, values[0] = 0; k <= s->high; k++)
+                snprintf(values + strlen(values), sizeof values - strlen(values), "%s%s",
+                         k ? ", " : "", s->words[k]);
+        else
+            snprintf(values, sizeof values, "%d to %d", s->low, s->high);
+        settings_text(i, s->usual, usual, sizeof usual);
+        fprintf(stderr, "  --%-12s  %s: %s (%s)\n", s->name, s->label, values, usual);
+    }
+}
 
 int main(int argc, char **argv)
 {
     const char *given = 0, *error;
     char folder[1024], message[1400];
-    int i, scale = 3, full = 0, mute = 0, running = 1, bad;
+    int i, k, mute = 0, running = 1, bad;
     uint64_t last, clock = 0;
     SDL_AudioSpec want = { 0 };
 
@@ -281,25 +513,35 @@ int main(int argc, char **argv)
     M = calloc(1, MEM_SIZE);
     if (!M)
         return 1;
+    settings_load();
     for (i = 1; i < argc; i++) {
         const char *a = argv[i], *value = i + 1 < argc ? argv[i + 1] : 0;
-        if (!strcmp(a, "--fullscreen")) full = 1;
-        else if (!strcmp(a, "--original")) use_c = 0;
+        if (!strcmp(a, "--original")) use_c = 0;
         else if (!strcmp(a, "--mute")) mute = 1;
         else if (!strcmp(a, "--game") && value) given = argv[++i];
-        else if (!strcmp(a, "--scale") && value) scale = atoi(argv[++i]);
         else if (!strcmp(a, "--script") && value) {
             real_time = 0;                      /* the same game every time */
             if ((bad = script_load(argv[++i]))) {
                 fprintf(stderr, bad < 0 ? "no %s\n" : "%s: line %d is wrong\n", argv[i], bad);
                 return 2;
             }
+        } else if (!strncmp(a, "--", 2) && (k = settings_find(a + 2)) >= 0) {
+            if (k == FULLSCREEN && (!value || !strncmp(value, "--", 2)))
+                SET(k) = 1;                     /* --fullscreen alone */
+            else if (value && settings_read(k, value))
+                i++;
+            else {
+                fprintf(stderr, "mmxdos: %s can't be \"%s\" (--help lists the values)\n", a,
+                        value ? value : "");
+                return 2;
+            }
         } else {
-            fputs(help, stderr);
+            print_help();
             return strcmp(a, "--help") != 0;
         }
     }
-    scale = scale < 1 ? 1 : scale > 8 ? 8 : scale;
+    for (i = 0; i < 3; i++)
+        sound_level[i] = SET(VOLUME + i);
     SDL_SetHint(SDL_HINT_WINDOWS_NO_CLOSE_ON_ALT_F4, "0");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) &&
         SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER))
@@ -311,7 +553,7 @@ int main(int argc, char **argv)
         return failed(message);
     }
     window = SDL_CreateWindow("Mega Man X", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                              320 * scale, 240 * scale,
+                              320 * SET(SCALE), 240 * SET(SCALE),
                               SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
     if (!window)
         return failed(SDL_GetError());
@@ -325,8 +567,13 @@ int main(int argc, char **argv)
                                320, 200);
     if (!screen)
         return failed(SDL_GetError());
-    if (full)
-        full_screen();
+    if (fitting(SET(SCALE)) != SET(SCALE)) {
+        SET(SCALE) = fitting(SET(SCALE));
+        SDL_SetWindowSize(window, 320 * SET(SCALE), 240 * SET(SCALE));
+        SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+    }
+    if (SET(FULLSCREEN))
+        full_screen(1);
     if (!mute) {
         want.freq = SOUND_RATE;
         want.format = AUDIO_S16SYS;
@@ -352,16 +599,24 @@ int main(int argc, char **argv)
                 running = 0;
                 break;
             case SDL_KEYDOWN:
-                if (e.key.repeat)
-                    break;
-                if (e.key.keysym.scancode == SDL_SCANCODE_F11 ||
-                    (e.key.keysym.scancode == SDL_SCANCODE_RETURN && (e.key.keysym.mod & KMOD_ALT)))
-                    full_screen();
-                else
-                    key(scan_code(e.key.keysym.scancode), 1);
+                k = e.key.keysym.scancode;
+                if (k == SDL_SCANCODE_F11 || (k == SDL_SCANCODE_RETURN && (e.key.keysym.mod & KMOD_ALT))) {
+                    if (!e.key.repeat) {
+                        settings_change(FULLSCREEN, !SET(FULLSCREEN));
+                        setting_changed(FULLSCREEN);
+                        if (!menu_open)
+                            settings_save();
+                    }
+                } else if (k == SDL_SCANCODE_F12) {
+                    if (!e.key.repeat)
+                        menu_toggle();
+                } else if (menu_open)
+                    menu_keyboard(k, e.key.repeat);
+                else if (!e.key.repeat)
+                    game_key(k, 1);
                 break;
             case SDL_KEYUP:
-                key(scan_code(e.key.keysym.scancode), 0);
+                game_key(e.key.keysym.scancode, 0);
                 break;
             case SDL_WINDOWEVENT:
                 if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST)
@@ -375,13 +630,14 @@ int main(int argc, char **argv)
                 if (pad && e.cdevice.which ==
                     SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad))) {
                     SDL_GameControllerClose(pad);
+                    memset(pad_on, 0, sizeof pad_on);
                     pad = SDL_NumJoysticks() ? SDL_GameControllerOpen(0) : 0;
                     let_go();
                 }
                 break;
             case SDL_CONTROLLERBUTTONDOWN:
             case SDL_CONTROLLERBUTTONUP:
-                pad_button(e.cbutton.button, e.type == SDL_CONTROLLERBUTTONDOWN);
+                pad_control(PAD + e.cbutton.button, e.type == SDL_CONTROLLERBUTTONDOWN);
                 break;
             case SDL_CONTROLLERAXISMOTION:
                 pad_axis(e.caxis.axis, e.caxis.value);
@@ -396,13 +652,18 @@ int main(int argc, char **argv)
         last = at;
         if (passed > second / 15)               /* after a stall, don't race to catch up */
             passed = second / 15;
-        clock += passed * IPS / second;
-        machine_run(clock);
+        if (menu_quit)
+            running = 0;
+        if (!menu_open) {                       /* the game waits while the settings are open */
+            clock += passed * IPS / second;
+            machine_run(clock);
+        }
         play();
         draw();
         if (SDL_GetPerformanceCounter() - at < second / 500)
             SDL_Delay(2);                       /* no vsync (or a minimized window) */
     }
+    settings_save();
     if (cpu_stopped && !strstr(cpu_why, "exited") && !strstr(cpu_why, "ended")) {
         snprintf(message, sizeof message, "The game stopped: %s", cpu_why);
         return failed(message);

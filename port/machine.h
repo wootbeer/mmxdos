@@ -53,8 +53,11 @@ uint64_t sound_due(void);           /* when the next sound or song ends, ~0 for 
 void sound_update(void);            /* ends what has finished; callbacks wait for sound_callbacks */
 void sound_callbacks(void);
 extern FILE *sound_log;
+extern FILE *sound_wav;             /* all that is mixed also goes here */
 #define SOUND_RATE 44100
 int sound_music(void);             /* have the music heard; 0: no SAMPLE.OPL in the game's folder */
+extern int sound_level[3];          /* all, the music, the effects: 0 to 100 */
+void sound_preview(int16_t *out, int frames, int *tone);
 int sound_take(int16_t *out, int frames);   /* stereo samples made so far; how many */
 uint32_t arg(int n);                /* the nth argument of the routine just entered */
 #endif
