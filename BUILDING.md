@@ -1,5 +1,7 @@
 # Building
 
+The port (the program to play with): see [port/README.md](port/README.md).
+
 ## The decomp
 Needs Python 3, [NASM](https://www.nasm.us/) 2.15 or newer, the capstone module
 (`pip install capstone`) and your `MMXRUN.EXE` in `gamefiles/`.

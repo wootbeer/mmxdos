@@ -1,7 +1,7 @@
 # Mega Man X DOS Decomp
 
-A decomp of Mega Man X for DOS (Capcom / Rainbow Arts, 1995), and in time a native port of it
-for Windows, Linux, the Steam Deck and Android, in the style of
+A decomp of Mega Man X for DOS (Capcom / Rainbow Arts, 1995), and a native port of it, just started,
+for Windows and Linux (later the Steam Deck and Android), in the style of
 [mmdos-duo](https://github.com/wootbeer/mmdos-duo) and
 [opcarnagedecomp](https://github.com/wootbeer/opcarnagedecomp).
 
@@ -35,7 +35,10 @@ Early. See [docs/PLAN.md](docs/PLAN.md).
   (start-up, loading, effects, music) and its strings, most of X's, his shots and weapons, and what all objects share.
 - **Done:** an app icon for the port, original art (pixel letters, no game graphics):
   `icon/`, drawn by `tools/make_icon.py` (PNGs from 16 to 1024 pixels, and a Windows `.ico`).
-- **Next:** more routines to C; then the port.
+- **Started:** the port ([port/](port)): a native Windows and Linux program that plays from your own
+  copy, with sound effects, keyboard and gamepad. The routines that are C run as C and the rest from
+  your `MMXRUN.EXE`. All 13 stages start and run the same as the original; no music yet.
+- **Next:** the port's music and settings; more routines to C.
 
 ## Game Files
 Copy your installed `MMX` folder into `gamefiles/` (or just `MMXRUN.EXE` for the decomp).

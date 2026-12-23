@@ -1,0 +1,291 @@
+/* The sound library (Miles AIL 3.02) as the game uses it: eight samples and a song. The samples
+ * are mixed here; a song keeps its time, but isn't heard yet. Everything goes by the game's
+ * clock: a sound's end, which the game waits for, comes when it would have. */
+#include "machine.h"
+#include <string.h>
+
+#define HANDLES 0x003B0000u
+#define SAMPLES 8
+#define SONG_TABLE 0x288330u
+enum { DONE = 2, PLAYING = 4, HELD = 8 };
+
+static struct sample {
+    int state, volume;
+    uint32_t address, size, rate, callback;
+    uint64_t end;
+    double at;                      /* where the mixing is, in bytes */
+} samples[SAMPLES];
+static int many;
+
+static struct {
+    int state, volume;
+    uint32_t loops;
+    uint64_t length, end, left;     /* end: ~0 for a song without a length */
+} song;
+
+static struct { uint32_t callback, handle; } waiting[32];
+static int waiting_count;
+FILE *sound_log;
+
+/* ---------------------------------------------------------------- mixing */
+
+#define RING 16384
+static int16_t ring[RING][2];
+static uint32_t ring_in, ring_out;
+static uint64_t mixed;              /* sample frames made since the start */
+
+static void mix(void)
+{
+    uint64_t to = now * SOUND_RATE / IPS;
+
+    for (; mixed < to; mixed++) {
+        int32_t sum = 0;
+        int i;
+        for (i = 0; i < many; i++) {
+            struct sample *s = &samples[i];
+            uint32_t p = (uint32_t)s->at;
+            int a, b;
+            if (s->state != PLAYING || p >= s->size)
+                continue;
+            a = M[s->address + p] - 128;
+            b = p + 1 < s->size ? M[s->address + p + 1] - 128 : 0;
+            sum += (int32_t)((a + (b - a) * (s->at - p)) * s->volume);
+            s->at += (double)s->rate / SOUND_RATE;
+        }
+        sum = sum * 3 / 4;                      /* a full sample at full volume: 3/8 of the range */
+        ring[ring_in % RING][0] = ring[ring_in % RING][1] =
+            sum > 32767 ? 32767 : sum < -32768 ? -32768 : sum;
+        ring_in++;
+        if (ring_in - ring_out > RING)
+            ring_out = ring_in - RING;
+    }
+}
+
+int sound_take(int16_t *out, int frames)
+{
+    int n = 0;
+
+    mix();
+    for (; n < frames && ring_out != ring_in; n++, ring_out++)
+        memcpy(out + n * 2, ring[ring_out % RING], sizeof ring[0]);
+    return n;
+}
+
+/* ---------------------------------------------------------------- the model */
+
+static void event(const char *what, const char *form, int a, int b, int c, int d)
+{
+    if (!sound_log)
+        return;
+    fprintf(sound_log, "%6d %8d %-14s ", (int)(now * 60 / IPS), (int)(now * 1000 / IPS), what);
+    fprintf(sound_log, form, a, b, c, d);
+    fputc('\n', sound_log);
+}
+
+/* how long song `number` of an XMI file is, in its 120 Hz ticks */
+static uint32_t vlq(const uint8_t *b, uint32_t *i)
+{
+    uint32_t v = 0, c;
+    do {
+        c = b[(*i)++];
+        v = v << 7 | (c & 0x7F);
+    } while (c & 0x80);
+    return v;
+}
+
+static uint32_t song_ticks(const uint8_t *b, uint32_t size, uint32_t number)
+{
+    uint32_t i = 0, end, n, ticks = 0;
+
+    for (;; i += 8 + n) {
+        while (i + 8 < size && memcmp(b + i, "EVNT", 4))
+            i++;
+        if (i + 8 >= size)
+            return 0;
+        n = (uint32_t)b[i + 4] << 24 | b[i + 5] << 16 | b[i + 6] << 8 | b[i + 7];
+        if (!number--)
+            break;
+    }
+    end = i + 8 + n < size ? i + 8 + n : size;
+    for (i += 8; i < end;) {
+        uint32_t c = b[i++];
+        if (c < 0x80)
+            ticks += c;
+        else if (c == 0xFF) {
+            uint32_t kind = b[i++];
+            n = vlq(b, &i);
+            i += n;
+            if (kind == 0x2F)
+                break;
+        } else if (c == 0xF0 || c == 0xF7) {
+            n = vlq(b, &i);
+            i += n;
+        } else if ((c & 0xF0) == 0x90) {        /* key, velocity, then the note's length */
+            i += 2;
+            vlq(b, &i);
+        } else
+            i += (c & 0xE0) == 0xC0 ? 1 : 2;
+    }
+    return ticks;
+}
+
+uint64_t sound_due(void)
+{
+    uint64_t due = ~0ull;
+    int i;
+
+    for (i = 0; i < many; i++)
+        if (samples[i].state == PLAYING && samples[i].end < due)
+            due = samples[i].end;
+    if (song.state == PLAYING && song.end < due)
+        due = song.end;
+    return due;
+}
+
+void sound_update(void)
+{
+    int i;
+
+    mix();
+    for (i = 0; i < many; i++)
+        if (samples[i].state == PLAYING && samples[i].end <= now) {
+            samples[i].state = DONE;
+            if (samples[i].callback && waiting_count < 32) {
+                waiting[waiting_count].callback = samples[i].callback;
+                waiting[waiting_count++].handle = HANDLES + 0x100 + 0x40 * i;
+            }
+        }
+    if (song.state == PLAYING && song.end <= now) {
+        if (--song.loops)
+            song.end += song.length;
+        else {
+            song.state = DONE;
+            event("song end", "", 0, 0, 0, 0);
+        }
+    }
+}
+
+void sound_callbacks(void)
+{
+    int i, n = waiting_count;
+    uint32_t callback[32], handle[32];
+
+    for (i = 0; i < n; i++) {
+        callback[i] = waiting[i].callback;
+        handle[i] = waiting[i].handle;
+    }
+    for (i = 0; i < n; i++)
+        interrupt(callback[i], WITH_ARGUMENT, handle[i]);
+    waiting_count = 0;
+}
+
+static void song_init(uint32_t address, uint32_t number)
+{
+    uint32_t n, size = 0;
+
+    for (n = 0; n < 8; n++)
+        if (mem32(SONG_TABLE + 8 * n) == address) {
+            size = mem32(SONG_TABLE + 8 * n + 4);
+            break;
+        }
+    song.state = DONE;
+    song.length = address + (uint64_t)size < MEM_SIZE
+                  ? (uint64_t)song_ticks(M + address, size, number) * IPS / 120 : 0;
+    song.loops = 1;
+    song.end = ~0ull;
+}
+
+uint32_t sound_call(const char *name)
+{
+    uint32_t i = (arg(0) - HANDLES - 0x100) / 0x40;
+    struct sample *s = i < (uint32_t)many ? &samples[i] : 0;
+
+#define IS(n) !strcmp(name, "AIL_" n)
+    mix();                          /* up to now with things as they were */
+    if (IS("install_DIG_INI")) return HANDLES;
+    if (IS("install_MDI_INI")) return HANDLES + 0x10;
+    if (IS("allocate_sample_handle")) {
+        if (many == SAMPLES)
+            return 0;
+        samples[many].state = DONE;
+        samples[many].rate = 11025;
+        samples[many].volume = 127;
+        return HANDLES + 0x100 + 0x40 * many++;
+    }
+    if (IS("allocate_sequence_handle")) {
+        song.state = DONE;
+        song.volume = 127;
+        song.loops = 1;
+        song.end = ~0ull;
+        return HANDLES + 0x1000;
+    }
+    if (s) {
+        if (IS("init_sample")) {
+            s->state = DONE;
+            s->callback = 0;
+            s->volume = 127;
+            s->rate = 11025;
+        } else if (IS("set_sample_address")) {
+            s->address = arg(1);
+            s->size = arg(2);
+            if ((uint64_t)s->address + s->size > MEM_SIZE)
+                s->size = 0;
+        } else if (IS("set_sample_playback_rate"))
+            s->rate = arg(1);
+        else if (IS("set_sample_volume"))
+            s->volume = (int)arg(1);
+        else if (IS("register_EOS_callback")) {
+            uint32_t old = s->callback;
+            s->callback = arg(1);
+            return old;
+        } else if (IS("start_sample")) {
+            s->state = PLAYING;
+            s->at = 0;
+            s->end = now + (uint64_t)s->size * IPS / (s->rate ? s->rate : 1);
+            event("sound", "handle %d, %d bytes, %d Hz, volume %d", (int)i, (int)s->size,
+                  (int)s->rate, s->volume);
+        } else if (IS("end_sample")) {
+            if (s->state == PLAYING)
+                event("sound stop", "handle %d", (int)i, 0, 0, 0);
+            s->state = DONE;
+        } else if (IS("sample_status")) {
+            sound_update();
+            return (uint32_t)s->state;
+        }
+        return 0;
+    }
+    if (IS("init_sequence")) {
+        song_init(arg(1), arg(2));
+        return 1;
+    }
+    if (IS("start_sequence")) {
+        song.state = PLAYING;
+        song.end = song.length ? now + song.length : ~0ull;
+        event("song", "%d ms", (int)(song.length * 1000 / IPS), 0, 0, 0);
+    } else if (IS("set_sequence_loop_count")) {
+        song.loops = arg(1) ? arg(1) : 1u << 30;
+        event("song loops", "%d", (int)arg(1), 0, 0, 0);
+    } else if (IS("set_sequence_volume")) {
+        if (song.volume != (int)arg(1))
+            event("song volume", "%d over %d ms", (int)arg(1), (int)arg(2), 0, 0);
+        song.volume = (int)arg(1);
+    } else if (IS("sequence_volume"))
+        return (uint32_t)song.volume;
+    else if (IS("sequence_status")) {
+        sound_update();
+        return (uint32_t)song.state;
+    } else if (IS("end_sequence")) {
+        if (song.state == PLAYING || song.state == HELD)
+            event("song stop", "", 0, 0, 0, 0);
+        song.state = DONE;
+    } else if (IS("stop_sequence")) {
+        song.left = song.end == ~0ull ? ~0ull : song.end - now;
+        song.state = HELD;
+        event("song pause", "", 0, 0, 0, 0);
+    } else if (IS("resume_sequence") && song.state == HELD) {
+        song.state = PLAYING;
+        song.end = song.left == ~0ull ? ~0ull : now + song.left;
+        event("song resume", "", 0, 0, 0, 0);
+    }
+    return 0;
+}

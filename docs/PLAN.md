@@ -61,10 +61,21 @@ native program on that C with the extras.
 
 ## 4. The port
 SDL2, CMake; Windows, Linux, Steam Deck, Android. The original's look and play by default.
-- [ ] Video: VGA mode 13h (320x200) and the palette to a window, full screen, scaling, filters
-- [ ] Input: keyboard, gamepad on every screen, remapping, touch on Android
-- [ ] Sound: the RAW effects and XMI music without AIL (an OPL/General MIDI synth, soundfont)
-- [ ] Saves in `MMX.GMS` as the original, settings in an ini, portable mode
+In [port/](../port): the routines that are C run as C, the rest from the player's `MMXRUN.EXE` on a
+small 386 interpreter, so the whole game plays while the rest is converted.
+- [x] The machine: EXE loader, interpreter, DOS files, timer, keyboard; the same screen, memory and
+      sounds as the test rig over the intro stage (`mmxdos-check`)
+- [x] Video: mode 13h and the scrolling mode to a 4:3 window, full screen
+- [ ] Video: scaling choices, filters
+- [x] Input: keyboard, gamepad by the game's own key options
+- [ ] Input: remapping, touch on Android
+- [x] Sound effects
+- [ ] Music: the XMI songs without AIL (an OPL synth with the game's own instruments, General MIDI)
+- [x] Saves in `MMX.GMS` as the original
+- [ ] Settings in an ini, portable mode
+- [x] Every stage starts and runs as on the rig (`tests/stage.py`)
+- [ ] Play every stage through on the port
+- [ ] A Windows build and an Android APK to download
 
 ## 5. Extras
 Taken from [mmdos-duo](https://github.com/wootbeer/mmdos-duo) and

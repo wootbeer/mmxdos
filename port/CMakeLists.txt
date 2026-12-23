@@ -1,0 +1,36 @@
+cmake_minimum_required(VERSION 3.16)
+project(mmxdos C)
+set(CMAKE_C_STANDARD 11)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+# the game's memory is one block read as bytes, words and dwords
+add_library(game STATIC cpu.c exe.c machine.c vga.c sound.c script.c cgame.c
+  ../game/effects.c ../game/enemies.c ../game/map.c ../game/objects.c ../game/player.c
+  ../game/sprites.c ../game/video.c)
+if(MSVC)
+  message(FATAL_ERROR "Build with GCC or Clang (on Windows: MSYS2/MinGW-w64)")
+endif()
+target_compile_options(game PUBLIC -Wall -Wextra -fno-strict-aliasing -Wno-cast-function-type)
+target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+add_executable(mmxdos-check check.c)
+target_link_libraries(mmxdos-check game)
+
+find_package(SDL2 QUIET CONFIG)
+if(SDL2_FOUND)
+  add_executable(mmxdos main.c)
+  if(WIN32)
+    file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../icon/mmxdos.ico" ICON)
+    file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/icon.rc "1 ICON \"${ICON}\"\n")
+    enable_language(RC)
+    target_sources(mmxdos PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/icon.rc)
+    set_target_properties(mmxdos PROPERTIES WIN32_EXECUTABLE ON)
+    target_link_options(mmxdos PRIVATE -static-libgcc)
+    target_link_libraries(mmxdos SDL2::SDL2main)
+  endif()
+  target_link_libraries(mmxdos game SDL2::SDL2)
+else()
+  message(STATUS "SDL2 not found: only mmxdos-check is built")
+endif()

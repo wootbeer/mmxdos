@@ -32,6 +32,20 @@ class Stop(Exception):
 JUMPED = object()
 
 
+def flat(code):
+    """The C library's string and copy code does push es; mov eax, ds; mov es, eax; ...; pop es.
+    There are no segment tables here, and after such a load Unicorn takes the stack to be a
+    16-bit one: the next ret goes astray. The loads become mov eax, eax and pop eax (eax isn't in
+    use there): as long, and as many instructions, so the game's clock isn't changed."""
+    code = bytearray(code)
+    at = -1
+    while (at := code.find(b'\x06\x8c\xd8\x8e\xc0', at + 1)) >= 0:
+        ends = [i for i in (code.find(e, at, at + 32) for e in (b'\x49\x07', b'\x5f\x07')) if i > 0]
+        code[at + 3] = 0x89
+        code[min(ends) + 1] = 0x58
+    return bytes(code)
+
+
 class Machine:
     def __init__(self, exe=None, gamedir=None):
         exe = exe or os.path.join(ROOT, 'gamefiles', 'MMXRUN.EXE')
@@ -46,7 +60,7 @@ class Machine:
         import ctypes
         self.mem = ctypes.create_string_buffer(MEM_SIZE)
         uc.mem_map_ptr(0, MEM_SIZE, 7, ctypes.addressof(self.mem))
-        uc.mem_write(img.code_base, bytes(img.code))
+        uc.mem_write(img.code_base, flat(bytes(img.code)))
         uc.mem_write(img.data_base, bytes(img.data))
         uc.mem_write(RETURN, b'\xf4')      # hlt
         self.esp0 = img.data_base + img.data_vsize - 0x10
