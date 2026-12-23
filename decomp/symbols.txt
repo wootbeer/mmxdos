@@ -965,3 +965,84 @@
 033479 talk_sounds_load
 03353E save_sounds_load
 0335CC status_sounds_load
+
+# the menus (match/menus.c)
+028CD5 options_check
+028ED1 options_defaults
+028EED options_apply
+029179 text_draw
+029215 picture_show
+029679 text_run
+029A23 opening_x_draw
+029AF5 opening_x
+029D4F opening_sound_1
+029D85 opening_sound_2
+02A738 options_buttons_draw
+02A830 options_other_draw
+02BD7E save_draw
+01862C glyph_draw
+07377A strcpy
+07379F memcpy
+2B2096 options            ; as MMX.OPT keeps them, with the names filled in
+091520 options_default
+09146C speeds
+091214 key_names          ; per scan code of the options
+09142C joystick_names
+091444 gamepad_names
+09292B key_codes          ; the keys: 5 buttons, then up, down, left, right
+092926 joystick_codes
+0917D1 title_items
+0923BF control_names
+09241C button_names
+2B1F60 saves              ; 10 of 31 bytes: MMX.GMS
+083AD6 bits               ; 1, 2, 4...
+2B1F5C file
+2AF9ED text_object        ; what text is drawn with
+29B318 lit_frames         ; VRAMG.FRS
+151BE8 lit_sprites
+2B2181 text_x
+2B217D text_y
+2B2179 text_top
+2B2175 text_pos
+2B2171 text_scan
+2B213F text
+2B2143 text_open
+2B2145 text_line
+2B2149 text_lines
+091D5F opening_text
+2AF7A4 screen_lit         ; the picture is faded in
+029DBB opening            ; what X is
+02AE94 ending_x           ; X beams down
+02AFCF ending_boom
+091895 opening_model
+091E8B opening_arms
+091F80 opening_inside
+092000 opening_warning
+09243F ending_text_1
+0924AF ending_text_2
+2B1F58 layer0_x
+2B1F4C layer0_y
+2B1F54 layer1_x
+2B1F50 layer1_y
+2B1F48 opening_step
+1376E6 screen_fine_y      ; the rows the picture is moved up by, 0-15
+29F200 skip_key
+29F1C4 light              ; the screen's: 15 as it is, 0 dark
+29F1C0 light_next
+0340C8 back_draw
+0343D2 layer_draw
+033CDA palette_dim
+033D55 palette_glow
+033DDC palette_set_dim
+033948 picture_read
+033986 picture_draw
+033907 picture_unpack
+0353FC joystick_setup
+16DBE8 picture
+082AA0 lit_most
+09291E pad                ; the joystick's buttons, 0 when down
+29EC30 palette_kept
+092529 letters            ; 48 scan codes and their letters, for a saved game's name
+033A14 screen_fill
+29F1D4 hearts_got         ; heart tanks, a bit each
+29F1D0 tanks_got          ; sub tanks, a bit each
