@@ -7,6 +7,8 @@
 #include "state.h"
 #include <ctype.h>
 #include <dirent.h>
+#include <setjmp.h>
+#include <signal.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -262,9 +264,9 @@ static uint32_t ail_call(const char *name)
  * is compared but the stack below the call. The game goes on from the original's result. The
  * C library and sound calls the C makes aren't made a second time. */
 int check_c, in_check;
-uint32_t c_checked[512], c_wrong[512], c_wrong_at[512];
-static uint8_t before[VGA], wanted[VGA], first[4096][2];
-static uint32_t check_calls[512];
+uint32_t c_checked[1024], c_wrong[1024], c_wrong_at[1024];
+static uint8_t first[4096][2];
+static uint32_t check_calls[1024];
 
 static void untrap(uint32_t i, int off)
 {
@@ -273,24 +275,63 @@ static void untrap(uint32_t i, int off)
     at[1] = off ? first[i][1] : TRAP;
 }
 
+/* The sound library's answers to the original, given again to the C, which has no part in the sound:
+ * what was asked and the answer. */
+static struct { uint32_t what, eax; } answers[4096];
+static uint32_t answered, answer_at, answers_wrong;
+static int original_run, trying;
+
+static uint32_t answer_again(uint32_t what)
+{
+    uint32_t k = answer_at++;
+    if (k >= answered || k >= 4096 || answers[k].what != what) {
+        answers_wrong = 1;
+        return 0;
+    }
+    return answers[k].eax;
+}
+
+/* The stack below the call is the routine's own, and so are its arguments (above the way back). */
+static uint32_t mem_differs(const uint8_t *wanted, uint32_t esp, uint32_t arguments)
+{
+    uint32_t a;
+    for (a = 0x80000; a < VGA; a += 4)
+        if (mem32(a) != *(const uint32_t *)(wanted + a) && !(a >= esp - 0x2000 && a < esp + 4 + arguments * 4))
+            break;
+    return a;
+}
+
+/* The routines the original calls on the way are checked as well, each with its own copies. */
 static void checked_call(uint32_t i, const uint32_t *args)
 {
-    uint32_t esp = cpu.r[ESP], back = mem32(esp), n = ++check_calls[i], r = 0, a, k;
-    int check = !in_check && (n <= 200 || n % 16 == 0), gives;
+    static uint8_t *copies[64][2];
+    uint32_t esp = cpu.r[ESP], back = mem32(esp), n = ++check_calls[i], r = 0, a, k, from;
+    int check = original_run < 64 && (n <= 40 || n % 64 == 0), gives;
     int many = c_routines();
     struct cpu start = cpu;
+    uint8_t **copy = copies[original_run & 63];
 
-    if (check)
-        memcpy(before, M, VGA);
-    for (k = 0; k < (uint32_t)many; k++)
-        untrap(k, 1);
+    if (check) {
+        if (!copy[0]) {
+            copy[0] = malloc(VGA);
+            copy[1] = malloc(VGA);
+        }
+        memcpy(copy[0], M, VGA);
+    }
+    untrap(i, 1);
     cpu.ip = c_address((int)i);
+    if (!original_run++)
+        answered = 0;
+    from = answered;
     if (cpu_run(50000000, back) == RAN)
         cpu_stop("%#x didn't come back", c_address((int)i));
+    original_run--;
     if (check && !cpu_stopped) {
         struct cpu end = cpu;
-        memcpy(wanted, M, VGA);
-        memcpy(M + 0x10000, before + 0x10000, VGA - 0x10000);
+        answer_at = from;
+        answers_wrong = 0;
+        memcpy(copy[1], M, VGA);
+        memcpy(M + 0x10000, copy[0] + 0x10000, VGA - 0x10000);
         for (k = 0; k < (uint32_t)many; k++)
             untrap(k, 1);
         cpu = start;
@@ -298,18 +339,103 @@ static void checked_call(uint32_t i, const uint32_t *args)
         gives = c_routine((int)i, args, esp, &r);
         in_check = 0;
         c_checked[i]++;
-        for (a = 0x80000; a < VGA; a += 4)
-            if (mem32(a) != *(uint32_t *)(wanted + a) && !(a >= esp - 0x2000 && a < esp))
-                break;
-        if (a >= VGA && gives && r != end.r[EAX])
+        a = mem_differs(copy[1], esp, c_arguments((int)i));
+        r ^= end.r[EAX];                        /* as much of it as is the result */
+        if (a >= VGA && gives && (gives == 1 ? r : gives == 2 ? r & 0xFFFF : r & 0xFF))
             a = 1;
+        if (a >= VGA && (answers_wrong || answer_at != answered))
+            a = 2;                              /* other calls of the sound library */
         if (a < VGA && !c_wrong[i]++)
             c_wrong_at[i] = a;
-        memcpy(M + 0x10000, wanted + 0x10000, VGA - 0x10000);
+        memcpy(M + 0x10000, copy[1] + 0x10000, VGA - 0x10000);
         cpu = end;
     }
-    for (k = 0; k < (uint32_t)many; k++)
-        untrap(k, 0);
+    untrap(i, 0);
+}
+
+/* One routine from the game as try_start found it (and what's been set in M since): the original,
+ * then the C. The sound library's answers are made up, and files aren't there. */
+static uint8_t *try_from, *try_set, *try_want;
+static jmp_buf try_out;            /* from the C when it's gone wrong */
+static struct cpu try_cpu;
+
+static void try_wild(int n)
+{
+    (void)n;
+#ifndef _WIN32
+    sigset_t s;
+    sigemptyset(&s);
+    sigaddset(&s, n);
+    sigprocmask(SIG_UNBLOCK, &s, 0);
+#endif
+    longjmp(try_out, 1);
+}
+
+void try_start(void)
+{
+    int k;
+    signal(SIGSEGV, try_wild);
+    for (k = 0; k < c_routines(); k++)
+        untrap((uint32_t)k, 1);
+    try_from = malloc(VGA);
+    try_set = malloc(VGA);
+    try_want = malloc(VGA);
+    memcpy(try_from, M, VGA);
+    try_cpu = cpu;
+    trying = 1;
+}
+
+uint32_t try_call(int i, const uint32_t *args)
+{
+    uint32_t n = c_arguments(i), esp = (try_cpu.r[ESP] & ~3u) - 0x400, k, r = 0, a = 0, back = 0xFE04;
+    int gives;
+
+    memcpy(try_set, M, VGA);
+    for (k = 0; k < n; k++)
+        memcpy(M + esp + 4 + k * 4, &args[k], 4);
+    memcpy(M + esp, &back, 4);
+    cpu = try_cpu;
+    cpu.r[ESP] = esp;
+    cpu.ip = c_address(i);
+    answered = 0;
+    original_run = 1;
+    cpu_vga_reads = 0;
+    if (cpu_run(3000000, back) != RAN && !cpu_stopped && answered <= 4096) {
+        struct cpu end = cpu;
+        memcpy(try_want, M, VGA);
+        memcpy(M, try_set, VGA);
+        cpu = try_cpu;
+        cpu.r[ESP] = esp;
+        original_run = 0;
+        in_check = 1;
+        answer_at = answers_wrong = 0;
+        if (setjmp(try_out)) {
+            int past = !cpu_stopped && cpu_vga_reads;   /* the original went past the end as well */
+            if (!past) printf("  %s: %s\n", c_name(i), cpu_stopped ? cpu_why : "a wild address");
+            in_check = 0;
+            cpu_stopped = 0;
+            memcpy(M, try_from, VGA);
+            return past ? 0 : 4;
+        }
+        gives = c_routine((uint32_t)i, args, esp, &r);
+        in_check = 0;
+        a = mem_differs(try_want, esp, n);
+        r ^= end.r[EAX];
+        if (a < VGA)
+            ;
+        else if (gives && (gives == 1 ? r : gives == 2 ? r & 0xFFFF : r & 0xFF))
+            a = 2;
+        else if (answers_wrong || answer_at != answered)
+            a = 3;
+        else
+            a = 1;
+        if (a == 0x2AFE84 && mem32(a) < 0x10000 && *(uint32_t *)(try_want + a) < 0x10000)
+            a = 1;          /* player_climb off any ladder sets no frame: what's in ebx then, keys */
+    }
+    original_run = 0;
+    cpu_stopped = 0;
+    memcpy(M, try_from, VGA);
+    return a;
 }
 
 void interrupt_call(int n)
@@ -334,9 +460,18 @@ void interrupt_call(int n)
             if (c_routine(what - 0x200, args, cpu.r[ESP], &r))
                 cpu.r[EAX] = r;
         } else if (in_check && what >= 0x100)
-            cpu.r[EAX] = 0;
-        else
-            cpu.r[EAX] = what >= 0x100 ? ail_call(ail[what - 0x100].name) : library[what - 1].run();
+            cpu.r[EAX] = answer_again(what);
+        else if (trying && what < 0x100 && library[what - 1].run != c_memset && library[what - 1].run != c_strcat
+                 && library[what - 1].run != c_sprintf && library[what - 1].run != nothing) {
+            cpu_stop("a file, or the like");
+            return;
+        } else {
+            cpu.r[EAX] = trying && what >= 0x100 ? ((cpu.r[ESP] / 4 + answered) & 3) : what >= 0x100 ? ail_call(ail[what - 0x100].name) : library[what - 1].run();
+            if (original_run && what >= 0x100 && answered++ < 4096) {
+                answers[answered - 1].what = what;
+                answers[answered - 1].eax = cpu.r[EAX];
+            }
+        }
         cpu.ip = mem32(cpu.r[ESP]);
         cpu.r[ESP] += 4;
         return;
@@ -416,6 +551,8 @@ uint32_t asm_call(uint32_t address, uint32_t n, const uint32_t *args)
     cpu.ip = address;
     if (cpu_run(50000000, RETURN) == RAN)
         cpu_stop("%#x, called from the C, didn't come back", address);
+    if (cpu_stopped && trying && in_check)
+        longjmp(try_out, 1);
     result = cpu.r[EAX];
     cpu = kept;
     rig_stack = stack;

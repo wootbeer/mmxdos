@@ -33,6 +33,10 @@ char *game_path(const char *name, char *out, size_t size);
 typedef void event_fn(void);
 extern uint64_t next_event;         /* the input script's next line, ~0 for none */
 extern event_fn *run_event;
+void try_start(void);               /* trying routines one by one (try.c) from the game as it is */
+uint32_t try_call(int i, const uint32_t *args);     /* 0: the original didn't end; 1: the same; or where not */
+int try_routines(int times, const char *only, uint32_t from);
+uint32_t c_arguments(int i);          /* how many arguments routine i takes */
 int c_routines(void);               /* cgame.c: how many there are */
 int c_routine(uint32_t address, const uint32_t *args, uint32_t esp, uint32_t *result);
 void c_start(void);

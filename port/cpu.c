@@ -9,6 +9,7 @@
 struct cpu cpu;
 uint64_t cpu_ran;
 int cpu_stopped;
+uint32_t cpu_vga_reads;
 char cpu_why[256];
 
 void cpu_stop(const char *why, ...)
@@ -28,6 +29,7 @@ void cpu_stop(const char *why, ...)
 
 COLD static uint32_t odd_read(uint32_t a, int size)
 {
+    cpu_vga_reads++;
     if (a - VGA < 0x10000)
         return vga_read(a - VGA, size);
     cpu_stop("read of %#x at %#x", a, cpu.ip);

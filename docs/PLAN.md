@@ -48,6 +48,9 @@ native program on that C with the extras.
 - [ ] Tag `byte-exact-asm` on 1d00adf: the assembly rebuilds `MMXRUN.EXE` exactly, before any feature
 - [ ] Tag `byte-match-final` once the C in `match/` is done, before the first feature goes in.
       Features go in a folder of their own; `decomp/` and `match/` stay the game as it was
+- [x] The byte-matching C runs in the port too: `tools/port_c.py` turns `match/` into `port/engine/` (203
+      routines that aren't in `game/` and don't wait), each tried against the original (`mmxdos-check -t`)
+- [ ] The routines that wait as C (menus, opening, the main loop): needs a way to pause C, for save states too
 - [ ] Convert the game's routines to C (`game/`), the way mmdos-duo did. 125 routines so far:
       objects (frames, hitboxes, movement, aiming, spawning and removing, hurting X, riding
       platforms, checkpoints, spawning by type, dropping items), all 60 shared object types

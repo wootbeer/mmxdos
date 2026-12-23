@@ -1,6 +1,6 @@
 /* mmxdos-check: the game without a window, for tests: runs an input script and writes what's left:
  *
- *   mmxdos-check GAME_FOLDER FRAMES [-i SCRIPT] [-c | -v] [-m MEMORY_FILE] [-A SOUND_LOG] [-p PICTURE.ppm]
+ *   mmxdos-check GAME_FOLDER FRAMES [-i SCRIPT] [-c | -v] [-t TIMES[,ROUTINE]] [-m MEMORY_FILE] [-A SOUND_LOG] [-p PICTURE.ppm]
  *       [-w | -a WIDE.ppm] [-W SOUND.wav] [-S FRAME STATE_FILE]
  *
  * -c runs the routines that are C as C; -v checks each of their calls against the original.
@@ -105,10 +105,10 @@ int main(int argc, char **argv)
 {
     static uint8_t index[64000], rgb[64000 * 3];
     char path[1200], sum[41];
-    const char *memory = 0, *picture = 0, *wav = 0, *state = 0, *wide = 0, *play = 0, *error;
+    const char *memory = 0, *picture = 0, *wav = 0, *state = 0, *wide = 0, *play = 0, *only = 0, *error;
     uint64_t state_at = 0;
     clock_t t;
-    int i, bad;
+    int i, bad, times = 0;
 
     if (argc < 3) {
         fprintf(stderr, "mmxdos-check GAME_FOLDER FRAMES [-i SCRIPT] [-c | -v] [-m MEMORY] [-A LOG] [-p PPM] [-w | -a PPM] [-W WAV] [-S FRAME FILE]\n");
@@ -122,6 +122,11 @@ int main(int argc, char **argv)
             use_c = check_c = 1;
         else if (i + 1 == argc)
             return 2;
+        else if (!strcmp(argv[i], "-t")) {
+            times = atoi(argv[++i]);            /* TIMES or TIMES,ROUTINE */
+            only = strchr(argv[i], ',');
+            only = only ? only + 1 : 0;
+        }
         else if (!strcmp(argv[i], "-i")) {
             if ((bad = script_load(argv[++i]))) {
                 fprintf(stderr, bad < 0 ? "no %s\n" : "%s: line %d is wrong\n", argv[i], bad);
@@ -166,6 +171,8 @@ int main(int argc, char **argv)
            cpu.ip, sum, machine_in_menu() ? " (menu)" : "");
     if (cpu_stopped)
         printf("stopped: %s\n", cpu_why);
+    if (times)
+        try_routines(times, only, (uint32_t)(now / FRAME));
     if (check_c) {
         int called = 0;
         for (i = 0, bad = 0; i < c_routines(); i++) {
@@ -176,6 +183,10 @@ int main(int argc, char **argv)
                        c_checked[i], c_wrong_at[i]);
             }
         }
+        if (getenv("MMX_CALLED"))
+            for (i = 0; i < c_routines(); i++)
+                if (c_checked[i])
+                    printf("called %s %u\n", c_name(i), c_checked[i]);
         printf("C: %d of %d routines called, %d differ\n", called, c_routines(), bad);
     }
     if (memory) {

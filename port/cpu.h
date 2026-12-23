@@ -23,6 +23,7 @@ extern uint64_t cpu_ran;            /* instructions, in every run */
 
 int cpu_run(uint32_t count, uint32_t until);
 void cpu_stop(const char *why, ...); /* ends every run under way */
+extern uint32_t cpu_vga_reads;
 extern int cpu_stopped;
 extern char cpu_why[256];
 

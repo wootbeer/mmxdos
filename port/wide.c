@@ -382,6 +382,8 @@ static void note_call(uint32_t address)
     if (address == SCREEN_PRESENT) {
         finish();
         count = out_count = 0;
+        memset(calls, 0, sizeof calls);         /* states are to be the same for the same moment */
+        memset(outs, 0, sizeof outs);
         return;
     }
     if (address == SPRITE_SETUP) {
@@ -441,7 +443,13 @@ void wide_state(state_part *part, int loading)
     part(&view_was_left, sizeof view_was_left);
     part(&view_was_right, sizeof view_was_right);
     part(view_waiting, sizeof view_waiting);
+    part(&count, sizeof count);                 /* the frame under way: what's been drawn of it */
+    part(calls, sizeof calls);
+    part(&out_count, sizeof out_count);
+    part(outs, sizeof outs);
     if (loading) {
+        if ((unsigned)count > 512 || (unsigned)out_count > 512)
+            count = out_count = 0;
         if (is_on != WIDE_PLAY)                 /* saved in the Wide mode, but it's off now */
             view_left = view_right = view_was_left = view_was_right = 0;
         cells_set();

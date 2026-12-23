@@ -5,20 +5,23 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
+file(GLOB ENGINE CONFIGURE_DEPENDS engine/*.c)          # from match/, by tools/port_c.py
+
 # the game's memory is one block read as bytes, words and dwords
 add_library(game STATIC cpu.c exe.c machine.c vga.c sound.c music.c opl.c state.c wide.c script.c cgame.c
   ../game/effects.c ../game/enemies.c ../game/map.c ../game/objects.c ../game/player.c
-  ../game/sprites.c ../game/video.c ../game/view.c)
+  ../game/sprites.c ../game/video.c ../game/view.c ${ENGINE})
 if(MSVC)
   message(FATAL_ERROR "Build with GCC or Clang (on Windows: MSYS2/MinGW-w64)")
 endif()
-target_compile_options(game PUBLIC -Wall -Wextra -fno-strict-aliasing -Wno-cast-function-type)
+set_source_files_properties(${ENGINE} PROPERTIES COMPILE_OPTIONS "-Wno-type-limits;-Wno-restrict;-Wno-implicit-fallthrough;-Wno-sign-compare;-Wno-unused-variable;-Wno-unused-parameter;-Wno-unused-value;-Wno-unused-but-set-variable")
+target_compile_options(game PUBLIC -Wall -Wextra -fno-strict-aliasing -fwrapv -Wno-cast-function-type)
 if(NOT WIN32)
   target_link_libraries(game PUBLIC m)
 endif()
 target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
-add_executable(mmxdos-check check.c)
+add_executable(mmxdos-check check.c try.c)
 target_link_libraries(mmxdos-check game)
 
 find_package(SDL2 QUIET CONFIG)

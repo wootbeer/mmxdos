@@ -5,7 +5,8 @@ the game: nothing of it is in here.
 
 ## How it works
 It is one game made of two kinds of routines:
-- the ones that are C already ([game/](../game)) run as C;
+- the ones that are C already run as C: 328, 125 written for it ([game/](../game)) and 203 made from the
+  byte-matching source ([match/](../match)) by `tools/port_c.py` (`engine/`);
 - the rest run from your `MMXRUN.EXE`, on a small 386 interpreter (`cpu.c`).
 
 So the whole game plays now, and the second part shrinks as more routines become C. Both work on
@@ -21,13 +22,14 @@ the same memory, laid out as the original's.
 | `music.c` | plays the XMI songs, the way the game's own sound driver does |
 | `opl.c` | the sound chip they play on: a Yamaha OPL3, as on a Sound Blaster Pro 2 or 16 |
 | `cgame.c` | the C routines, by address |
+| `engine/` | routines made from `match/`: X, his weapons, the objects, the stages, sound. Not edited: change `match/` and run `tools/port_c.py` (needs pycparser and your `MMXRUN.EXE`) |
 | `main.c` | the window, the sound device, keyboard, gamepads |
 | `settings.c` | the settings: `mmxdos.ini` and the command line |
 | `menu.c` | the settings menu |
 | `filter.c` | the screen filters |
 | `wide.c` | widescreen: draws the stages again, wider |
 | `state.c` | save states and rewind |
-| `check.c`, `script.c` | `mmxdos-check`: the game without a window, for tests |
+| `check.c`, `script.c`, `try.c` | `mmxdos-check`: the game without a window, for tests |
 
 The game's clock counts instructions (25 million a second, a fast 486), so the same input always
 gives the same game.
@@ -111,7 +113,15 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
 - `-a FILE` is `-w` with the `wide` setting's play.
 - `-S FRAME FILE` saves a state, plays on, loads it and plays the same again, then once more after
   rewinding: in all 13 stages not a byte differs.
-- `-v` checks each call of a C routine against the original from the same state.
+- `-v` checks each call of a C routine against the original from the same state, and the calls inside
+  it as well: 158 of the 328 are called in the test stages, and all agree.
+- `-t TIMES` tries each routine in `engine/` that many times from the game as it is, with what it takes
+  and uses set to other values, original against C. Over 150,000 tries from all 13 stages, none differs;
+  89% of the lines in `engine/` have been run. What the original does with a variable it never set
+  isn't followed: it gets 0.
+- Still the original's: whatever waits (for a tick, a key, the end of a fade), as the game's clock only
+  runs between the original's instructions: the menus, the opening, the game's main loop. Also the
+  enemies not in `game/` yet, and the hand-written assembly for the screen.
 - With the C on, a long run ends elsewhere than the original's: the C takes none of the game's clock,
   as on a faster machine.
 
