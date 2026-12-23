@@ -45,6 +45,9 @@ native program on that C with the extras.
       shots, what all objects share, and all but two of the object types (022B2F-028CD4), the
       stages' loaders, whole (02C944-03365B)
 - [ ] More test scripts, so every converted routine is called in play
+- [x] Tag `byte-exact-asm` (1d00adf): the assembly rebuilds `MMXRUN.EXE` exactly, before any feature
+- [ ] Tag `byte-match-final` once the C in `match/` is done, before the first feature goes in.
+      Features go in a folder of their own; `decomp/` and `match/` stay the game as it was
 - [ ] Convert the game's routines to C (`game/`), the way mmdos-duo did. 125 routines so far:
       objects (frames, hitboxes, movement, aiming, spawning and removing, hurting X, riding
       platforms, checkpoints, spawning by type, dropping items), all 60 shared object types
