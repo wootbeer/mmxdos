@@ -128,6 +128,9 @@ struct object {
 typedef char object_is_0xBF_bytes[sizeof(struct object) == 0xBF ? 1 : -1];
 
 extern struct object player;            /* X */
+/* how many an array has; as a loop's limit, unlike a plain number, it keeps the loop's first test */
+#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
+
 /* Some tests read a 16-bit word as an int, so that a mask of bits in both bytes compiles to
  * one word test (as `test word [x], 0x210`). */
 #define AS_INT(w) (*(int *)&(w))

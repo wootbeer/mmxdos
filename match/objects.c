@@ -28,6 +28,14 @@ extern struct object player_shots[5];
 extern int player_energy_max;
 extern int stores_count, stores[];      /* X's energy stores (14 units each) */
 
+extern int weapon_energy[9];
+extern int lives;
+extern struct { unsigned short first, count; } type_bands[];   /* each type's palette bands */
+extern int flash_type;                  /* the type object_flash last flashed */
+
+/* a flags word written whole */
+#define FLAGS(o) (*(unsigned short *)&(o)->flags)
+
 #define PROBE_PLATFORM() \
     probe_w = 6; \
     probe_dx = -16; \
@@ -603,7 +611,7 @@ short object_despawn_off(struct object *obj, struct object *group)
             || camera_y + 263 < obj->y || game_flags & 8)) {
         if (group)
             for (i = 0; i < type_slots[group->type]; i++) {
-                *(unsigned short *)&group[i].flags = 0;
+                FLAGS(&group[i]) = 0;
                 group[i].state = 0;
             }
         return 1;
@@ -619,7 +627,7 @@ short object_despawn_off_x(struct object *obj, struct object *group)
         && (camera_x - 64 > obj->x || camera_x + 383 < obj->x || game_flags & 8)) {
         if (group)
             for (i = 0; i < type_slots[group->type]; i++) {
-                *(unsigned short *)&group[i].flags = 0;
+                FLAGS(&group[i]) = 0;
                 group[i].state = 0;
             }
         return 1;
@@ -658,6 +666,23 @@ short object_aim_dir(struct object *obj, int x, int y)
     return 0;
 }
 
+/* a hurt object's palette bands: white two frames, its own (set 3) the next two */
+void object_flash(struct object *obj)
+{
+    int i, first;
+
+    if (obj->flags.hurt && obj->count != (short)0) {
+        if (!(AS_INT(obj->count) & 2)) {
+            flash_type = obj->type;
+            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+        } else {
+            first = type_bands[obj->type].count * 16;
+            for (i = 0; i < 16; i++)
+                palette_set_color(first + i, 63, 63, 63);
+        }
+    }
+}
+
 /* X in a checkpoint's box: he restarts from here */
 void checkpoint_touch(struct object *obj)
 {
@@ -666,7 +691,7 @@ void checkpoint_touch(struct object *obj)
         game_flags |= 2;
         restart_x = obj->spawn_x - 8;
         restart_y = obj->spawn_y;
-        *(unsigned short *)&obj->flags = 0;
+        FLAGS(obj) = 0;
     }
 }
 
@@ -678,7 +703,7 @@ void energy_pickup_update(struct object *obj)
     short hit;
 
     if (!obj->flags.on_screen) {
-        *(unsigned short *)&obj->flags |= 0x88;
+        FLAGS(obj) |= 0x88;
         obj->state &= ~0x20;
         object_reset(obj, obj, obj->type, &fx_frames[49], 0);
         obj->timer = 0;
@@ -707,7 +732,7 @@ void energy_pickup_update(struct object *obj)
         if (player.hits < player_energy_max) {
             player.hits++;
             if (player.hits == player_energy_max)
-                *(unsigned short *)&obj->flags = 0;
+                FLAGS(obj) = 0;
             sound_play(30);
         } else {
             for (i = 0; i < stores_count; i++)
@@ -715,15 +740,101 @@ void energy_pickup_update(struct object *obj)
                     stores[i]++;
                     if (stores[i] == 14) {
                         sound_play(32);
-                        *(unsigned short *)&obj->flags = 0;
+                        FLAGS(obj) = 0;
                     } else
                         sound_play(31);
                     break;
                 }
             if (obj->count < (short)6)
-                *(unsigned short *)&obj->flags = 0;
+                FLAGS(obj) = 0;
         }
         obj->count--;
     } else
-        *(unsigned short *)&obj->flags = 0;
+        FLAGS(obj) = 0;
+}
+
+/* a weapon energy capsule, the same: six units to the weapon in use, or the first with room */
+void weapon_pickup_update(struct object *obj)
+{
+    int i;
+    short hit;
+
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0x88;
+        obj->state &= ~0x20;
+        object_reset(obj, obj, obj->type, &fx_frames[56], 0);
+        obj->timer = 0;
+        obj->steps = 0;
+        obj->count = 6;
+    } else if (obj->steps == (short)0) {
+        object_set_frame(obj, &fx_frames[((obj->timer < (short)6 ? obj->timer
+                                           : 10 - obj->timer) >> 1) + 56]);
+        obj->timer++;
+        if (obj->timer > (short)9)
+            obj->timer = 0;
+        if (hitbox_collide(&player, obj)) {
+            obj->steps = 1;
+            sound_play(30);
+        } else if (weapon == 7) {
+            for (hit = 0, i = 0; i < 3; i++)
+                if (player_shots[i].flags.on_screen
+                    && (hit = hitbox_collide(&player_shots[i], obj))) {
+                    obj->x = player_shots[i].x;
+                    obj->y = player_shots[i].y;
+                    object_set_frame(obj, obj->frame);
+                    break;
+                }
+        }
+    } else if (obj->count > (short)0) {
+        if (weapon_energy[weapon] < 28) {
+            weapon_energy[weapon]++;
+            sound_play(30);
+        } else {
+            for (i = 1; i < COUNT(weapon_energy); i++)
+                if (weapon_energy[i] < 28) {
+                    weapon_energy[i]++;
+                    sound_play(30);
+                    break;
+                }
+        }
+        obj->count--;
+    } else
+        FLAGS(obj) = 0;
+}
+
+/* an extra life; ten are the most */
+void life_pickup_update(struct object *obj)
+{
+    int i;
+    short hit;
+
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0x88;
+        obj->state &= ~0x20;
+        object_reset(obj, obj, obj->type, &fx_frames[59], 0);
+        obj->timer = 0;
+        obj->steps = 0;
+    } else if (obj->steps == (short)0) {
+        object_set_frame(obj, &fx_frames[(obj->timer >> 1) + 59]);
+        obj->timer++;
+        if (obj->timer > (short)3)
+            obj->timer = 0;
+        if (hitbox_collide(&player, obj)) {
+            obj->steps = 1;
+        } else if (weapon == 7) {
+            for (hit = 0, i = 0; i < 3; i++)
+                if (player_shots[i].flags.on_screen
+                    && (hit = hitbox_collide(&player_shots[i], obj))) {
+                    obj->x = player_shots[i].x;
+                    obj->y = player_shots[i].y;
+                    object_set_frame(obj, obj->frame);
+                    break;
+                }
+        }
+    } else {
+        if (lives < 10)
+            lives++;
+        sound_play(33);
+        FLAGS(obj) = 0;
+    }
 }

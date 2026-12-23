@@ -13,7 +13,7 @@
 #define GRENADE_FRACTION 0xAA       /* (type 0x14) its fraction of a pixel across a frame */
 #define GRENADE_CARRY   0xAC
 #define GRENADE_DIR     0xAF        /* -1, 0 or 1 */
-#define SHOT_SIDE       0x2B2610    /* type 0x3F starts a pixel left when set */
+#define BELT_LEFT       0x2B2610    /* the belt runs left: what lies on it moves a pixel left, else right */
 #define WEAPON_ENERGY   0x29EBF8    /* by weapon, up to 0x1C (dwords) */
 #define LIVES           0x29F1F0
 #define BLOCK_PATTERNS  0x0910C0    /* type 0xF's: 3 of 4 by 4 frames (dwords) */
@@ -1132,7 +1132,7 @@ void type_3E_update(uint32_t obj)
     draw_if_on(obj, 1);
 }
 
-/* Type 0x3F: an enemy shot that stays put (a pixel aside to start, by SHOT_SIDE) for as many
+/* Type 0x3F: an enemy shot that stays put (a pixel aside to start, by BELT_LEFT) for as many
    frames as its aim's x, three frames in turn, two each. It hurts X (2 units). */
 void type_3F_update(uint32_t obj)
 {
@@ -1140,7 +1140,7 @@ void type_3F_update(uint32_t obj)
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
         U16(obj + OBJ_DAMAGE) = 2;
         U16(obj + OBJ_STEPS) = 0;
-        I32(obj + OBJ_X) += U32(SHOT_SIDE) ? -1 : 1;
+        I32(obj + OBJ_X) += U32(BELT_LEFT) ? -1 : 1;
         object_set_frame(obj, stage_frames(0x29F0D4, 0x2B));
     } else {
         object_set_frame(obj, stage_frames(0x29F0D4, 0x23 + 8 + (I16(obj + OBJ_STEPS) >> 1) % 3));

@@ -1,0 +1,3377 @@
+/* The objects others spawn: explosions, debris, the marks of shots, items. Each routine is its
+ * type's (object_init_table): called once to start it and then every frame, until it clears its
+ * flags. Matching the original byte for byte, but for item_update (which stack slot each local
+ * has), type_50_update and type_5A_update (two registers swapped). */
+#include <stdlib.h>
+#include "mmx.h"
+
+extern struct object objects[32];
+extern struct object player_shots[5];
+extern void (*object_init_table[])(struct object *obj);     /* each type's routine */
+extern int probe_w, probe_dx, probe_h, probe_dy;
+extern int game_flags;                  /* 8: the screen is going dark; 0x8000 */
+extern int frame_count;
+/* where these start in stage_frames: each belongs to one or two kinds of enemy */
+extern int debris_set, effect_set, crusher_set, block_set, shot_set, arrow_set, star_set,
+           grenade_set, puff_set, bolt_set, ring_set, hold_set, aimed_set, seeker_set, burst_set,
+           drip_set, capsule_set, hop_set, rock_set, wave_set, gun_set, fuse_set, wisp_set,
+           missile_set, drop_set, rise_set, wheel_set, leaf_set, flare_set, ice_set, blob_set, ember_set,
+           ball_set, rise2_set, disc_set, dust_set, pillar_set, egg_set, foam_set, net_set,
+           crawler_set, spit_set, flash_set, flame_set, beam_set, spike_set;
+extern int enemy_count;
+extern int stage;
+extern int belt_left;                   /* the belt under a fight runs left */
+extern struct { int left, right; } oil[4];          /* the floor each type 0x41 covers */
+extern int oil_count, arena_left, arena_right;
+extern unsigned char last_key;          /* 3: left, right */
+extern int blob_frames[4], ball_frames[5], bubble_frames[4];
+extern struct { int dx, dy; } aim_directions[16];
+extern unsigned short missile_frames[2][16];        /* by the way it faces, and its direction */
+extern int zigzag_frames[8];
+extern short land_hit;                  /* what layer_render said of an object that lands */
+extern int block_patterns[3][4][4];     /* type 0xF's blocks: 0 none, else a frame + 1 */
+extern int player_energy_max;
+extern int stores_count, stores[];      /* X's energy stores (14 units each) */
+extern int weapon_energy[9];
+extern int lives;
+extern short hitbox_collide(struct object *a, struct object *b);
+extern short object_hurt_player(struct object *obj);
+extern short object_despawn_off(struct object *obj, struct object *group);
+extern void object_aim_at(struct object *obj, int x, int y, int speed);
+extern int object_aim_dir(struct object *obj, int x, int y);
+extern void object_step(struct object *obj);
+extern int layer_render(struct object *obj, int layer, int flags);
+extern int sprite_list_0(int camera_x, int camera_y, struct object *obj, struct frame *frame);
+extern int sprite_list_2(int camera_x, int camera_y, struct object *obj, struct frame *frame);
+extern int sprite_list_3(int camera_x, int camera_y, struct object *obj, struct frame *frame);
+
+#define ABS(x) ((x) < 0 ? -(x) : (x))
+
+/* a flags word written whole */
+#define FLAGS(o) (*(unsigned short *)&(o)->flags)
+
+/* run every object in use; when the screen goes dark, free them all */
+void objects_restart(void)
+{
+    int i;
+
+    for (i = 0; i < 32; i++) {
+        if (AS_INT(game_flags) & 0x8008)
+            FLAGS(&objects[i]) = 0;
+        else if (objects[i].flags.in_use) {
+            probe_w = 6;
+            probe_dx = -16;
+            probe_h = 3;
+            probe_dy = -3;
+            push_x = 0;
+            push_y = 0;
+            object_init_table[objects[i].type](&objects[i]);
+        }
+    }
+}
+
+/* start an object of a type where another is, facing and aimed as it is; none if all are in use */
+void object_spawn(struct object *from, int type)
+{
+    int i;
+
+    if (!(game_flags & 8)) {
+        for (i = 0; i < COUNT(objects); i++)
+            if (!objects[i].flags.in_use) {
+                objects[i].type = type;
+                objects[i].facing = from->facing;
+                objects[i].x = from->x;
+                objects[i].y = from->y;
+                objects[i].frame = from->frame;
+                objects[i].aim_x = from->aim_x;
+                objects[i].aim_y = from->aim_y;
+                objects[i].speed_x = 0;
+                objects[i].speed_y = 0;
+                objects[i].state = 0;
+                FLAGS(&objects[i]) = 0;
+                objects[i].hits = 0;
+                objects[i].damage = 0;
+                objects[i].status.all = 0;
+                object_init_table[type](&objects[i]);
+                break;
+            }
+    }
+}
+
+/* into a sprite list, by priority; off the screen it is over */
+void object_draw(struct object *obj, unsigned short priority)
+{
+    switch (priority) {
+    case 0:
+        if (!(short)sprite_list_0(camera_x, camera_y, obj, obj->frame))
+            FLAGS(obj) = 0;
+        break;
+    case 1:
+        if (!(short)sprite_list_1(camera_x, camera_y, obj, obj->frame))
+            FLAGS(obj) = 0;
+        break;
+    case 2:
+        if (!(short)sprite_list_2(camera_x, camera_y, obj, obj->frame))
+            FLAGS(obj) = 0;
+        break;
+    case 3:
+        if (!(short)sprite_list_3(camera_x, camera_y, obj, obj->frame))
+            FLAGS(obj) = 0;
+        break;
+    }
+}
+
+/* an explosion */
+void type_00_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 0;
+        obj->steps = 0;
+        obj->facing.all = 0;
+        object_set_frame(obj, &fx_frames[29]);
+        sound_play(38);
+    } else {
+        object_set_frame(obj, &fx_frames[(obj->steps >> 1) + 29]);
+        obj->steps++;
+        if (obj->steps >= (short)12)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 3);
+}
+
+/* thrown debris: it falls, slowing down sideways */
+#define FALL(obj) \
+    obj->speed_y++; \
+    if (obj->speed_x > 0) \
+        obj->speed_x--; \
+    else if (obj->speed_x < 0) \
+        obj->speed_x++; \
+    obj->x += obj->speed_x; \
+    obj->y += obj->speed_y
+
+/* debris in its spawner's frame */
+void type_01_update(struct object *obj)
+{
+    push_x = 0;
+    push_y = 0;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 1;
+        obj->speed_x = obj->aim_x;
+        obj->speed_y = obj->aim_y;
+    } else {
+        FALL(obj);
+    }
+    object_set_frame(obj, obj->frame);
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* debris, turning over in five frames */
+void type_02_update(struct object *obj)
+{
+    push_x = 0;
+    push_y = 0;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 2;
+        obj->steps = 0;
+        obj->speed_x = obj->aim_x;
+        obj->speed_y = obj->aim_y;
+        object_set_frame(obj, obj->frame);
+    } else {
+        obj->steps++;
+        if (obj->steps > (short)4)
+            obj->steps = 0;
+        FALL(obj);
+        obj->frame = &stage_frames[debris_set + 31 + obj->steps];
+        object_set_frame(obj, obj->frame);
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* debris, two frames */
+void type_03_update(struct object *obj)
+{
+    push_x = 0;
+    push_y = 0;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 3;
+        obj->steps = 0;
+        obj->speed_x = obj->aim_x;
+        obj->speed_y = obj->aim_y;
+    } else {
+        obj->frame = &stage_frames[debris_set + 9 + (obj->steps & 1)];
+        obj->steps ^= 1;
+        FALL(obj);
+    }
+    object_set_frame(obj, obj->frame);
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* smoke, drifting by its aim two frames in four */
+void type_04_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 4;
+        obj->steps = 0;
+        object_set_frame(obj, &x_frames[85]);
+    } else {
+        if (AS_INT(obj->steps) & 2) {
+            obj->x += obj->aim_x;
+            obj->y += obj->aim_y;
+        }
+        object_set_frame(obj, &x_frames[(obj->steps >> 2) + 85]);
+        obj->steps++;
+        if (obj->steps >= (short)24)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 3);
+}
+
+/* a torpedo's trail */
+void type_2E_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 0x2E;
+        obj->steps = 0;
+        object_set_frame(obj, &x_frames[91]);
+    } else {
+        if (AS_INT(obj->steps) & 1) {
+            obj->x += obj->aim_x;
+            obj->y += obj->aim_y;
+        }
+        object_set_frame(obj, &x_frames[(obj->steps >> 1) + 91]);
+        obj->steps++;
+        if (obj->steps >= (short)8)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* the splash where X meets water, and bubbles (type 0x4D) at his feet for 24 frames while he
+ * stands in it */
+void type_4C_update(struct object *obj)
+{
+    int i, n;
+
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 0x4C;
+        obj->steps = 1;
+        obj->timer = 0;
+        object_set_frame(obj, &x_frames[95]);
+        sound_play(26);
+        return;
+    }
+    if (obj->steps < (short)14) {
+        object_set_frame(obj, &x_frames[(obj->steps >> 1) + 95]);
+        sprite_list_2(camera_x, camera_y, obj, obj->frame);
+        obj->steps++;
+    }
+    obj->timer++;
+    if (obj->timer < (short)24 && AS_INT(player.status) & 0x1F) {
+        if (!(frame_count & 1) && map_attr_at(player.x, player.bottom - 1, 1).b.water) {
+            n = (rand() & 1) + 1;
+            for (i = 0; i < n; i++) {
+                spawner.x = player.x + ((rand() & 0xF) - 8);
+                spawner.y = player.bottom - 1;
+                if (rand() & 1)
+                    spawner.facing.all = 0x80;
+                else
+                    spawner.facing.all = 0;
+                object_spawn(&spawner, 0x4D);
+            }
+        }
+    } else if (obj->steps >= (short)14)
+        FLAGS(obj) = 0;
+}
+
+/* a bubble: up a pixel a frame, wavering, till it leaves the water */
+void type_4D_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 0x4D;
+        if (obj->facing.b.left)
+            object_set_frame(obj, &x_frames[102]);
+        else
+            object_set_frame(obj, &x_frames[103]);
+        obj->steps = 0;
+    } else {
+        obj->steps++;
+        if (AS_INT(obj->steps) & 2)
+            obj->x++;
+        else
+            obj->x--;
+        obj->y--;
+        object_set_frame(obj, obj->frame);
+    }
+    if (map_attr_at(obj->x, obj->y, 1).b.water)
+        object_draw(obj, 2);
+    else
+        FLAGS(obj) = 0;
+}
+
+/* eight frames at X's place */
+void type_52_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 0x52;
+        obj->x = player.x;
+        obj->y = player.y;
+        obj->facing = player.facing;
+        object_set_frame(obj, &x_frames[116]);
+        obj->steps = 0;
+        sound_play(15);
+    } else {
+        object_set_frame(obj, &x_frames[(obj->steps >> 1) + 116]);
+        obj->steps++;
+        if (obj->steps > (short)7)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* the marks of X's shots go when he changes weapon: their frames are the weapon's */
+
+/* the buster */
+void type_2F_update(struct object *obj)
+{
+    if (weapon != 0) {
+        FLAGS(obj) = 0;
+        return;
+    }
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 0x2F;
+        obj->steps = 0;
+        object_set_frame(obj, &fx_frames[82]);
+    } else {
+        obj->steps++;
+        if (obj->steps < (short)4)
+            object_set_frame(obj, &fx_frames[82]);
+        else if (obj->steps < (short)6)
+            object_set_frame(obj, &fx_frames[83]);
+        else if (obj->steps < (short)8)
+            object_set_frame(obj, &fx_frames[84]);
+        else
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* a flame going out */
+void type_45_update(struct object *obj)
+{
+    if (weapon != 4) {
+        FLAGS(obj) = 0;
+        return;
+    }
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 0x45;
+        obj->steps = 0;
+        object_set_frame(obj, &fx_frames[64]);
+    } else {
+        object_set_frame(obj, &fx_frames[obj->steps + 64]);
+        obj->steps++;
+        if (obj->steps > (short)3)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* mist off the shotgun ice: up, slower each time */
+void type_46_update(struct object *obj)
+{
+    if (weapon != 8) {
+        FLAGS(obj) = 0;
+        return;
+    }
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 0x46;
+        obj->speed_y = -2;
+        obj->steps = 0;
+        object_set_frame(obj, &fx_frames[62]);
+    } else {
+        object_set_frame(obj, &fx_frames[((obj->steps & 0xF) >> 2) + 62]);
+        if (!(AS_INT(obj->steps) & 3)) {
+            obj->y += obj->speed_y;
+            obj->speed_y++;
+        }
+        obj->steps++;
+        if (obj->steps > (short)31)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* a chip of the ice sled (type 0x47, or 0x48: the other shape), thrown */
+void type_47_update(struct object *obj)
+{
+    if (weapon != 8) {
+        FLAGS(obj) = 0;
+        return;
+    }
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->steps = 0;
+        if (obj->type == 0x47)
+            object_set_frame(obj, &fx_frames[77]);
+        else
+            object_set_frame(obj, &fx_frames[78]);
+        obj->type = 0x47;
+    } else {
+        object_set_frame(obj, obj->frame);
+        obj->steps++;
+        if (!(AS_INT(obj->steps) & 1))
+            obj->aim_y++;
+        obj->x += obj->aim_x;
+        obj->y += obj->aim_y;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* the crusher's dust, 8 frames */
+void type_05_update(struct object *obj)
+{
+    int first;
+
+    first = crusher_set + 14;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 5;
+        obj->steps = 0;
+        object_set_frame(obj, &stage_frames[first]);
+    } else {
+        object_set_frame(obj, &stage_frames[first + (obj->steps >> 1)]);
+        obj->steps++;
+        if (obj->steps > (short)7)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* one of the stage's own, 8 frames */
+void type_06_update(struct object *obj)
+{
+    int first;
+
+    first = effect_set + 10;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 6;
+        obj->steps = 0;
+        object_set_frame(obj, &stage_frames[first]);
+    } else {
+        object_set_frame(obj, &stage_frames[first + (obj->steps >> 1)]);
+        obj->steps++;
+        if (obj->steps >= (short)8)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* another, 4 frames */
+void type_07_update(struct object *obj)
+{
+    int first;
+
+    first = effect_set + 15;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 7;
+        obj->steps = 0;
+        object_set_frame(obj, &stage_frames[first]);
+    } else {
+        object_set_frame(obj, &stage_frames[first + obj->steps]);
+        obj->steps++;
+        if (obj->steps >= (short)4)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* a shot stopped */
+void type_08_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 8;
+        obj->steps = 0;
+        object_set_frame(obj, &fx_frames[9]);
+    } else {
+        object_set_frame(obj, &fx_frames[obj->steps + 9]);
+        obj->steps++;
+        if (obj->steps > (short)2)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* a charged shot stopped */
+void type_49_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 0x49;
+        obj->steps = 0;
+        object_set_frame(obj, &fx_frames[19]);
+    } else {
+        object_set_frame(obj, &fx_frames[obj->steps + 19]);
+        obj->steps++;
+        if (obj->steps > (short)4)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* the second charge's mark */
+void type_4A_update(struct object *obj)
+{
+    if (weapon != 0) {
+        FLAGS(obj) = 0;
+        return;
+    }
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 0x4A;
+        obj->steps = 0;
+        object_set_frame(obj, &fx_frames[68]);
+    } else {
+        object_set_frame(obj, &fx_frames[obj->steps + 68]);
+        obj->steps++;
+        if (obj->steps > (short)4)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* the third charge's mark */
+void type_4B_update(struct object *obj)
+{
+    if (weapon != 0) {
+        FLAGS(obj) = 0;
+        return;
+    }
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 0x4B;
+        obj->steps = 0;
+        object_set_frame(obj, &fx_frames[85]);
+    } else {
+        object_set_frame(obj, &fx_frames[obj->steps + 85]);
+        obj->steps++;
+        if (obj->steps > (short)2)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* the kinds of item: what they give (bits of state) and how much, and a script of frames */
+struct item_kind {
+    unsigned short gives;               /* 2: X's energy, 4: the weapon's, 8: a life */
+    short amount;
+    struct {
+        struct frame *frame;
+        unsigned short does;            /* 5: go on by the way; 0x10: back from here; 0x20: on */
+        char _6[12];
+    } steps[10];
+};
+extern struct item_kind item_kinds[5];
+
+/* an item an enemy dropped (types 9-0xD): it falls, lies there for 200 frames (the last 40
+ * blinking), and gives a unit a frame once taken (state 1). timer is its kind, steps its place in
+ * the script and aim_x the way it goes there. */
+void item_update(struct object *obj)
+{
+    int i;
+
+    probe_w = 3;
+    push_x = 0;
+    push_y = 0;
+    if (!obj->flags.on_screen) {
+        short kind, step, does;
+        struct frame *frame;
+
+        FLAGS(obj) |= 0xC0;
+        obj->state = 0;
+        obj->count = 200;
+        obj->timer = obj->type - 9;
+        obj->steps = 0;
+        obj->speed_y = -5;
+        obj->aim_x = 1;
+        obj->anim_step = 0;
+        kind = obj->timer;
+        step = obj->steps;
+        frame = item_kinds[kind].steps[step].frame;
+        does = item_kinds[kind].steps[step].does;
+        object_set_frame(obj, frame);
+        if (AS_INT(does) & 0x20)
+            obj->aim_x = 1;
+        if (AS_INT(does) & 0x10)
+            obj->aim_x = -1;
+        if (AS_INT(does) & 5)
+            obj->steps += obj->aim_x;
+        sprite_list_2(camera_x, camera_y, obj, obj->frame);
+    } else if (!(AS_INT(obj->state) & 1)) {
+        short kind, step, does, taken, hit;
+        struct frame *frame;
+
+        layer_render(obj, 1, 3);
+        obj->x += push_x;
+        obj->y += push_y;
+        kind = obj->timer;
+        step = obj->steps;
+        frame = item_kinds[kind].steps[step].frame;
+        does = item_kinds[kind].steps[step].does;
+        object_set_frame(obj, frame);
+        taken = 0;
+        if (hitbox_collide(&player, obj))
+            taken = 1;
+        else if (weapon == 7) {
+            for (hit = 0, i = 0; i < 3; i++)
+                if (player_shots[i].flags.on_screen
+                    && (hit = hitbox_collide(&player_shots[i], obj))) {
+                    obj->x = player_shots[i].x;
+                    obj->y = player_shots[i].y;
+                    object_set_frame(obj, frame);
+                    break;
+                }
+        }
+        if (obj->count >= (short)40 || AS_INT(obj->count) & 2)
+            sprite_list_2(camera_x, camera_y, obj, obj->frame);
+        if (AS_INT(does) & 0x20)
+            obj->aim_x = 1;
+        if (AS_INT(does) & 0x10)
+            obj->aim_x = -1;
+        if (AS_INT(does) & 5)
+            obj->steps += obj->aim_x;
+        if (taken) {
+            obj->state |= 1;
+            obj->state |= item_kinds[kind].gives;
+            obj->count = item_kinds[kind].amount;
+            sound_play(30);
+        } else if (obj->count-- <= (short)0)
+            FLAGS(obj) = 0;
+    } else if (obj->count > (short)0 && player.hits > (short)0) {
+        if (AS_INT(obj->state) & 2) {
+            if (player.hits < player_energy_max) {
+                player.hits++;
+                if (player.hits == player_energy_max)
+                    FLAGS(obj) = 0;
+                sound_play(30);
+            } else {
+                for (i = 0; i < stores_count; i++)
+                    if (stores[i] < 14) {
+                        stores[i]++;
+                        if (stores[i] == 14) {
+                            sound_play(32);
+                            FLAGS(obj) = 0;
+                        } else
+                            sound_play(31);
+                        break;
+                    }
+                if (obj->count < (short)6)
+                    FLAGS(obj) = 0;
+            }
+        } else if (AS_INT(obj->state) & 4) {
+            if (weapon_energy[weapon] < 28) {
+                weapon_energy[weapon]++;
+                sound_play(30);
+            } else {
+                for (i = 1; i < COUNT(weapon_energy); i++)
+                    if (weapon_energy[i] < 28) {
+                        weapon_energy[i]++;
+                        sound_play(30);
+                        break;
+                    }
+            }
+        } else if (AS_INT(obj->state) & 8) {
+            if (lives < 10)
+                lives++;
+            sound_play(33);
+        }
+        obj->count--;
+    } else
+        FLAGS(obj) = 0;
+}
+
+/* another of the stage's own, 10 frames */
+void type_0E_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 14;
+        obj->steps = 0;
+    }
+    object_set_frame(obj, &stage_frames[block_set + 16 + (obj->steps >> 1)]);
+    obj->steps++;
+    if (obj->steps > (short)9)
+        FLAGS(obj) = 0;
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* a block of 4 by 4 pieces round X, three patterns in turn, till he is let go (state 1) */
+void type_0F_update(struct object *obj)
+{
+    struct object piece;
+    int n, row, column;
+
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->steps = 0;
+    } else if (!(AS_INT(player.state) & 1)) {
+        piece.y = player.y - 8;
+        piece.facing.all = 0;
+        for (row = 0; row < 4; row++) {
+            piece.x = player.x - 12;
+            for (column = 0; column < 4; column++) {
+                n = block_patterns[obj->steps][row][column];
+                if (column < 2)
+                    piece.facing.all = 0;
+                else
+                    piece.facing.all = 0x80;
+                if (n) {
+                    object_set_frame(&piece, &stage_frames[block_set + 9 + (n - 1)]);
+                    sprite_list_2(camera_x, camera_y, &piece, piece.frame);
+                }
+                piece.x += 8;
+            }
+            piece.y += 6;
+        }
+        obj->steps++;
+        if (obj->steps > (short)2)
+            obj->steps = 0;
+    } else {
+        FLAGS(obj) = 0;
+        player.state &= ~1;
+    }
+}
+
+/* a shot flying left, with a trail (type 0x1E) */
+void type_10_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC2;
+        obj->hits = 1;
+        obj->weapon = 0;
+        obj->damage = 2;
+        obj->timer = 0;
+        object_set_frame(obj, &stage_frames[shot_set + 17]);
+        sound_play(48);
+    } else {
+        if ((short)(obj->timer++ & 1))
+            object_spawn(obj, 0x1E);
+        obj->x -= 6;
+        object_set_frame(obj, &stage_frames[shot_set + 17]);
+    }
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 1);
+    }
+}
+
+/* a shot stopped, 8 frames */
+void type_1D_update(struct object *obj)
+{
+    int first;
+
+    first = shot_set + 13;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->timer = 0;
+        object_set_frame(obj, &stage_frames[first]);
+    } else {
+        object_set_frame(obj, &stage_frames[first + (obj->timer >> 1)]);
+        obj->timer++;
+        if (obj->timer > (short)7)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* a shot's trail, 8 frames */
+void type_1E_update(struct object *obj)
+{
+    int first;
+
+    first = shot_set + 18;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->timer = 0;
+        object_set_frame(obj, &stage_frames[first]);
+    } else {
+        object_set_frame(obj, &stage_frames[first + (obj->timer >> 1)]);
+        obj->timer++;
+        if (obj->timer > (short)7)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* a shot that comes down at a slant, then runs along the floor (state 1) */
+void type_11_update(struct object *obj)
+{
+    int hit;
+
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->state = 0;
+        obj->damage = 2;
+        obj->steps = 0;
+        object_set_frame(obj, &stage_frames[shot_set + 22]);
+        sound_play(49);
+    } else {
+        probe_h = 6;
+        probe_dy = -6;
+        if (AS_INT(obj->state) & 1) {
+            push_x = -6;
+            push_y = 0;
+        } else {
+            push_x = -4;
+            push_y = 4;
+            land_hit = hit = layer_render(obj, 1, 3);
+            if (hit & 4)
+                obj->state |= 1;
+        }
+        obj->x += push_x;
+        obj->y += push_y;
+        object_set_frame(obj, &stage_frames[shot_set + 22 + obj->steps++]);
+        if (obj->steps > (short)2)
+            obj->steps = 0;
+    }
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 1);
+    }
+}
+
+/* a shot flying left, flapping */
+void type_12_update(struct object *obj)
+{
+    struct frame *frame;
+
+    frame = &stage_frames[arrow_set];
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        object_set_frame(obj, frame);
+        obj->damage = 1;
+        obj->steps = 0;
+    } else {
+        obj->x -= 8;
+        if (obj->steps < (short)2)
+            object_set_frame(obj, frame);
+        else if (obj->steps < (short)4 || obj->steps > (short)5)
+            object_set_frame(obj, &stage_frames[arrow_set + 1]);
+        else
+            object_set_frame(obj, &stage_frames[arrow_set + 2]);
+        obj->steps++;
+        if (obj->steps > (short)7)
+            obj->steps = 0;
+    }
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 0);
+    }
+}
+
+/* a shot flying by its aim; it bursts on X (state 1) */
+void type_13_update(struct object *obj)
+{
+    int first;
+    struct frame *frame;
+
+    first = star_set + 8;
+    frame = &stage_frames[first];
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->damage = 1;
+        obj->state = 0;
+        object_set_frame(obj, frame);
+    } else if (!(AS_INT(obj->state) & 1)) {
+        obj->x += obj->aim_x;
+        obj->y += obj->aim_y;
+        object_set_frame(obj, frame);
+        if (object_hurt_player(obj)) {
+            obj->state |= 1;
+            obj->steps = 0;
+        }
+    } else {
+        object_set_frame(obj, &stage_frames[first + ((obj->steps++ >> 1) + 1)]);
+        if (obj->steps > (short)3)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* a grenade, thrown at X in 11 frames: it arcs, slows, and bursts (type 0x1F) on the floor or
+ * on him */
+void type_14_update(struct object *obj)
+{
+    int first;
+    unsigned short sum;
+
+    probe_h = 32;
+    probe_dy = -32;
+    probe_w = 32;
+    probe_dx = -32;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC2;
+        obj->steps = 0;
+        obj->weapon = 3;
+        obj->hits = 2;
+        obj->damage = 4;
+        object_set_frame(obj, &stage_frames[grenade_set + 8]);
+        if (player.x < obj->x)
+            obj->dir_x = -1;
+        else if (player.x > obj->x)
+            obj->dir_x = 1;
+        else
+            obj->dir_x = 0;
+        if (obj->dir_x) {
+            sum = ABS(player.x - obj->x) % 11;
+            sum <<= 8;
+            sum /= ABS(player.x - obj->x);
+            obj->step_x = sum;
+        } else
+            obj->step_x = 0;
+        obj->frac_x = 0;
+        push_x = (player.x - obj->x) / 11;
+        push_y = -11;
+        layer_render(obj, 1, 1);
+        obj->x += push_x;
+        obj->y += push_y;
+        object_set_frame(obj, &stage_frames[grenade_set + 8]);
+        sound_play(65);
+    } else {
+        if (obj->speed_y >= 0) {
+            if (obj->speed_x < 0) {
+                obj->speed_x += 16;
+                if (obj->speed_x > 0)
+                    obj->speed_x = 0;
+            } else if (obj->speed_x > 0) {
+                obj->speed_x -= 16;
+                if (obj->speed_x < 0)
+                    obj->speed_x = 0;
+            }
+            probe_w = 2;
+        }
+        land_hit = layer_render(obj, 1, 1);
+        obj->x += push_x;
+        obj->y += push_y;
+        if (obj->speed_x != 0) {
+            sum = obj->frac_x + obj->step_x;
+            obj->frac_x = sum;
+            if ((unsigned short)(sum & 0xFF00))
+                obj->x += obj->dir_x;
+        }
+        first = grenade_set + 8;
+        if (obj->speed_y < 0)
+            object_set_frame(obj, &stage_frames[first]);
+        else if (obj->steps < (short)7)
+            object_set_frame(obj, &stage_frames[first + (obj->steps++ >> 2)]);
+        else
+            object_set_frame(obj, &stage_frames[grenade_set + 10]);
+        if (AS_INT(land_hit) & 4 || object_hurt_player(obj)) {
+            FLAGS(obj) = 0;
+            obj->aim_x = obj->damage;
+            object_spawn(obj, 0x1F);
+        }
+    }
+    if (object_despawn_off(obj, 0))
+        FLAGS(obj) = 0;
+    if (obj->flags.on_screen)
+        sprite_list_1(camera_x, camera_y, obj, obj->frame);
+}
+
+/* 16 frames of the grenade thrower's */
+void type_15_update(struct object *obj)
+{
+    int first;
+
+    first = grenade_set + 11;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->steps = 0;
+        object_set_frame(obj, &stage_frames[first]);
+    } else {
+        object_set_frame(obj, &stage_frames[first + (obj->steps++ >> 2)]);
+        if (obj->steps > (short)15)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* 16 frames */
+void type_16_update(struct object *obj)
+{
+    int first;
+
+    first = puff_set + 1;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->steps = 0;
+        object_set_frame(obj, &stage_frames[first]);
+    } else {
+        object_set_frame(obj, &stage_frames[first + (obj->steps++ >> 2)]);
+        if (obj->steps > (short)15)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* a bolt flying the way it faces */
+void type_17_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->damage = 1;
+        obj->timer = 0;
+        object_set_frame(obj, &stage_frames[bolt_set + 5]);
+        sound_play(76);
+    } else {
+        obj->x += obj->facing.b.left ? -8 : 8;
+        object_set_frame(obj, &stage_frames[bolt_set + 5 + (obj->timer >> 2)]);
+        obj->timer++;
+        if (obj->timer > (short)15)
+            obj->timer = 8;
+    }
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 1);
+    }
+}
+
+/* 24 frames */
+void type_18_update(struct object *obj)
+{
+    int first;
+
+    first = ring_set + 9;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->timer = 0;
+        object_set_frame(obj, &stage_frames[first]);
+    } else {
+        object_set_frame(obj, &stage_frames[first + (obj->timer >> 3)]);
+        obj->timer++;
+        if (obj->timer > (short)23)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* one picture, held 16 frames */
+void type_19_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->timer = 0;
+        object_set_frame(obj, &stage_frames[hold_set + 12]);
+    } else {
+        obj->timer++;
+        if (obj->timer > (short)15)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* thrown, in its spawner's frame, falling 8 a frame at most */
+void type_1A_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0x20C0;
+        obj->timer = 0;
+        obj->speed_y = obj->aim_y;
+    } else {
+        obj->x += obj->aim_x;
+        obj->speed_y++;
+        if (obj->speed_y > 8)
+            obj->speed_y = 8;
+        obj->y += obj->speed_y;
+        object_set_frame(obj, obj->frame);
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* a shot at X; when he is more above or below than beside, at 45 degrees */
+void type_1B_update(struct object *obj)
+{
+    int x, y;
+
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->damage = 2;
+        obj->timer = 0;
+        if (abs(player.x - obj->x) < abs(player.y - obj->y)) {
+            x = player.x < obj->x ? -8 : 8;
+            y = player.y < obj->y ? -8 : 8;
+            x += obj->x;
+            y += obj->y;
+        } else {
+            x = player.x;
+            y = player.y;
+        }
+        object_aim_at(obj, x, y, 8);
+        sound_play(76);
+    } else {
+        obj->x += obj->aim_x;
+        obj->y += obj->aim_y;
+        object_step(obj);
+    }
+    object_set_frame(obj, &stage_frames[aimed_set + 12]);
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 1);
+    }
+}
+
+/* that shot stopped, 6 frames */
+void type_1C_update(struct object *obj)
+{
+    int first;
+
+    first = aimed_set + 13;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->timer = 0;
+        object_set_frame(obj, &stage_frames[first]);
+    } else {
+        object_set_frame(obj, &stage_frames[first + (obj->timer >> 1)]);
+        obj->timer++;
+        if (obj->timer > (short)5)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* an explosion that hurts X, by its spawner's aim_x; it calls itself type 0 */
+void type_1F_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 0;
+        obj->steps = 0;
+        obj->facing.all = 0;
+        obj->damage = obj->aim_x;
+        object_set_frame(obj, &fx_frames[29]);
+        sound_play(38);
+    } else {
+        object_set_frame(obj, &fx_frames[(obj->steps >> 1) + 29]);
+        obj->steps++;
+        if (obj->steps >= (short)12)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 2);
+    }
+}
+
+/* a shot at X that X can shoot down: level if he is no higher than it, no steeper than 2 along
+ * for 1 up if he is above */
+void type_20_update(struct object *obj)
+{
+    int x, y;
+
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC2;
+        obj->weapon = 0x13;
+        obj->hits = 1;
+        obj->damage = 1;
+        if (player.y >= obj->y) {
+            x = player.x;
+            y = obj->y;
+        } else if (abs(player.x - obj->x) < abs(player.y - obj->y) * 2) {
+            x = player.x < obj->x ? -4 : 4;
+            y = player.y < obj->y ? -2 : 2;
+            x += obj->x;
+            y += obj->y;
+        } else {
+            x = player.x;
+            y = player.y;
+        }
+        object_aim_at(obj, x, y, 4);
+    } else if (obj->hits > (short)0) {
+        obj->x += obj->aim_x;
+        obj->y += obj->aim_y;
+        object_step(obj);
+    } else
+        FLAGS(obj) = 0;
+    object_set_frame(obj, &stage_frames[seeker_set + 7]);
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 1);
+    }
+}
+
+/* 4 frames */
+void type_21_update(struct object *obj)
+{
+    int first;
+
+    first = burst_set + 15;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->steps = 0;
+        object_set_frame(obj, &stage_frames[first]);
+    } else {
+        object_set_frame(obj, &stage_frames[first + (obj->steps++ >> 1)]);
+        if (obj->steps > (short)3)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* a burst, 6 frames */
+void type_22_update(struct object *obj)
+{
+    int first;
+
+    first = burst_set + 12;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->steps = 0;
+        object_set_frame(obj, &stage_frames[first]);
+        sound_play(38);
+    } else {
+        object_set_frame(obj, &stage_frames[first + (obj->steps++ >> 1)]);
+        if (obj->steps > (short)5)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* a drop falling 8 pixels a frame, 6 frames */
+void type_23_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->steps = 0;
+        object_set_frame(obj, &stage_frames[drip_set + 30]);
+    } else {
+        obj->y += 8;
+        object_set_frame(obj, obj->frame);
+        obj->steps++;
+        if (obj->steps > (short)5)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* another, 6 a frame, two pictures */
+void type_24_update(struct object *obj)
+{
+    int first;
+
+    first = drip_set + 26;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->steps = 0;
+        object_set_frame(obj, &stage_frames[first]);
+    } else {
+        object_set_frame(obj, &stage_frames[first + ((obj->steps >> 1) & 1)]);
+        obj->y += 6;
+        object_set_frame(obj, obj->frame);
+        obj->steps++;
+        if (obj->steps > (short)9)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* at X's place in stages 2, 5 and 8 (and another set for the rest), 14 frames; at their end he
+ * shows again */
+void type_4F_update(struct object *obj)
+{
+    int second, third;
+
+    second = capsule_set + 9;
+    third = capsule_set + 27;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->x = player.x;
+        obj->y = player.y;
+        obj->facing = player.facing;
+        obj->steps = 0;
+        switch (stage) {
+        case 5:
+            obj->frame = &stage_frames[capsule_set];
+            break;
+        case 2:
+            obj->frame = &stage_frames[second];
+            break;
+        case 8:
+            obj->frame = &stage_frames[third];
+            break;
+        default:
+            obj->frame = &stage_frames[capsule_set + 18];
+            break;
+        }
+        object_set_frame(obj, obj->frame);
+    } else {
+        switch (stage) {
+        case 5:
+            obj->frame = &stage_frames[(obj->steps >> 1) + capsule_set];
+            break;
+        case 2:
+            obj->frame = &stage_frames[(obj->steps >> 1) + second];
+            break;
+        case 8:
+            obj->frame = &stage_frames[(obj->steps >> 1) + third];
+            break;
+        default:
+            obj->frame = &stage_frames[capsule_set + 18 + (obj->steps >> 1)];
+            break;
+        }
+        object_set_frame(obj, obj->frame);
+        obj->steps++;
+        if (obj->steps > (short)13) {
+            FLAGS(obj) = 0;
+            object_set_frame(&player, x_frames);
+        }
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* the same, 6 frames */
+void type_50_update(struct object *obj)
+{
+    int second, first, third;
+
+    second = capsule_set + 16;
+    first = capsule_set + 7;
+    third = capsule_set + 34;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->x = player.x;
+        obj->y = player.y;
+        obj->facing = player.facing;
+        obj->steps = 0;
+        switch (stage) {
+        case 5:
+            obj->frame = &stage_frames[first];
+            break;
+        case 2:
+            obj->frame = &stage_frames[second];
+            break;
+        case 8:
+            obj->frame = &stage_frames[third];
+            break;
+        default:
+            obj->frame = &stage_frames[capsule_set + 25];
+            break;
+        }
+        object_set_frame(obj, obj->frame);
+    } else {
+        switch (stage) {
+        case 5:
+            if (obj->steps < (short)2)
+                obj->frame = &stage_frames[first];
+            else if (obj->steps < (short)4)
+                obj->frame = &stage_frames[capsule_set + 6];
+            else
+                obj->frame = &stage_frames[capsule_set + 8];
+            break;
+        case 2:
+            if (obj->steps < (short)2)
+                obj->frame = &stage_frames[second];
+            else if (obj->steps < (short)4)
+                obj->frame = &stage_frames[capsule_set + 15];
+            else
+                obj->frame = &stage_frames[capsule_set + 17];
+            break;
+        case 8:
+            if (obj->steps < (short)2)
+                obj->frame = &stage_frames[third];
+            else if (obj->steps < (short)4)
+                obj->frame = &stage_frames[capsule_set + 33];
+            else
+                obj->frame = &stage_frames[capsule_set + 35];
+            break;
+        default:
+            if (obj->steps < (short)2)
+                obj->frame = &stage_frames[capsule_set + 25];
+            else if (obj->steps < (short)4)
+                obj->frame = &stage_frames[capsule_set + 24];
+            else
+                obj->frame = &stage_frames[capsule_set + 26];
+            break;
+        }
+        object_set_frame(obj, obj->frame);
+        obj->steps++;
+        if (obj->steps > (short)5)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* two pictures that fall 12 a frame for 6 frames, turning about each frame, then stay for 2 */
+void type_51_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->steps = 0;
+        sound_play(64);
+    } else {
+        if (obj->steps < (short)6)
+            obj->y += 12;
+        obj->facing.all ^= 0x80;
+        obj->steps++;
+        if (obj->steps > (short)7)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen) {
+        sprite_list_2(camera_x, camera_y, obj, &stage_frames[drip_set + 31]);
+        sprite_list_2(camera_x, camera_y, obj, &stage_frames[drip_set + 32]);
+    }
+}
+
+/* thrown up; on the way down it sways, 4 pixels aside every third frame; gone on the floor */
+void type_25_update(struct object *obj)
+{
+    int n;
+
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->speed_x = 0;
+        obj->speed_y = obj->aim_y;
+        obj->steps = 0;
+        obj->timer = 0;
+        object_set_frame(obj, &stage_frames[hop_set + 11]);
+    } else {
+        probe_w = 1;
+        land_hit = layer_render(obj, 1, 3);
+        obj->x += push_x;
+        obj->y += push_y;
+        if (push_y >= 0) {
+            obj->steps++;
+            if (obj->steps > (short)2) {
+                obj->steps = 0;
+                obj->timer++;
+                if (obj->timer > (short)3)
+                    obj->timer = 0;
+                if (obj->timer == (short)0) {
+                    n = 0;
+                    obj->x -= 4;
+                    obj->y += 2;
+                } else if (obj->timer == (short)1) {
+                    n = 1;
+                    obj->x -= 4;
+                    obj->y -= 2;
+                } else if (obj->timer == (short)2) {
+                    n = 0;
+                    obj->x += 4;
+                    obj->y += 2;
+                } else {
+                    n = 2;
+                    obj->x += 4;
+                    obj->y -= 2;
+                }
+                obj->frame = &stage_frames[hop_set + 11 + n];
+            }
+        }
+        object_set_frame(obj, obj->frame);
+        if (AS_INT(land_hit) & 4)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* a rock: it starts at the place its spawner aims at, and falls for 18 frames, 12 a frame at
+ * most */
+void type_26_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->x = obj->aim_x;
+        obj->y = obj->aim_y;
+        obj->speed_y = 0;
+        obj->steps = 18;
+        object_set_frame(obj, &stage_frames[rock_set + 18]);
+    } else {
+        obj->speed_y++;
+        if (obj->speed_y > 12)
+            obj->speed_y = 12;
+        obj->y += obj->speed_y;
+        object_set_frame(obj, obj->frame);
+        obj->steps--;
+        if (obj->steps <= (short)0)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        sprite_list_2(camera_x, camera_y, obj, obj->frame);
+}
+
+/* the same rock thrown at X */
+void type_27_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->damage = 1;
+        object_aim_at(obj, player.x, player.y, 9);
+        object_set_frame(obj, &stage_frames[rock_set + 18]);
+    } else {
+        obj->x += obj->aim_x;
+        obj->y += obj->aim_y;
+        object_step(obj);
+        object_set_frame(obj, &stage_frames[rock_set + 18]);
+        object_hurt_player(obj);
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* debris: thrown by its aim, falling */
+void type_28_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+    } else {
+        obj->x += obj->aim_x;
+        obj->y += obj->aim_y;
+        obj->aim_y++;
+    }
+    object_set_frame(obj, obj->frame);
+    if (obj->flags.on_screen)
+        object_draw(obj, 3);
+}
+
+/* a wave along the ground for 42 frames, starting six moves out */
+void type_29_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->damage = 1;
+        obj->steps = 42;
+        obj->timer = 0;
+        obj->x += obj->aim_x * 6;
+        object_set_frame(obj, &stage_frames[obj->timer + (wave_set + 12)]);
+    } else {
+        obj->steps--;
+        if (obj->steps <= (short)0) {
+            FLAGS(obj) = 0;
+            return;
+        }
+        obj->x += obj->aim_x;
+        obj->timer++;
+        if (obj->timer > (short)8)
+            obj->timer = 0;
+        object_set_frame(obj, &stage_frames[obj->timer / 3 + (wave_set + 12)]);
+    }
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 1);
+    }
+}
+
+/* a shot that waits two frames at the muzzle, then flies right */
+void type_2A_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->damage = 1;
+        obj->x += 25;
+        obj->steps = 2;
+        object_set_frame(obj, &stage_frames[gun_set + 5]);
+        sound_play(76);
+    } else if (obj->steps == (short)0) {
+        obj->x += 4;
+        object_set_frame(obj, &stage_frames[gun_set + 6]);
+    } else
+        obj->steps--;
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 1);
+    }
+}
+
+/* a shot by its aim, seven times over, till it meets the map; there it goes off (type 0x2C) */
+void type_2B_update(struct object *obj)
+{
+    int hit;
+
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->aim_x *= 7;
+        obj->aim_y *= 7;
+        obj->x += obj->aim_x;
+        obj->y += obj->aim_y;
+        obj->damage = 1;
+    } else {
+        push_x = obj->aim_x;
+        push_y = obj->aim_y;
+        hit = (unsigned short)layer_render(obj, 1, 0);
+        obj->x += push_x;
+        obj->y += push_y;
+        if (hit & 0x1C) {
+            object_spawn(obj, 0x2C);
+            FLAGS(obj) = 0;
+        }
+    }
+    object_set_frame(obj, obj->frame);
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 1);
+    }
+}
+
+/* that shot going off: up to the wall, then 20 frames */
+void type_2C_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        object_set_frame(obj, &stage_frames[fuse_set + 7]);
+        push_x = obj->aim_x;
+        push_y = obj->aim_y;
+        layer_render(obj, 1, 0);
+        obj->x += push_x;
+        obj->y += push_y;
+        object_set_frame(obj, &stage_frames[fuse_set + 7]);
+        obj->steps = 0;
+    } else {
+        obj->steps++;
+        if (obj->steps >= (short)20)
+            FLAGS(obj) = 0;
+        obj->frame = &stage_frames[obj->steps / 5 + (fuse_set + 7)];
+        object_set_frame(obj, obj->frame);
+    }
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 1);
+    }
+}
+
+/* 8 frames */
+void type_2D_update(struct object *obj)
+{
+    int first;
+
+    first = wisp_set + 3;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->steps = 0;
+        object_set_frame(obj, &stage_frames[first]);
+    } else {
+        object_set_frame(obj, &stage_frames[first + (obj->steps++ >> 2)]);
+        if (obj->steps > (short)7)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* a homing missile. aim_x is its direction (of 16), aim_y its speed, steps the direction it had:
+ * every fifth frame it turns one step to X, and it speeds up when it needn't */
+void type_30_update(struct object *obj)
+{
+    unsigned short n;
+    short from, speed, last, to, want;
+    int turn;
+
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC2;
+        obj->timer = 4;
+        obj->steps = 0;
+        obj->aim_y = 1;
+        obj->weapon = 1;
+        obj->hits = 1;
+        obj->damage = 2;
+        if (!obj->facing.b.left)
+            n = missile_frames[0][obj->aim_x];
+        else
+            n = missile_frames[1][obj->aim_x];
+        object_set_frame(obj, &stage_frames[n + (missile_set + 44)]);
+        object_spawn(obj, 0x31);
+    } else if (obj->hits > (short)0) {
+        if (obj->aim_y < 32 && obj->timer-- == (short)0) {
+            from = obj->aim_x;
+            speed = obj->aim_y;
+            last = obj->steps;
+            want = object_aim_dir(obj, player.x, player.y);
+            obj->aim_x = from;
+            obj->aim_y = speed;
+            obj->steps = last;
+            obj->timer = 4;
+            to = want - 1;
+            if (from != to) {
+                if (to > from)
+                    to -= 16;
+                turn = from - to;
+                if (turn >= 8)
+                    obj->aim_x++;
+                else if (turn < 8)
+                    obj->aim_x--;
+            }
+            if (obj->aim_x > 15)
+                obj->aim_x -= 16;
+            if (obj->aim_x < 0)
+                obj->aim_x += 16;
+            if (obj->steps == obj->aim_x)
+                obj->aim_y++;
+        }
+        turn = obj->steps = obj->aim_x;
+        obj->x += aim_directions[turn].dx * obj->aim_y;
+        obj->y += aim_directions[turn].dy * obj->aim_y;
+        if (!obj->facing.b.left)
+            n = missile_frames[0][obj->aim_x];
+        else
+            n = missile_frames[1][obj->aim_x];
+        object_set_frame(obj, &stage_frames[n + (missile_set + 44)]);
+    } else
+        FLAGS(obj) = 0;
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 2);
+    }
+}
+
+/* the puff it leaves at the launch, 12 frames */
+void type_31_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->steps = 0;
+    } else {
+        object_set_frame(obj, &stage_frames[missile_set + 58 + (obj->steps++ >> 2)]);
+        if (obj->steps > (short)11)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* a shot by its aim, the way it faces, that X can shoot down */
+void type_32_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC2;
+        obj->weapon = 1;
+        obj->hits = 1;
+        obj->damage = 2;
+        object_set_frame(obj, &stage_frames[missile_set + 86]);
+    } else if (obj->hits > (short)0) {
+        obj->x += obj->facing.b.left ? -obj->aim_x : obj->aim_x;
+        obj->y += obj->aim_y;
+        object_set_frame(obj, &stage_frames[missile_set + 86]);
+    } else
+        FLAGS(obj) = 0;
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 2);
+    }
+}
+
+/* a lump of ice that bounces along (state 1: a hop starts, 2: it rises or falls, 0: down); a
+ * wall or an ice block (an enemy, 0x47) breaks it (flag 4) into four pieces */
+void type_33_update(struct object *obj)
+{
+    struct object piece;
+    int i;
+
+    probe_dy = -32;
+    probe_h = 32;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC2;
+        obj->state = 0;
+        obj->state |= 1;
+        obj->weapon = 0;
+        obj->hits = 1;
+        obj->damage = 2;
+        object_set_frame(obj, &stage_frames[ice_set + 17]);
+    } else if (!obj->flags.f4) {
+        if (AS_INT(obj->state) & 1) {
+            push_x = obj->facing.b.left ? -8 : 8;
+            push_y = -4;
+            land_hit = layer_render(obj, 1, 1);
+            obj->x += push_x;
+            obj->y += push_y;
+            object_set_frame(obj, &stage_frames[ice_set + 17]);
+            obj->state &= ~3;
+            obj->state |= 2;
+        } else if (AS_INT(obj->state) & 2) {
+            land_hit = layer_render(obj, 1, 1);
+            obj->x += push_x;
+            obj->y += push_y;
+            object_set_frame(obj, &stage_frames[ice_set + 17]);
+            if (AS_INT(land_hit) & 4) {
+                obj->state &= ~2;
+                obj->speed_y = -4;
+            }
+        } else {
+            land_hit = layer_render(obj, 1, 1);
+            obj->x += push_x;
+            obj->y += push_y;
+            object_set_frame(obj, &stage_frames[ice_set + 17]);
+        }
+        if (AS_INT(land_hit) & 0x18)
+            obj->flags.f4 = 1;
+        for (i = 0; i < enemy_count; i++)
+            if (enemies[i].type == 0x47 && enemies[i].flags.on_screen
+                && hitbox_collide(obj, &enemies[i]))
+                obj->flags.f4 = 1;
+    } else {
+        FLAGS(obj) = 0;
+        obj->state = 0;
+        piece.x = obj->x;
+        piece.y = obj->y;
+        piece.facing.all = 0;
+        piece.frame = &stage_frames[ice_set + 28];
+        piece.aim_x = -8;
+        piece.aim_y = -4;
+        object_spawn(&piece, 1);
+        piece.aim_x = 8;
+        piece.aim_y = -4;
+        object_spawn(&piece, 1);
+        piece.aim_x = -4;
+        piece.aim_y = 0;
+        object_spawn(&piece, 1);
+        piece.aim_x = 4;
+        piece.aim_y = 0;
+        object_spawn(&piece, 1);
+        sound_play(39);
+    }
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 1);
+    }
+}
+
+/* a lump of ice flying straight */
+void type_34_update(struct object *obj)
+{
+    struct object piece;
+    int i;
+
+    probe_dy = -32;
+    probe_h = 32;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC2;
+        obj->weapon = 0;
+        obj->hits = 1;
+        obj->damage = 2;
+        object_set_frame(obj, &stage_frames[ice_set + 17]);
+    } else if (!obj->flags.f4) {
+        push_x = obj->facing.b.left ? -12 : 12;
+        land_hit = layer_render(obj, 1, 0);
+        obj->x += push_x;
+        obj->y += push_y;
+        object_set_frame(obj, &stage_frames[ice_set + 17]);
+        if (AS_INT(land_hit) & 0x18)
+            obj->flags.f4 = 1;
+        for (i = 0; i < enemy_count; i++)
+            if (enemies[i].type == 0x47 && enemies[i].flags.on_screen
+                && hitbox_collide(obj, &enemies[i]))
+                obj->flags.f4 = 1;
+    } else {
+        FLAGS(obj) = 0;
+        obj->state = 0;
+        piece.x = obj->x;
+        piece.y = obj->y;
+        piece.facing.all = 0;
+        piece.frame = &stage_frames[ice_set + 28];
+        piece.aim_x = -8;
+        piece.aim_y = -4;
+        object_spawn(&piece, 1);
+        piece.aim_x = 8;
+        piece.aim_y = -4;
+        object_spawn(&piece, 1);
+        piece.aim_x = -4;
+        piece.aim_y = 0;
+        object_spawn(&piece, 1);
+        piece.aim_x = 4;
+        piece.aim_y = 0;
+        object_spawn(&piece, 1);
+        sound_play(39);
+    }
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 2);
+    }
+}
+
+/* a freezing breath, 31 frames: X touched turns to ice (his type 0x10) */
+void type_35_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->steps = 0;
+        obj->timer = 30;
+        object_set_frame(obj, &stage_frames[ice_set + 24]);
+    } else {
+        obj->x += obj->facing.b.left ? -obj->aim_x : obj->aim_x;
+        object_set_frame(obj, &stage_frames[ice_set + 24 + (obj->steps++ >> 1)]);
+        if (obj->steps > (short)7)
+            obj->steps = 0;
+        if (obj->timer-- == (short)0) {
+            FLAGS(obj) = 0;
+            obj->state = 0;
+        }
+        if (hitbox_collide(&player, obj))
+            player.type = 16;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+void type_36_update(struct object *obj)
+{
+}
+
+/* a piece falling 8 a frame */
+void type_37_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        object_set_frame(obj, &stage_frames[drop_set + 45]);
+        obj->damage = 2;
+    } else {
+        obj->y += 8;
+        object_set_frame(obj, obj->frame);
+        object_hurt_player(obj);
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* pieces that fly by their aim */
+void type_38_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        object_set_frame(obj, obj->frame);
+        obj->damage = 2;
+    } else {
+        obj->x += obj->aim_x;
+        obj->y += obj->aim_y;
+        object_set_frame(obj, obj->frame);
+        object_hurt_player(obj);
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+void type_39_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        object_set_frame(obj, obj->frame);
+        obj->damage = 2;
+    } else {
+        obj->x += obj->aim_x;
+        obj->y += obj->aim_y;
+        object_set_frame(obj, obj->frame);
+        object_hurt_player(obj);
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* moves by its aim's y, for as many frames as its aim's x */
+void type_3A_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        object_set_frame(obj, obj->frame);
+    } else {
+        obj->y += obj->aim_y;
+        object_set_frame(obj, obj->frame);
+        obj->aim_x--;
+        if (obj->aim_x <= 0)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* thrown up, at half speed, till it is back below where it started */
+void type_3B_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        object_set_frame(obj, obj->frame);
+        obj->spawn_y = obj->y;
+        obj->steps = 0;
+    } else {
+        obj->steps++;
+        if (obj->steps % 2) {
+            obj->x += obj->aim_x;
+            obj->y += obj->aim_y;
+            obj->aim_y++;
+        }
+        object_set_frame(obj, obj->frame);
+        if (obj->y > obj->spawn_y)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* rises a pixel a frame, 20 frames */
+void type_3C_update(struct object *obj)
+{
+    int first;
+
+    first = rise_set + 9;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        object_set_frame(obj, &stage_frames[first]);
+        obj->steps = 0;
+        sound_play(92);
+    } else {
+        obj->y--;
+        object_set_frame(obj, &stage_frames[obj->steps / 5 + first]);
+        obj->steps++;
+        if (obj->steps >= (short)20)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* a shot along the ground the way it faces, turning in three pictures */
+void type_3D_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->steps = 0;
+        obj->damage = 2;
+        object_set_frame(obj, &stage_frames[wheel_set + 30]);
+    } else {
+        obj->x += obj->facing.b.left ? -obj->aim_x : obj->aim_x;
+        object_set_frame(obj, &stage_frames[wheel_set + 30 + (obj->steps++ >> 1)]);
+        if (obj->steps > (short)5)
+            obj->steps = 0;
+    }
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 2);
+    }
+}
+
+/* a leaf drifting down in a zigzag for 60 to 109 frames, a move every fourth */
+void type_3E_update(struct object *obj)
+{
+    int n, d;
+
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        object_set_frame(obj, &stage_frames[leaf_set]);
+        obj->steps = rand() % 50 + 60;
+        obj->timer = 0;
+    } else {
+        if (obj->steps % 4 == 0) {
+            obj->timer++;
+            n = obj->steps / 3 % 8;
+            switch (n % 4) {
+            case 0:
+                d = 2;
+                break;
+            case 1:
+                d = 5;
+                obj->y += 3;
+                break;
+            case 2:
+                d = 5;
+                obj->y += 2;
+                break;
+            case 3:
+                d = 2;
+                obj->y++;
+                break;
+            }
+            if (n >= 4)
+                obj->x -= d;
+            else
+                obj->x += d;
+            if (n >= 3 && n <= 6)
+                obj->facing.b.left = 1;
+            else
+                obj->facing.b.left = 0;
+            object_set_frame(obj, &stage_frames[leaf_set + zigzag_frames[n]]);
+        }
+        obj->steps--;
+        if (obj->steps <= (short)0)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* a flare that stays where it is for as many frames as its aim's x */
+void type_3F_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->damage = 2;
+        obj->steps = 0;
+        obj->x += belt_left ? -1 : 1;
+        object_set_frame(obj, &stage_frames[flare_set + 43]);
+    } else {
+        object_set_frame(obj, &stage_frames[flare_set + 35 + ((obj->steps >> 1) % 3 + 8)]);
+        obj->steps++;
+        if (--obj->aim_x == 0)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 1);
+    }
+}
+
+/* a flare that falls, three moves a frame; on the floor it goes out (state 1) unless it lands in
+ * oil (type 0x41): there it burns that up, and rides the belt trailing flames (state 2) */
+void type_40_update(struct object *obj)
+{
+    int i, j, hit, first;
+
+    first = flare_set + 35;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->state = 0;
+        obj->damage = 2;
+        obj->steps = 0;
+        obj->timer = 0;
+        obj->speed_x = obj->aim_x;
+        object_set_frame(obj, &stage_frames[first]);
+        sound_play(93);
+    } else if (obj->state == (unsigned short)0) {
+        obj->timer++;
+        obj->frame = &stage_frames[first + (obj->timer >> 1) % 3];
+        for (hit = 0, i = 0; i < 3; i++) {
+            push_x = 0;
+            push_y = 0;
+            obj->steps++;
+            hit = (unsigned short)layer_render(obj, 1, 1);
+            obj->x += push_x;
+            obj->speed_y--;
+            if (hit & 4 || hit & 0x18) {
+                obj->state = 1;
+                obj->timer = 0;
+                if (hit & 4) {
+                    for (j = 0; j < 4; j++)
+                        if (obj->x >= oil[j].left && obj->x <= oil[j].right) {
+                            oil[j].left = 0;
+                            oil[j].right = 0;
+                            object_set_frame(obj, &stage_frames[flare_set + 38]);
+                            obj->state = 2;
+                            sound_play(94);
+                        }
+                }
+                break;
+            }
+        }
+        while (obj->steps >= obj->aim_y) {
+            obj->steps -= obj->aim_y;
+            obj->speed_y++;
+            obj->y += push_y;
+        }
+        object_set_frame(obj, obj->frame);
+        object_hurt_player(obj);
+    } else {
+        obj->timer++;
+        if (obj->state == (unsigned short)1) {
+            if (obj->timer >= (short)16) {
+                FLAGS(obj) = 0;
+                return;
+            }
+            if (obj->timer >= (short)8)
+                obj->y--;
+            obj->frame = &stage_frames[flare_set + 35 + ((obj->timer >> 2) + 4)];
+            object_set_frame(obj, obj->frame);
+            if (obj->timer < (short)2)
+                object_hurt_player(obj);
+        } else {
+            push_y = 0;
+            layer_render(obj, 1, 1);
+            obj->y += push_y;
+            obj->x += belt_left ? -1 : 1;
+            if (obj->timer >= (short)2 && obj->timer <= (short)6 && !(AS_INT(obj->timer) & 1)) {
+                obj->y -= (obj->timer >> 1) * 12;
+                obj->aim_x = 16 - obj->timer * 2;
+                object_spawn(obj, 0x3F);
+                obj->y += (obj->timer >> 1) * 12;
+            }
+            obj->frame = &stage_frames[flare_set + 35 + (((obj->timer - 2) >> 1) % 3 + 8)];
+            if (obj->timer >= (short)90 || obj->right <= arena_left || obj->left >= arena_right)
+                FLAGS(obj) = 0;
+            object_set_frame(obj, obj->frame);
+            if (obj->flags.on_screen)
+                object_hurt_player(obj);
+        }
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* a gob of oil (four at most, count is its place in oil): it falls by its aim, spreads on the
+ * floor (state 1) and rides the belt to the arena's end, or till a flare burns it up */
+void type_41_update(struct object *obj)
+{
+    int i, hit;
+
+    if (!obj->flags.on_screen) {
+        for (i = 0; i < COUNT(oil); i++)
+            if (!oil[i].left)
+                break;
+        if (i >= 4)
+            return;
+        FLAGS(obj) |= 0x40C0;
+        obj->steps = 0;
+        obj->timer = 0;
+        obj->state = 0;
+        obj->count = i;
+        obj->speed_x = obj->aim_x;
+        obj->speed_y = obj->aim_y;
+        obj->frame = &stage_frames[flare_set + 27];
+    } else if (obj->state == (unsigned short)0) {
+        obj->timer++;
+        obj->frame = &stage_frames[flare_set + 27 + (obj->timer >> 2) % 3];
+        probe_dy = -10;
+        probe_h = 10;
+        hit = (unsigned short)layer_render(obj, 1, 1);
+        obj->x += push_x;
+        obj->y += push_y;
+        if (hit & 0x18) {
+            FLAGS(obj) = 0;
+            oil[obj->count].left = 0;
+            oil[obj->count].right = 0;
+            oil_count--;
+            return;
+        }
+        if (hit & 4) {
+            obj->state = 1;
+            obj->timer = 0;
+            sound_play(92);
+        }
+    } else {
+        obj->timer++;
+        if (obj->timer <= (short)13)
+            obj->frame = &stage_frames[flare_set + 30 + (obj->timer >> 2)];
+        object_set_frame(obj, obj->frame);
+        obj->x += belt_left ? -1 : 1;
+        push_y = 1;
+        layer_render(obj, 1, 0);
+        obj->y += push_y;
+    }
+    object_set_frame(obj, obj->frame);
+    oil[obj->count].left = obj->left;
+    oil[obj->count].right = obj->right;
+    if (!oil[obj->count].left || obj->right <= arena_left || obj->left >= arena_right) {
+        FLAGS(obj) = 0;
+        oil[obj->count].left = 0;
+        oil[obj->count].right = 0;
+        oil_count--;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* a bomb thrown by its aim, that explodes on X, on the floor or after 140 to 171 frames; in
+ * water it sinks straight down, but now and then (count) bobs up */
+void type_42_update(struct object *obj)
+{
+    int hit;
+
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC2;
+        obj->weapon = 0;
+        obj->hits = 1;
+        obj->damage = 3;
+        obj->speed_x = obj->aim_x;
+        obj->speed_y = obj->aim_y;
+        obj->frame = &stage_frames[blob_set + 14];
+        obj->steps = 0;
+        obj->count = 0;
+        obj->timer = (rand() & 0x1F) + 140;
+    } else if (obj->timer != (short)0) {
+        push_y = 0;
+        obj->timer--;
+        if (map_attr_at(obj->x, obj->y, 1).b.water) {
+            if (obj->count == (short)0 && !(rand() & 0x7F))
+                obj->count = 1;
+            if (obj->count != (short)0 && obj->speed_y > -3)
+                push_y = -1;
+            else
+                obj->count = 0;
+        } else
+            obj->count = 0;
+        probe_dy = -10;
+        probe_h = 10;
+        hit = (unsigned short)layer_render(obj, 1, 1);
+        if (map_attr_at(obj->x, obj->y, 1).b.water) {
+            push_x = 0;
+            obj->speed_x = 0;
+            if (push_y != 0)
+                push_y = 2;
+        }
+        obj->x += push_x;
+        obj->y += push_y;
+        obj->frame = &stage_frames[blob_set + 14 + blob_frames[obj->steps / 2]];
+        obj->steps++;
+        obj->steps %= (short)8;
+        if (hit & 4)
+            obj->timer = 0;
+    } else {
+        if ((short)sprite_list_1(camera_x, camera_y, obj, obj->frame))
+            object_spawn(obj, 0);
+        FLAGS(obj) = 0;
+    }
+    object_set_frame(obj, obj->frame);
+    if (obj->flags.on_screen) {
+        if (object_hurt_player(obj))
+            obj->timer = 0;
+        sprite_list_1(camera_x, camera_y, obj, obj->frame);
+    }
+}
+
+/* to the place it is aimed at, for as many frames as its spawner left in steps */
+void type_43_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->frame = &stage_frames[ember_set + 45];
+        object_aim_at(obj, obj->aim_x, obj->aim_y, 4);
+    } else {
+        obj->x += obj->aim_x;
+        obj->y += obj->aim_y;
+        object_step(obj);
+        if (--obj->steps == 0)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen) {
+        object_set_frame(obj, obj->frame);
+        object_draw(obj, 1);
+    }
+}
+
+/* a mine: over the floor it waits 190 to 207 frames and drops (state 1), else 62; then, or when X
+ * touches it, it explodes */
+void type_44_update(struct object *obj)
+{
+    int hit;
+
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->damage = 1;
+        obj->frame = &stage_frames[ball_set + 8];
+        object_set_frame(obj, obj->frame);
+        if ((unsigned short)(map_attr_at(obj->x, obj->bottom, 1).all & 0x20F1)) {
+            obj->state &= ~1;
+            obj->timer = 62;
+        } else {
+            obj->state |= 1;
+            obj->timer = rand() % 18 + 190;
+        }
+        obj->steps = 0;
+    } else if (obj->timer != (short)0) {
+        obj->timer--;
+        if (AS_INT(obj->state) & 1) {
+            hit = (unsigned short)layer_render(obj, 1, 1);
+            obj->y += push_y;
+            obj->frame = &stage_frames[ball_set + 8 + ball_frames[obj->steps >> 1]];
+            obj->steps++;
+            if (obj->steps > (short)9)
+                obj->steps = 6;
+            if (hit & 4)
+                obj->timer = 0;
+        }
+    } else {
+        object_spawn(obj, 0);
+        FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen) {
+        object_set_frame(obj, obj->frame);
+        if (object_hurt_player(obj))
+            obj->timer = 0;
+        object_draw(obj, 1);
+    }
+}
+
+/* the same as 0x43 */
+void type_65_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->frame = &stage_frames[burst_set + 17];
+        object_aim_at(obj, obj->aim_x, obj->aim_y, 4);
+    } else {
+        obj->x += obj->aim_x;
+        obj->y += obj->aim_y;
+        object_step(obj);
+        if (--obj->steps == 0)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen) {
+        object_set_frame(obj, obj->frame);
+        object_draw(obj, 1);
+    }
+}
+
+/* a bubble rising 2 pixels a frame, till it has been in water and leaves it */
+void type_64_update(struct object *obj)
+{
+    struct frame *frame;
+
+    frame = &stage_frames[burst_set + 18];
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 0x64;
+        obj->steps = 0;
+        obj->timer = 0;
+        object_set_frame(obj, frame);
+    } else {
+        obj->steps++;
+        if (!(AS_INT(obj->steps) & 6))
+            obj->frame = frame;
+        else if ((short)(obj->steps & 6) == (short)4)
+            obj->frame = &stage_frames[burst_set + 20];
+        else
+            obj->frame = &stage_frames[burst_set + 19];
+        obj->y -= 2;
+        object_set_frame(obj, obj->frame);
+    }
+    if (map_attr_at(obj->x, obj->top, 1).b.water) {
+        sprite_list_0(camera_x, camera_y, obj, obj->frame);
+        obj->timer = 1;
+    } else if (obj->timer == (short)0) {
+        if (obj->flags.on_screen)
+            sprite_list_0(camera_x, camera_y, obj, obj->frame);
+    } else
+        FLAGS(obj) = 0;
+}
+
+/* the same */
+void type_4E_update(struct object *obj)
+{
+    struct frame *frame;
+
+    frame = &stage_frames[rise2_set + 8];
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 0x4E;
+        obj->steps = 0;
+        obj->timer = 0;
+        object_set_frame(obj, frame);
+    } else {
+        obj->steps++;
+        if (!(AS_INT(obj->steps) & 6))
+            obj->frame = frame;
+        else if ((short)(obj->steps & 6) == (short)4)
+            obj->frame = &stage_frames[rise2_set + 10];
+        else
+            obj->frame = &stage_frames[rise2_set + 9];
+        obj->y -= 2;
+        object_set_frame(obj, obj->frame);
+    }
+    if (map_attr_at(obj->x, obj->top, 1).b.water) {
+        sprite_list_0(camera_x, camera_y, obj, obj->frame);
+        obj->timer = 1;
+    } else if (obj->timer == (short)0) {
+        if (obj->flags.on_screen)
+            sprite_list_0(camera_x, camera_y, obj, obj->frame);
+    } else
+        FLAGS(obj) = 0;
+}
+
+/* a disc flying by its aim's x for 64 frames; then it explodes */
+void type_53_update(struct object *obj)
+{
+    int first;
+
+    first = disc_set + 5;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        object_set_frame(obj, &stage_frames[first]);
+        obj->damage = 2;
+        obj->steps = 0;
+    } else {
+        obj->x += obj->aim_x;
+        object_set_frame(obj, &stage_frames[first + ((obj->steps >> 2) & 3)]);
+        object_hurt_player(obj);
+        obj->steps++;
+        if (obj->steps > (short)63) {
+            FLAGS(obj) = 0;
+            object_spawn(obj, 0);
+        }
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* 12 frames */
+void type_54_update(struct object *obj)
+{
+    int first;
+
+    first = dust_set + 7;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        object_set_frame(obj, &stage_frames[first]);
+        obj->steps = 0;
+    } else {
+        object_set_frame(obj, &stage_frames[first + (obj->steps >> 2)]);
+        obj->steps++;
+        if (obj->steps > (short)11)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* two pictures, 0x20 and 0x50 below where it starts, 15 frames */
+void type_55_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->aim_y = obj->y;
+        obj->steps = 0;
+    } else {
+        obj->steps++;
+        if (obj->steps > (short)14)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen) {
+        obj->y = obj->aim_y + 0x20;
+        object_set_frame(obj, &stage_frames[(obj->steps >> 1) + pillar_set]);
+        object_draw(obj, 3);
+        obj->y = obj->aim_y + 0x50;
+        object_set_frame(obj, &stage_frames[pillar_set + 8 + (obj->steps >> 1)]);
+        object_draw(obj, 3);
+    }
+}
+
+/* the same, 3 frames */
+void type_56_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->aim_y = obj->y;
+        obj->steps = 0;
+    } else {
+        obj->steps++;
+        if (obj->steps > (short)2)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen) {
+        obj->y = obj->aim_y + 0x20;
+        object_set_frame(obj, &stage_frames[pillar_set + 16 + (obj->steps >> 1)]);
+        object_draw(obj, 3);
+        obj->y = obj->aim_y + 0x50;
+        object_set_frame(obj, &stage_frames[pillar_set + 18 + (obj->steps >> 1)]);
+        object_draw(obj, 3);
+    }
+}
+
+/* an egg: thrown the way it faces, slowing; on the floor it breaks into three pieces of shell and
+ * four small enemies (type 0x58) */
+void type_57_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->speed_y = 0;
+        obj->aim_x = obj->facing.b.left ? -6 : 6;
+        obj->steps = 0;
+        object_set_frame(obj, &stage_frames[egg_set + 16]);
+    } else {
+        obj->speed_x = 0;
+        if ((short)(obj->steps++ & 1)) {
+            if (obj->aim_x > 0)
+                obj->aim_x--;
+            if (obj->aim_x < 0)
+                obj->aim_x++;
+        }
+        push_y = 0;
+        push_x = obj->aim_x;
+        land_hit = layer_render(obj, 1, 1);
+        obj->x += push_x;
+        obj->y += push_y;
+        object_set_frame(obj, &stage_frames[egg_set + 16]);
+        if (AS_INT(land_hit) & 4) {
+            spawner.x = obj->x;
+            spawner.y = obj->y;
+            spawner.aim_x = (rand() & 7) - 4;
+            spawner.aim_y = (rand() & 3) - 5;
+            spawner.frame = &stage_frames[egg_set + 17];
+            object_spawn(&spawner, 0x28);
+            spawner.aim_x = (rand() & 7) - 4;
+            spawner.aim_y = (rand() & 3) - 5;
+            object_spawn(&spawner, 0x28);
+            spawner.aim_x = (rand() & 7) - 4;
+            spawner.aim_y = (rand() & 3) - 5;
+            object_spawn(&spawner, 0x28);
+            spawner.x = obj->x;
+            spawner.y = obj->y;
+            spawner.facing.all = 0x80;
+            spawner.aim_x = -4;
+            spawner.aim_y = -3;
+            object_spawn(&spawner, 0x58);
+            spawner.facing.all = 0;
+            spawner.aim_x = 4;
+            spawner.aim_y = -3;
+            object_spawn(&spawner, 0x58);
+            spawner.facing.all = 0x80;
+            spawner.aim_x = -4;
+            spawner.aim_y = 3;
+            object_spawn(&spawner, 0x58);
+            spawner.facing.all = 0;
+            spawner.aim_x = 4;
+            spawner.aim_y = 3;
+            object_spawn(&spawner, 0x58);
+            FLAGS(obj) = 0;
+        }
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* what comes out: seven frames by its aim, then at X. One shot kills it, and so does hitting X */
+void type_58_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC2;
+        obj->hits = 1;
+        obj->weapon = 1;
+        obj->damage = 1;
+        obj->steps = 0;
+        obj->timer = 0;
+        object_set_frame(obj, &stage_frames[egg_set + 18]);
+    } else if (obj->hits > (short)0) {
+        obj->x += obj->aim_x;
+        obj->y += obj->aim_y;
+        obj->timer++;
+        if (obj->timer > (short)7) {
+            if (obj->timer == (short)8) {
+                object_aim_at(obj, player.x, player.y, 4);
+                if (obj->x > player.x)
+                    obj->facing.all = 0x80;
+                else
+                    obj->facing.all = 0;
+            } else
+                obj->timer = 8;
+            object_step(obj);
+        }
+        obj->steps++;
+        if (obj->steps > (short)5)
+            obj->steps = 0;
+        object_set_frame(obj, &stage_frames[egg_set + 18 + (obj->steps >> 1)]);
+    } else
+        FLAGS(obj) = 0;
+    if (obj->flags.on_screen) {
+        if (object_hurt_player(obj))
+            FLAGS(obj) = 0;
+        object_draw(obj, 2);
+    }
+}
+
+/* 4 frames */
+void type_59_update(struct object *obj)
+{
+    int first;
+
+    first = foam_set + 16;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->state = 0;
+        obj->steps = 0;
+        object_set_frame(obj, &stage_frames[first]);
+    } else {
+        object_set_frame(obj, &stage_frames[first + (obj->steps >> 1)]);
+        obj->steps++;
+        if (obj->steps > (short)3)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* foam falling 32 pixels a frame; on the floor it splashes up (type 0x5B) and goes in 6 frames */
+void type_5A_update(struct object *obj)
+{
+    int hit;
+
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->state = 0;
+        obj->damage = 4;
+        obj->steps = 0;
+        obj->speed_x = 0;
+        obj->speed_y = 0;
+        object_set_frame(obj, &stage_frames[foam_set + 18]);
+        sound_play(49);
+    } else {
+        probe_w = 32;
+        push_y = 32;
+        push_x = 0;
+        obj->speed_y = 0;
+        land_hit = hit = layer_render(obj, 1, 0);
+        obj->x += push_x;
+        obj->y += push_y;
+        if (!(hit & 4)) {
+            obj->state |= 1;
+            obj->steps ^= 1;
+            object_set_frame(obj, &stage_frames[foam_set + 18 + obj->steps]);
+        } else {
+            if (obj->steps < (short)2) {
+                obj->steps = 2;
+                obj->aim_y = -1;
+                object_spawn(obj, 0x5B);
+            }
+            object_set_frame(obj, &stage_frames[foam_set + 18 + (obj->steps >> 1)]);
+            obj->steps++;
+            if (obj->steps > (short)7)
+                FLAGS(obj) = 0;
+        }
+    }
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 1);
+    }
+}
+
+/* a splash moving by its aim's y, 10 frames */
+void type_5B_update(struct object *obj)
+{
+    int first;
+
+    first = foam_set + 11;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->state = 0;
+        obj->steps = 0;
+        object_set_frame(obj, &stage_frames[first]);
+    } else {
+        obj->y += obj->aim_y;
+        object_set_frame(obj, &stage_frames[first + (obj->steps >> 1)]);
+        obj->steps++;
+        if (obj->steps > (short)9)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* a drop thrown by its aim, falling 12 a frame at most */
+void type_5C_update(struct object *obj)
+{
+    struct frame *frame;
+
+    frame = &stage_frames[foam_set + 23];
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->state = 0;
+        obj->speed_y = obj->aim_y;
+        object_set_frame(obj, frame);
+    } else {
+        obj->x += obj->aim_x;
+        obj->y += obj->speed_y;
+        object_set_frame(obj, frame);
+        obj->speed_y++;
+        if (obj->speed_y > 12)
+            obj->speed_y = 12;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* foam that holds X (his type 0x15): it falls, bounces off walls, and lies 72 frames on the
+ * floor, half that if he keeps pushing left or right; then it goes and he is free */
+void type_5D_update(struct object *obj)
+{
+    int hit;
+
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->state = 0;
+        obj->steps = 2;
+        obj->timer = 0;
+        obj->speed_y = obj->aim_y;
+        object_set_frame(obj, &stage_frames[foam_set + 23]);
+    } else if (obj->steps < (short)8) {
+        probe_dy = -6;
+        probe_h = 6;
+        push_y = 0;
+        push_x = obj->aim_x;
+        obj->speed_x = 0;
+        land_hit = hit = layer_render(obj, 1, 1);
+        obj->x += push_x;
+        obj->y += push_y;
+        if (!(hit & 4)) {
+            if (hit & 0x18)
+                obj->aim_x = -obj->aim_x;
+            if ((short)(hitbox_collide(&player, obj) & 2)) {
+                if (player.type == 3) {
+                    obj->x = player.x;
+                    obj->y = player.y;
+                    obj->aim_x = 0;
+                    player.type = 0x15;
+                    if (AS_INT(player.status) & 0x1F)
+                        obj->speed_y = player.speed_y;
+                }
+                object_set_frame(obj, &stage_frames[foam_set + 31]);
+            } else if (obj->speed_y < 0)
+                object_set_frame(obj, &stage_frames[foam_set + 23]);
+            else
+                object_set_frame(obj, &stage_frames[foam_set + 22]);
+        } else {
+            object_set_frame(obj, &stage_frames[foam_set + 22 + (obj->steps >> 1)]);
+            obj->steps++;
+        }
+    } else if (obj->timer < (short)72) {
+        if ((short)(hitbox_collide(&player, obj) & 2)) {
+            if (player.type == 3) {
+                player.type = 0x15;
+                obj->x = player.x;
+            }
+            object_set_frame(obj, &stage_frames[foam_set + 29 + ((obj->timer >> 2) & 1)]);
+        } else
+            object_set_frame(obj, &stage_frames[foam_set + 26
+                                                + bubble_frames[(obj->timer >> 2) & 3]]);
+        obj->timer++;
+        if (player.type == 0x15 && (short)(hitbox_collide(&player, obj) & 2)
+            && AS_INT(last_key) & 3)
+            obj->timer++;
+    } else {
+        if (player.type == 0x15 && (short)(hitbox_collide(&player, obj) & 2))
+            player.type = 3;
+        object_set_frame(obj, &stage_frames[foam_set + 31 + ((obj->timer - 72) >> 1)]);
+        obj->timer++;
+        if (obj->timer > (short)81)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* flies by its aim, two pictures */
+void type_5E_update(struct object *obj)
+{
+    int first;
+
+    first = net_set + 12;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        object_set_frame(obj, &stage_frames[first]);
+        obj->steps = 0;
+    } else {
+        obj->x += obj->aim_x;
+        obj->y += obj->aim_y;
+        object_set_frame(obj, &stage_frames[first + ((obj->steps >> 1) & 1)]);
+        obj->steps++;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* the same, level; X touched is caught (his type 0x16), in a block (type 0xF) */
+void type_5F_update(struct object *obj)
+{
+    int first;
+
+    first = net_set + 12;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        object_set_frame(obj, &stage_frames[first]);
+        obj->steps = 0;
+    } else {
+        obj->x += obj->aim_x;
+        object_set_frame(obj, &stage_frames[first + ((obj->steps >> 1) & 1)]);
+        obj->steps++;
+        if ((short)(hitbox_collide(&player, obj) & 2) && player.type != 0x16) {
+            FLAGS(obj) = 0;
+            player.type = 0x16;
+            player.timer = 0;
+            object_spawn(&player, 0xF);
+            if (player.flags.hurt) {
+                player.flags.hurt = 0;
+                player.count = 0;
+            }
+        }
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 2);
+}
+
+/* falls, moving by its aim the way it faces; on the floor it parts into two (type 0x61) */
+void type_60_update(struct object *obj)
+{
+    push_x = 0;
+    push_y = 0;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        object_set_frame(obj, &stage_frames[net_set + 14]);
+        obj->speed_y = 0;
+        if (obj->facing.b.left)
+            obj->aim_x = -obj->aim_x;
+    } else {
+        push_x = obj->aim_x;
+        obj->speed_x = 0;
+        land_hit = layer_render(obj, 1, 3);
+        obj->x += push_x;
+        obj->y += push_y;
+        object_set_frame(obj, &stage_frames[net_set + 14]);
+        if (AS_INT(land_hit) & 4) {
+            spawner.x = obj->x;
+            spawner.y = obj->y;
+            spawner.facing = obj->facing;
+            spawner.aim_x = 8;
+            object_spawn(&spawner, 0x61);
+            spawner.aim_x = -8;
+            object_spawn(&spawner, 0x61);
+            FLAGS(obj) = 0;
+        }
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* and these run along the ground */
+void type_61_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->damage = 4;
+        object_set_frame(obj, &fx_frames[19]);
+        obj->steps = 0;
+    } else {
+        obj->x += obj->aim_x;
+        obj->steps++;
+        if (obj->steps < (short)2)
+            object_set_frame(obj, &fx_frames[19]);
+        else
+            object_set_frame(obj, &stage_frames[net_set + 10 + ((obj->steps >> 1) & 1)]);
+        object_hurt_player(obj);
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 1);
+}
+
+/* a crawler: it falls (state 0), lands (1: 12 frames, then it turns to X), crosses the floor (2)
+ * and climbs the wall it meets there (3); X can shoot it down */
+void type_62_update(struct object *obj)
+{
+    int step;
+
+    push_x = 0;
+    push_y = 0;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC2;
+        obj->state = 0;
+        obj->hits = 2;
+        obj->weapon = 3;
+        obj->damage = 4;
+        obj->facing.all = 0;
+        obj->speed_y = obj->aim_y;
+        obj->steps = 0;
+        obj->timer = 0;
+        object_set_frame(obj, &stage_frames[crawler_set + 8]);
+    } else if (obj->hits <= (short)0) {
+        FLAGS(obj) = 0;
+        obj->state = 0;
+    } else if (obj->state == (unsigned short)0) {
+        push_x = obj->aim_x;
+        obj->speed_x = 0;
+        land_hit = layer_render(obj, 1, 3);
+        obj->x += push_x;
+        obj->y += push_y;
+        object_set_frame(obj, &stage_frames[crawler_set + 8]);
+        if (AS_INT(land_hit) & 4) {
+            obj->state = 1;
+            obj->steps = 0;
+        }
+    } else if (obj->state == (unsigned short)1) {
+        obj->steps++;
+        if (obj->steps < (short)6)
+            object_set_frame(obj, &stage_frames[crawler_set + 9]);
+        else if (obj->steps < (short)8)
+            object_set_frame(obj, &stage_frames[crawler_set + 10]);
+        else if (obj->steps < (short)10)
+            object_set_frame(obj, &stage_frames[crawler_set + 11]);
+        else if (obj->steps < (short)12)
+            object_set_frame(obj, &stage_frames[crawler_set + 10]);
+        else {
+            if (player.x < obj->x) {
+                obj->facing.all = 0x80;
+                step = -ABS(obj->aim_x);
+                obj->aim_x = step;
+            } else {
+                obj->facing.all = 0;
+                step = ABS(obj->aim_x);
+                obj->aim_x = step;
+            }
+            object_set_frame(obj, &stage_frames[crawler_set + 9]);
+            obj->state = 2;
+            obj->steps = 0;
+        }
+    } else if (obj->state == (unsigned short)2) {
+        push_x = obj->aim_x;
+        obj->speed_x = 0;
+        land_hit = layer_render(obj, 1, 3);
+        obj->x += push_x;
+        obj->y += push_y;
+        obj->steps++;
+        object_set_frame(obj, &stage_frames[crawler_set + 9 + ((obj->steps >> 1) & 1)]);
+        if (AS_INT(land_hit) & 0x18) {
+            if (obj->timer++ < (short)2)
+                object_set_frame(obj, &stage_frames[crawler_set + 12]);
+            else {
+                object_set_frame(obj, &stage_frames[crawler_set + 13]);
+                obj->state = 3;
+                obj->steps = 0;
+            }
+        }
+    } else {
+        obj->y -= ABS(obj->aim_x);
+        obj->steps++;
+        object_set_frame(obj, &stage_frames[crawler_set + 13 + ((obj->steps >> 1) & 1)]);
+    }
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        if (!(short)sprite_list_1(camera_x, camera_y, obj, obj->frame) && obj->state != (unsigned short)0)
+            FLAGS(obj) = 0;
+    }
+}
+
+/* a shot by its aim, two pictures */
+void type_63_update(struct object *obj)
+{
+    int first;
+
+    first = spit_set + 10;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->damage = 2;
+        obj->steps = 0;
+        obj->facing.all = 0;
+    } else {
+        obj->x += obj->aim_x;
+        obj->y += obj->aim_y;
+        obj->steps++;
+        first += (obj->steps >> 1) & 1;
+    }
+    object_set_frame(obj, &stage_frames[first]);
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 1);
+    }
+}
+
+/* 16 frames */
+void type_66_update(struct object *obj)
+{
+    int first;
+
+    first = flash_set + 17;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 0x66;
+        obj->steps = 0;
+        object_set_frame(obj, &stage_frames[first]);
+    } else {
+        object_set_frame(obj, &stage_frames[first + (obj->steps >> 2)]);
+        obj->steps++;
+        if (obj->steps >= (short)16)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 3);
+}
+
+/* and 16 of another */
+void type_67_update(struct object *obj)
+{
+    int first;
+
+    first = flash_set + 21;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 0x67;
+        obj->steps = 0;
+        object_set_frame(obj, &stage_frames[first]);
+    } else {
+        object_set_frame(obj, &stage_frames[first + (obj->steps >> 2)]);
+        obj->steps++;
+        if (obj->steps >= (short)16)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen)
+        object_draw(obj, 3);
+}
+
+/* a flame by its aim, rising faster and faster (8 a frame at most); it may start off the
+ * screen */
+void type_68_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 0x68;
+        obj->damage = 4;
+        obj->steps = 0;
+        object_set_frame(obj, &stage_frames[flame_set + 32]);
+    } else {
+        obj->x += obj->aim_x;
+        obj->y += obj->aim_y;
+        obj->aim_y--;
+        if (obj->aim_y < -8)
+            obj->aim_y = -8;
+        object_set_frame(obj, &stage_frames[flame_set + 32 + (obj->steps >> 1)]);
+        obj->steps++;
+        if (obj->steps > (short)5)
+            obj->steps = 0;
+    }
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        if (!(short)sprite_list_2(camera_x, camera_y, obj, obj->frame) && obj->aim_y < -7)
+            FLAGS(obj) = 0;
+    }
+}
+
+/* another, falling, 16 a frame at most */
+void type_69_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 0x69;
+        obj->damage = 4;
+        obj->steps = 0;
+        object_set_frame(obj, &stage_frames[flame_set + 28]);
+    } else {
+        obj->x += obj->aim_x;
+        obj->y += obj->aim_y;
+        obj->aim_y++;
+        if (obj->aim_y > 16)
+            obj->aim_y = 16;
+        obj->steps++;
+        object_set_frame(obj, &stage_frames[flame_set + 28 + ((obj->steps >> 1) & 3)]);
+    }
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 2);
+    }
+}
+
+/* a beam: it opens for 6 frames, then flies to the place it is aimed at */
+void type_6A_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->type = 0x6A;
+        obj->damage = 8;
+        obj->steps = 0;
+        object_aim_at(obj, obj->aim_x, obj->aim_y, 9);
+        object_set_frame(obj, &stage_frames[beam_set + 18]);
+        sound_play(76);
+    } else {
+        obj->steps++;
+        if (obj->steps < (short)2)
+            object_set_frame(obj, &stage_frames[beam_set + 18]);
+        else if (obj->steps < (short)4)
+            object_set_frame(obj, &stage_frames[beam_set + 17]);
+        else if (obj->steps < (short)6)
+            object_set_frame(obj, &stage_frames[beam_set + 16]);
+        else {
+            obj->x += obj->aim_x;
+            obj->y += obj->aim_y;
+            object_step(obj);
+            object_set_frame(obj, &stage_frames[beam_set + 16]);
+        }
+    }
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 2);
+    }
+}
+
+/* it shows for 16 frames, then shoots up to its aim's y, and goes */
+void type_6B_update(struct object *obj)
+{
+    int first;
+
+    first = spike_set + 3;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->damage = 12;
+        obj->steps = 0;
+        obj->timer = 0;
+        object_set_frame(obj, &stage_frames[first]);
+    } else if (obj->timer == (short)0) {
+        object_set_frame(obj, &stage_frames[first + ((obj->steps >> 2) & 1)]);
+        obj->steps++;
+        if (obj->steps > (short)15) {
+            obj->steps = 0;
+            obj->timer = 1;
+            sound_play(64);
+        }
+    } else if (obj->timer == (short)1) {
+        if (obj->steps < (short)9) {
+            object_set_frame(obj, &stage_frames[first + ((obj->steps >> 1) + 2)]);
+            obj->steps++;
+        } else {
+            obj->y -= 12;
+            object_set_frame(obj, &stage_frames[spike_set + 9]);
+        }
+        if (obj->top <= obj->aim_y) {
+            obj->y += obj->aim_y - obj->top;
+            object_set_frame(obj, &stage_frames[spike_set + 10]);
+            obj->steps = 0;
+            obj->timer = 2;
+        }
+        object_hurt_player(obj);
+    } else if (obj->timer == (short)2) {
+        obj->steps++;
+        if (obj->steps < (short)10)
+            object_set_frame(obj, &stage_frames[spike_set + 10 + (obj->steps >> 1)]);
+        else
+            FLAGS(obj) = 0;
+        if (obj->steps < (short)8)
+            object_hurt_player(obj);
+    }
+    if (obj->flags.on_screen)
+        sprite_list_1(camera_x, camera_y, obj, obj->frame);
+}
+
+/* the same, down */
+void type_6C_update(struct object *obj)
+{
+    int first;
+
+    first = spike_set + 15;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->damage = 12;
+        obj->steps = 0;
+        obj->timer = 0;
+        object_set_frame(obj, &stage_frames[first]);
+    } else if (obj->timer == (short)0) {
+        object_set_frame(obj, &stage_frames[first + ((obj->steps >> 2) & 1)]);
+        obj->steps++;
+        if (obj->steps > (short)15) {
+            obj->steps = 0;
+            obj->timer = 1;
+        }
+    } else if (obj->timer == (short)1) {
+        if (obj->steps < (short)9) {
+            object_set_frame(obj, &stage_frames[first + ((obj->steps >> 1) + 2)]);
+            obj->steps++;
+        } else {
+            obj->y += 12;
+            object_set_frame(obj, &stage_frames[spike_set + 21]);
+        }
+        if (obj->bottom >= obj->aim_y) {
+            obj->y -= obj->bottom - obj->aim_y;
+            object_set_frame(obj, &stage_frames[spike_set + 22]);
+            obj->steps = 0;
+            obj->timer = 2;
+        }
+        object_hurt_player(obj);
+    } else if (obj->timer == (short)2) {
+        obj->steps++;
+        if (obj->steps < (short)10)
+            object_set_frame(obj, &stage_frames[spike_set + 22 + (obj->steps >> 1)]);
+        else
+            FLAGS(obj) = 0;
+        if (obj->steps < (short)8)
+            object_hurt_player(obj);
+    }
+    if (obj->flags.on_screen)
+        sprite_list_1(camera_x, camera_y, obj, obj->frame);
+}
+
+/* a shot aimed from where it is (its aim's x is relative), 9 frames */
+void type_6D_update(struct object *obj)
+{
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->damage = 8;
+        obj->steps = 0;
+        obj->timer = 0;
+        object_set_frame(obj, &stage_frames[spike_set + 34]);
+        object_aim_at(obj, obj->x + obj->aim_x, obj->aim_y, 12);
+    } else {
+        obj->x += obj->aim_x;
+        obj->y += obj->aim_y;
+        object_step(obj);
+        object_set_frame(obj, &stage_frames[spike_set + 34 + obj->timer]);
+        obj->timer++;
+        if (obj->timer > (short)8)
+            FLAGS(obj) = 0;
+    }
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 2);
+    }
+}
+
+/* the same after 8 frames' wait, until it leaves the screen */
+void type_6E_update(struct object *obj)
+{
+    int first;
+
+    first = spike_set + 27;
+    if (!obj->flags.on_screen) {
+        FLAGS(obj) |= 0xC0;
+        obj->damage = 8;
+        obj->steps = 0;
+        obj->timer = 0;
+        obj->count = 0;
+        object_set_frame(obj, &stage_frames[first]);
+        object_aim_at(obj, obj->x + obj->aim_x, obj->aim_y, 12);
+    } else if (obj->count < (short)8) {
+        object_set_frame(obj, &stage_frames[first + (obj->count >> 1)]);
+        obj->count++;
+    } else {
+        obj->x += obj->aim_x;
+        obj->y += obj->aim_y;
+        object_step(obj);
+        object_set_frame(obj, &stage_frames[spike_set + 31 + (obj->timer >> 1)]);
+        obj->timer++;
+        if (obj->timer > (short)5)
+            obj->timer = 0;
+    }
+    if (obj->flags.on_screen) {
+        object_hurt_player(obj);
+        object_draw(obj, 2);
+    }
+}

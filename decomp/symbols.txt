@@ -606,7 +606,7 @@
 0911C0 zigzag_frames
 29F266 enemies            ; the enemies' table (objects); count at 29F00C
 29F00C enemy_count
-2B2610 shot_side
+2B2610 belt_left          ; the belt in the fight with type 0x41's maker runs left
 082AE6 shake              ; the screen shakes this many frames
 143540 rand_seed          ; the C library's rand seed
 29F1D8 camera_target_x    ; where the camera slides to, 4 pixels a frame
@@ -778,3 +778,102 @@
 29F21C last_right
 29F220 last_top
 022B2F object_flash       ; a hurt object's palette band, white and back
+022DA7 weapon_pickup_update
+022F12 life_pickup_update
+0235CD type_4C_update     ; the splash where X meets water
+023703 type_4D_update     ; a bubble
+02378A type_52_update     ; eight frames at X's place, sound 0xF
+023899 type_45_update     ; a flame going out
+023916 type_46_update     ; mist off the shotgun ice
+0239BA type_47_update     ; (and 0x48) a chip of the ice sled
+023C18 type_49_update     ; a charged shot stopped
+023C83 type_4A_update     ; the second charge's mark
+023D00 type_4B_update     ; the third charge's mark
+29F198 debris_set         ; (where the debris starts in stage_frames)
+29EFD4 flash_type
+29F160 block_set          ; these: where a kind's frames start in stage_frames
+29F090 arrow_set
+29F088 star_set
+29F034 grenade_set
+29F01C puff_set
+29F114 bolt_set
+29F110 ring_set
+29F0EC hold_set
+29F0E8 aimed_set
+29F080 seeker_set
+29F17C burst_set
+29F10C drip_set
+0250AB type_4F_update     ; at X's place, by stage, 14 frames
+0251E9 type_50_update     ; the same, 6 frames
+0253BC type_51_update     ; two pictures that fall
+29F0E0 capsule_set
+29F02C hop_set
+29F014 rock_set
+29F06C wave_set
+29F0A8 gun_set
+29F0AC fuse_set
+29F0E4 wisp_set
+29F144 missile_set
+29F020 drop_set
+29F0F0 rise_set
+29F0F8 wheel_set
+29F0C8 leaf_set
+29F0D4 flare_set
+091180 missile_frames     ; [2][16] words: by facing, by direction
+0267B6 type_40_update
+026A9E type_41_update
+026CCC type_42_update
+026ED4 type_43_update
+026F5A type_44_update
+027089 type_65_update
+02710F type_64_update
+0271F8 type_4E_update
+0272E1 type_53_update
+02737A type_54_update
+0273ED type_55_update
+027498 type_56_update
+027548 type_57_update
+0277BD type_58_update
+0278CC type_59_update
+027944 type_5A_update
+027A97 type_5B_update
+027B18 type_5C_update
+027BA0 type_5D_update
+027E34 type_5E_update
+027EAE type_5F_update
+027F7E type_60_update
+02809B type_61_update
+028126 type_62_update
+028430 type_63_update
+0284AB type_66_update
+028524 type_67_update
+02859D type_68_update
+028676 type_69_update
+028715 type_6A_update
+028801 type_6B_update
+028994 type_6C_update
+028B1B type_6D_update
+028BDF type_6E_update
+29F150 blob_set
+29F13C ember_set
+29F054 ball_set
+29F184 rise2_set
+29F078 disc_set
+29F09C dust_set
+29F0A0 pillar_set
+29F064 egg_set
+29F044 foam_set
+29F03C net_set
+29F040 crawler_set
+29F048 spit_set
+29F058 flash_set
+29F05C flame_set
+29F04C beam_set
+29F018 spike_set
+2B25E8 oil                ; [4]: left and right of each type 0x41
+2B2608 arena_left
+2B2614 arena_right
+2B260C oil_count
+0911E0 blob_frames
+0911F0 ball_frames
+091204 bubble_frames
