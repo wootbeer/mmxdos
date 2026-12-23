@@ -44,8 +44,6 @@ native program on that C with the extras.
       file of the game: 351 so far, the sound file whole (0186B7-018F8D), most of X's files, his weapons'
       shots, what all objects share, and all but two of the object types (022B2F-028CD4), the
       stages' loaders, whole (02C944-03365B)
-- [ ] Try the first Watcom 10.0, the one without a letter: the game's C library is from it, not from
-      10.0a (see `match/README.md`)
 - [ ] More test scripts, so every converted routine is called in play
 - [ ] Tag `byte-exact-asm` on 1d00adf: the assembly rebuilds `MMXRUN.EXE` exactly, before any feature
 - [ ] Tag `byte-match-final` once the C in `match/` is done, before the first feature goes in.

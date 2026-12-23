@@ -2300,11 +2300,17 @@ void status_bar(int x, int y, int have, int most, int off);
 
 void status_screen(void)
 {
-    short done;
+    long column;
     unsigned char using;
     long held;
-    long i, n, x, y, sel, row, column;
-    long two, any, beaten;
+    long x;
+    long any;
+    short done;
+    long sel;
+    long row;
+    long two;
+    long y;
+    long i;
 
     done = 0;
     using = 0;
@@ -2424,7 +2430,6 @@ left_found:
                 sel = column;
                 two = stores[2] + stores[3];
                 any = stores[0] + stores[1] + stores[2] + stores[3];
-                beaten = stages_done;
                 for (;;) {
                     column++;
                     if (column > 6) {
@@ -2433,7 +2438,7 @@ left_found:
                             row = 0;
                     }
                     if (column < 5) {
-                        if (!weapon_items[row * 5 + column].stages || beaten & weapon_items[row * 5 + column].stages)
+                        if (!weapon_items[row * 5 + column].stages || (stages_done) & weapon_items[row * 5 + column].stages)
                             break;
                     } else if ((sel > 4 || row == 0) && stores_count > 0 && any > 0) {
                         if (column == 5)
@@ -2452,7 +2457,6 @@ left_found:
                 sel = column;
                 two = stores[2] + stores[3];
                 any = stores[0] + stores[1] + stores[2] + stores[3];
-                beaten = stages_done;
                 for (;;) {
                     column--;
                     if (column < 0)
@@ -2460,7 +2464,7 @@ left_found:
                     if (column < 5) {
                         if (sel > 4)
                             row = 0;
-                        if (!weapon_items[row * 5 + column].stages || beaten & weapon_items[row * 5 + column].stages)
+                        if (!weapon_items[row * 5 + column].stages || (stages_done) & weapon_items[row * 5 + column].stages)
                             break;
                     } else if ((sel > 4 || row == 0) && stores_count > 0 && any > 0) {
                         if (column == 5) {

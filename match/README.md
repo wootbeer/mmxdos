@@ -36,12 +36,15 @@ once, at the top, by itself. Keeping them in locals gives them other registers.
 **The game comes from the first Watcom 10.0, not 10.0a.** 10.0a compiles the routines below to the
 game's bytes, but its C library is not quite the game's: in the module `timeutil` 10.0a tests the
 summer time rule for being empty before it works out the dates, and the game does not. Watcom's notes
-on 10.0a (`A_LEVEL/README.A` on its CD) list that test as a fix to `localtime()`. They list fixes to
-the code generator too (loops' induction variables, the register allocator), which could be behind
-what no form of the source has changed so far: the compiler's own temporaries coming after the locals
-on the stack (`dialog_box_open`, `ending`, `save_screen`, `object_take_shots`), and edx taken where eax
-is free (`player_door`, `type_5A_update`). Not tested: only 10.0a has been at hand, and the patch
-on its CD (`PTCH23.A`) gives back only 96% of the first `WCC386.EXE`, not the parts that changed.
+on 10.0a (`A_LEVEL/README.A` on its CD) list that test as a fix to `localtime()`.
+
+That is not what keeps the last routines from matching. The pre-release of 10.0 ("Limited
+Availability", March 1994) and 10.0a (September 1994) come before and after the game's compiler. The
+pre-release matches the same routines but four (`main`, `options_buttons_draw`, `title_menu`,
+`sound_init`) and no others, and on most of the near misses the two give the same differences. So the
+rest is more likely in how the C is written: the compiler's own temporaries coming after the
+locals on the stack (`dialog_box_open`, `ending`, `save_screen`, `status_screen`, `object_take_shots`),
+and edx taken where eax is free (`player_door`, `type_5A_update`).
 
 | File | Routines | Addresses | |
 |---|---|---|---|
