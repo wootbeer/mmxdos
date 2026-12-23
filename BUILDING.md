@@ -45,8 +45,8 @@ Byte-matching C (Watcom)
 ------------------------
 
 The game was compiled with Watcom C/C++ 10.0 (the EXE's run-time banner is of 1988-1994, and C
-written for 10.0a compiles to the same bytes; which release of 10.0 is not settled, see
-`match/README.md`). `match/` holds routines written that way;
+written for 10.0a compiles to the same bytes; the game's
+C library is that of the first 10.0, see `match/README.md`). `match/` holds routines written that way;
 `tools/wmatch.py` compiles them with the game's compiler and checks each one byte for byte
 against your EXE, with its relocations resolved from `decomp/symbols.txt`:
 

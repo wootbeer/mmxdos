@@ -33,13 +33,15 @@ the compiler can choose differently for one and the other, and several routines 
 Sums a routine repeats (`set + 16`) are written out where they are used: the compiler works them out
 once, at the top, by itself. Keeping them in locals gives them other registers.
 
-**The compiler may not be exactly 10.0a.** 10.0a compiles the routines below to the game's bytes, but
-its C library is not quite the game's: in the module `timeutil` (the time zone's summer time) 10.0a
-tests a string for being empty before it works out the dates, and the game does not. That test looks
-like a later fix, so the game may come from the first 10.0. The same could be behind what
-no form of the source has changed so far: the compiler's own temporaries coming after the locals on
-the stack (`dialog_box_open`, `ending`, `save_screen`, `object_take_shots`), and edx taken where eax is free
-(`player_door`, `type_5A_update`). Not tested: only 10.0a has been at hand.
+**The game comes from the first Watcom 10.0, not 10.0a.** 10.0a compiles the routines below to the
+game's bytes, but its C library is not quite the game's: in the module `timeutil` 10.0a tests the
+summer time rule for being empty before it works out the dates, and the game does not. Watcom's notes
+on 10.0a (`A_LEVEL/README.A` on its CD) list that test as a fix to `localtime()`. They list fixes to
+the code generator too (loops' induction variables, the register allocator), which could be behind
+what no form of the source has changed so far: the compiler's own temporaries coming after the locals
+on the stack (`dialog_box_open`, `ending`, `save_screen`, `object_take_shots`), and edx taken where eax
+is free (`player_door`, `type_5A_update`). Not tested: only 10.0a has been at hand, and the patch
+on its CD (`PTCH23.A`) gives back only 96% of the first `WCC386.EXE`, not the parts that changed.
 
 | File | Routines | Addresses | |
 |---|---|---|---|
