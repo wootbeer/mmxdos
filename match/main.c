@@ -79,7 +79,7 @@ extern short word_2AF7AA, game_on;
 extern long clock_now;
 extern int lives, stage_part, start_x, beam_floor, restart_x, restart_y;
 extern int light, light_next, weapon, shot_level, shake, shake_time, shake_x, shake_y;
-extern int stores_count, stores[], weapon_energy[], bits[], hearts_got, tanks_got;
+extern int stores_count, stores[], weapon_energy[], bit_masks[], hearts_got, tanks_got;
 extern int stage, stages_done, frame_count, fade_time, charge_level;
 extern struct object player_shots[];
 extern short dying, fading, charge_flash, palette_changed, stage_leave, sound_effects_on;
@@ -361,12 +361,12 @@ void game_loop(void)
         player.status.all = 0;
         player_energy_max = 16;
         for (i = 0; i < 13; i++)
-            if (hearts_got & bits[i])
+            if (hearts_got & bit_masks[i])
                 player_energy_max += 2;
         stores_count = 0;
         n = 0;
         for (tank = 0; tank < 13; tank++)
-            if (tanks_got & bits[tank]) {
+            if (tanks_got & bit_masks[tank]) {
                 if (stores[n] > 14)
                     stores[n] = 0;
                 n++;
@@ -790,11 +790,11 @@ void game_loop(void)
                             case 10:    /* everything */
                                 lives = 10;
                                 for (n = 1; n < 9; n++)
-                                    hearts_got |= bits[n];
+                                    hearts_got |= bit_masks[n];
                                 player_energy_max = 32;
                                 player.hits = 32;
                                 for (n = 1; n < 9; n++)
-                                    stages_done |= bits[n];
+                                    stages_done |= bit_masks[n];
                                 for (j = 1; j < 9; j++)
                                     weapon_energy[j] = 28;
                                 tanks_got |= 0xB8;
@@ -1305,10 +1305,11 @@ int palette_zones(void)
             palette_set_band(0x34, n, n = ON);
             palette_set_band(0x31, 5, ON);
             palette_set_band(0x33, 6, ON);
-        } else {
+        break;
+        }
+dark:
             palette_set_band(0x28, 5, ON);
             palette_set_band(0x26, 6, ON);
-        }
         break;
     case 16:
         if (stages_done & 4) {
@@ -1328,8 +1329,7 @@ int palette_zones(void)
             palette_set_band(0x28, 5, ON);
             palette_set_band(0x33, 6, ON);
         } else {
-            palette_set_band(0x28, 5, ON);
-            palette_set_band(0x26, 6, ON);
+            goto dark;
         }
         break;
     case 18:
@@ -1365,7 +1365,7 @@ int palette_zones(void)
     case 20:
         if (stages_done & 0x20) {
             palette_set_band(0x38, 2, ON);
-            palette_set_band(0x3A, n, n = ON);
+            palette_set_band(0x3A, n, n = (int)ON);
             palette_set_band(0x27, 7, ON);
         } else {
             palette_set_band(0x27, 7, ON);
@@ -1554,36 +1554,34 @@ void camera_follow_x(void)
 /* after X, by his speed (push_y) */
 void camera_follow_y(int push_y)
 {
-    long y, to, away;
+    long to, d, away;
 
-    y = camera_y;
-    if (y + 96 > player.bottom && !(game_flags & 0x8000)) {
-        away = player.bottom - 96 - y;
+    if (player.bottom < camera_y + 96 && !(game_flags & 0x8000)) {
+        away = player.bottom - 96 - camera_y;
         if (away > ABS(push_y))
-            y += 4;
+            camera_y += 4;
         else if (away < -ABS(push_y))
-            y -= 4;
+            camera_y -= 4;
         else
-            y = player.bottom - 96;
-    } else if (y + 160 < player.bottom && !(game_flags & 0x8000)) {
-        away = player.bottom - 160 - y;
+            camera_y = player.bottom - 96;
+    } else if (player.bottom > camera_y + 160 && !(game_flags & 0x8000)) {
+        away = player.bottom - 160 - camera_y;
         if (away > ABS(push_y))
-            y += 4;
+            camera_y += 4;
         else if (away < -ABS(push_y))
-            y -= 4;
+            camera_y -= 4;
         else
-            y = player.bottom - 160;
+            camera_y = player.bottom - 160;
     } else if (!(AS_INT(player.status) & 0x1F)) {
         to = player.bottom - 136;
-        away = to - y;
-        if (away > 4)
-            y += 4;
-        else if (away < -4)
-            y -= 4;
+        d = to - camera_y;
+        if (d > 4)
+            camera_y += 4;
+        else if (d < -4)
+            camera_y -= 4;
         else
-            y = to;
+            camera_y = to;
     }
-    camera_y = y;
 }
 
 /* to camera_target_x, 4 pixels a frame */
@@ -2288,7 +2286,7 @@ extern struct { int x, y; } store_places[4];
 extern int stores_count, stores[];
 extern int weapon_energy[];
 extern int lives;
-extern int bits[];
+extern int bit_masks[];
 extern int lit_most;
 extern char lit_sprites[];
 extern short sound_effects_on, stage_leave;
@@ -2494,7 +2492,7 @@ left_found:
             if (sel < 9)
                 done = 1;
             else if (sel == 9) {
-                if (stages_done & bits[stage]) {
+                if (stages_done & bit_masks[stage]) {
                     sound_play(15);
                     done = 1;
                 } else

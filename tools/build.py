@@ -76,6 +76,9 @@ def main():
     if '--exe' in args:
         exe = args[args.index('--exe') + 1]
     asm = os.path.join(ROOT, 'decomp', 'MMXRUN.ASM')
+    path = os.path.join(ROOT, 'build', 'MMXRUN.EXE')
+    if os.path.exists(path):        # so that a build that fails leaves no old one to be taken for it
+        os.remove(path)
     if not os.path.exists(asm):
         print('decomp/MMXRUN.ASM is missing: making it from', exe)
         subprocess.check_call([sys.executable, os.path.join(ROOT, 'tools', 'gen_asm.py'), exe, '-o', asm])
@@ -131,7 +134,6 @@ def main():
     struct.pack_into('<%dI' % len(table), exe_bytes, L + le.fixpage, *table)
     exe_bytes[L + le.fixrec:L + le.fixrec + len(recs)] = recs
     exe_bytes += code[:cspan] + data
-    path = os.path.join(out, 'MMXRUN.EXE')
     open(path, 'wb').write(exe_bytes)
     sha = hashlib.sha1(exe_bytes).hexdigest()
     print('build/MMXRUN.EXE  %d bytes  sha1 %s  %s' % (len(exe_bytes), sha,

@@ -82,6 +82,13 @@ class Image:
         return struct.unpack_from('<I', buf, va - b)[0]
 
 
+# words nasm would not take as a label (its directives, registers and sizes)
+RESERVED = set('''bits use16 use32 use64 default section segment absolute extern required static global common cpu
+float org equ times incbin db dw dd dq dt resb resw resd resq byte word dword qword tword near far short
+strict seg wrt rel abs ptr al ah ax eax bl bh bx ebx cl ch cx ecx dl dh dx edx si esi di edi bp ebp sp esp
+cs ds es fs gs ss st0 st1 st2 st3 st4 st5 st6 st7'''.split())
+
+
 def load_symbols(path=os.path.join(ROOT, 'decomp', 'symbols.txt')):
     """address -> (name, note) from decomp/symbols.txt"""
     out = {}
@@ -95,6 +102,8 @@ def load_symbols(path=os.path.join(ROOT, 'decomp', 'symbols.txt')):
         parts = body.split()
         if len(parts) != 2 or not re.match(r'^[A-Za-z_][\w.?$@]*$', parts[1]):
             raise SystemExit('decomp/symbols.txt:%d: want ADDRESS name ; note' % n)
+        if parts[1].lower() in RESERVED:
+            raise SystemExit('decomp/symbols.txt:%d: nasm keeps the word %s for itself' % (n, parts[1]))
         out[int(parts[0], 16)] = (parts[1], note.strip())
     return out
 

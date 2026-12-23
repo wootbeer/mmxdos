@@ -995,7 +995,7 @@
 0923BF control_names
 09241C button_names
 2B1F60 saves              ; 10 of 31 bytes: MMX.GMS
-083AD6 bits               ; 1, 2, 4...
+083AD6 bit_masks          ; 1, 2, 4...
 2B1F5C file
 2AF9ED text_object        ; what text is drawn with
 29B318 lit_frames         ; VRAMG.FRS

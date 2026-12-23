@@ -33,7 +33,7 @@ extern unsigned char key_codes[9], joystick_codes[5];
 extern struct menu_item title_items[4];
 extern char control_names[][31], button_names[][7];
 extern struct save saves[10];
-extern int bits[13];
+extern int bit_masks[13];
 
 extern FILE *file;
 extern struct object text_object;       /* what text is drawn with */
@@ -846,10 +846,9 @@ void opening(void)
 void options_buttons_draw(int line)
 {
     char s[32];
-    long i, y;
+    long i;
 
     text_draw(control_names[options.control], 0x28, 0x38, line == 0);
-    y = 0x50;
     for (i = 0; i < 5; i++) {
         switch (options.control) {
         case 1:
@@ -862,8 +861,7 @@ void options_buttons_draw(int line)
             sprintf(s, "%s      %s    %s", button_names[i], "      ", options.keys[i].name);
             break;
         }
-        text_draw(s, 0x30, y, line == i + 1);
-        y += 8;
+        text_draw(s, 0x30, i * 8 + 0x50, line == i + 1);
     }
     text_draw("RESTORE DEFAULTS", 0x30, 0x88, line == 6);
 }
@@ -1101,6 +1099,7 @@ int ending_x(void)
 void ending_boom(int x, int y, struct object *boom, int going)
 {
     long n;
+    struct frame *frame;
 
     if (!going) {
         FLAGS(boom) |= 0x80;
@@ -1114,14 +1113,18 @@ void ending_boom(int x, int y, struct object *boom, int going)
     boom->x = x + boom->aim_x;
     boom->y = y + boom->aim_y;
     boom->facing.all = 0;
-    switch (boom->timer++ >> 1) {
+    n = boom->timer++ >> 1;
+    switch (n) {
     case 0:
-        object_set_frame(boom, &stage_frames[1]);
+        frame = &stage_frames[1];
+set:
+        object_set_frame(boom, frame);
         break;
     case 1:
-        if (AS_INT(boom->steps) & 1)
-            object_set_frame(boom, &stage_frames[2]);
-        else
+        if (AS_INT(boom->steps) & 1) {
+            frame = &stage_frames[2];
+            goto set;
+        } else
             object_set_frame(boom, &stage_frames[3]);
         break;
     case 2:
@@ -1181,9 +1184,19 @@ void ending_boom(int x, int y, struct object *boom, int going)
 /* the ending: the fortress goes down, and X watches */
 void ending(void)
 {
-    struct object booms[10], ship;
-    long step, x, set, dark, y, wait, count, flash;
-    long part, i, n;
+    struct object ship;
+    struct object booms[10];
+    long count;
+    long y;
+    long flash;
+    long dark;
+    long step;
+    long wait;
+    long x;
+    long n;
+    long part;
+    long i;
+    long set;
 
     part = 0;
     count = 0;
@@ -1248,7 +1261,7 @@ void ending(void)
         if (wait > 3) {
             wait = 0;
             if (count < 10) {
-                ending_boom(ship.x, ship.y, &booms[count++], 0);
+                ending_boom(ship.x, ship.y, &booms[++count - 1], 0);
                 flash = 1;
             } else
                 for (i = 0; i < count; i++)
@@ -1525,13 +1538,13 @@ void save_draw(int n, short lit, int cursor, short blink)
     has = saves[n].hearts;
     count = 0;
     for (i = 0; i < 13; i++)
-        if (has & bits[i])
+        if (has & bit_masks[i])
             count++;
     s[33] = '0' + count;
     has = saves[n].tanks;
     count = 0;
     for (i = 0; i < 13; i++)
-        if (has & bits[i])
+        if (has & bit_masks[i])
             count++;
     s[35] = '0' + count;
     text_draw(s, 0x10, 0x50 + n * 12, lit);
@@ -1557,11 +1570,16 @@ extern void screen_fill(int colour);
  * leave, 2-11 the saved games; cursor is the letter of its name being written, or -1 */
 void save_screen(short paused)
 {
+    int i;
+    long line;
+    long held;
+    long cursor;
     struct save old;
-    long cursor, line, i;
-    long level, step, held, n;
+    unsigned char last;
+    long level;
+    long n;
+    unsigned step;
     short done;
-    unsigned char last, blink;
 
     done = 0;
     sound_effects_on = 0;
@@ -1683,8 +1701,7 @@ void save_screen(short paused)
             held = 1;
             if (cursor >= 0 && cursor < 11) {
                 sound_play(0x11);
-                cursor++;
-                NAME(cursor) = ' ';
+                NAME(++cursor) = ' ';
                 NAME(cursor + 1) = 0;
             }
         } else if (!KEY(last_key, 0xF))
@@ -1730,9 +1747,8 @@ void save_screen(short paused)
             text_draw("EXIT GAME", 0x78, 0x28, line == 1);
             text_draw("----SAVED GAMES----", 0x50, 0x40, 0);
         }
-        blink = !(n & 3);
         for (i = 0; i < 10; i++)
-            save_draw(i, line == i + 2, cursor, blink);
+            save_draw(i, line == i + 2, cursor, !(n & 3));
         n++;
         screen_present();
         if (!screen_lit)
