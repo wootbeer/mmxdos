@@ -50,7 +50,7 @@ native program on that C with the extras.
       Features go in a folder of their own; `decomp/` and `match/` stay the game as it was
 - [x] The byte-matching C runs in the port too: `tools/port_c.py` turns `match/` into `port/engine/` (203
       routines that aren't in `game/` and don't wait), each tried against the original (`mmxdos-check -t`)
-- [x] All 120 enemy and boss types as C in the port: the 97 not in `game/` read back from the machine code by
+- [x] All 120 enemy and boss types as C in the port: the 96 that were not C yet read back from the machine code by
       `tools/port_asm.py` (140 routines with their helpers, `port/engine/enemies_*.c`), each tried against the original
 - [ ] Names for the enemies that are still `enemy_XX`, and for their variables
 - [ ] The routines that wait as C (menus, opening, the main loop): needs a way to pause C, for save states too

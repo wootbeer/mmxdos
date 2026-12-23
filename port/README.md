@@ -123,7 +123,7 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
   isn't followed: it gets 0.
 - `-t -LIVES` does it for the enemies the way they live: each is woken with X near, then called 240 times,
   each time from where the last call left it, with things happening to it in between (X moves, it's hit, its
-  state or step changes). Over 450,000 calls, no difference; 93% of the lines in `enemies_*.c` have been run.
+  state or step changes). Over 400,000 calls, no difference; 93% of the lines in `enemies_*.c` have been run.
   Loading files and the dialogue are left out of it. No boss fight has been played through yet.
 - Still the original's: whatever waits (for a tick, a key, the end of a fade), as the game's clock only
   runs between the original's instructions: the menus, the opening, the game's main loop. Also the
