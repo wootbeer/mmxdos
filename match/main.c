@@ -2403,7 +2403,7 @@ right_found:
                 row--; if (row < 0) row = 1;
                 for (;;) {
                     if (column < 5) {
-                        if (!weapon_items[row * 5 + column].stages || weapon_items[row * 5 + column].stages & stages_done)
+                        if (!weapon_items[row * 5 + column].stages || stages_done & weapon_items[row * 5 + column].stages)
                             goto left_found;
                     } else if (column == 5) {
                         if (row < stores_count && stores[row] > 0)
