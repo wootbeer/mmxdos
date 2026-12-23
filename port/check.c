@@ -1,11 +1,14 @@
 /* mmxdos-check: the game without a window, for tests: runs an input script and writes what's left:
  *
  *   mmxdos-check GAME_FOLDER FRAMES [-i SCRIPT] [-c | -v] [-m MEMORY_FILE] [-A SOUND_LOG] [-p PICTURE.ppm]
- *       [-W SOUND.wav]
+ *       [-W SOUND.wav] [-S FRAME STATE_FILE]
  *
  * -c runs the routines that are C as C; -v checks each of their calls against the original.
+ * -S saves the state at a frame; at the end it loads that and plays on to the end again, also by
+ * rewinding, and compares everything.
  * It prints the same hash of the screen as rig/run.py for the same run. */
 #include "script.h"
+#include "state.h"
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -34,16 +37,78 @@ static void wav_end(void)
     fclose(sound_wav);
 }
 
+static uint8_t *state_now(void)
+{
+    uint8_t *s = malloc(state_size());
+
+    state_take(s);
+    return s;
+}
+
+static void compare(const char *how, const uint8_t *a, uint64_t end)
+{
+    uint8_t *b;
+    size_t i, n = 0, first = 0;
+
+    script_seek();
+    machine_run(end);
+    b = state_now();
+    for (i = 0; i < state_size(); i++)
+        if (a[i] != b[i] && !n++)
+            first = i;
+    printf("%s: %d bytes of %d differ", how, (int)n, (int)state_size());
+    if (n)
+        printf(", first %#x", (unsigned)first);
+    puts("");
+    free(b);
+}
+
+static void check_states(uint64_t from, uint64_t end, const char *file)
+{
+    uint8_t *a;
+    const char *wrong;
+    int back = 0;
+
+    machine_run(from);
+    while (!state_ready() && now < end)
+        machine_run(now + FRAME);
+    from = now;
+    if (!state_save(file)) {
+        printf("can't write %s\n", file);
+        return;
+    }
+    machine_run(end);
+    a = state_now();
+    if ((wrong = state_load(file)) || now != from)
+        printf("state: %s\n", wrong ? wrong : "another time");
+    compare("state", a, end);
+    state_load(file);                           /* and in small steps, then all the way back */
+    script_seek();
+    for (rewind_keep(); now < end;) {
+        machine_run(now + FRAME < end ? now + FRAME : end);
+        rewind_keep();
+    }
+    printf("rewind: %d steps, %d KB each\n", (int)rewind_steps,
+           (int)(rewind_bytes / 1024 / (rewind_steps ? rewind_steps : 1)));
+    while (rewind_back())
+        back++;
+    if (now != from)
+        printf("rewind: %d steps back, to another time\n", back);
+    compare("rewind", a, end);
+    free(a);
+}
+
 int main(int argc, char **argv)
 {
     static uint8_t index[64000], rgb[64000 * 3];
     char path[1200], sum[41];
-    const char *memory = 0, *picture = 0, *wav = 0, *error;
+    const char *memory = 0, *picture = 0, *wav = 0, *state = 0, *error;
+    uint64_t state_at = 0;
     clock_t t;
     int i, bad;
 
     if (argc < 3) {
-        fprintf(stderr, "mmxdos-check GAME_FOLDER FRAMES [-i SCRIPT] [-c | -v] [-m MEMORY] [-A LOG] [-p PPM] [-W WAV]\n");
+        fprintf(stderr, "mmxdos-check GAME_FOLDER FRAMES [-i SCRIPT] [-c | -v] [-m MEMORY] [-A LOG] [-p PPM] [-W WAV] [-S FRAME FILE]\n");
         return 2;
     }
     M = calloc(1, MEM_SIZE);
@@ -61,7 +126,10 @@ int main(int argc, char **argv)
             }
         } else if (!strcmp(argv[i], "-m")) memory = argv[++i];
         else if (!strcmp(argv[i], "-p")) picture = argv[++i];
-        else if (!strcmp(argv[i], "-W")) wav = argv[++i];
+        else if (!strcmp(argv[i], "-S") && i + 2 < argc) {
+            state_at = strtoull(argv[++i], 0, 10) * FRAME;
+            state = argv[++i];
+        } else if (!strcmp(argv[i], "-W")) wav = argv[++i];
         else if (!strcmp(argv[i], "-A")) sound_log = fopen(argv[++i], "w");
     }
     snprintf(path, sizeof path, "%s/MMXRUN.EXE", argv[1]);
@@ -75,7 +143,11 @@ int main(int argc, char **argv)
         fprintf(stderr, "no SAMPLE.OPL: no music\n");
     if (wav)
         wav_start(wav);
-    machine_run((uint64_t)strtoull(argv[2], 0, 10) * FRAME);
+    if (state) {
+        sound_music();
+        check_states(state_at, (uint64_t)strtoull(argv[2], 0, 10) * FRAME, state);
+    } else
+        machine_run((uint64_t)strtoull(argv[2], 0, 10) * FRAME);
     if (sound_wav)
         wav_end();
     vga_indexes(index);

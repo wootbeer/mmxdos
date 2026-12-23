@@ -6,7 +6,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 # the game's memory is one block read as bytes, words and dwords
-add_library(game STATIC cpu.c exe.c machine.c vga.c sound.c music.c opl.c script.c cgame.c
+add_library(game STATIC cpu.c exe.c machine.c vga.c sound.c music.c opl.c state.c script.c cgame.c
   ../game/effects.c ../game/enemies.c ../game/map.c ../game/objects.c ../game/player.c
   ../game/sprites.c ../game/video.c)
 if(MSVC)

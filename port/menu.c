@@ -1,14 +1,16 @@
 /* The settings menu: its pages, its letters (drawn for this, not the game's) and its picture. */
 #include "menu.h"
 #include "settings.h"
+#include "state.h"
 #include <SDL.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 int menu_open, menu_quit;
 
-enum { MAIN, DISPLAY, SOUND, GAMEPAD, KEYBOARD, ABOUT, PAGES };
-enum { RESUME = -1, QUIT = -2, USUAL = -3, PAGE = -10 };   /* rows that aren't a setting */
+enum { MAIN, DISPLAY, SOUND, GAMEPAD, KEYBOARD, STATES, ABOUT, PAGES };
+enum { RESUME = -1, QUIT = -2, USUAL = -3, SAVE = -4, LOAD = -5, PAGE = -10 };   /* rows that aren't a setting */
 
 static const struct page {
     const char *title;
@@ -19,16 +21,20 @@ static const struct page {
     { "Sound", VOLUME, EFFECTS },
     { "Gamepad", DEADZONE, PAD_RIGHT_STICK },
     { "Keyboard", KEY_FIRE, KEY_RIGHT },
+    { "Save states", SLOT, REWIND },
     { "About", 0, -1 },
 };
 static const int main_rows[] = { RESUME, PAGE - DISPLAY, PAGE - SOUND, PAGE - GAMEPAD,
-                                 PAGE - KEYBOARD, PAGE - ABOUT, QUIT };
+                                 PAGE - KEYBOARD, PAGE - STATES, PAGE - ABOUT, QUIT };
+static const int state_rows[] = { SLOT, SAVE, LOAD, STATE_KEYS, REWIND, USUAL };
 #define MAIN_ROWS ((int)(sizeof main_rows / sizeof *main_rows))
 
 static int page, at, main_at, waiting, sure;
 
 static int rows(void)
 {
+    if (page == STATES)
+        return (int)(sizeof state_rows / sizeof *state_rows);
     return page == MAIN ? MAIN_ROWS : page == ABOUT ? 0 : pages[page].last - pages[page].first + 2;
 }
 
@@ -36,18 +42,23 @@ static int row(int i)
 {
     if (page == MAIN)
         return main_rows[i];
+    if (page == STATES)
+        return state_rows[i];
     return i == rows() - 1 ? USUAL : pages[page].first + i;
 }
 
 static void change(int i, int value)
 {
     settings_change(i, value);
+    if (i == SLOT)
+        menu_slot_changed();
     setting_changed(i);
 }
 
 void menu_show(void)
 {
     menu_open = 1;
+    menu_slot_changed();
     page = MAIN;
     at = main_at = waiting = sure = 0;
 }
@@ -86,7 +97,9 @@ static void pick(int r)
         for (i = pages[page].first; i <= pages[page].last; i++)
             if (settings[i].value != settings[i].usual || settings[i].filed != settings[i].usual)
                 change(i, settings[i].usual);
-    } else if (r <= PAGE) {
+    } else if (r == SAVE || r == LOAD)
+        state_do(r == SAVE ? DO_SAVE : DO_LOAD);
+    else if (r <= PAGE) {
         main_at = at;
         page = PAGE - r;
         at = 0;
@@ -246,6 +259,59 @@ static void key_text(int i, char *out, size_t size)
         snprintf(out, size, "%s", own ? own : "none");
 }
 
+/* ---------------------------------------------------------------- messages, slots */
+
+static char said[60];
+static uint32_t said_at;
+
+void menu_say(const char *what)
+{
+    snprintf(said, sizeof said, "%s", what);
+    said_at = SDL_GetTicks();
+}
+
+int menu_saying(void)
+{
+    if (said[0] && SDL_GetTicks() - said_at > 1500)
+        said[0] = 0;
+    return said[0] != 0;
+}
+
+/* the slot's picture and time, read once */
+static int slot_known, slot_used;
+static uint32_t slot_shot[SHOT_W * SHOT_H];
+static char slot_when[40];
+
+void menu_slot_changed(void) { slot_known = 0; }
+
+static void draw_slot(int x, int y)
+{
+    char path[1300];
+    int64_t when;
+    time_t t;
+    int j;
+
+    if (!slot_known) {
+        slot_known = 1;
+        slot_path(path, sizeof path);
+        slot_used = state_look(path, &when, slot_shot);
+        if (slot_used) {
+            t = (time_t)when;
+            strftime(slot_when, sizeof slot_when, "%Y-%m-%d %H:%M", localtime(&t));
+        }
+    }
+    box(x - 1, y - 1, SHOT_W + 2, SHOT_H + 2, 0xFF24407Au);
+    if (!slot_used) {
+        box(x, y, SHOT_W, SHOT_H, 0xFF050A1Cu);
+        write_at(x + (SHOT_W - 30) / 2, y + SHOT_H / 2 - 3, "empty", GREY, 1);
+        return;
+    }
+    for (j = 0; j < SHOT_H; j++)
+        memcpy(to + (y + j) * MENU_W + x, slot_shot + j * SHOT_W, SHOT_W * 4);
+    box(x, y + SHOT_H - 11, SHOT_W, 11, 0xFF0A1230u);
+    write_at(x + (SHOT_W - width(slot_when)) / 2, y + SHOT_H - 9, slot_when, WHITE, 1);
+}
+
 #define LEFT_EDGE  56
 #define RIGHT_EDGE 264
 
@@ -266,6 +332,8 @@ static void draw_row(int i, int y, int lit)
                  sure ? RED : colour, 1);
     else if (r == USUAL)
         write_at(LEFT_EDGE, y, "Reset this page", colour, 1);
+    else if (r == SAVE || r == LOAD)
+        write_at(LEFT_EDGE, y, r == SAVE ? "Save here" : "Load this", colour, 1);
     else if (r <= PAGE)
         write_at(LEFT_EDGE, y, pages[PAGE - r].title, colour, 1);
     else {
@@ -298,10 +366,16 @@ void menu_draw(uint32_t *out)
         "Mega Man X is Capcom's. This isn't", "made or approved by them.", 0,
     };
     const char *hint = "Up/Down: choose   Left/Right: change";
-    int i, n = rows(), gap = n > 8 ? 12 : 16, y;
+    int i, n = rows(), gap = n > 8 || page == STATES ? 12 : 16, y;
 
     to = out;
     box(0, 0, MENU_W, MENU_H_, 0);
+    if (menu_saying()) {
+        box(0, MENU_H_ - 12, width(said) + 7, 12, 0xFF0A1230u);
+        write_at(4, MENU_H_ - 9, said, WHITE, 1);
+    }
+    if (!menu_open)
+        return;
     box(24, 14, 272, 212, 0xFF78BEFFu);
     box(25, 15, 270, 210, 0xF20A1230u);
     write_at((MENU_W - width(pages[page].title) * 2) / 2, 22, pages[page].title, WHITE, 2);
@@ -309,6 +383,10 @@ void menu_draw(uint32_t *out)
     y = 49;
     for (i = 0; page == ABOUT && about[i]; i++)
         centred(y + i * 14, about[i], i == 5 ? BLUE : WHITE);
+    if (page == STATES) {
+        draw_slot((MENU_W - SHOT_W) / 2, y);
+        y += SHOT_H + 9;
+    }
     for (i = 0; i < n; i++)
         draw_row(i, y + i * gap, i == at);
     if (page == KEYBOARD)

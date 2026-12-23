@@ -9,10 +9,10 @@
 static const char *const off_on[] = { "off", "on" };
 static const char *const aspects[] = { "4:3", "stretch", "integer" };
 static const char *const actions[] = { "nothing", "fire", "jump", "dash", "weapon", "status",
-                                       "settings" };
+                                       "settings", "save", "load", "rewind" };
 
 #define LEVEL(name, label) { name, label, 100, 0, 100, 10, 0, "%", 0, 0 }
-#define PAD(name, label, usual) { name, label, usual, 0, OPEN_SETTINGS, 1, actions, 0, 0, 0 }
+#define PAD(name, label, usual) { name, label, usual, 0, DO_REWIND, 1, actions, 0, 0, 0 }
 #define KEY(name, label) { name, label, 0, 0, SDL_NUM_SCANCODES - 1, 0, 0, 0, 0, 0 }
 
 struct setting settings[SETTINGS] = {
@@ -33,6 +33,9 @@ struct setting settings[SETTINGS] = {
     PAD("pad_rt", "Right trigger", 0),
     PAD("pad_ls", "Left stick click", 0),
     PAD("pad_rs", "Right stick click", 0),
+    { "slot", "Slot", 1, 1, 9, 1, 0, 0, 0, 0 },
+    { "statekeys", "Quick keys", 0, 0, 1, 1, off_on, 0, 0, 0 },
+    { "rewind", "Rewind", 0, 0, 1, 1, off_on, 0, 0, 0 },
     KEY("key_fire", "Fire"),
     KEY("key_jump", "Jump"),
     KEY("key_dash", "Dash"),
@@ -106,9 +109,11 @@ void settings_change(int i, int value)
     settings[i].value = settings[i].filed = value;
 }
 
-const char *settings_path(void)
+void settings_beside(const char *name, char *out, size_t size)
 {
-    return path;
+    size_t n = strlen(path) - strlen("mmxdos.ini");
+
+    snprintf(out, size, "%.*s%s", (int)n, path, name);
 }
 
 static int exists(const char *name)

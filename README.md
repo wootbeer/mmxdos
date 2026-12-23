@@ -36,7 +36,7 @@ Early. See [docs/PLAN.md](docs/PLAN.md).
 - **Done:** an app icon for the port, original art (pixel letters, no game graphics):
   `icon/`, drawn by `tools/make_icon.py` (PNGs from 16 to 1024 pixels, and a Windows `.ico`).
 - **Started:** the port ([port/](port)): a native Windows and Linux program that plays from your own
-  copy, with music, sound effects, keyboard, gamepad and a settings menu. The routines that are C run as C and the rest from
+  copy, with music, sound effects, keyboard, gamepad, a settings menu, save states and rewind. The routines that are C run as C and the rest from
   your `MMXRUN.EXE`. All 13 stages start and run the same as the original, and the music plays note for note as its driver did.
 - **Next:** the port's first extras; more routines to C.
 

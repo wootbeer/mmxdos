@@ -25,6 +25,7 @@ extern int quiet;                   /* don't print what the game prints */
 void machine_start(const char *folder);
 void machine_run(uint64_t until);   /* runs the game to this time */
 void machine_key(int scan, int extended, int down);
+extern uint8_t keys_down[0x200];    /* by scan code, + 0x100 for the extended ones */
 enum { WITH_ARGUMENT, IRQ, PLAIN_CALL };
 void interrupt(uint32_t handler, int kind, uint32_t argument);
 uint32_t asm_call(uint32_t address, uint32_t n, const uint32_t *args);

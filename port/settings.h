@@ -8,12 +8,14 @@ enum { FIRE, JUMP, DASH, WEAPON, STATUS, UP, DOWN, LEFT, RIGHT, BUTTONS };
 
 /* what a gamepad button can do: nothing, FIRE + 1 to STATUS + 1, or this */
 #define OPEN_SETTINGS (STATUS + 2)
+enum { DO_SAVE = OPEN_SETTINGS + 1, DO_LOAD, DO_REWIND };
 
 enum {
     FULLSCREEN, SCALE, ASPECT,
     VOLUME, MUSIC, EFFECTS,
     DEADZONE, PAD_A, PAD_B, PAD_X, PAD_Y, PAD_LEFT, PAD_RIGHT, PAD_LEFT_TRIGGER, PAD_RIGHT_TRIGGER,
     PAD_LEFT_STICK, PAD_RIGHT_STICK,
+    SLOT, STATE_KEYS, REWIND,
     KEY_FIRE, KEY_UP = KEY_FIRE + UP, KEY_RIGHT = KEY_FIRE + RIGHT,
     SETTINGS
 };
@@ -36,5 +38,5 @@ void settings_change(int i, int value);
 int settings_find(const char *name);                    /* -1: no such setting */
 int settings_read(int i, const char *text);             /* 0: not a value of it */
 void settings_text(int i, int value, char *out, size_t size);
-const char *settings_path(void);
+void settings_beside(const char *name, char *out, size_t size);  /* a file next to mmxdos.ini */
 #endif

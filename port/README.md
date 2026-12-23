@@ -24,6 +24,7 @@ the same memory, laid out as the original's.
 | `main.c` | the window, the sound device, keyboard, gamepads |
 | `settings.c` | the settings: `mmxdos.ini` and the command line |
 | `menu.c` | the settings menu |
+| `state.c` | save states and rewind |
 | `check.c`, `script.c` | `mmxdos-check`: the game without a window, for tests |
 
 The game's clock counts instructions (25 million a second, a fast 486), so the same input always
@@ -63,10 +64,18 @@ plays as the original.
 - **Keyboard:** a second key for each of the game's buttons, the arrows too. The game's own keys go on
   working; its Options change those
 
+- **Save states:** nine slots, each with its picture. They keep the whole game at any moment, and are
+  apart from the game's own saves. Two extras here are off until you turn them on:
+  - Quick keys: F5 save, F7 load, F6 and F8 the slot before and after
+  - Rewind: hold Backspace to go back. It keeps up to 128 MB, a minute or more
+
+  Gamepad buttons can be set to save, load and rewind too.
+
 They are kept in `mmxdos.ini`, in your user folder (Windows: `%APPDATA%\mmxdos`, Linux:
 `~/.local/share/mmxdos`). With a file named `portable.txt` beside the program, they are kept there
 instead. Every setting works on the command line too, for that run only: `mmxdos --aspect integer
---music 50`. `--help` lists them.
+--music 50`. `--help` lists them. Save states (`mmxdos-1.state` to `-9`) are beside `mmxdos.ini`; they hold
+the game's data, so don't share them.
 
 ## Checked against the original
 `mmxdos-check` runs an input script and prints the same hash of the screen as the test rig
@@ -87,6 +96,8 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
 - Both test programs run in one go up to the script's first key, so the game's timer, and with it the
   opening, starts only then. The window doesn't: its game starts about 10 seconds sooner than
   `tests/highway.txt`'s.
+- `-S FRAME FILE` saves a state, plays on, loads it and plays the same again, then once more after
+  rewinding: in all 13 stages not a byte differs.
 - `-v` checks each call of a C routine against the original from the same state.
 - With the C on, a long run ends elsewhere than the original's: the C takes none of the game's clock,
   as on a faster machine.

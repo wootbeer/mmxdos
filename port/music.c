@@ -2,6 +2,7 @@
  * does (OPL3.MDI, SBPRO2.MDI): the same writes to the chip, checked against recordings of the
  * original. The instruments are the game's own, from SAMPLE.OPL. */
 #include "music.h"
+#include "state.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -427,4 +428,43 @@ int music_open(const char *instruments)
     put(0x01, 0x20);
     put(0xBD, 0xC0);                            /* deep tremolo and vibrato */
     return bank != 0;
+}
+
+/* the pointers go as places in the game's memory and in the instruments' file */
+void music_state(state_part *part, int loading, uint8_t *memory)
+{
+    uint32_t place[3] = { 0, 0, 0 }, sound[NOTES], i;
+
+    if (song.start) {
+        place[0] = (uint32_t)(song.start - memory);
+        place[1] = (uint32_t)(song.end - memory);
+        place[2] = (uint32_t)(song.at - memory);
+    }
+    for (i = 0; i < NOTES; i++) {
+        sound[i] = bank && note[i].sound ? (uint32_t)(note[i].sound - bank) : 0;
+        note[i].sound = 0;
+    }
+    song.start = song.end = song.at = 0;
+#define PART(x) part(&x, sizeof x)
+    PART(channel);
+    PART(note);
+    PART(sound);
+    PART(ending);
+    PART(voice_note);
+    PART(rover);
+    PART(frequency_high);
+    PART(song);
+    PART(place);
+    if (place[0]) {
+        song.start = memory + place[0];
+        song.end = memory + place[1];
+        song.at = memory + place[2];
+    }
+    for (i = 0; i < NOTES; i++)
+        if (sound[i] && bank && sound[i] + 25 <= bank_size)
+            note[i].sound = bank + sound[i];
+        else if (loading && note[i].on) {       /* saved with instruments that aren't here */
+            note[i].on = 0;
+            song.playing = 0;
+        }
 }

@@ -4,6 +4,7 @@
  * Time is the number of instructions run, IPS a second, so the same input always gives the same
  * game. It works as the test rig's (rig/run.py), step for step, and is checked against it. */
 #include "machine.h"
+#include "state.h"
 #include <ctype.h>
 #include <dirent.h>
 #include <stdlib.h>
@@ -23,6 +24,7 @@ static char folder[1024];
 static FILE *files[MANY_FILES];
 static uint32_t vectors[256], timer, timer_hz, key_port, main_ip;
 static uint64_t next_tick;
+uint8_t keys_down[0x200];
 
 uint32_t arg(int n) { return mem32(cpu.r[ESP] + 4 + 4 * n); }
 static const char *text(uint32_t a) { return a < MEM_SIZE ? (const char *)M + a : "?"; }
@@ -422,6 +424,7 @@ uint32_t asm_call(uint32_t address, uint32_t n, const uint32_t *args)
 
 void machine_key(int scan, int extended, int down)
 {
+    keys_down[(extended ? 0x100 : 0) | (scan & 0xFF)] = (uint8_t)down;
     if (!vectors[9])
         return;
     if (extended) {
@@ -430,6 +433,38 @@ void machine_key(int scan, int extended, int down)
     }
     key_port = scan | (down ? 0 : 0x80);
     interrupt(vectors[9], IRQ, 0);
+}
+
+int state_ready(void)
+{
+    int i;
+
+    for (i = 0; i < MANY_FILES; i++)
+        if (files[i])
+            return 0;
+    return !cpu_stopped;
+}
+
+/* between two runs: no routine that is C is under way */
+void machine_state(state_part *part, int loading)
+{
+    int i;
+
+    for (i = 0; loading && i < MANY_FILES; i++)
+        if (files[i]) {
+            fclose(files[i]);
+            files[i] = 0;
+        }
+#define PART(x) part(&x, sizeof x)
+    PART(cpu);
+    PART(now);
+    PART(vectors);
+    PART(timer);
+    PART(timer_hz);
+    PART(next_tick);
+    PART(key_port);
+    PART(main_ip);
+    PART(keys_down);
 }
 
 void machine_start(const char *game_folder)

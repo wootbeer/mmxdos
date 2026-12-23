@@ -4,6 +4,7 @@
 #include "menu.h"
 #include "script.h"
 #include "settings.h"
+#include "state.h"
 #include <SDL.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,7 +18,6 @@ static SDL_Texture *screen, *big, *over;
 static SDL_AudioDeviceID audio;
 static SDL_GameController *pad;
 static int big_scale;
-static uint8_t down[0x200];         /* scan codes held, + 0x100 for the extended ones */
 
 /* What can be held: the keyboard's keys, then the gamepad's buttons, the left stick's four ways and
  * the triggers */
@@ -25,13 +25,14 @@ enum { PAD = SDL_NUM_SCANCODES, STICK = PAD + SDL_CONTROLLER_BUTTON_MAX, TRIGGER
        CONTROLS = TRIGGERS + 2 };
 static int held[CONTROLS];          /* the scan code each holds */
 static uint8_t pad_on[CONTROLS];
+static int rewinding, rewinder;     /* the gamepad control that does it */
+static int wanted;                  /* DO_SAVE or DO_LOAD to be done */
 static int tone;                    /* samples left of the sound page's */
 
 static void key(int code, int on)
 {
-    if (!code || down[code] == on)
+    if (!code || keys_down[code] == on)
         return;
-    down[code] = (uint8_t)on;
     machine_key(code & 0xFF, code >> 8, on);
 }
 
@@ -129,8 +130,92 @@ static void let_go(void)
     int i;
 
     memset(held, 0, sizeof held);
-    for (i = 0; i < (int)sizeof down; i++)
+    for (i = 0; i < (int)sizeof keys_down; i++)
         key(i, 0);
+}
+
+/* ---------------------------------------------------------------- save states */
+
+void slot_path(char *out, size_t size)
+{
+    char name[30];
+
+    snprintf(name, sizeof name, "mmxdos-%d.state", SET(SLOT));
+    settings_beside(name, out, size);
+}
+
+/* The game goes on from another time: the keys as they were then, made what is held now */
+static void keys_again(void)
+{
+    uint8_t now_held[sizeof keys_down] = { 0 };
+    int i;
+
+    script_seek();
+    for (i = 0; i < CONTROLS; i++)
+        now_held[held[i]] = 1;
+    for (i = 1; i < (int)sizeof keys_down; i++)
+        key(i, now_held[i]);
+}
+
+void state_do(int what)
+{
+    wanted = what;
+}
+
+static void state_now(void)
+{
+    char path[1300], text[80];
+    const char *wrong;
+    int what = wanted, i;
+
+    wanted = 0;
+    slot_path(path, sizeof path);
+    if (what == DO_SAVE) {
+        for (i = 0; i < 1000 && !state_ready(); i++)    /* it's reading a file: let it */
+            machine_run(now + IPS / 1000);
+        if (!state_ready())
+            snprintf(text, sizeof text, "Can't save just now: try again");
+        else
+            snprintf(text, sizeof text, state_save(path) ? "Saved in slot %d"
+                                                         : "Can't write slot %d", SET(SLOT));
+        menu_slot_changed();
+    } else if ((wrong = state_load(path)))
+        snprintf(text, sizeof text, "Slot %d: %s", SET(SLOT), wrong);
+    else {
+        keys_again();
+        menu_open = 0;
+        settings_save();
+        snprintf(text, sizeof text, "Slot %d", SET(SLOT));
+    }
+    menu_say(text);
+}
+
+static void slot_step(int by)
+{
+    char text[30];
+
+    settings_change(SLOT, (SET(SLOT) - 1 + by + 9) % 9 + 1);
+    snprintf(text, sizeof text, "Slot %d", SET(SLOT));
+    menu_say(text);
+}
+
+/* F5 to F8 and Backspace, when they are on; 0: not one of them, so it's the game's */
+static int state_key(int s, int on)
+{
+    if (s == SDL_SCANCODE_BACKSPACE && SET(REWIND)) {
+        rewinding = on;
+        return 1;
+    }
+    if (s < SDL_SCANCODE_F5 || s > SDL_SCANCODE_F8 || !SET(STATE_KEYS))
+        return 0;
+    if (on)
+        switch (s) {
+        case SDL_SCANCODE_F5: wanted = DO_SAVE; break;
+        case SDL_SCANCODE_F6: slot_step(-1); break;
+        case SDL_SCANCODE_F7: wanted = DO_LOAD; break;
+        case SDL_SCANCODE_F8: slot_step(1); break;
+        }
+    return 1;
 }
 
 static void menu_toggle(void)
@@ -139,6 +224,7 @@ static void menu_toggle(void)
         menu_open = 0;
         settings_save();
     } else {
+        rewinding = 0;
         let_go();
         menu_show();
     }
@@ -183,7 +269,9 @@ static void menu_keyboard(int s, int repeat)
     }
 }
 
-/* what a gamepad control does in the game: a button of it + 1, OPEN_SETTINGS or 0 */
+/* what a gamepad control does in the game: 0, a button of it + 1, OPEN_SETTINGS and on (these are
+ * the settings' values), or WAY + a direction */
+#define WAY 100
 static int pad_action(int control)
 {
     static const struct { int control, setting; } set[] = {
@@ -205,10 +293,10 @@ static int pad_action(int control)
     case PAD + SDL_CONTROLLER_BUTTON_START: return (menu ? FIRE : STATUS) + 1;
     case PAD + SDL_CONTROLLER_BUTTON_A: if (menu) return FIRE + 1; break;
     case PAD + SDL_CONTROLLER_BUTTON_B: if (menu) return STATUS + 1; break;
-    case PAD + SDL_CONTROLLER_BUTTON_DPAD_UP: case STICK: return UP + 1;
-    case PAD + SDL_CONTROLLER_BUTTON_DPAD_DOWN: case STICK + 1: return DOWN + 1;
-    case PAD + SDL_CONTROLLER_BUTTON_DPAD_LEFT: case STICK + 2: return LEFT + 1;
-    case PAD + SDL_CONTROLLER_BUTTON_DPAD_RIGHT: case STICK + 3: return RIGHT + 1;
+    case PAD + SDL_CONTROLLER_BUTTON_DPAD_UP: case STICK: return WAY + UP;
+    case PAD + SDL_CONTROLLER_BUTTON_DPAD_DOWN: case STICK + 1: return WAY + DOWN;
+    case PAD + SDL_CONTROLLER_BUTTON_DPAD_LEFT: case STICK + 2: return WAY + LEFT;
+    case PAD + SDL_CONTROLLER_BUTTON_DPAD_RIGHT: case STICK + 3: return WAY + RIGHT;
     }
     for (i = 0; i < (int)(sizeof set / sizeof *set); i++)
         if (set[i].control == control)
@@ -222,6 +310,8 @@ static void pad_control(int control, int on)
 
     pad_on[control] = (uint8_t)on;
     if (!on) {
+        if (rewinder == control)                /* what it does may be another thing by now */
+            rewinding = rewinder = 0;
         hold(control, 0, 0);
         return;
     }
@@ -247,8 +337,16 @@ static void pad_control(int control, int on)
     if (action == OPEN_SETTINGS) {
         if (pressed)
             menu_toggle();
+    } else if (action == DO_REWIND) {
+        rewinding = SET(REWIND);
+        rewinder = control;
+        if (pressed && !rewinding)
+            menu_say("Rewind is off: Settings, Save states");
+    } else if (action == DO_SAVE || action == DO_LOAD) {
+        if (pressed)
+            wanted = action;
     } else if (action)
-        hold(control, button_code(action - 1), 1);
+        hold(control, button_code(action >= WAY ? action - WAY : action - 1), 1);
 }
 
 static void pad_axis(int axis, int v)
@@ -357,7 +455,7 @@ static void draw(void)
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     SDL_RenderCopy(renderer, big && SET(ASPECT) != AS_INTEGER ? big : screen, 0, &to);
-    if (menu_open)
+    if (menu_open || menu_saying())
         draw_menu(w, h);
     SDL_RenderPresent(renderer);
 }
@@ -385,6 +483,10 @@ void setting_changed(int i)
     switch (i) {
     case FULLSCREEN:
         full_screen(SET(i));
+        break;
+    case REWIND:
+        if (!SET(i))
+            rewind_forget();
         break;
     case SCALE:
         if (fitting(SET(i)) != SET(i))
@@ -612,15 +714,18 @@ int main(int argc, char **argv)
                         menu_toggle();
                 } else if (menu_open)
                     menu_keyboard(k, e.key.repeat);
-                else if (!e.key.repeat)
+                else if (!e.key.repeat && !state_key(k, 1))
                     game_key(k, 1);
                 break;
             case SDL_KEYUP:
+                state_key(e.key.keysym.scancode, 0);
                 game_key(e.key.keysym.scancode, 0);
                 break;
             case SDL_WINDOWEVENT:
-                if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST)
+                if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
                     let_go();
+                    rewinding = 0;
+                }
                 break;
             case SDL_CONTROLLERDEVICEADDED:
                 if (!pad)
@@ -631,6 +736,7 @@ int main(int argc, char **argv)
                     SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad))) {
                     SDL_GameControllerClose(pad);
                     memset(pad_on, 0, sizeof pad_on);
+                    rewinding = 0;
                     pad = SDL_NumJoysticks() ? SDL_GameControllerOpen(0) : 0;
                     let_go();
                 }
@@ -655,8 +761,25 @@ int main(int argc, char **argv)
         if (menu_quit)
             running = 0;
         if (!menu_open) {                       /* the game waits while the settings are open */
-            clock += passed * IPS / second;
-            machine_run(clock);
+            if (rewinding) {                    /* as fast back as it went forward */
+                clock = clock > passed * IPS / second ? clock - passed * IPS / second : 0;
+                if (now > clock) {
+                    while (rewind_back() && now > clock)
+                        ;
+                    keys_again();
+                    if (now > clock)            /* no further */
+                        clock = now;
+                }
+            } else {
+                clock += passed * IPS / second;
+                machine_run(clock);
+            }
+            if (SET(REWIND) && !rewinding)
+                rewind_keep();
+        }
+        if (wanted) {
+            state_now();
+            clock = now;
         }
         play();
         draw();

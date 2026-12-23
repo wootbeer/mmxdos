@@ -1,6 +1,7 @@
 /* The VGA, as far as the game uses it: mode 13h, and the unchained 320-wide mode the stages
  * scroll in (four planes, a start address), the palette and the retrace bit. */
 #include "machine.h"
+#include "state.h"
 #include <string.h>
 
 uint8_t vga_dac[768];
@@ -112,4 +113,24 @@ void vga_indexes(uint8_t out[320 * 200])
         for (y = 0; y < 200; y++)
             for (x = 0; x < 320; x++)
                 out[y * 320 + x] = plane[x & 3][(start + y * 80 + (x >> 2)) & 0xFFFF];
+}
+
+void vga_state(state_part *part)
+{
+#define PART(x) part(&x, sizeof x)
+    PART(vga_dac);
+    PART(vga_mode);
+    PART(plane);
+    PART(linear);
+    PART(scratch);
+    PART(seq);
+    PART(gc);
+    PART(crtc);
+    PART(seq_i);
+    PART(gc_i);
+    PART(crtc_i);
+    PART(dac_w);
+    PART(dac_r);
+    PART(retrace);
+    PART(chained);
 }

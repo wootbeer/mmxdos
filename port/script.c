@@ -108,3 +108,10 @@ int script_load(const char *path)
     next_event = count ? lines[0].frame * FRAME : ~0ull;
     return 0;
 }
+
+void script_seek(void)
+{
+    for (next = 0; next < count && lines[next].frame * FRAME <= now; next++)
+        ;
+    next_event = next < count ? lines[next].frame * FRAME : ~0ull;
+}

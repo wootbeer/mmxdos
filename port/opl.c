@@ -3,6 +3,7 @@
  * its own numbers: sines and levels are logarithms from two small tables, an envelope is an
  * attenuation of 0 (loud) to 511 (off). */
 #include "music.h"
+#include "state.h"
 #include <math.h>
 #include <string.h>
 
@@ -347,4 +348,22 @@ void opl_sample(int32_t out[2])
     if (samples & 1)
         clock_2++;
     samples++;
+}
+
+void opl_state(state_part *part)
+{
+#define PART(x) part(&x, sizeof x)
+    PART(slots);
+    PART(voices);
+    PART(four);
+    PART(opl3);
+    PART(note_select);
+    PART(deep_tremolo);
+    PART(deep_vibrato);
+    PART(samples);
+    PART(clock_2);
+    PART(tremolo);
+    PART(queue);
+    PART(queue_in);
+    PART(queue_out);
 }

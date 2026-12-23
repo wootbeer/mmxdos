@@ -117,9 +117,9 @@ mode with `portable.txt`.
 - Fixes for the original's bugs, each listed in the changelog
 
 ### Save states
-- Save and load (F5, F7; stick clicks on a gamepad), slots (F6, F8)
-- Restart the stage (F3)
-- Rewind while held (Backspace, left shoulder); about 1 MB of memory a second
+- [x] Save and load (F5, F7, any gamepad button set to it), slots (F6, F8)
+- [ ] Restart the stage (F3)
+- [x] Rewind while held (Backspace, any gamepad button set to it); 0.4 to 2.5 MB of memory a second
 
 ### Sound
 - Music the way the original played it on each card: OPL (AdLib/Sound Blaster), General MIDI

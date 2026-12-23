@@ -3,6 +3,7 @@
  * clock: a sound's end, which the game waits for, comes when it would have. */
 #include "machine.h"
 #include "music.h"
+#include "state.h"
 #include <string.h>
 
 #define HANDLES 0x003B0000u
@@ -48,25 +49,26 @@ int sound_music(void)
 FILE *sound_wav;
 int sound_level[3] = { 100, 100, 100 };
 
+static int32_t chip_a[2], chip_b[2];          /* two of the chip's samples, and where we are between them */
+static double chip_at;
+static int chip_until;                   /* the next tick of the song */
+
 /* the chip's next sample at our rate; the song moves on 120 times a second */
 static void music_sample(int32_t out[2])
 {
-    static int32_t a[2], b[2];
-    static double at;
-    static int until;
     int i;
 
-    if (until <= 0) {
+    if (chip_until <= 0) {
         music_tick();
-        until += SOUND_RATE;
+        chip_until += SOUND_RATE;
     }
-    until -= 120;
-    for (at += (double)OPL_RATE / SOUND_RATE; at >= 1; at--) {
-        memcpy(a, b, sizeof a);
-        opl_sample(b);
+    chip_until -= 120;
+    for (chip_at += (double)OPL_RATE / SOUND_RATE; chip_at >= 1; chip_at--) {
+        memcpy(chip_a, chip_b, sizeof chip_a);
+        opl_sample(chip_b);
     }
     for (i = 0; i < 2; i++)
-        out[i] = (int32_t)(a[i] + (b[i] - a[i]) * at);
+        out[i] = (int32_t)(chip_a[i] + (chip_b[i] - chip_a[i]) * chip_at);
 }
 
 static int16_t clip(int32_t v)
@@ -378,4 +380,23 @@ uint32_t sound_call(const char *name)
         event("song resume", "", 0, 0, 0, 0);
     }
     return 0;
+}
+
+void sound_state(state_part *part, int loading)
+{
+#define PART(x) part(&x, sizeof x)
+    PART(samples);
+    PART(many);
+    PART(song);
+    PART(waiting);
+    PART(waiting_count);
+    PART(mixed);
+    PART(chip_a);
+    PART(chip_b);
+    PART(chip_at);
+    PART(chip_until);
+    music_state(part, loading, M);
+    opl_state(part);
+    if (loading)
+        ring_out = ring_in;                     /* not yet heard, and now never */
 }

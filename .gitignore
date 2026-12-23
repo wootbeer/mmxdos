@@ -14,6 +14,7 @@ gamefiles/
 *.[Oo][Pp][Tt]
 *.[Ff][Ll][Ii]
 *.iso
+*.state
 *.zip
 
 # the game's assembly: made from your game files by tools/build.py, never committed
