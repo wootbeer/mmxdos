@@ -173,7 +173,7 @@ def check(path, opts, syms, img, verbose):
         by_name.setdefault(n, va)
 
     def address(n):
-        for s in (n, n.lstrip('_'), n.rstrip('_')):
+        for s in (n, n.lstrip('_'), n.rstrip('_'), n + '_'):
             if s in by_name:
                 return by_name[s]
             m = re.match(r'^(?:sub|data|byte|word|dword)_([0-9A-Fa-f]{6})$', s)
@@ -228,6 +228,23 @@ def check(path, opts, syms, img, verbose):
             continue
         v = tgt - (site + size) if rel else tgt
         code[off:off + size] = (v & ((1 << 8 * size) - 1)).to_bytes(size, 'little')
+    # a jump from one routine into another (shared endings) has no relocation: point it where that
+    # place is in the game
+    from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+    if len(funcs) > 1:
+        for k, (off, n, va) in enumerate(funcs):
+            end = funcs[k + 1][0] if k + 1 < len(funcs) else len(code)
+            for i in Cs(CS_ARCH_X86, CS_MODE_32).disasm(bytes(code[off:end]), off):
+                if i.mnemonic[0] != 'j' or not i.op_str.startswith('0x'):
+                    continue
+                to = int(i.op_str, 16)
+                at = i.address + i.size
+                if off <= to < end or not 0 <= to < len(code) or None in (va, text_va(to)):
+                    continue
+                size = 1 if i.size == 2 else 4
+                v = text_va(to) - text_va(i.address) - i.size
+                if size == 4 or -128 <= v < 128:
+                    code[at - size:at] = (v & ((1 << 8 * size) - 1)).to_bytes(size, 'little')
     ok = True
     for k, (off, n, va) in enumerate(funcs):
         end = funcs[k + 1][0] if k + 1 < len(funcs) else len(code)
@@ -242,7 +259,6 @@ def check(path, opts, syms, img, verbose):
             print('  %-24s %06X  %d bytes: DIFFERS at +%#x' % (n, va, len(mine), diff[0]))
             ok = False
             if verbose:
-                from capstone import Cs, CS_ARCH_X86, CS_MODE_32
                 md = Cs(CS_ARCH_X86, CS_MODE_32)
                 cols = [['%06X %s %s' % (i.address, i.mnemonic, i.op_str)
                          for i in md.disasm(bytes(b), va)] for b in (mine, theirs)]
@@ -265,9 +281,6 @@ def check(path, opts, syms, img, verbose):
         print('  %-24s %06X  %d bytes  %s' % ('(%s)' % o.segs[seg], base[seg], len(data),
                                           'match' if same else 'DIFFERS'))
         ok &= same
-    if spread:
-        print('  (the routines are not side by side in the game as here: a jump from one to '
-              'another, which has no relocation, can differ)')
     if unknown:
         print('  names not in symbols.txt (their relocations unchecked): ' +
               ', '.join(sorted(unknown)))

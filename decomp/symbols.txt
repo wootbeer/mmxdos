@@ -690,3 +690,33 @@
 01C28A player_pose        ; X type 6: held in frame 81
 137706 beam_floor
 2AF794 land_hit
+01C2A5 player_talk        ; X type 7: a scene, dropping in and talking
+01C405 player_beam_out    ; X types 9, 0A: to the middle of the screen, then up and out
+01C52F player_gone        ; X type 0B: the wait, then the fade
+01C551 player_upgrade     ; X type 0C: getting a part of the armour
+01C651 cos_deg            ; cos(degrees) * 256
+01C6BC sin_deg
+01C738 player_die         ; X type 8: the burst
+01CABE player_show        ; X type 0D: only drawn
+01CB11 player_door        ; X type 13: through a boss door
+01CC18 player_win         ; X types 0E, 0F: the fanfare and the pose, then out
+01CDD7 player_frozen      ; X types 10, 11: in ice
+01D039 player_stunned     ; X type 16: knocked down
+015248 dialog_run         ; (speaker, page): a frame of the dialog box; 0x4000 a mouth, 0x8000 over
+0334EA win_sound_load     ; MMX39.RAW, in place of the stage's sounds
+0906F2 talk_script
+0907B8 leave_script
+0908D8 upgrade_script
+090A90 win_script
+090920 sine               ; sin(0-90 degrees) * 256
+090A8C rings
+2B0814 ring_2
+2B0812 ring_3
+2B0816 burst              ; 10 by 3 objects
+2AF7AC dying
+2AF7A0 stage_leave
+2AF7A2 fading
+29F210 fade_time
+2B1E78 ice
+29F0F4 ice_set
+07376F abs_               ; the C library's (abs alone is an assembler keyword)

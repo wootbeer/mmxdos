@@ -84,7 +84,7 @@ extern struct frame stage_frames[];     /* the stage's frames, by set */
  * field's test to a mask and compare in the field's container. */
 struct object_flags {
     unsigned short f0:1, f1:1, f2:1, drawn:1, f4:1, hurt:1, in_use:1, on_screen:1;
-    unsigned short f8:1, f9:7;
+    unsigned short f8:1, f9:1, landed:1, f11:4, f15:1;
 };
 struct object {
     int type;
