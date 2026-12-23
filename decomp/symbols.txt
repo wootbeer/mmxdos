@@ -633,3 +633,19 @@
 08FFE8 sparkle_starts     ; 8 of x, y, move x, move y
 082AF2 weapon_bands       ; per weapon: its palette band
 2B037E charge_flash
+01AE0F player_update      ; X each frame: keys, his state's routine, the push, hits, splashes
+01B9C8 player_grabbed     ; (keys, keys2) X held by an enemy: slow, losing energy
+01A3EA player_ground      ; (keys, keys2) X on the ground
+013152 camera_update      ; (push_y) the camera after X, within the stage's camera areas
+29F248 frame_count
+29F1F8 last_x             ; X's place the frame before
+29F1FC last_y
+29F224 last_bottom
+29F230 probe_dx
+29F25C probe_h
+29F234 probe_dy
+2AFFE7 script_keys        ; the keys while X walks by himself (types 0A, 0F, 14)
+2AFFE5 script_keys2
+082AEA shake_time         ; set to 15 when X hits his head
+082AEE word_082AEE
+29F1AC shot_level         ; the shot's strength: the charge level, 4 the biggest

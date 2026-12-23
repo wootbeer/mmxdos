@@ -169,10 +169,15 @@ struct keys {
 
 /* the map */
 /* a block's attributes: 1 solid from above, 2 from below, 0x80 both (a wall), 0x100 a ladder,
- * 0x200 breakable */
+ * 0x200 breakable, 0x1000 water */
 union attr {
+#ifdef ATTR_INT                         /* as update.c declares it: a whole register */
+    unsigned all;
+    struct { unsigned solid:8, ladder:1, breakable:1, a10:2, water:1, a13:19; } b;
+#else                                   /* as player.c does: a 16-bit word */
     unsigned short all;
-    struct { unsigned short solid:8, ladder:1, breakable:1, a10:6; } b;
+    struct { unsigned short solid:8, ladder:1, breakable:1, a10:2, water:1, a13:3; } b;
+#endif
 };
 /* returned as a union: callers OR the words together, or test a bit of the result; a test of
  * two bits reads the word as an int (AS_INT) */
