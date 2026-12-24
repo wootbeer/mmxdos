@@ -14,7 +14,7 @@
 #define OBJECT_COUNT 0x29F00Cu
 #define OBJECT_TYPES 0x082E8Eu      /* the routine of each type */
 #define SIZE      0xBFu
-#define MANY      256
+#define MANY      350                 /* all there is room for */
 enum { TYPE = 0, STATE = 0x19, HITS = 0x15, FLAGS = 0x1B, LEFT = 0x21, X = 0x25, RIGHT = 0x29, TOP = 0x2D, Y = 0x31, BOTTOM = 0x35,
        FACING = 0x7F };
 #define IN_USE    0x40

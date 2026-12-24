@@ -32,6 +32,8 @@ endif()
 
 add_executable(mmxdos-check check.c try.c)
 target_link_libraries(mmxdos-check game)
+add_executable(mmxdos-play play.c)
+target_link_libraries(mmxdos-play game)
 
 find_package(SDL2 QUIET CONFIG)
 if(SDL2_FOUND)
