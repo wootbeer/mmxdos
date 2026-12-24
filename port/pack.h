@@ -11,6 +11,8 @@ struct art {
     int16_t *under;                 /* the painted one's: the same, with the nearest number for nothing */
     uint32_t *paint;                /* 0xAARRGGBB, w * k by h * k */
     uint32_t lit[256];              /* what its colours were when it was painted over */
+    uint8_t used[256];              /* its colours, */
+    struct seen *file;              /* and what it was written to */
     struct art *next;
 };
 

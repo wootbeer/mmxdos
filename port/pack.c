@@ -26,9 +26,9 @@ int pack_on, pack_dump;
 static char folder[2][PATH], dump_folder[PATH];
 
 static struct file { uint64_t name; char *path; struct file *next; } *files[4096];
-static struct colours { uint64_t name; uint32_t lit[256]; struct colours *next; } *colours[4096];
+static struct colours { uint64_t name; uint32_t lit[256]; int from; struct colours *next; } *colours[4096];
 static struct art *arts[4096];
-static struct seen { uint64_t name; struct seen *next; } *written[4096];
+static struct seen { uint64_t name; int black; struct seen *next; } *written[4096];
 static int file_count, written_count, art_count, large = 1, dump_looked;
 
 static void *need(size_t n) { return calloc(1, n); }
@@ -48,24 +48,25 @@ static int name_read(const char *s, uint64_t *name)     /* 16 digits, then no mo
     return 1;
 }
 
-static void note_written(uint64_t name)
+static struct seen *note_written(uint64_t name)
 {
     struct seen *s = need(sizeof *s);
 
     if (!s)
-        return;
+        return 0;
     s->name = name;
     s->next = written[name & 4095];
     written[name & 4095] = s;
+    return s;
 }
 
-static int was_written(uint64_t name)
+static struct seen *was_written(uint64_t name)
 {
     struct seen *s;
 
     for (s = written[name & 4095]; s; s = s->next)
         if (s->name == name)
-            return 1;
+            return s;
     return 0;
 }
 
@@ -85,13 +86,22 @@ static void read_colours(const char *path)
     static char line[8192];
     FILE *f = fopen(path, "r");
     uint64_t name;
+    static int count;
 
+    count++;
     while (f && fgets(line, sizeof line, f)) {
         struct colours *c;
         char *s = line + 16;
-        if (!name_read(line, &name) || colours_of(name) || !(c = need(sizeof *c)))
-            continue;
-        c->name = name;
+        if (!name_read(line, &name) || ((c = colours_of(name)) && c->from != count))
+            continue;                           /* the first file's goes before, but in that the last line */
+        if (!c) {
+            if (!(c = need(sizeof *c)))
+                continue;
+            c->name = name;
+            c->from = count;
+            c->next = colours[name & 4095];
+            colours[name & 4095] = c;
+        }
         while (*s) {
             char *end;
             long i = strtol(s, &end, 10);
@@ -99,8 +109,6 @@ static void read_colours(const char *path)
                 break;
             c->lit[i] = 0xFF000000u | (uint32_t)strtoul(end + 1, &s, 16);
         }
-        c->next = colours[name & 4095];
-        colours[name & 4095] = c;
     }
     if (f)
         fclose(f);
@@ -290,10 +298,21 @@ static void set_lit(struct art *a)
 
 static void to_file(void *f, void *data, int size) { fwrite(data, 1, (size_t)size, (FILE *)f); }
 
-static void dump(const struct art *a, const char *group)
+/* how many of its colours are black now */
+static int blacks(const struct art *a)
+{
+    int i, n = 0;
+
+    for (i = 0; i < 256; i++) {
+        const uint8_t *p = M + PALETTE + i * 3;
+        n += a->used[i] && !((p[0] | p[1] | p[2]) & 63);
+    }
+    return n;
+}
+
+static void dump(const struct art *a, const char *group, int again)
 {
     char path[PATH + 100];
-    uint8_t used[256] = { 0 };
     uint32_t *out;
     FILE *f;
     int i;
@@ -303,8 +322,6 @@ static void dump(const struct art *a, const char *group)
     for (i = 0; i < a->w * a->h; i++) {
         uint32_t c = a->pixels[i] < 0 ? 0 : a->lit[a->pixels[i]];
         uint8_t *p = (uint8_t *)&out[i];
-        if (a->pixels[i] >= 0)
-            used[a->pixels[i]] = 1;
         p[0] = (uint8_t)(c >> 16);
         p[1] = (uint8_t)(c >> 8);
         p[2] = (uint8_t)c;
@@ -316,13 +333,13 @@ static void dump(const struct art *a, const char *group)
     snprintf(path, sizeof path, "%s/%s/%016llx.png", dump_folder, group, (unsigned long long)a->name);
     if ((f = fopen(path, "wb"))) {
         i = stbi_write_png_to_func(to_file, f, a->w, a->h, 4, out, a->w * 4);
-        if (!fclose(f) && i)
+        if (!fclose(f) && i && !again)
             written_count++;
         snprintf(path, sizeof path, "%s/colours.txt", dump_folder);
-        if (!colours_of(a->name) && (f = fopen(path, "a"))) {
+        if ((again || !colours_of(a->name)) && (f = fopen(path, "a"))) {
             fprintf(f, "%016llx", (unsigned long long)a->name);
             for (i = 0; i < 256; i++)
-                if (used[i])
+                if (a->used[i])
                     fprintf(f, " %d=%06x", i, a->lit[i] & 0xFFFFFF);
             fprintf(f, "\n");
             fclose(f);
@@ -363,6 +380,9 @@ const struct art *pack_art(const int16_t *pixels, int w, int h, const char *grou
         a->w = w;
         a->h = h;
         memcpy(a->pixels, pixels, (size_t)(w * h) * 2);
+        for (i = 0; i < w * h; i++)
+            if (pixels[i] >= 0)
+                a->used[pixels[i]] = 1;
         set_lit(a);
         if (pack_on) {
             load(a);
@@ -386,10 +406,14 @@ const struct art *pack_art(const int16_t *pixels, int w, int h, const char *grou
             dump_looked = 1;
             look(dump_folder, 0, 1);
         }
-        if (!was_written(name)) {
-            note_written(name);
+        if (!a->file && !(a->file = was_written(name)) && (a->file = note_written(name))) {
             set_lit(a);
-            dump(a, group);
+            a->file->black = blacks(a);
+            dump(a, group, 0);
+        } else if (a->file && a->file->black && (i = blacks(a)) < a->file->black) {
+            a->file->black = i;                 /* a screen's colours may come after its picture */
+            set_lit(a);
+            dump(a, group, 1);
         }
     }
     return a;

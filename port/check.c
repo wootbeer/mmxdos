@@ -329,6 +329,8 @@ int main(int argc, char **argv)
     }
     if (dump)
         printf("%d pictures saved\n", pack_dumped());
+    if (pack || dump)
+        printf("other screens: %u frames, %u pixels not of the art\n", screen_frames, screen_wrong);
     if (pack)
         show_large(large);
     if (between)

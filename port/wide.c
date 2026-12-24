@@ -14,6 +14,10 @@
 #define BACK_DRAW      0x0340C8u    /* (x, y, layer) */
 #define LAYER_DRAW     0x0343D2u    /* (x, y, layer, ?) */
 #define SCREEN_PRESENT 0x03377Bu
+#define PICTURE_UNPACK 0x033907u    /* (): from the file to the screen */
+#define PICTURE_UNPACK_2 0x0338C9u  /* the same, for the status screen */
+#define PICTURE_DRAW   0x033986u    /* (pixels, 1: but for those of 0) */
+#define SCREEN_FILL    0x033A14u    /* (colour) */
 #define GAME_LOOP     0x0104BDu        /* the stages' loop, and what's after it */
 #define GAME_LOOP_END 0x011B65u
 #define ENEMIES_UPDATE 0x02154Fu
@@ -40,6 +44,7 @@
 static const struct { uint32_t address; uint8_t first; } hooks[] = {
     { SPRITE_SETUP, 0x55 }, { SPRITE_DRAW, 0x55 }, { BACK_DRAW, 0x55 }, { LAYER_DRAW, 0x55 },
     { SCREEN_PRESENT, 0x60 }, { ENEMIES_UPDATE, 0 }, { SHOTS_UPDATE, 0 }, { ENEMIES_DRAW, 0 },
+    { PICTURE_UNPACK, 0x60 }, { PICTURE_UNPACK_2, 0x60 }, { PICTURE_DRAW, 0x55 }, { SCREEN_FILL, 0x55 },
 };
 #define HOOKS ((int)(sizeof hooks / sizeof *hooks))
 
@@ -69,13 +74,14 @@ static const struct { uint32_t at; int cell; } reads[] = {
 #define SETUP_LEFT  0x034CB2u
 
 /* What's drawn in a frame, in the order of the calls */
-enum { BACK, LAYER, SPRITE, BAR };
+enum { BACK, LAYER, SPRITE, BAR, WHOLE, FILL };        /* the last two: the other screens */
 static struct call { int what, x, y, n; uint32_t entry; } calls[512];
 static int count;
 
 /* The sprites the game leaves out because they are past the sides: where they'd have been */
 static struct out { uint32_t entry, data; int x, row, height, width, turned, rank, done; } outs[512];
 static int out_count;
+static int piece_count;             /* the same for the other screens: see screen_finish */
 
 /* the lists, and when each is drawn among the layers */
 static const struct { uint32_t from, to; int rank; } lists[] = {
@@ -88,7 +94,7 @@ static uint8_t picture[200][WIDE_W];
 static uint8_t made[200][2 * WIDE_SIDE];    /* the last finished one's sides */
 static int32_t made_shown, made_left, made_right;   /* how many of them are past the stage's ends */
 
-uint32_t wide_frames, wide_wrong;
+uint32_t wide_frames, wide_wrong, screen_frames, screen_wrong;
 uint8_t wide_wrong_at[320 * 200];
 
 /* the object an entry of a list was made from, noted at sprite_setup: some are only there for a moment */
@@ -149,8 +155,10 @@ void wide_on(int how)
         if (mem32(reads[i].at) == (play ? camera : cell))
             set32(reads[i].at, play ? cell : camera);
     }
-    if (is_on != how)
-        count = out_count = made_shown = maker_count = 0;
+    if (is_on != how) {
+        count = out_count = made_shown = maker_count = piece_count = 0;
+        wide_forget();
+    }
     if (!play)
         view_left = view_right = view_was_left = view_was_right = 0;
     is_on = how;
@@ -313,7 +321,7 @@ static struct item *add_item(int what)
 }
 
 int wide_art;
-static int art_now;
+static int art_now, on_screen;       /* on_screen: not a stage */
 static void sprite_art(struct item *t, const struct maker *m, int turned);
 
 /* A frame's rows are groups of four pixels: a byte of who is there, then their colours. The game
@@ -337,7 +345,7 @@ static void add_sprite(uint32_t data, int x, int row, int skip, int height, int 
     t->turned = (turned ^ M[data - 1]) & 0x80;
     t->sides = sides;
     size = (uint32_t)(skip + height) * (uint32_t)line;
-    if (wide_smooth && kept_size + size <= sizeof kept) {   /* the game goes on to the next frame meanwhile */
+    if (wide_smooth && !on_screen && kept_size + size <= sizeof kept) {   /* the game goes on to the next frame meanwhile */
         memcpy(kept + kept_size, M + data, size);
         t->pixels = MEM_SIZE + kept_size;
         kept_size += size;
@@ -370,7 +378,10 @@ static int still(int from, float part)
 
 /* ---- with the player's own art, or to write the game's to files */
 
-void wide_forget(void) { frames[0].count = frames[1].count = moves = cell_count = 0; }
+static struct frame screen;                     /* the last of another screen */
+static int screen_known, screen_on;             /* screen_on: it's what wide_large draws */
+
+void wide_forget(void) { frames[0].count = frames[1].count = screen.count = screen_known = screen_on = moves = cell_count = 0; }
 
 static const char *group_name(const char *what)
 {
@@ -381,7 +392,7 @@ static const char *group_name(const char *what)
     static char name[60];
     uint32_t stage = mem32(STAGE);
 
-    snprintf(name, sizeof name, "%s-%s", stage < 13 ? stages[stage] : "other", what);
+    snprintf(name, sizeof name, "%s-%s", on_screen ? "screens" : stage < 13 ? stages[stage] : "other", what);
     return name;
 }
 
@@ -400,7 +411,9 @@ static void sprite_art(struct item *t, const struct maker *m, int turned)
             const uint8_t *from = M + t->data + (y * w + k) / 4 * 5;
             pixels[y * w + x] = from[0] >> (6 - k % 4 * 2) & 1 ? from[1 + k % 4] : -1;
         }
-    if (m->hurt)
+    if (on_screen)
+        group = group_name("sprites");
+    else if (m->hurt)
         group = 0;
     else if (m->common)
         group = t->what == BAR ? "bars" : "effects";
@@ -553,6 +566,8 @@ static void draw_art(const struct art *a, int from, int n, int skip, int height,
         }
 }
 
+static void screen_large(uint32_t *out, int side, int k, const uint32_t *colour);
+
 void wide_large(uint32_t *out, int side, int k, const uint32_t *colour, int bars_too)
 {
     const struct frame *f = this_frame;
@@ -562,6 +577,11 @@ void wide_large(uint32_t *out, int side, int k, const uint32_t *colour, int bars
     if (!bars_too)
         for (i = 0; i < w * h; i++)
             out[i] = 0xFF000000u;
+    if (screen_on) {
+        if (!bars_too)
+            screen_large(out, side, k, colour);
+        return;
+    }
     if (part < 1) {                             /* it moves in the larger one's pixels */
         cx = still((last_frame->camera_x - f->camera_x) * k, part);
         cy = still((last_frame->camera_y - f->camera_y) * k, part);
@@ -709,8 +729,202 @@ static void draw_bars(void)
     }
 }
 
+/* ---- the other screens: the title, the menus, what's between the stages. They're made of whole pictures,
+ * layers and sprites (letters are sprites as well), in the order of the calls. What these don't account
+ * for, by the picture the game made, stays the game's. */
+
+static struct piece {
+    int what, x, y, n, fine;                    /* fine: the rows above the screen as it's drawn */
+    int exact;                                  /* a layer at its own row, not the one its blocks start in */
+    uint32_t data;                              /* a sprite's, or a picture's pixels */
+    int skip, height, width8, turned;
+    struct maker maker;
+} pieces[1024];
+static uint8_t screen_was[2][320 * 200], screen_odd[320 * 200];
+static int screen_is;
+
+static void note_piece(uint32_t address)
+{
+    struct piece *p = &pieces[piece_count];
+    const struct maker *m;
+
+    if (!wide_art || piece_count == 1024)
+        return;
+    memset(p, 0, sizeof *p);
+    p->fine = (int)mem32(FINE_Y);
+    p->what = address == BACK_DRAW ? BACK : address == LAYER_DRAW ? LAYER : address == SPRITE_DRAW ? SPRITE :
+              address == SCREEN_FILL ? FILL : WHOLE;
+    if (p->what == BACK || p->what == LAYER) {
+        p->x = (int)arg(0);
+        p->y = (int)arg(1);
+        p->n = (int)arg(2);
+        p->exact = p->what == LAYER && arg(3) & 1;
+    } else if (p->what == SPRITE) {             /* the entry is often the next one's too */
+        uint32_t e = arg(1);
+        if (!in_game(e, 0x22))
+            return;
+        p->x = (int)mem32(e + 0x12) - (int)arg(0);
+        p->y = (int)mem32(e + 0x16);
+        p->data = mem32(e + 0x1E);
+        p->skip = (int)mem32(e + 0x1A);
+        p->height = (int)mem32(e + 6);
+        p->width8 = (int)mem32(e + 2);
+        p->turned = M[e + 1];
+        if ((m = maker_of(e)))
+            p->maker = *m;
+    } else if (address == PICTURE_DRAW) {
+        p->data = arg(0);
+        p->n = arg(1) & 0xFFFF;
+        if (!in_game(p->data, 64000))
+            return;
+    } else if (address == SCREEN_FILL)
+        p->n = arg(0) & 0xFF;
+    piece_count++;
+}
+
+static uint8_t game_pixel(int x, int y)
+{
+    return M[PICTURE + (x & 3) * PICTURE_PLANE + (y + (int)mem32(FINE_Y)) * 80 + (x >> 2)];
+}
+
+/* this layer has something everywhere, so what was there before doesn't matter */
+static int covers(const struct piece *p, int fine)
+{
+    static uint8_t once[200][WIDE_W];
+    int y, y0 = p->exact ? p->y + fine - p->fine : (p->y & ~15) + fine;
+
+    memset(picture, 0, sizeof picture);
+    draw_layer(p->n, p->x, y0, 0);
+    memcpy(once, picture, sizeof once);
+    memset(picture, 255, sizeof picture);
+    draw_layer(p->n, p->x, y0, 0);
+    for (y = 0; y < 200; y++)
+        if (memcmp(once[y] + WIDE_SIDE, picture[y] + WIDE_SIDE, 320))
+            return 0;
+    return 1;
+}
+
+/* The last sprite is there already, from a frame before or this one: that one is left out. What it's drawn
+ * over now is what it was over then, and more */
+static void screen_once(void)
+{
+    struct item *t = &screen.items[screen.count - 1], *p;
+
+    for (p = screen.items; p < t; p++)
+        if (p->what == SPRITE && p->data == t->data && p->x == t->x && p->y == t->y && p->skip == t->skip &&
+            p->height == t->height && p->width8 == t->width8 && p->turned == t->turned && p->art == t->art) {
+            memmove(p, p + 1, (size_t)(t - p) * sizeof *p);
+            screen.count--;
+            return;
+        }
+}
+
+static void screen_finish(int cells_were)
+{
+    static int16_t pixels[320 * 200];
+    static uint8_t so_far[200][WIDE_W];
+    struct frame *stage = this_frame;
+    int first = -1, i, x, y, fine = (int)mem32(FINE_Y);
+
+    for (i = 0; i < piece_count; i++)           /* from the last that covers it all */
+        if ((pieces[i].what == WHOLE && pieces[i].n != 1) || pieces[i].what == FILL || (pieces[i].what == BACK && first < 0))
+            first = i;
+    for (i = 0; i < piece_count && first < 0; i++)
+        if (pieces[i].what == LAYER && covers(&pieces[i], fine))
+            first = i;
+    if (first < 0 && (!screen_known || screen.count > 900 || cells_were > (int)(sizeof cells / sizeof *cells) - 1000))
+        first = 0;                              /* over something else: that stays the game's */
+    if (first >= 0) {
+        screen_known = 1;
+        screen.count = 0;
+        memset(screen_odd, 0, sizeof screen_odd);
+        memset(so_far, 0, sizeof so_far);
+        pack_frame();
+    } else {                                    /* drawn over the last one */
+        first = 0;
+        cell_count = cells_were;
+    }
+    this_frame = &screen;
+    on_screen = art_now = 1;
+    memcpy(picture, so_far, sizeof picture);
+    for (i = first; i < piece_count; i++) {
+        const struct piece *p = &pieces[i];
+        int before = screen.count;
+        struct item *t;
+        if (p->what == SPRITE) {
+            add_sprite(p->data, p->x, p->y, p->skip, p->height, p->width8, p->turned, 0, 0, p->maker.entry ? &p->maker : 0);
+            if (screen.count == before)
+                continue;
+            screen_once();
+            before = screen.count - 1;
+            draw_sprite(&screen.items[before], screen.items[before].x, screen.items[before].y, picture[0], 0, WIDE_W);
+            continue;
+        }
+        if (!(t = add_item(p->what)))
+            break;
+        t->n = p->n;
+        if (p->what == FILL)
+            memset(picture, p->n, sizeof picture);
+        else if (p->what == WHOLE) {
+            for (y = 0; y < 200; y++)
+                for (x = 0; x < 320; x++) {
+                    int c = p->data ? M[p->data + (uint32_t)(y * 320 + x)] : game_pixel(x, y);
+                    pixels[y * 320 + x] = (int16_t)(p->n == 1 && !c ? -1 : c);
+                    if (p->n != 1 || c)
+                        picture[y][WIDE_SIDE + x] = (uint8_t)c;
+                }
+            t->art = pack_art(pixels, 320, 200, group_name("pictures"));
+        } else {
+            t->x = p->x;
+            t->y = p->what == BACK || p->exact ? p->y + fine - p->fine : (p->y & ~15) + fine;
+            draw_layer(t->n, t->x, t->y, p->what == BACK);
+            layer_art(t);
+        }
+    }
+    this_frame = stage;
+    on_screen = art_now = 0;
+    screen_is ^= 1;
+    for (y = 0; y < 200; y++)
+        for (x = 0; x < 320; x++) {
+            uint8_t game = game_pixel(x, y);
+            screen_was[screen_is][y * 320 + x] = game;
+            if (picture[y][WIDE_SIDE + x] != game) {
+                screen_odd[y * 320 + x] = 1;
+                picture[y][WIDE_SIDE + x] = game;
+                screen_wrong++;
+            }
+        }
+    screen_frames++;
+    memcpy(so_far, picture, sizeof so_far);
+}
+
+static void screen_large(uint32_t *out, int side, int k, const uint32_t *colour)
+{
+    int w = (320 + 2 * side) * k, h = 200 * k, i, j, x, y;
+
+    for (i = 0; i < screen.count; i++) {
+        const struct item *t = &screen.items[i];
+        if (t->what == FILL)
+            for (j = 0; j < w * h; j++)
+                out[j] = colour[t->n];
+        else if (t->what == BACK || t->what == LAYER)
+            for (j = t->cell; j < t->cell + t->cells; j++)
+                draw_art(cells[j].art, cells[j].from, cells[j].n, 0, 16, 0, (cells[j].x + side) * k, cells[j].y * k,
+                         out, w, h, k, colour, 0, 0);
+        else if (t->art)
+            draw_art(t->art, 0, t->art->w, t->skip, t->what == WHOLE ? 200 : t->height, t->art_turned, (t->x + side) * k,
+                     t->y * k, out, w, h, k, colour, 0, 0);
+    }
+    for (y = 0; y < h; y++)
+        for (x = 0; x < 320; x++)
+            if (screen_odd[y / k * 320 + x])
+                for (i = 0; i < k; i++)
+                    out[y * w + (x + side) * k + i] = colour[screen_was[screen_is][y / k * 320 + x]];
+}
+
 static void finish(void)
 {
+    int cells_were = cell_count;
     uint32_t from = machine_caller();
     int i, x, y, stage = -1, camera = (int)mem32(CAMERA_X), fine = (int)mem32(FINE_Y);
     struct frame *f = last_frame;
@@ -755,8 +969,11 @@ static void finish(void)
     if (!made_shown) {
         moves = 0;
         f->count = 0;
+        if (wide_art)
+            screen_finish(cells_were);
         return;
     }
+    screen_known = screen.count = 0;
     f->camera_x = calls[stage].x;
     f->camera_y = calls[stage].y;
     /* Pictures come at an uneven pace of a few milliseconds; what moves is to be even. */
@@ -869,7 +1086,7 @@ static void note_call(uint32_t address)
 
     if (address == SCREEN_PRESENT) {
         finish();
-        count = out_count = 0;
+        count = out_count = piece_count = 0;
         memset(calls, 0, sizeof calls);         /* states are to be the same for the same moment */
         memset(outs, 0, sizeof outs);
         return;
@@ -878,6 +1095,9 @@ static void note_call(uint32_t address)
         setup();
         return;
     }
+    note_piece(address);
+    if (address == PICTURE_UNPACK || address == PICTURE_UNPACK_2 || address == PICTURE_DRAW || address == SCREEN_FILL)
+        return;
     if (count == 512)
         return;
     c->what = address == BACK_DRAW ? BACK : address == LAYER_DRAW ? LAYER : SPRITE;
@@ -914,6 +1134,8 @@ int wide_indexes(uint8_t *out, int side, int *left, int *right, int active[2], u
     int w = 320 + 2 * side, x, y, shown = is_on && made_shown && !machine_in_menu(), past = WIDE_SIDE - side, again;
 
     vga_indexes(index);
+    screen_on = is_on && wide_art && !made_shown && screen.count &&
+                (!memcmp(index, screen_was[screen_is], 64000) || !memcmp(index, screen_was[!screen_is], 64000));
     if (bright)
         memset(bright, 0, (size_t)w * 200);
     wide_part = 1;
@@ -949,7 +1171,7 @@ int wide_indexes(uint8_t *out, int side, int *left, int *right, int active[2], u
     active[1] = view_right < side ? view_right : side;
     *left = !shown ? side : made_left > past ? made_left - past : 0;
     *right = !shown ? side : made_right > past ? made_right - past : 0;
-    return shown + again;
+    return screen_on ? 3 : shown + again;
 }
 
 void wide_state(state_part *part, int loading)
@@ -969,6 +1191,7 @@ void wide_state(state_part *part, int loading)
     part(outs, sizeof outs);
     if (loading) {
         frames[0].count = frames[1].count = maker_count = moves = 0;
+        screen.count = screen_known = screen_on = piece_count = 0;
         memset(out_maker, 0, sizeof out_maker);
         if ((unsigned)count > 512 || (unsigned)out_count > 512)
             count = out_count = 0;

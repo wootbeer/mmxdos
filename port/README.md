@@ -130,10 +130,12 @@ plays as the original.
   `Go to` starts any stage at once, the four Sigma stages too; what you win there is kept
 
 ### Your own art
-Paint over the stages' sprites and scenery:
+Paint over the game's sprites, scenery, menus and pictures:
 1. Switch on Save the game's art and play. Each picture seen goes as a PNG into a folder named `art`, beside
    `mmxdos.ini`: `x` (him and his shots), `effects`, `bars`, and for each stage `chillpenguin-sprites`,
-   `chillpenguin-blocks` (the stage, 16 x 16 a block) and `chillpenguin-back` (what's behind it). One of each, once.
+   `chillpenguin-blocks` (the stage, 16 x 16 a block) and `chillpenguin-back` (what's behind it). For the title, the menus and
+   what's between the stages: `screens-pictures` (whole ones, 320 x 200), `screens-sprites` (the letters too),
+   `screens-blocks` and `screens-back`. One of each, once.
 2. Copy those you want to change, and `colours.txt`, into a folder named `pack`, beside `mmxdos.ini` or in the game's
    folder. Paint them. Keep the name; how the folders in it are named doesn't matter.
 3. Switch on Your own art. Files are read as it's switched on, so off and on again shows what you've changed.
@@ -141,8 +143,7 @@ Paint over the stages' sprites and scenery:
 A file can be the size it was, or exactly 2, 3 or 4 times that, with see-through parts and soft edges. When the
 game changes colours (fades, a hurt enemy's flash, X with another weapon) the painted ones change alike:
 `colours.txt` has what they were. The blocks and frames meet without a gap, so mind the edges. While there are
-files to use, Upscale and the smooth filter are left out of the stages. The menus, the title and the
-pictures between the stages can't be changed yet.
+files to use, Upscale and the smooth filter are left out.
 
 The files in `art` are Capcom's pictures. Don't share them; share only what you've drawn.
 
@@ -210,6 +211,8 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
   the game's own pictures is drawn as it draws them, to the pixel.
 - `-D` saves the art of each of the 13 stages and `-P` draws them again from those files alone: not a pixel
   differs, and the game's memory is the same.
+- The same for the other screens: in over 60,000 frames of the logos, the opening, the title, options, load, save,
+  stage select, introductions, status and weapon screens, the ending and the credits, the art accounts for every pixel.
 - With General MIDI (`-F FOLDER`) the memory is the same in all 13 stages, and a saved state plays on to the same.
 - `-v` checks each call of a C routine against the original from the same state, and the calls inside
   it as well: about 200 are called in the first 25 seconds of the 13 stages, and all agree.

@@ -629,7 +629,7 @@ static void draw(void)
     if (SET(ART))
         memcpy(before, picture, sizeof before);
     visual_draw(picture, all, side, !machine_in_menu(), seconds);
-    if (shown == 2 && SET(ART) && pack_files())
+    if (shown >= 2 && SET(ART) && pack_files())
         large = with_art(before, picture, side, left, right, active, colour, pack_large());
     if (!large)
         visual_move(picture, all, 200, 1);
