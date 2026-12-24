@@ -34,6 +34,8 @@ the same memory, laid out as the original's.
 | `filter.c` | the screen filters |
 | `wide.c` | widescreen: draws the stages again, wider |
 | `state.c` | save states and rewind |
+| `extras.c` | the cheats, starting a stage again, skipping the opening |
+| `stretch.c` | the sound at another game speed, at its own pitch |
 | `check.c`, `script.c`, `try.c` | `mmxdos-check`: the game without a window, for tests |
 
 The game's clock counts instructions (25 million a second, a fast 486), so the same input always
@@ -66,6 +68,10 @@ A and Start pick, and B is Esc.
 ## Settings
 F12, or Back on a gamepad. The game waits while they're open. As they come, the game looks, sounds and
 plays as the original.
+- **Game:**
+  - Speed, 50 to 150%. Music and sound go with it and keep their pitch
+  - Skip the opening: straight to the title. The opening still comes if you leave the title alone
+  - Start this stage again, from its beginning, with the lives you have
 - **Display:** full screen, the window's size, and the picture: 4:3 (as on the monitors of the time),
   stretch, or integer (every pixel the same whole size, as near to 4:3 as that allows)
   - Widescreen (off as it comes): more of the stage left and right, up to 64 pixels a side, as much as the
@@ -76,16 +82,23 @@ plays as the original.
     of enemies that need the same colours aren't both woken: one waits until the original's distance.
     Past a stage's ends, and beside menus and cutscenes, it's black
   - Filter (none as it comes): LCD, CRT, curved CRT, scanlines, smooth
+  - Brightness, and colours: vivid, warm, cool, cinematic, muted, grey
+  - Show frame rate: the game's own pictures a second, and the window's
 - **Sound:** volume, and the music's and the effects' own
 - **Gamepad:** what each button does, and the stick's dead zone. The D-pad, Start and Back stay as they are
 - **Keyboard:** a second key for each of the game's buttons, the arrows too. The game's own keys go on
   working; its Options change those
 - **Save states:** nine slots, each with its picture. They keep the whole game at any moment, and are
   apart from the game's own saves. Two extras here are off until you turn them on:
-  - Quick keys: F5 save, F7 load, F6 and F8 the slot before and after
+  - Quick keys: F3 start the stage again, F5 save, F7 load, F6 and F8 the slot before and after
   - Rewind: hold Backspace to go back. It keeps up to 128 MB, a minute or more
 
-  Gamepad buttons can be set to save, load and rewind too.
+  Gamepad buttons can be set to save, load, rewind and start again too.
+- **Cheats**, all off as they come: never lose energy (falling still costs a life), never lose lives, full
+  weapon energy, all weapons, all armour parts, all Heart Tanks and Sub-Tanks, the Hadouken at any energy
+  and without its capsule. What they give isn't yours: it's gone when you switch them off, and never in the
+  game's own saves. While a part or tank is given, the real one can't be found, so switch it off for that.
+  `Go to` starts any stage at once, the four Sigma stages too; what you win there is kept
 
 They are kept in `mmxdos.ini`, in your user folder (Windows: `%APPDATA%\mmxdos`, Linux:
 `~/.local/share/mmxdos`). With a file named `portable.txt` beside the program, they are kept there
@@ -118,6 +131,8 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
 - `-a FILE` is `-w` with the `wide` setting's play.
 - `-S FRAME FILE` saves a state, plays on, loads it and plays the same again, then once more after
   rewinding: in all 13 stages not a byte differs.
+- With every extra off, 1,800 frames of all 13 stages end with the same memory, byte for byte, as before there
+  were any. `-X 0110...` switches them on in the order of `extras.h`, `-G FRAME STAGE` goes to a stage.
 - `-v` checks each call of a C routine against the original from the same state, and the calls inside
   it as well: about 200 are called in the first 25 seconds of the 13 stages, and all agree.
 - `-C` leaves the routines that wait to the original, and `-L FILE` writes down every call of a C routine, so a run with

@@ -1,11 +1,13 @@
 /* mmxdos: Mega Man X (DOS) as a native program. The window, the sound device, the keyboard and
  * gamepads (SDL2); the game itself is machine.c's. */
+#include "extras.h"
 #include "filter.h"
 #include "machine.h"
 #include "menu.h"
 #include "script.h"
 #include "settings.h"
 #include "state.h"
+#include "stretch.h"
 #include "wide.h"
 #include <SDL.h>
 #include <stdlib.h>
@@ -200,17 +202,18 @@ static void slot_step(int by)
     menu_say(text);
 }
 
-/* F5 to F8 and Backspace, when they are on; 0: not one of them, so it's the game's */
+/* F3, F5 to F8 and Backspace, when they are on; 0: not one of them, so it's the game's */
 static int state_key(int s, int on)
 {
     if (s == SDL_SCANCODE_BACKSPACE && SET(REWIND)) {
         rewinding = on;
         return 1;
     }
-    if (s < SDL_SCANCODE_F5 || s > SDL_SCANCODE_F8 || !SET(STATE_KEYS))
+    if (((s < SDL_SCANCODE_F5 || s > SDL_SCANCODE_F8) && s != SDL_SCANCODE_F3) || !SET(STATE_KEYS))
         return 0;
     if (on)
         switch (s) {
+        case SDL_SCANCODE_F3: extras_go(-1); break;
         case SDL_SCANCODE_F5: wanted = DO_SAVE; break;
         case SDL_SCANCODE_F6: slot_step(-1); break;
         case SDL_SCANCODE_F7: wanted = DO_LOAD; break;
@@ -343,6 +346,9 @@ static void pad_control(int control, int on)
         rewinder = control;
         if (pressed && !rewinding)
             menu_say("Rewind is off: Settings, Save states");
+    } else if (action == DO_RESTART) {
+        if (pressed)
+            extras_go(-1);
     } else if (action == DO_SAVE || action == DO_LOAD) {
         if (pressed)
             wanted = action;
@@ -424,6 +430,51 @@ static void draw_menu(int w, int h)
     SDL_RenderCopy(renderer, over, 0, &to);
 }
 
+/* The colours of the look chosen, and the brightness */
+static uint32_t looked(const uint8_t *dac)
+{
+    /* how much colour is left, and of red, green and blue; cinematic also has deeper darks */
+    static const struct { double colour, part[3], deep; } looks[] = {
+        { 1, { 1, 1, 1 }, 0 }, { 1.35, { 1, 1, 1 }, 0.15 }, { 1.05, { 1.06, 1, 0.84 }, 0 },
+        { 1, { 0.88, 0.98, 1.08 }, 0 }, { 0.85, { 1.05, 1, 0.93 }, 0.45 }, { 0.55, { 1, 1, 1 }, 0 },
+        { 0, { 1, 1, 1 }, 0 },
+    };
+    double grey = (dac[0] * 0.299 + dac[1] * 0.587 + dac[2] * 0.114) / 63, v;
+    uint32_t all = 0xFF;
+    int i, k = SET(LOOK);
+
+    if (!k && SET(BRIGHTNESS) == 100)
+        return 0xFF000000u | (uint32_t)(dac[0] * 255 / 63) << 16 | dac[1] * 255 / 63 << 8 | dac[2] * 255 / 63;
+    for (i = 0; i < 3; i++) {
+        v = (grey + (dac[i] / 63.0 - grey) * looks[k].colour) * looks[k].part[i];
+        v = v < 0 ? 0 : v > 1 ? 1 : v;
+        v += (v * v * (3 - 2 * v) - v) * looks[k].deep;
+        v = v * SET(BRIGHTNESS) / 100;
+        all = all << 8 | (uint32_t)((v > 1 ? 1 : v) * 255 + 0.5);
+    }
+    return all;
+}
+
+/* the game's pictures and ours, over the last half second */
+static void rate(void)
+{
+    static uint32_t since, pictures, ours;
+    uint32_t t = SDL_GetTicks();
+
+    if (!SET(SHOW_FPS)) {
+        menu_corner[0] = 0;
+        return;
+    }
+    ours++;
+    if (t - since < 500)
+        return;
+    snprintf(menu_corner, sizeof menu_corner, "Game %d  Screen %d",
+             (int)((vga_pictures - pictures) * 1000.0 / (t - since) + 0.5), (int)(ours * 1000.0 / (t - since) + 0.5));
+    since = t;
+    pictures = vga_pictures;
+    ours = 0;
+}
+
 static void draw(void)
 {
     static uint8_t index[WIDE_W * 200];
@@ -433,9 +484,11 @@ static void draw(void)
     SDL_Rect to;
 
     for (i = 0; i < 256; i++) {
-        int r = vga_dac[i * 3] * 255 / 63, g = vga_dac[i * 3 + 1] * 255 / 63, b = vga_dac[i * 3 + 2] * 255 / 63;
-        int part = SET(WIDESCREEN) == WIDE_BRIGHT ? 100 : 55;
-        colour[i] = 0xFF000000u | (uint32_t)r << 16 | g << 8 | b;
+        int r, g, b, part = SET(WIDESCREEN) == WIDE_BRIGHT ? 100 : 55;
+        colour[i] = looked(vga_dac + i * 3);
+        r = colour[i] >> 16 & 0xFF;
+        g = colour[i] >> 8 & 0xFF;
+        b = colour[i] & 0xFF;
         dim[i] = 0xFF000000u | (uint32_t)(r * part / 100) << 16 | (g * part / 100) << 8 | b * part / 100;
     }
     SDL_GetRendererOutputSize(renderer, &w, &h);
@@ -451,7 +504,8 @@ static void draw(void)
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     filter_draw(renderer, picture, all, 200, SET(FILTER), to, SET(ASPECT) == AS_INTEGER);
-    if (menu_open || menu_saying())
+    rate();
+    if (menu_open || menu_saying() || menu_corner[0])
         draw_menu(w, h);
     SDL_RenderPresent(renderer);
 }
@@ -512,6 +566,14 @@ void setting_changed(int i)
     case MUSIC:
         sound_level[i - VOLUME] = SET(i);
         break;
+    case SPEED:
+        stretch_forget();
+        break;
+    default:
+        if (i >= SKIP_INTRO && i < SKIP_INTRO + EXTRAS) {
+            extra[i - SKIP_INTRO] = SET(i);
+            extras_changed();
+        }
     }
 }
 
@@ -532,11 +594,14 @@ static void queue(const int16_t *out, int n)
 
 static void play(void)
 {
-    static int16_t out[2048][2];
-    int n;
+    static int16_t out[2048][2], longer[STRETCH_ROOM][2];
+    int n, k;
 
     while ((n = sound_take(out[0], 2048)) > 0)
-        queue(out[0], n);
+        if (SET(SPEED) == 100)
+            queue(out[0], n);
+        else if ((k = stretch(out, n, SET(SPEED), longer)))
+            queue(longer[0], k);
     if (menu_sound_page() && audio) {
         n = SOUND_RATE / 20 - (int)(SDL_GetQueuedAudioSize(audio) / 4);
         if (n > 0) {
@@ -638,8 +703,8 @@ int main(int argc, char **argv)
                 return 2;
             }
         } else if (!strncmp(a, "--", 2) && (k = settings_find(a + 2)) >= 0) {
-            if (k == FULLSCREEN && (!value || !strncmp(value, "--", 2)))
-                SET(k) = 1;                     /* --fullscreen alone */
+            if (settings[k].words && settings[k].high == 1 && (!value || !strncmp(value, "--", 2)))
+                SET(k) = 1;                     /* --fullscreen, alone */
             else if (value && settings_read(k, value))
                 i++;
             else {
@@ -694,6 +759,9 @@ int main(int argc, char **argv)
     }
     machine_start(folder);
     wide_on(SET(WIDESCREEN));
+    for (i = 0; i < EXTRAS; i++)
+        extra[i] = SET(SKIP_INTRO + i);
+    extras_start();
     if (audio && !sound_music())
         fprintf(stderr, "mmxdos: no music: SAMPLE.OPL isn't in the game's folder\n");
     last = SDL_GetPerformanceCounter();
@@ -769,6 +837,7 @@ int main(int argc, char **argv)
             passed = second / 15;
         if (menu_quit)
             running = 0;
+        passed = passed * (uint64_t)SET(SPEED) / 100;
         if (!menu_open) {                       /* the game waits while the settings are open */
             if (rewinding) {                    /* as fast back as it went forward */
                 clock = clock > passed * IPS / second ? clock - passed * IPS / second : 0;

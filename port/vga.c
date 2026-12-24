@@ -85,6 +85,8 @@ uint32_t vga_in(uint32_t port)
     return 0;
 }
 
+uint32_t vga_pictures;
+
 int vga_out(uint32_t port, uint32_t value)
 {
     switch (port) {
@@ -93,7 +95,10 @@ int vga_out(uint32_t port, uint32_t value)
     case 0x3CE: gc_i = value; break;
     case 0x3CF: gc[gc_i % 9] = value; break;
     case 0x3D4: crtc_i = value; break;
-    case 0x3D5: crtc[crtc_i % 0x19] = value; break;
+    case 0x3D5: 
+        vga_pictures += crtc_i == 0x0C && crtc[0x0C] != (uint8_t)value;    /* another page is shown */
+        crtc[crtc_i % 0x19] = value;
+        break;
     case 0x3C8: dac_w = value * 3; break;
     case 0x3C7: dac_r = value * 3; break;
     case 0x3C9: vga_dac[dac_w++ % 768] = value & 0x3F; break;

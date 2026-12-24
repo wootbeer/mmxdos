@@ -9,10 +9,13 @@
  * -a is the same with the Wide mode's play: what's at the sides is active.
  * -S saves the state at a frame; at the end it loads that and plays on to the end again, also by
  * rewinding, and compares everything.
+ * -X 0101... switches on extras (extras.h), in their order; -G FRAME STAGE goes to a stage, -1 to this one again.
  * It prints the same hash of the screen as rig/run.py for the same run. */
 #include "script.h"
 #include "state.h"
 #include "wide.h"
+#include "extras.h"
+#include "stretch.h"
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -109,7 +112,9 @@ int main(int argc, char **argv)
     const char *memory = 0, *picture = 0, *wav = 0, *state = 0, *wide = 0, *play = 0, *only = 0, *error;
     uint64_t state_at = 0;
     clock_t t;
-    int i, bad, times = 0;
+    const char *extras = 0;
+    uint64_t go_at = 0;
+    int i, k, bad, times = 0, go_to = 0;
 
     if (argc < 3) {
         fprintf(stderr, "mmxdos-check GAME_FOLDER FRAMES [-i SCRIPT] [-c | -C | -v] [-m MEMORY] [-A LOG] [-p PPM] [-w | -a PPM] [-W WAV] [-S FRAME FILE]\n");
@@ -143,7 +148,13 @@ int main(int argc, char **argv)
             state_at = strtoull(argv[++i], 0, 10) * FRAME;
             state = argv[++i];
         } else if (!strcmp(argv[i], "-W")) wav = argv[++i];
-        else if (!strcmp(argv[i], "-L")) call_log = fopen(argv[++i], "w");
+        else if (!strcmp(argv[i], "-X"))
+            for (extras = argv[++i], k = 0; k < EXTRAS && extras[k]; k++)
+                extra[k] = extras[k] == '1';
+        else if (!strcmp(argv[i], "-G") && i + 2 < argc) {
+            go_at = strtoull(argv[++i], 0, 10) * FRAME;
+            go_to = atoi(argv[++i]);
+        } else if (!strcmp(argv[i], "-L")) call_log = fopen(argv[++i], "w");
         else if (!strcmp(argv[i], "-A")) sound_log = fopen(argv[++i], "w");
     }
     snprintf(path, sizeof path, "%s/MMXRUN.EXE", argv[1]);
@@ -154,6 +165,8 @@ int main(int argc, char **argv)
     machine_start(argv[1]);
     if (wide)
         wide_on(play ? WIDE_PLAY : WIDE_BRIGHT);
+    if (extras)
+        extras_start();
     t = clock();
     if (wav && !sound_music())
         fprintf(stderr, "no SAMPLE.OPL: no music\n");
@@ -162,8 +175,13 @@ int main(int argc, char **argv)
     if (state) {
         sound_music();
         check_states(state_at, (uint64_t)strtoull(argv[2], 0, 10) * FRAME, state);
-    } else
+    } else {
+        if (go_at) {
+            machine_run(go_at);
+            printf("go to %d: %s\n", go_to, extras_go(go_to) ? "yes" : "no");
+        }
         machine_run((uint64_t)strtoull(argv[2], 0, 10) * FRAME);
+    }
     if (sound_wav)
         wav_end();
     vga_indexes(index);

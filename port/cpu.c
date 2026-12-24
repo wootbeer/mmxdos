@@ -1,4 +1,5 @@
 #include "cpu.h"
+#include "extras.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -492,7 +493,12 @@ decode:
         }
         case 0xC9: cpu.r[ESP] = cpu.r[EBP]; cpu.r[EBP] = pop(); break;
         case 0xF1:                              /* put over a routine's first byte to see its calls */
-            if (!(op = (uint32_t)wide_hook(start)))
+            cpu.ip = ip;
+            if ((op = (uint32_t)extras_hook(start)) == (uint32_t)LEFT_IT) {
+                ip = cpu.ip;
+                break;
+            }
+            if (op == (uint32_t)NOT_MINE && !(op = (uint32_t)wide_hook(start)))
                 goto bad;
             goto decode;
         case 0xCD: {

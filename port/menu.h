@@ -8,6 +8,7 @@
 #define MENU_H_ 240
 enum { MENU_UP, MENU_DOWN, MENU_LEFT, MENU_RIGHT, MENU_PICK, MENU_BACK, MENU_CLEAR };
 
+extern char menu_corner[40];        /* shown in the top corner, "" for nothing */
 extern int menu_open;
 extern int menu_quit;               /* "Quit the game" was picked */
 void menu_show(void);

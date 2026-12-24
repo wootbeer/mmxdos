@@ -4,6 +4,7 @@
  * Time is the number of instructions run, IPS a second, so the same input always gives the same
  * game. It works as the test rig's (rig/run.py), step for step, and is checked against it. */
 #include "machine.h"
+#include "extras.h"
 #include "waits.h"
 #include "state.h"
 #include <ctype.h>
@@ -823,7 +824,9 @@ void machine_run(uint64_t until)
         sound_callbacks();
         if (next_tick && now >= next_tick) {
             next_tick += period;
+            extras_timer(1);
             interrupt(timer, PLAIN_CALL, 0);
+            extras_timer(0);
         }
     }
 }

@@ -53,6 +53,7 @@ const char *c_name(int i);
 /* vga.c */
 extern uint8_t vga_dac[768];
 extern int vga_mode;
+extern uint32_t vga_pictures;       /* how many have been shown (not those drawn over the last) */
 void vga_start(void);
 void vga_set_mode(int mode);
 void vga_indexes(uint8_t out[320 * 200]);   /* the screen shown, a colour number a pixel */

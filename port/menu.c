@@ -1,6 +1,7 @@
 /* The settings menu: its pages, its letters (drawn for this, not the game's) and its picture. */
 #include "menu.h"
 #include "settings.h"
+#include "extras.h"
 #include "state.h"
 #include <SDL.h>
 #include <stdio.h>
@@ -8,34 +9,45 @@
 #include <time.h>
 
 int menu_open, menu_quit;
+char menu_corner[40];
 
-enum { MAIN, DISPLAY, SOUND, GAMEPAD, KEYBOARD, STATES, ABOUT, PAGES };
-enum { RESUME = -1, QUIT = -2, USUAL = -3, SAVE = -4, LOAD = -5, PAGE = -10 };   /* rows that aren't a setting */
+enum { MAIN, GAME, DISPLAY, SOUND, GAMEPAD, KEYBOARD, STATES, CHEATS, ABOUT, PAGES };
+enum { RESUME = -1, QUIT = -2, USUAL = -3, SAVE = -4, LOAD = -5, AGAIN = -6, GO = -7, PAGE = -10 };   /* rows that aren't a setting */
 
 static const struct page {
     const char *title;
     int first, last;                /* its settings */
 } pages[PAGES] = {
     { "Settings", 0, -1 },
-    { "Display", FULLSCREEN, FILTER },
+    { "Game", SPEED, SKIP_INTRO },
+    { "Display", FULLSCREEN, SHOW_FPS },
     { "Sound", VOLUME, EFFECTS },
     { "Gamepad", DEADZONE, PAD_RIGHT_STICK },
     { "Keyboard", KEY_FIRE, KEY_RIGHT },
     { "Save states", SLOT, REWIND },
+    { "Cheats", CHEAT_ENERGY, CHEAT_HADOUKEN },
     { "About", 0, -1 },
 };
-static const int main_rows[] = { RESUME, PAGE - DISPLAY, PAGE - SOUND, PAGE - GAMEPAD,
-                                 PAGE - KEYBOARD, PAGE - STATES, PAGE - ABOUT, QUIT };
+static const int main_rows[] = { RESUME, PAGE - GAME, PAGE - DISPLAY, PAGE - SOUND, PAGE - GAMEPAD,
+                                 PAGE - KEYBOARD, PAGE - STATES, PAGE - CHEATS, PAGE - ABOUT, QUIT };
 static const int state_rows[] = { SLOT, SAVE, LOAD, STATE_KEYS, REWIND, USUAL };
 #define MAIN_ROWS ((int)(sizeof main_rows / sizeof *main_rows))
 
-static int page, at, main_at, waiting, sure;
+/* a row there before the page's last */
+static const int more[PAGES] = { [GAME] = AGAIN, [CHEATS] = GO };
+static const char *const stages[] = {
+    "Highway", "Launch Octopus", "Chill Penguin", "Armored Armadillo", "Flame Mammoth", "Storm Eagle",
+    "Boomer Kuwanger", "Spark Mandrill", "Sting Chameleon", "Sigma 1", "Sigma 2", "Sigma 3", "Sigma 4",
+};
+#define STAGES ((int)(sizeof stages / sizeof *stages))
+
+static int stage, page, at, main_at, waiting, sure;
 
 static int rows(void)
 {
     if (page == STATES)
         return (int)(sizeof state_rows / sizeof *state_rows);
-    return page == MAIN ? MAIN_ROWS : page == ABOUT ? 0 : pages[page].last - pages[page].first + 2;
+    return page == MAIN ? MAIN_ROWS : page == ABOUT ? 0 : pages[page].last - pages[page].first + 2 + (more[page] != 0);
 }
 
 static int row(int i)
@@ -44,6 +56,8 @@ static int row(int i)
         return main_rows[i];
     if (page == STATES)
         return state_rows[i];
+    if (more[page] && i == rows() - 2)
+        return more[page];
     return i == rows() - 1 ? USUAL : pages[page].first + i;
 }
 
@@ -99,7 +113,12 @@ static void pick(int r)
                 change(i, settings[i].usual);
     } else if (r == SAVE || r == LOAD)
         state_do(r == SAVE ? DO_SAVE : DO_LOAD);
-    else if (r <= PAGE) {
+    else if (r == AGAIN || r == GO) {
+        if (extras_go(r == GO ? stage : -1))
+            menu_open = 0;
+        else
+            menu_say("Only while you play a stage");
+    } else if (r <= PAGE) {
         main_at = at;
         page = PAGE - r;
         at = 0;
@@ -124,6 +143,8 @@ void menu_press(int what)
     case MENU_UP: at = n ? (at + n - 1) % n : 0; break;
     case MENU_DOWN: at = n ? (at + 1) % n : 0; break;
     case MENU_LEFT: case MENU_RIGHT:
+        if (r == GO)
+            stage = (stage + (what == MENU_LEFT ? STAGES - 1 : 1)) % STAGES;
         if (r >= 0 && page != KEYBOARD)
             step(r, what == MENU_LEFT ? -1 : 1);
         break;
@@ -334,7 +355,13 @@ static void draw_row(int i, int y, int lit)
         write_at(LEFT_EDGE, y, "Reset this page", colour, 1);
     else if (r == SAVE || r == LOAD)
         write_at(LEFT_EDGE, y, r == SAVE ? "Save here" : "Load this", colour, 1);
-    else if (r <= PAGE)
+    else if (r == AGAIN)
+        write_at(LEFT_EDGE, y, "Start this stage again", colour, 1);
+    else if (r == GO) {
+        write_at(LEFT_EDGE, y, "Go to", colour, 1);
+        snprintf(shown, sizeof shown, lit ? "< %s >" : "%s", stages[stage]);
+        write_at(RIGHT_EDGE - width(shown), y, shown, lit ? WHITE : BLUE, 1);
+    } else if (r <= PAGE)
         write_at(LEFT_EDGE, y, pages[PAGE - r].title, colour, 1);
     else {
         write_at(LEFT_EDGE, y, settings[r].label, colour, 1);
@@ -374,6 +401,10 @@ void menu_draw(uint32_t *out)
         box(0, MENU_H_ - 12, width(said) + 7, 12, 0xFF0A1230u);
         write_at(4, MENU_H_ - 9, said, WHITE, 1);
     }
+    if (menu_corner[0]) {
+        box(MENU_W - width(menu_corner) - 7, 0, width(menu_corner) + 7, 12, 0xFF0A1230u);
+        write_at(MENU_W - width(menu_corner) - 3, 3, menu_corner, WHITE, 1);
+    }
     if (!menu_open)
         return;
     box(24, 14, 272, 212, 0xFF78BEFFu);
@@ -395,6 +426,8 @@ void menu_draw(uint32_t *out)
         hint = "Up/Down: choose   Enter or A: pick";
     else if (page == ABOUT)
         hint = "";
+    else if (row(at) == GO)
+        hint = "Left/Right: which   Enter or A: go";
     centred(203, hint, GREY);
     if (!waiting)
         centred(213, page == MAIN ? "Esc or B: resume" : "Esc or B: back", GREY);

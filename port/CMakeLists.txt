@@ -8,7 +8,7 @@ endif()
 file(GLOB ENGINE CONFIGURE_DEPENDS engine/*.c)          # from match/, by tools/port_c.py
 
 # the game's memory is one block read as bytes, words and dwords
-add_library(game STATIC cpu.c exe.c machine.c vga.c sound.c music.c opl.c state.c wide.c script.c cgame.c
+add_library(game STATIC cpu.c exe.c machine.c vga.c sound.c music.c opl.c state.c wide.c extras.c stretch.c script.c cgame.c
   ../game/effects.c ../game/enemies.c ../game/map.c ../game/objects.c ../game/player.c
   ../game/sprites.c ../game/video.c ../game/view.c ${ENGINE})
 if(MSVC)

@@ -106,8 +106,9 @@ mode with `portable.txt`.
 ### Display
 - 4:3, Stretch or Integer scaling; full screen (F11, Alt+Enter)
 - [x] Screen filters: LCD, CRT, CRT curved, Scanlines, Smooth (after xBR)
-- Colour looks (Vivid, Warm, Cool, Cinematic, Muted, one for each stage), brightness
-- Frame rate counter
+- [x] Colour looks (Vivid, Warm, Cool, Cinematic, Muted, Grey), brightness
+- [ ] A look for each stage
+- [x] Frame rate counter
 
 ### Enhanced video
 - [x] A renderer that rebuilds the picture from the game's tiles, map and sprites, so it can draw
@@ -121,14 +122,15 @@ mode with `portable.txt`.
 - Replacement packs: PNGs named by the hash of each tile and sprite, with a dump mode to paint over
 
 ### Game
-- Game speed 50%-120%, music and sound together at the same pitch
-- Skip waits: any key, button or tap skips the logos, the intro and screen waits
-- Stage select on the stage select screen, the Sigma stages too
+- [x] Game speed 50%-150%, music and sound together at the same pitch
+- [x] Skip the logos and the opening
+- [ ] Skip the other screens' waits
+- [x] Go to any stage, the Sigma stages too (on the Cheats page)
 - Fixes for the original's bugs, each listed in the changelog
 
 ### Save states
 - [x] Save and load (F5, F7, any gamepad button set to it), slots (F6, F8)
-- [ ] Restart the stage (F3)
+- [x] Restart the stage (F3, the Game page, any gamepad button set to it)
 - [x] Rewind while held (Backspace, any gamepad button set to it); 0.4 to 2.5 MB of memory a second
 
 ### Sound
@@ -155,8 +157,8 @@ mode with `portable.txt`.
 - Touch controls on Android (Auto/Always/Off, size and opacity), screen rate for 90/120 Hz phones
 
 ### Cheats
-God mode, infinite lives, unlimited weapon energy, all weapons, all armour parts, all Heart
-Tanks and Sub-Tanks, Hadouken whenever. All off by default.
+- [x] God mode, infinite lives, unlimited weapon energy, all weapons, all armour parts, all Heart
+  Tanks and Sub-Tanks, Hadouken whenever. All off by default, and not kept in the game's saves.
 
 ### Platforms and release
 - Windows, Linux, Steam Deck (Steam Runtime build), Android APK with the folder picker launcher,

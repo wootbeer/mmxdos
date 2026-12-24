@@ -1,0 +1,310 @@
+/* The extras that change the game. Each is done at a few of the game's own calls (a byte over the
+ * routine's first, as in wide.c), by changing its variables the way it would itself.
+ *
+ * What the cheats give isn't X's: it is noted in `given`, and taken back before the game saves and when
+ * they are switched off. */
+#include "machine.h"
+#include "extras.h"
+#include <string.h>
+
+#define GAME_LOOP       0x0104BDu
+#define GAME_LOOP_END   0x011B65u
+#define STAGE_SELECT    0x0134F0u
+#define MAVERICK_INTRO  0x0165EEu
+#define PICTURE_SHOW    0x029215u
+#define OPENING         0x029DBBu
+#define SAVE_SCREEN     0x02BEACu
+#define X_FRAMES_LOAD   0x033230u
+#define PALETTE_FADE_OUT 0x033C55u
+#define PLAYER_TYPES    0x082D92u   /* X's routine by what he does: one of them each frame */
+#define TYPES 22
+
+#define PLAYER          0x2AFE67u
+#define HITS            0x2AFE7Cu   /* word */
+#define ENERGY_MAX      0x082AD8u
+#define LIVES           0x29F1F0u
+#define STAGE           0x29F1F4u
+#define GAME_FLAGS      0x29F1B8u
+#define FADE_TIME       0x29F210u
+#define STAGE_LEAVE     0x2AF7A0u   /* word */
+#define UPGRADES        0x2AF790u   /* word: helmet, legs, body, arms, the Hadouken */
+#define HEARTS          0x29F1D4u
+#define TANKS           0x29F1D0u
+#define STORES          0x29EC20u
+#define STORES_COUNT    0x29F1CCu
+#define WEAPON_ENERGY   0x29EBF8u
+#define WEAPON_ITEMS    0x085ABFu   /* 16 bytes each, at 8 the stage its weapon is won in */
+
+#define DYING 8                     /* player.type */
+#define FALLEN 11
+#define ALL_HEARTS 0x1FEu
+#define ALL_TANKS  0x0B8u
+#define HOOK 0xF1
+
+int extra[EXTRAS];
+
+static uint32_t hooked[8 + TYPES];
+static uint8_t first_byte[8 + TYPES];
+static int hooks, opening_skipped;
+static struct {
+    uint32_t upgrades, hearts, tanks;
+    int32_t hits;                   /* his energy a frame ago */
+    int32_t going, lives;           /* stage + 1 to go to, and the lives to have there */
+    int32_t again;                  /* it is the same one: without its Maverick shown first */
+    int32_t none;
+} given;
+
+static uint32_t get16(uint32_t a) { return M[a] | (uint32_t)M[a + 1] << 8; }
+static void set16(uint32_t a, uint32_t v) { M[a] = (uint8_t)v; M[a + 1] = (uint8_t)(v >> 8); }
+
+static void hook(uint32_t address)
+{
+    int i;
+
+    for (i = 0; i < hooks; i++)
+        if (hooked[i] == address)
+            return;
+    hooked[hooks] = address;
+    first_byte[hooks++] = M[address];
+    M[address] = HOOK;
+}
+
+/* ---------------------------------------------------------------- what the cheats give */
+
+static uint32_t won_in[9];          /* weapon_items, as they come */
+
+/* a weapon that is won in no stage is always there */
+static void weapons_set(void)
+{
+    int i;
+
+    for (i = 1; i < 9; i++)
+        set32(WEAPON_ITEMS + 16 * (uint32_t)i + 8, extra[X_WEAPONS] ? 0 : won_in[i]);
+}
+
+/* what's had of `all`, with it given or not */
+static uint32_t give(uint32_t has, uint32_t all, uint32_t *mine)
+{
+    uint32_t more = all & ~has;
+
+    if (!all) {
+        has &= ~*mine;
+        *mine = 0;
+    } else if (more)                /* else it has been given, or he has it all */
+        *mine = more | (*mine & has & all);
+    return has | more;
+}
+
+static void armour_set(int on)
+{
+    uint32_t was = get16(UPGRADES), all = 0, is;
+    extern uint32_t rig_stack;
+
+    if (on)
+        all = (extra[X_ARMOUR] ? 15 : 0) | (extra[X_HADOUKEN] ? 16 : 0);
+    is = given.upgrades & ~all;     /* one of the two may have been switched off */
+    was &= ~is;
+    given.upgrades &= ~is;
+    is = give(was, all, &given.upgrades);
+    was = get16(UPGRADES);
+    set16(UPGRADES, is);
+    if (on && ((was ^ is) & 15)) {  /* he looks another way */
+        uint32_t a = is & 15, stack = rig_stack;
+        rig_stack = (cpu.r[ESP] & ~3u) - 16;
+        asm_call(X_FRAMES_LOAD, 1, &a);
+        rig_stack = stack;
+    }
+}
+
+static void tanks_set(int on)
+{
+    uint32_t hearts = mem32(HEARTS), tanks = mem32(TANKS), i, n, count = mem32(STORES_COUNT);
+    int32_t most = 16;
+
+    on = on && extra[X_TANKS];
+    if (!on && !given.hearts && !given.tanks)
+        return;
+    set32(HEARTS, give(hearts, on ? ALL_HEARTS : 0, &given.hearts));
+    set32(TANKS, give(tanks, on ? ALL_TANKS : 0, &given.tanks));
+    if (hearts == mem32(HEARTS) && tanks == mem32(TANKS))
+        return;
+    for (n = i = 0; i < 13; i++) {
+        most += mem32(HEARTS) >> i & 1 ? 2 : 0;
+        n += mem32(TANKS) >> i & 1;
+    }
+    n = n > 4 ? 4 : n;
+    for (i = count; i < n; i++)
+        set32(STORES + 4 * i, 14);              /* full */
+    set32(STORES_COUNT, n);
+    if ((int16_t)get16(HITS) == (int32_t)mem32(ENERGY_MAX) || (int16_t)get16(HITS) > most)
+        set16(HITS, (uint32_t)most);
+    set32(ENERGY_MAX, (uint32_t)most);
+}
+
+/* ---------------------------------------------------------------- the calls */
+
+static int in_game(void)
+{
+    uint32_t from = machine_caller();
+
+    return from >= GAME_LOOP && from < GAME_LOOP_END;
+}
+
+/* X's routine is about to run: the enemies have had their turn, and he hasn't looked at his energy */
+static void frame(void)
+{
+    int32_t hits = (int16_t)get16(HITS), most = (int32_t)mem32(ENERGY_MAX), type = (int32_t)mem32(PLAYER);
+    int i;
+
+    armour_set(1);
+    tanks_set(1);
+    if (extra[X_ENERGY] && type != DYING && type != FALLEN) {
+        most = (int32_t)mem32(ENERGY_MAX);
+        hits = (int16_t)get16(HITS);
+        if (hits <= 0)
+            hits = given.hits > 1 ? given.hits : most;
+        else if (hits < given.hits && hits != 1)        /* 1: Vile leaves him that, for his scene */
+            hits = given.hits;
+        hits = hits > most ? most : hits;
+        set16(HITS, (uint32_t)hits);
+    }
+    given.hits = hits;
+    if (extra[X_WEAPON_ENERGY])
+        for (i = 0; i < 10; i++)
+            set32(WEAPON_ENERGY + 4 * (uint32_t)i, 28);
+    if (given.going) {              /* out as if the last life was lost: that goes to the stage select */
+        if (!given.lives)
+            given.lives = (int32_t)mem32(LIVES) > 0 ? (int32_t)mem32(LIVES) : 1;
+        set32(LIVES, 1);
+        set32(FADE_TIME, 0);
+        set16(STAGE_LEAVE, 0);
+        set32(GAME_FLAGS, mem32(GAME_FLAGS) & ~0x20u);  /* no weapon from it */
+    }
+}
+
+/* back to who called, with a result */
+static int leave(uint32_t result)
+{
+    cpu.r[EAX] = result;
+    cpu.ip = mem32(cpu.r[ESP]);
+    cpu.r[ESP] += 4;
+    return LEFT_IT;
+}
+
+static int called(uint32_t address)
+{
+    int stage;
+
+    switch (address) {
+    case GAME_LOOP:                 /* a new game, or a saved one: nothing in it is given */
+        memset(&given, 0, sizeof given);
+        break;
+    case PICTURE_SHOW:              /* the three before the title */
+        if (extra[X_SKIP] && !opening_skipped)
+            return leave(0);
+        break;
+    case OPENING:
+        if (extra[X_SKIP] && !opening_skipped) {        /* only at the start: the title goes on to it */
+            opening_skipped = 1;
+            return leave(0);
+        }
+        opening_skipped = 1;
+        break;
+    case SAVE_SCREEN:
+        armour_set(0);
+        tanks_set(0);
+        break;
+    case PALETTE_FADE_OUT:          /* a stage is over; without `stage_leave` it costs a life */
+        if (extra[X_LIVES] && !given.going && in_game() && !get16(STAGE_LEAVE) &&
+            (int32_t)mem32(LIVES) < 10)
+            set32(LIVES, mem32(LIVES) + 1);
+        break;
+    case STAGE_SELECT:
+        if (given.going) {
+            stage = given.going - 1;
+            set32(LIVES, (uint32_t)given.lives);
+            return leave((uint32_t)stage);
+        }
+        break;
+    case MAVERICK_INTRO:
+        if (given.going) {
+            given.going = given.lives = 0;
+            if (given.again)
+                return leave(0);
+        }
+        break;
+    default:
+        if (in_game())
+            frame();
+    }
+    return NOT_MINE;
+}
+
+int extras_hook(uint32_t address)
+{
+    int i, what;
+
+    for (i = 0; i < hooks; i++)
+        if (hooked[i] == address)
+            return (what = called(address)) == LEFT_IT ? what : first_byte[i];
+    return NOT_MINE;
+}
+
+/* The Hadouken's keys are read there, and forgotten unless his energy is full */
+void extras_timer(int before)
+{
+    static uint32_t kept;
+
+    if (!extra[X_HADOUKEN])
+        return;
+    if (before) {
+        kept = get16(HITS);
+        if ((int16_t)kept > 0)
+            set16(HITS, mem32(ENERGY_MAX));
+    } else
+        set16(HITS, kept);
+}
+
+int extras_go(int stage)
+{
+    uint32_t type = mem32(PLAYER);
+
+    if (!hooks || machine_in_menu() || type >= TYPES || !mem32(LIVES) || (int32_t)mem32(LIVES) < 0)
+        return 0;
+    given.again = stage < 0;
+    given.going = (stage < 0 ? (int)mem32(STAGE) : stage) + 1;
+    return 1;
+}
+
+void extras_changed(void)
+{
+    if (hooks)
+        weapons_set();
+}
+
+void extras_start(void)
+{
+    uint32_t i;
+
+    for (i = 1; i < 9; i++)
+        won_in[i] = mem32(WEAPON_ITEMS + 16 * i + 8);
+    hook(GAME_LOOP);
+    hook(STAGE_SELECT);
+    hook(MAVERICK_INTRO);
+    hook(PICTURE_SHOW);
+    hook(OPENING);
+    hook(SAVE_SCREEN);
+    hook(PALETTE_FADE_OUT);
+    for (i = 0; i < TYPES; i++)
+        hook(mem32(PLAYER_TYPES + 4 * i));
+    extras_changed();
+}
+
+void extras_state(state_part *part, int loading)
+{
+    part(&given, sizeof given);
+    if (loading) {
+        opening_skipped = 1;
+        extras_changed();
+    }
+}

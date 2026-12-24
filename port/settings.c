@@ -11,18 +11,23 @@ static const char *const aspects[] = { "4:3", "stretch", "integer" };
 static const char *const wides[] = { "off", "dimmed", "bright", "wide" };
 static const char *const filters[] = { "none", "lcd", "crt", "crt-curved", "scanlines", "smooth" };
 static const char *const actions[] = { "nothing", "fire", "jump", "dash", "weapon", "status",
-                                       "settings", "save", "load", "rewind" };
+                                       "settings", "save", "load", "rewind", "restart" };
+static const char *const looks[] = { "none", "vivid", "warm", "cool", "cinematic", "muted", "grey" };
 
 #define LEVEL(name, label) { name, label, 100, 0, 100, 10, 0, "%", 0, 0 }
-#define PAD(name, label, usual) { name, label, usual, 0, DO_REWIND, 1, actions, 0, 0, 0 }
+#define PAD(name, label, usual) { name, label, usual, 0, DO_RESTART, 1, actions, 0, 0, 0 }
+#define SWITCH(name, label) { name, label, 0, 0, 1, 1, off_on, 0, 0, 0 }
 #define KEY(name, label) { name, label, 0, 0, SDL_NUM_SCANCODES - 1, 0, 0, 0, 0, 0 }
 
 struct setting settings[SETTINGS] = {
-    { "fullscreen", "Full screen", 0, 0, 1, 1, off_on, 0, 0, 0 },
+    SWITCH("fullscreen", "Full screen"),
     { "scale", "Window size", 3, 1, 8, 1, 0, "x", 0, 0 },
     { "widescreen", "Widescreen", 0, 0, 3, 1, wides, 0, 0, 0 },
     { "aspect", "Picture", AS_4_3, 0, 2, 1, aspects, 0, 0, 0 },
     { "filter", "Filter", 0, 0, 5, 1, filters, 0, 0, 0 },
+    { "brightness", "Brightness", 100, 50, 150, 10, 0, "%", 0, 0 },
+    { "look", "Colours", 0, 0, 6, 1, looks, 0, 0, 0 },
+    SWITCH("showfps", "Show frame rate"),
     LEVEL("volume", "Volume"),
     LEVEL("music", "Music"),
     LEVEL("effects", "Sound effects"),
@@ -38,8 +43,17 @@ struct setting settings[SETTINGS] = {
     PAD("pad_ls", "Left stick click", 0),
     PAD("pad_rs", "Right stick click", 0),
     { "slot", "Slot", 1, 1, 9, 1, 0, 0, 0, 0 },
-    { "statekeys", "Quick keys", 0, 0, 1, 1, off_on, 0, 0, 0 },
-    { "rewind", "Rewind", 0, 0, 1, 1, off_on, 0, 0, 0 },
+    SWITCH("statekeys", "Quick keys"),
+    SWITCH("rewind", "Rewind"),
+    { "speed", "Game speed", 100, 50, 150, 10, 0, "%", 0, 0 },
+    SWITCH("skipintro", "Skip the opening"),
+    SWITCH("cheat_energy", "Never lose energy"),
+    SWITCH("cheat_lives", "Never lose lives"),
+    SWITCH("cheat_weaponenergy", "Full weapon energy"),
+    SWITCH("cheat_weapons", "All weapons"),
+    SWITCH("cheat_armour", "All armour parts"),
+    SWITCH("cheat_tanks", "All hearts and tanks"),
+    SWITCH("cheat_hadouken", "Hadouken any time"),
     KEY("key_fire", "Fire"),
     KEY("key_jump", "Jump"),
     KEY("key_dash", "Dash"),
