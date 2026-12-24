@@ -127,6 +127,8 @@ mode with `portable.txt`.
 - [x] Game speed 50%-150%, music and sound together at the same pitch
 - [x] Skip the logos and the opening
 - [x] Shorter pauses on the other screens
+- [x] Fire button: rapid, or self-charging
+- [x] Stage time in the corner; screenshots (F9, any gamepad button set to it)
 - [x] Go to any stage, the Sigma stages too (on the Cheats page)
 - Fixes for the original's bugs, each listed in the changelog
 

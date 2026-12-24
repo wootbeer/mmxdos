@@ -234,7 +234,7 @@ int main(int argc, char **argv)
         } else if (!strcmp(argv[i], "-W")) wav = argv[++i];
         else if (!strcmp(argv[i], "-X"))
             for (extras = argv[++i], k = 0; k < EXTRAS && extras[k]; k++)
-                extra[k] = extras[k] == '1';
+                extra[k] = extras[k] - '0';
         else if (!strcmp(argv[i], "-R") && i + 2 < argc)
             rich[atoi(argv[i + 1])] = atoi(argv[i + 2]), i += 2;
         else if (!strcmp(argv[i], "-F")) midi_folders(argv[++i], ""), midi_use(1);

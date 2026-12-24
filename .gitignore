@@ -20,6 +20,7 @@ gamefiles/
 # the game's art, as the port saves it, and packs made from it
 art/
 pack/
+screenshots/
 
 # the game's assembly: made from your game files by tools/build.py, never committed
 decomp/*.ASM

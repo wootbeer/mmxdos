@@ -13,14 +13,15 @@ static const char *const filters[] = { "none", "lcd", "crt", "crt-curved", "scan
 static const char *const amounts[] = { "off", "soft", "strong" };
 static const char *const rooms[] = { "off", "room", "hall", "cave" };
 static const char *const actions[] = { "nothing", "fire", "jump", "dash", "weapon", "status",
-                                       "settings", "save", "load", "rewind", "restart" };
+                                       "settings", "save", "load", "rewind", "restart", "screenshot" };
 static const char *const looks[] = { "none", "vivid", "warm", "cool", "cinematic", "muted", "grey", "by-stage" };
 static const char *const ups[] = { "off", "2x", "3x", "smooth" };
 static const char *const cards[] = { "sound-blaster", "general-midi" };
+static const char *const fires[] = { "original", "rapid", "self-charging" };
 static const char *const huds[] = { "original", "edges", "small", "off" };
 
 #define LEVEL(name, label) { name, label, 100, 0, 100, 10, 0, "%", 0, 0 }
-#define PAD(name, label, usual) { name, label, usual, 0, DO_RESTART, 1, actions, 0, 0, 0 }
+#define PAD(name, label, usual) { name, label, usual, 0, DO_SHOT, 1, actions, 0, 0, 0 }
 #define SWITCH(name, label) { name, label, 0, 0, 1, 1, off_on, 0, 0, 0 }
 #define KEY(name, label) { name, label, 0, 0, SDL_NUM_SCANCODES - 1, 0, 0, 0, 0, 0 }
 
@@ -33,6 +34,7 @@ struct setting settings[SETTINGS] = {
     { "brightness", "Brightness", 100, 50, 150, 10, 0, "%", 0, 0 },
     { "look", "Colours", 0, 0, 7, 1, looks, 0, 0, 0 },
     SWITCH("showfps", "Show frame rate"),
+    SWITCH("showtime", "Show stage time"),
     { "upscale", "Upscale", 0, 0, 3, 1, ups, 0, 0, 0 },
     SWITCH("motion", "Smooth motion"),
     { "hud", "Energy bars", 0, 0, 3, 1, huds, 0, 0, 0 },
@@ -80,6 +82,7 @@ struct setting settings[SETTINGS] = {
     { "speed", "Game speed", 100, 50, 150, 10, 0, "%", 0, 0 },
     SWITCH("skipintro", "Skip the opening"),
     SWITCH("quick", "Shorter pauses"),
+    { "firebutton", "Fire button", 0, 0, 2, 1, fires, 0, 0, 0 },
     SWITCH("cheat_energy", "Never lose energy"),
     SWITCH("cheat_lives", "Never lose lives"),
     SWITCH("cheat_weaponenergy", "Full weapon energy"),

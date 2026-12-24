@@ -78,6 +78,9 @@ plays as the original.
   - Skip the opening: straight to the title. The opening still comes if you leave the title alone
   - Shorter pauses: a quarter of those at the Mavericks' introductions, the stage select, the status screen
     and when a weapon is won. The opening's and the ending's stay, as they're for reading
+  - Fire button: `rapid` shoots on while it's held, and then the buster doesn't charge; with `self-charging` the
+    buster charges by itself, and a press fires what's charged. Rapid leaves the Fire Wave as it is, since
+    that needs the button held
   - Start this stage again, from its beginning, with the lives you have
 - **Display:** full screen, the window's size, and the picture: 4:3 (as on the monitors of the time),
   stretch, or integer (every pixel the same whole size, as near to 4:3 as that allows)
@@ -91,6 +94,7 @@ plays as the original.
   - Filter (none as it comes): LCD, CRT, curved CRT, scanlines, smooth
   - Brightness, and colours: vivid, warm, cool, cinematic, muted, grey, or by stage: one of those for each
   - Show frame rate: the game's own pictures a second, and the window's
+  - Show stage time: since the stage was picked, over all its lives, without the time in menus. A saved state keeps it
 - **Enhanced video**, all off as it comes:
   - Upscale: 2x and 3x (Scale2x and Scale3x) or smooth, before any of the filters
   - Smooth motion: the stages move as evenly as your screen can show, not in the game's 35 pictures a second.
@@ -119,7 +123,8 @@ plays as the original.
   working; its Options change those
 - **Save states:** nine slots, each with its picture. They keep the whole game at any moment, and are
   apart from the game's own saves. Two extras here are off until you turn them on:
-  - Quick keys: F3 start the stage again, F5 save, F7 load, F6 and F8 the slot before and after
+  - Quick keys: F3 start the stage again, F5 save, F7 load, F6 and F8 the slot before and after,
+    F9 a screenshot: a PNG of the window, in a folder named `screenshots` beside `mmxdos.ini`
   - Rewind: hold Backspace to go back. It keeps up to 128 MB, a minute or more
 
   Gamepad buttons can be set to save, load, rewind and start again too.

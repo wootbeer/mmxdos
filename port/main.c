@@ -18,6 +18,15 @@
 #include <SDL.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include "decoders/stb_image_write.h"
+#ifdef _WIN32
+#include <direct.h>
+#define make_folder(p) _mkdir(p)
+#else
+#include <sys/stat.h>
+#define make_folder(p) mkdir(p, 0755)
+#endif
 
 #define KEY_CODES 0x09292Bu         /* the game's keys as set in its options: fire, jump, dash,
                                        weapon, status, then up, down, left, right */
@@ -36,6 +45,7 @@ static int held[CONTROLS];          /* the scan code each holds */
 static uint8_t pad_on[CONTROLS];
 static int rewinding, rewinder;     /* the gamepad control that does it */
 static int wanted;                  /* DO_SAVE or DO_LOAD to be done */
+static int shot_wanted;             /* a screenshot */
 static int tone;                    /* samples left of the sound page's */
 
 static void key(int code, int on)
@@ -209,14 +219,14 @@ static void slot_step(int by)
     menu_say(text);
 }
 
-/* F3, F5 to F8 and Backspace, when they are on; 0: not one of them, so it's the game's */
+/* F3, F5 to F9 and Backspace, when they are on; 0: not one of them, so it's the game's */
 static int state_key(int s, int on)
 {
     if (s == SDL_SCANCODE_BACKSPACE && SET(REWIND)) {
         rewinding = on;
         return 1;
     }
-    if (((s < SDL_SCANCODE_F5 || s > SDL_SCANCODE_F8) && s != SDL_SCANCODE_F3) || !SET(STATE_KEYS))
+    if (((s < SDL_SCANCODE_F5 || s > SDL_SCANCODE_F9) && s != SDL_SCANCODE_F3) || !SET(STATE_KEYS))
         return 0;
     if (on)
         switch (s) {
@@ -225,6 +235,7 @@ static int state_key(int s, int on)
         case SDL_SCANCODE_F6: slot_step(-1); break;
         case SDL_SCANCODE_F7: wanted = DO_LOAD; break;
         case SDL_SCANCODE_F8: slot_step(1); break;
+        case SDL_SCANCODE_F9: shot_wanted = 1; break;
         }
     return 1;
 }
@@ -356,6 +367,8 @@ static void pad_control(int control, int on)
     } else if (action == DO_RESTART) {
         if (pressed)
             extras_go(-1);
+    } else if (action == DO_SHOT) {
+        shot_wanted |= pressed;
     } else if (action == DO_SAVE || action == DO_LOAD) {
         if (pressed)
             wanted = action;
@@ -569,20 +582,56 @@ static const uint32_t *with_art(const uint32_t *was, const uint32_t *now, int si
 static void rate(void)
 {
     static uint32_t since, pictures, ours;
+    static char rates[30];
     uint32_t t = SDL_GetTicks();
+    int time = SET(SHOW_TIME) ? extras_time() : -1;
 
-    if (!SET(SHOW_FPS)) {
-        menu_corner[0] = 0;
-        return;
-    }
     ours++;
-    if (t - since < 500)
-        return;
-    snprintf(menu_corner, sizeof menu_corner, "Game %d  Screen %d",
-             (int)((vga_pictures - pictures) * 1000.0 / (t - since) + 0.5), (int)(ours * 1000.0 / (t - since) + 0.5));
-    since = t;
-    pictures = vga_pictures;
-    ours = 0;
+    if (t - since >= 500) {
+        snprintf(rates, sizeof rates, "Game %d  Screen %d",
+                 (int)((vga_pictures - pictures) * 1000.0 / (t - since) + 0.5), (int)(ours * 1000.0 / (t - since) + 0.5));
+        since = t;
+        pictures = vga_pictures;
+        ours = 0;
+    }
+    menu_corner[0] = 0;
+    if (time >= 0)
+        snprintf(menu_corner, sizeof menu_corner, "%d:%02d.%d%s", time / 7200, time / 120 % 60, time % 120 / 12,
+                 SET(SHOW_FPS) ? "  " : "");
+    if (SET(SHOW_FPS))
+        snprintf(menu_corner + strlen(menu_corner), sizeof menu_corner - strlen(menu_corner), "%s", rates);
+}
+
+static void to_file(void *f, void *data, int size) { fwrite(data, 1, (size_t)size, (FILE *)f); }
+
+/* what's in the window, as a PNG in the folder `screenshots` */
+static void screenshot(int w, int h)
+{
+    char path[1300], name[60], text[80];
+    time_t t = time(0);
+    uint8_t *pixels = malloc((size_t)w * (size_t)h * 3);
+    int n, done = 0;
+    FILE *f = 0;
+
+    settings_beside("screenshots", path, sizeof path);
+    make_folder(path);
+    for (n = 1; n < 100; n++) {                 /* another in the same second */
+        size_t at = strftime(name, sizeof name, "screenshots/mmxdos-%Y%m%d-%H%M%S", localtime(&t));
+        snprintf(name + at, sizeof name - at, n > 1 ? "-%d.png" : ".png", n);
+        settings_beside(name, path, sizeof path);
+        if (!(f = fopen(path, "rb")))
+            break;
+        fclose(f);
+        f = 0;
+    }
+    if (pixels && n < 100 && !SDL_RenderReadPixels(renderer, 0, SDL_PIXELFORMAT_RGB24, pixels, w * 3) && (f = fopen(path, "wb"))) {
+        done = stbi_write_png_to_func(to_file, f, w, h, 3, pixels, w * 3);
+        if (fclose(f))
+            done = 0;
+    }
+    free(pixels);
+    snprintf(text, sizeof text, done ? "Saved %s" : "The screenshot can't be written", name + 12);
+    menu_say(text);
 }
 
 /* the seconds since the last picture that the game has run, for the effects */
@@ -643,6 +692,10 @@ static void draw(void)
     rate();
     if (menu_open || menu_saying() || menu_corner[0])
         draw_menu(w, h);
+    if (shot_wanted) {
+        shot_wanted = 0;
+        screenshot(w, h);
+    }
     SDL_RenderPresent(renderer);
 }
 

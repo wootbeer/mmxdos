@@ -15,6 +15,13 @@
 #define OPENING         0x029DBBu
 #define SAVE_SCREEN     0x02BEACu
 #define X_FRAMES_LOAD   0x033230u
+#define TICKS           0x29F23Cu   /* 120 a second, from each life's start */
+#define KEYS            0x09291Cu   /* last_key: 0x80 fire as it goes down, 0x20 while it's held */
+#define KEYS_BOARD      0x09291Fu   /* what it's made of each time: the keyboard's, */
+#define KEYS_PAD        0x092920u   /* and the joystick's */
+#define X_STATUS        0x2AFEE7u   /* 0x80, then 0xC0, then 0x40: the buster charges */
+#define CHARGE_LEVEL    0x29F1BCu
+#define WEAPON          0x29F19Cu
 #define WAIT_TICKS      0x016E56u
 #define PALETTE_FADE_OUT 0x033C55u
 #define PLAYER_TYPES    0x082D92u   /* X's routine by what he does: one of them each frame */
@@ -52,7 +59,7 @@ static struct {
     int32_t hits;                   /* his energy a frame ago */
     int32_t going, lives;           /* stage + 1 to go to, and the lives to have there */
     int32_t again;                  /* it is the same one: without its Maverick shown first */
-    int32_t none;
+    int32_t time;                   /* in the stage, without the pauses */
 } given;
 
 static uint32_t get16(uint32_t a) { return M[a] | (uint32_t)M[a + 1] << 8; }
@@ -151,12 +158,50 @@ static int in_game(void)
     return from >= GAME_LOOP && from < GAME_LOOP_END;
 }
 
+static struct { uint32_t ticks; int32_t since; } counts;    /* the last frame's, and frames since a rapid shot */
+
+/* The fire key, as X is about to see it. Rapid: held, it goes down again every fourth picture, and doesn't
+ * charge. Charging: let go, it's held; pressed, it lets go, and what's charged is fired. */
+static void fire_keys(int32_t type)
+{
+    int held = (M[KEYS_BOARD] | M[KEYS_PAD]) & 0x20, down = M[KEYS] & 0x80, weapon = (int)mem32(WEAPON);
+
+    if (type <= 2 || type == DYING || type == FALLEN || type == 0xA || type == 0xF || type == 0x12 || type == 0x14)
+        return;                                 /* he isn't the player's */
+    if (extra[X_FIRE] == FIRE_RAPID && weapon != 4) {       /* the Fire Wave goes on as it is */
+        counts.since = !held || down ? 0 : counts.since + 1;
+        M[KEYS] &= (uint8_t)~0x20;
+        if (counts.since == 4) {
+            counts.since = 0;
+            M[KEYS] |= 0x80;
+        }
+    } else if (extra[X_FIRE] == FIRE_CHARGES && (!weapon || get16(UPGRADES) & 8)) {
+        if (down && mem32(CHARGE_LEVEL)) {
+            M[KEYS] &= (uint8_t)~0xA0;
+            M[KEYS_BOARD] &= 0x7F;
+            M[KEYS_PAD] &= 0x7F;
+        } else {
+            M[KEYS] |= 0x20;
+            if (!(M[X_STATUS] & 0xC0))
+                M[X_STATUS] |= 0x80;
+        }
+    }
+}
+
+static uint64_t frame_when;
+
 /* X's routine is about to run: the enemies have had their turn, and he hasn't looked at his energy */
 static void frame(void)
 {
     int32_t hits = (int16_t)get16(HITS), most = (int32_t)mem32(ENERGY_MAX), type = (int32_t)mem32(PLAYER);
     int i;
+    uint32_t passed = mem32(TICKS) - counts.ticks;
 
+    counts.ticks += passed;
+    if (passed < 60)                /* not a life's start, a screen between, or another state */
+        given.time += (int32_t)passed;
+    frame_when = now;
+    fire_keys(type);
     armour_set(1);
     tanks_set(1);
     if (extra[X_ENERGY] && type != DYING && type != FALLEN) {
@@ -225,6 +270,7 @@ static int called(uint32_t address)
             set32(LIVES, mem32(LIVES) + 1);
         break;
     case STAGE_SELECT:
+        given.time = 0;
         if (given.going) {
             stage = given.going - 1;
             set32(LIVES, (uint32_t)given.lives);
@@ -253,6 +299,11 @@ int extras_hook(uint32_t address)
         if (hooked[i] == address)
             return (what = called(address)) == LEFT_IT ? what : first_byte[i];
     return NOT_MINE;
+}
+
+int extras_time(void)
+{
+    return frame_when && now >= frame_when && now - frame_when < 2 * (uint64_t)IPS ? given.time : -1;
 }
 
 /* The Hadouken's keys are read there, and forgotten unless his energy is full */
@@ -309,6 +360,7 @@ void extras_start(void)
 void extras_state(state_part *part, int loading)
 {
     part(&given, sizeof given);
+    part(&counts, sizeof counts);
     if (loading) {
         opening_skipped = 1;
         extras_changed();

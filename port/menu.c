@@ -19,8 +19,8 @@ static const struct page {
     int first, last;                /* its settings */
 } pages[PAGES] = {
     { "Settings", 0, -1 },
-    { "Game", SPEED, QUICK },
-    { "Display", FULLSCREEN, SHOW_FPS },
+    { "Game", SPEED, FIRE_BUTTON },
+    { "Display", FULLSCREEN, SHOW_TIME },
     { "Enhanced video", UPSCALE, SAVE_ART },
     { "Effects", SHAKE, CALM_MOTION },
     { "Sound", VOLUME, LEVEL_BLASTS },
@@ -435,6 +435,9 @@ void menu_draw(uint32_t *out)
         hint = own_music_text();
     else if (row(at) == CARD)
         hint = card_text();
+    else if (row(at) == FIRE_BUTTON)
+        hint = SET(FIRE_BUTTON) == 1 ? "Hold it to shoot on; it doesn't charge" : SET(FIRE_BUTTON) ?
+               "The buster charges until you press it" : "Hold it to charge";
     else if (row(at) == QUICK)
         hint = "Around the bosses, weapons and menus";
     else if (row(at) == ART || row(at) == SAVE_ART)
