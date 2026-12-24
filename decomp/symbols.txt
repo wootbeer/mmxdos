@@ -1397,6 +1397,9 @@
 2B28E4 zero_talk_frame
 2B28E8 rangda_colors          ; which of its palettes
 13D060 spark_script           ; anim_run scripts
+13F63C turn_cannon_script      ; the turning cannon's, by where it stands
+13F87C turn_cannon_hung_script ; hung from above
+13FABC turn_cannon_lift_script ; on the cannon lift
 13E7B4 yadder_script
 142B54 worm_script
 13C060 vent_frames

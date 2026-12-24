@@ -1,0 +1,180 @@
+/* Airship: Storm Eagle's airship: carries X up to it, then breaks off the stage's map. */
+#include "enemy.h"
+
+extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
+extern unsigned char game_flags;        /* 8: the camera is held (objects aren't spawned or removed) */
+extern int restart_x;                   /* where X comes back after losing a life */
+extern unsigned short camera_free;      /* (word) 0 while a fight holds the camera */
+extern int stage_scroll;                /* -> the stage's scroll: +0x18 its left, +0x1C its right */
+extern unsigned short camera_sliding;   /* (word) set while it slides there */
+extern int camera_target_x;             /* where the camera slides to, 4 pixels a frame */
+extern int ship_set;                    /* the stage's first frames for the battleship's parts */
+extern int stage_load_boss[];           /* 13 routines */
+extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
+extern char airship_script[];
+extern int restart_y, camera_target_y, sprites_loaded, dust_set, flash_type;
+extern unsigned short camera_free_y, camera_sliding_y;
+extern void anim_run(struct anim_step *script, struct object *obj);
+extern void object_save_box(struct object *obj);
+extern void map_copy_area(int x, int y, int w, int h, int to_x, int to_y, int layer);
+extern void palette_set_band(int band, int count, int set);
+extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
+extern short spawn_in_view(struct object *spot);
+
+/* Storm Eagle's airship: carries X up to it, then breaks off the stage's map */
+void enemy_6A_airship(struct object *obj)
+{
+    struct object *me;
+    struct object *part1;
+
+    me = obj;
+    part1 = &obj[1];
+    if (!me->flags.on_screen) {
+        if ((!(AS_INT(game_flags) & 0x4)) && spawn_in_view(obj) != 0) {
+            flash_type = obj->type;
+            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            palette_set_band(type_bands[flash_type].first + 1, 11, 3);
+            object_reset(me, obj, 0x6A, &stage_frames[ship_set + 1], 0);
+            FLAGS(me) |= 0x8089;
+            me->state.all = 0;
+            me->speed_x = 0;
+            me->speed_y = 0;
+            me->weapon = 5;
+            obj->anim_step = 0;
+        }
+    } else {
+        anim_run(airship_script, obj);
+        switch (anim_cmd) {
+        case 1:
+            if (me->flags.f11) {
+                game_flags |= 6;
+                restart_x = 0x1688;
+                restart_y = 0;
+                camera_free = 0;
+                camera_free_y = 0;
+                *((int *)(stage_scroll + 24)) = 0x1600;
+                camera_sliding = 1;
+                camera_target_x = obj->range_left;
+                camera_sliding_y = 1;
+                camera_target_y = obj->check_top;
+                player.type = 13;
+                player.flags.f15 = 1;
+                player.speed_x = 0;
+                player.speed_y = 0;
+                player.anim_step = 0;
+                me->timer = 0;
+                obj->anim_step++;
+            }
+            object_save_box(me);
+            object_set_frame(me, &stage_frames[ship_set + 1]);
+            break;
+        case 2:
+            if (obj->check_bottom + 1 < me->bottom) {
+                me->y -= 2;
+                player.y -= 2;
+                object_save_box(me);
+                object_set_frame(me, &stage_frames[ship_set + 1]);
+            } else if ((!camera_sliding) && (!camera_sliding_y)) {
+                sprites_loaded = ((int (*)()) stage_load_boss[stage])();
+                camera_sliding_y = 1;
+                camera_target_y = obj->check_top - 0x78;
+                player.y = obj->check_top + 48 - player.frame->bottom;
+                player.x = obj->range_left + 96;
+                FLAGS(me) &= ~0x8009;
+                me->left = obj->range_left + 0x98;
+                me->right = obj->range_left + 0xA8;
+                me->boxes[0] = obj->range_left + 0x498;
+                me->boxes[1] = obj->range_left + 0x4A8;
+                obj->anim_step++;
+            }
+            object_set_frame(&player, x_frames);
+            break;
+        case 3:
+            if (!camera_sliding_y)
+                obj->anim_step++;
+            return;
+        case 4:
+            me->steps++;
+            if (!(AS_INT(me->steps) & 0x3)) {
+                map_copy_area(me->boxes[0], 0, 1, 20, me->left, 0, 1);
+                map_copy_area(me->boxes[1], 0, 1, 20, me->right, 0, 1);
+                spawner.x = (rand() & 7) + me->left - 4;
+                spawner.y = (rand() & 0x1F) + 0x80;
+                spawner.aim_x = (rand() & 0xF) - 8;
+                spawner.aim_y = (rand() & 3) - 6;
+                spawner.frame = &stage_frames[dust_set + rand() % 7];
+                object_spawn(&spawner, 40);
+                spawner.x = (rand() & 7) + me->left - 4;
+                spawner.y = (rand() & 0x1F) + 0xA0;
+                spawner.aim_x = (rand() & 0xF) - 8;
+                spawner.aim_y = (rand() & 3) - 6;
+                spawner.frame = &stage_frames[dust_set + rand() % 7];
+                object_spawn(&spawner, 40);
+                spawner.x = (rand() & 7) + me->right - 4;
+                spawner.y = (rand() & 0x1F) + 0x80;
+                spawner.aim_x = (rand() & 0xF) - 8;
+                spawner.aim_y = (rand() & 3) - 6;
+                spawner.frame = &stage_frames[dust_set + rand() % 7];
+                object_spawn(&spawner, 40);
+                spawner.x = (rand() & 7) + me->right - 4;
+                spawner.y = (rand() & 0x1F) + 0xA0;
+                spawner.aim_x = (rand() & 0xF) - 8;
+                spawner.aim_y = (rand() & 3) - 6;
+                spawner.frame = &stage_frames[dust_set + rand() % 7];
+                object_spawn(&spawner, 40);
+                me->left -= 16;
+                me->boxes[0] -= 16;
+                me->right += 16;
+                me->boxes[1] += 16;
+                spawner.x = (rand() & 0xF) + me->right - 8;
+                spawner.y = (rand() & 0x1F) + 0xA0;
+                object_spawn(&spawner, 0);
+                if (me->left < player.x)
+                    player.flags.f15 = 0;
+                if (me->steps >> 2 > 9) {
+                    map_copy_area(0x1A00, 0, 48, 20, 0x1600, 0, 1);
+                    me->steps = 0;
+                    obj->anim_step++;
+                }
+            } else if (((short)(me->steps & 3)) == (short)1) {
+                spawner.x = (rand() & 7) + me->left - 4;
+                spawner.y = 0x80;
+                object_spawn(&spawner, 84);
+                spawner.x = (rand() & 7) + me->right - 4;
+                spawner.y = 0x80;
+                object_spawn(&spawner, 84);
+                spawner.x = (rand() & 7) + me->left - 4;
+                spawner.y = 0xA0;
+                object_spawn(&spawner, 84);
+                spawner.x = (rand() & 7) + me->right - 4;
+                spawner.y = 0xA0;
+                object_spawn(&spawner, 84);
+                spawner.x = (rand() & 7) + me->left - 4;
+                spawner.y = 0xC0;
+                object_spawn(&spawner, 84);
+                spawner.x = (rand() & 7) + me->right - 4;
+                spawner.y = 0xC0;
+                object_spawn(&spawner, 84);
+                spawner.x = (rand() & 0xF) + me->left - 8;
+                spawner.y = (rand() & 0x1F) + 0x80;
+                object_spawn(&spawner, 0);
+            } else if (((short)(me->steps & 3)) == (short)2) {
+                spawner.x = (rand() & 0xF) + me->right - 8;
+                spawner.y = (rand() & 0x1F) + 0x80;
+                object_spawn(&spawner, 0);
+            } else if (((short)(me->steps & 3)) == (short)3) {
+                spawner.x = (rand() & 0xF) + me->left - 8;
+                spawner.y = (rand() & 0x1F) + 0xA0;
+                object_spawn(&spawner, 0);
+            }
+            return;
+        case 5:
+            me->steps++;
+            if (me->steps > (short)32) {
+                FLAGS(me) = 0;
+                part1->state.b.s15 = 1;
+            }
+            break;
+        }
+    }
+}
