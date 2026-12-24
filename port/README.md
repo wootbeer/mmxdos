@@ -44,6 +44,7 @@ the same memory, laid out as the original's.
 | `pack.c` | your own art |
 | `stretch.c` | the sound at another game speed, at its own pitch |
 | `check.c`, `script.c`, `try.c` | `mmxdos-check`: the game without a window, for tests |
+| `play.c` | `mmxdos-play`: finds its own way through a stage, for tests (how: at its top) |
 
 The game's clock counts instructions (25 million a second, a fast 486), so the same input always
 gives the same game.
@@ -211,7 +212,18 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
 - `tests/intro.txt`, 6,600 frames (110 seconds, nearly all of the intro stage): the screen, all of the
   game's memory and all 932 sounds are the same as the rig's.
 - `tests/stage.py N` makes a script for each of the 13 stages; the first 20 seconds or so of every one
-  are the same as the rig's too (screen, memory, sounds). Nobody has played them through yet.
+  are the same as the rig's too (screen, memory, sounds).
+- `tests/play/stage0.txt` to `stage12.txt` play every stage through on the port, boss and all, the last one on to the
+  credits (`mmxdos-check gamefiles 25000 -i tests/play/stage2.txt -c`). `mmxdos-play` found the keys, by trying:
+  no person has played them yet. Only stage 2 is without help. The others have lines marked `# aid` that give X some
+  energy (or, for the last two bosses that need one, a weapon's) at a few places, and one that takes most of it, for
+  Vile to win their first fight as the story has it. The fortress stages start with all weapons and armour.
+- In all of those, over 400,000 frames, with `-v`: each routine's first 40 calls and every 64th after that, the C
+  against the original. One thing differs: the dust X raises
+  when he dashes or slides down a wall (`player_ground`, `player_air`). The original never sets which way it faces and
+  takes what's left on the stack; here it always faces right. `-w` over the same stages: not a pixel differs. In six of the boss fights: a state saved plays on to the
+  same, the art accounts for every pixel, and the effects, smooth motion, moved bars and sound extras leave the game's
+  memory the same (but for the marks `mmxdos` puts in the code to be called there).
 - The music was compared with the original in DOSBox, by what its driver writes to the sound chip
   (DOSBox can record it): eight songs, the first 27 to 33 seconds of each with loops and fades. Every
   note, instrument, voice and volume is the same. Played on `opl.c`, the
@@ -255,7 +267,7 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
 - `-t -LIVES` does it for the enemies the way they live: each is woken with X near, then called 240 times,
   each time from where the last call left it, with things happening to it in between (X moves, it's hit, its
   state or step changes). Over 400,000 calls, no difference; 93% of the lines in `enemies_*.c` have been run.
-  Loading files and the dialogue are left out of it. No boss fight has been played through yet.
+  Loading files and the dialogue are left out of it.
 - Still the original's: most of the hand-written assembly (the screen, fades, unpacking), and what isn't in `match/` yet.
 - With the C on, a long run ends elsewhere than the original's: the C takes none of the game's clock,
   as on a faster machine.

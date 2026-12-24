@@ -90,7 +90,8 @@ small 386 interpreter, so the whole game plays while the rest is converted.
 - [ ] The test programs start the game's timer on time, not at the script's first key (moves every
       script and its reference)
 - [x] Every stage starts and runs as on the rig (`tests/stage.py`)
-- [ ] Play every stage through on the port
+- [x] Play every stage through on the port (by `mmxdos-play`, `tests/play/`)
+- [ ] The same by a person, on Windows and on a phone
 - [x] Android: the app, with the folder picker (`android/`); runs in the emulator, not yet tried on a phone
 - [ ] A Windows build and an Android APK to download
 

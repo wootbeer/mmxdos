@@ -5,7 +5,9 @@
  * The start script is played to FRAME, in a stage. From there it explores: wherever X gets, a place at a
  * time (and in a fight, by what the boss has left), the state is kept, the one with the most energy left. It
  * goes back to those, the newer and less tried ones more often, and plays on with other keys. Losing a life
- * is a way not taken. No cheats: the script it writes plays the same in the game. */
+ * is a way not taken. No cheats: the script it writes plays the same in the game. -g makes for a place instead of
+ * onward, and ends there: for a stage that doubles back. Exit code 0: the stage is won. If it isn't, the script
+ * goes as far as it got, and can be the next run's start (OUT_SCRIPT.map lists the places seen). */
 #include "script.h"
 #include "state.h"
 #include <stdlib.h>
@@ -21,6 +23,7 @@ enum { TYPE = 0, HITS = 0x15, FLAGS = 0x1B, X = 0x25, Y = 0x31, STEP = 0xB1 };
 #define STAGE    0x29F1F4u
 #define GAME_FLAGS 0x29F1B8u
 #define STAGE_LEAVE 0x2AF7A0u
+#define CHOSEN   0x29F19Cu           /* the weapon */
 #define STAGES_DONE 0x29F1C8u
 
 #define UNIT 4                      /* frames the keys stay the same */
@@ -75,7 +78,7 @@ static void play(int keys)
 
 struct node {
     uint64_t key, frame;
-    int parent, energy, tried, held, boss, x, y, place;
+    int parent, energy, tried, held, boss, x, y, place, fights, boss_was, firm;
     uint8_t *pack;
     size_t size;
     uint8_t *keys;                  /* from the parent's frame, one for each UNIT */
@@ -110,6 +113,9 @@ static size_t squeeze(const uint8_t *a, uint8_t *to)
     return (size_t)(t - to);
 }
 
+/* the fights so far: one comes after another in the same room. In each a boss's energy fills up again */
+static int fights, boss_was;
+
 static void go_to(int k)
 {
     const uint8_t *p = nodes[k].pack, *end = p + nodes[k].size;
@@ -129,6 +135,8 @@ static void go_to(int k)
     frame = nodes[k].frame;
     held = nodes[k].held;
     here = nodes[k].place;
+    fights = nodes[k].fights;
+    boss_was = nodes[k].boss_was;
 }
 
 #define TABLE (1 << 18)
@@ -144,6 +152,7 @@ static int *find(uint64_t key)
 }
 
 /* what a fight's enemies have left: the bosses, and those that hold the camera till they're gone */
+static int real;                    /* it is a boss */
 static int wave, ride;             /* the battleship's cars so far; X is on something that moves */
 static int bosses(void)
 {
@@ -151,19 +160,22 @@ static int bosses(void)
                                      0x63, 0x6B, 0x70, 0x71, 0x76, 0x78, 0x79, 0x7A, 0x7C };
     int i, n = whole(OBJECT_COUNT), sum = 0;
 
-    wave = ride = 0;
+    wave = ride = real = 0;
     for (i = 0; i < n && i < 350; i++) {
         uint32_t o = OBJECTS + (uint32_t)i * SIZE;
         uint32_t type = mem32(o + TYPE);
         if (type < 0x80 && memchr(types, (int)type, sizeof types) && M[o + FLAGS] & 0x80 && word(o + HITS) > 0)
-            sum += word(o + HITS) + 1;
+            sum += word(o + HITS) + 1, real = 1;
+        if ((type == 0x1A || type == 0x67 || type == 0x20 || type == 0x38) && M[o + FLAGS] & 0x80 && word(o + HITS) > 0 &&
+            abs(whole(o + X) - whole(PLAYER + X)) < 200)
+            sum += word(o + HITS) + 1;          /* large ones, often in the way, and one on ladders */
         if (type == 0x13)                       /* the battleship lets out one car after another */
             wave = whole(o + STEP) + 1;
         if ((type == 0x23 || type == 0x24 || type == 0x3B || type == 0x40 || type == 0x68) &&
             abs(whole(o + X) - whole(PLAYER + X)) < 32 && abs(whole(o + Y) - whole(PLAYER + Y)) < 56)
             ride = 4;
     }
-    return sum;
+    return sum < 511 ? sum : 511;
 }
 
 static int scene(void)              /* X isn't the player's now */
@@ -192,10 +204,15 @@ static int won(void)
 
 static uint64_t place_key(void)
 {
-    int x = whole(PLAYER + X), y = whole(PLAYER + Y), boss = bosses(), place = boss ? PLACE * 3 : PLACE;
+    int x = whole(PLAYER + X), y = whole(PLAYER + Y), boss = bosses(), place = real ? PLACE * 3 : PLACE;
 
-    return (uint64_t)(uint32_t)((x + 4096) / place) << 40 | (uint64_t)(uint32_t)((y + 4096) / place) << 20 |
-           (uint64_t)(uint32_t)(boss + (wave << 9)) << 4 | (scene() ? 1 : 0) | (mem32(GAME_FLAGS) >> 4 & 2) | (uint32_t)ride;
+    if (real) {
+        fights += boss >= 30 && boss_was < 30;
+        boss_was = boss;
+    }
+    return (uint64_t)(word(PLAYER + 0x80) >> 9 & 1) << 60 |            /* on a ladder */
+           (uint64_t)(real ? mem32(CHOSEN) & 15 : 0) << 56 | (uint64_t)(uint32_t)((x + 4096) / place) << 40 | (uint64_t)(uint32_t)((y + 4096) / place) << 20 |
+           (uint64_t)(uint32_t)(boss + ((wave + fights) << 9)) << 4 | (scene() ? 1 : 0) | (mem32(GAME_FLAGS) >> 4 & 2) | (uint32_t)ride;
 }
 
 /* What a step from one place to another counts: more if a boss has lost some of his energy */
@@ -282,6 +299,9 @@ static int keep(int parent, const uint8_t *keys, int units)
     n->units = units;
     n->tried = tried;
     n->place = at;
+    n->fights = fights;
+    n->boss_was = boss_was;
+    n->firm = !(word(PLAYER + 0x80) & 0x1F) || word(PLAYER + 0x80) & 0x200;    /* he stands, or is on a ladder */
     places[at] = k;
     if (at == many) {
         steps[at] = many ? steps[here] + step_cost(nodes[places[here]].key, key) : ways ? way[way_at].steps : 0;
@@ -315,7 +335,7 @@ static double way_on(int place)
 
     if (goal) {
         double r = 1 - away(&nodes[places[place]]) / (away(&nodes[0]) + 1);
-        return (r < 0 ? 0 : r) + (nodes[places[place]].key & 4 ? 0.2 : 0);
+        return r + (nodes[places[place]].key & 4 ? 0.2 : 0);
     }
 
     return on < 0 ? 0 : 1.0 * on / (steps[furthest[0]] - steps[0] + 1);
@@ -372,6 +392,8 @@ static int explore(int k)
     int bias = (int)dice(6), length = dice(6) ? 60 : 200;
     static const int right[6] = { 80, 60, 45, 30, 12, 50 }, up[6] = { 20, 20, 20, 20, 20, 60 };    /* the last climbs */
 
+    if (goal && goal_y < nodes[k].y - 40 && dice(2))
+        bias = 5;
     nodes[k].tried++;
     go_to(k);
     for (n = 0; n < length && idle < 1500 && units < 4000; idle++) {
@@ -386,6 +408,17 @@ static int explore(int k)
             period = 2 + (int)dice(4);
             fire = (int)dice(4);                /* no, taps, taps, held */
             dash = dice(4) == 0;
+            if (dir & (UP | DOWN) && dice(3)) {         /* a ladder: a jump lets go of it, a shot stops on it */
+                jump = fire = dash = 0;
+                left += (int)dice(20);
+            }
+            if (bias == 5 && dice(4) == 0) {            /* a jump to a ladder, and hold on */
+                dir = UP | ((goal && dice(3) ? goal_x > whole(PLAYER + X) : dice(2)) ? RIGHT : LEFT);
+                jump = 1;
+                fire = 0;
+                dash = dice(2);
+                left = 6 + (int)dice(24);
+            }
             at = 0;
         }
         m = dir;
@@ -395,7 +428,7 @@ static int explore(int k)
             m |= FIRE;
         if (dash)
             m |= DASH;
-        if (dice(400) == 0)
+        if (dice(real ? 60 : 400) == 0)
             m |= WEAPON;
         at++;
         play(m);
@@ -471,16 +504,40 @@ static void picture(const char *path)
     fclose(f);
 }
 
+/* till when X has lived on from each node */
+static uint64_t *lived(void)
+{
+    uint64_t *alive = malloc((size_t)count * sizeof *alive);
+    int i;
+    for (i = 0; i < count; i++)
+        alive[i] = nodes[i].frame;
+    for (i = count - 1; i > 0; i--)             /* a node comes after its parent */
+        if (alive[i] > alive[nodes[i].parent])
+            alive[nodes[i].parent] = alive[i];
+    return alive;
+}
+
+/* the goal is reached, by one who lives on */
+static int there(void)
+{
+    uint64_t *alive = lived();
+    int i, yes = 0;
+    for (i = 0; i < count && !yes; i++)
+        yes = nodes[i].firm && abs(nodes[i].x - goal_x) <= 32 && abs(nodes[i].y - goal_y) <= 12 && alive[i] >= nodes[i].frame + 200;
+    free(alive);
+    return yes;
+}
+
 int main(int argc, char **argv)
 {
     char path[1200];
     const char *error, *ppm = 0;
     int i, k, end = -1, seconds = 60, last = 0, best;
-    time_t t0 = time(0);
+    time_t t0 = time(0), looked = t0;
     uint64_t stop;
 
     if (argc < 5) {
-        fprintf(stderr, "mmxdos-play GAME_FOLDER START_SCRIPT FRAME OUT_SCRIPT [-s SECONDS] [-r SEED] [-p PPM]\n");
+        fprintf(stderr, "mmxdos-play GAME_FOLDER START_SCRIPT FRAME OUT_SCRIPT [-s SECONDS] [-r SEED] [-g X,Y] [-p PPM]\n");
         return 2;
     }
     for (i = 5; i + 1 < argc; i += 2) {
@@ -530,6 +587,11 @@ int main(int argc, char **argv)
     while (end < 0 && time(0) - t0 < seconds && count < TABLE / 2 - 100 && bytes < (size_t)5 << 29) {
         k = pick();
         end = explore(k);
+        if (goal && end < 0 && time(0) != looked) {
+            looked = time(0);
+            if (there())
+                break;
+        }
         if (time(0) - t0 >= last + 15) {
             last = (int)(time(0) - t0);
             sort_places();
@@ -545,18 +607,14 @@ int main(int argc, char **argv)
         printf("WON at frame %llu, after %d s and %llu frames of play\n", (unsigned long long)nodes[end].frame,
                (int)(time(0) - t0), (unsigned long long)played), best = end;
     else {
-        double r, most = -10;                   /* to go on from: far, and not half dead */
-        uint64_t *alive = malloc((size_t)count * sizeof *alive);    /* till when X has lived on from there */
+        double r, most = -9999;                  /* to go on from: far, and not half dead */
+        uint64_t *alive = lived();
         sort_places();
-        for (i = 0; i < count; i++)
-            alive[i] = nodes[i].frame;
-        for (i = count - 1; i > 0; i--)         /* a node comes after its parent */
-            if (alive[i] > alive[nodes[i].parent])
-                alive[nodes[i].parent] = alive[i];
         for (i = 0; i < many; i++) {
             const struct node *n = &nodes[places[i]];
             r = 3.0 * way_on(i) + (n->energy < 16 ? n->energy : 16) / 10.0 - 3 * (int)(n->key & 1) -
-                (alive[places[i]] < n->frame + (n->boss ? 60 : 200) ? 5 : 0);        /* he may be falling into a pit */
+                (alive[places[i]] < n->frame + (n->boss ? 60 : 200) ? goal ? 1000 : 5 : 0) -
+                (n->firm ? 0 : goal ? 1000 : 1) - (goal ? n->boss * 0.7 : 0);        /* he may be falling into a pit */
             if (r > most)
                 most = r, best = places[i];
         }
