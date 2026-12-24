@@ -2,6 +2,7 @@
  * named by its pixels, with the colours it had in colours.txt. Painted over, at the same size or 2, 3 or 4
  * times as large, they're drawn in the game's place. The game changes its colours all the time: it fades,
  * a hurt enemy flashes, X takes his weapon's. The painted colours change as the original's do. */
+#include "log.h"
 #include "machine.h"
 #include "pack.h"
 #include "decoders/stb_image.h"
@@ -239,7 +240,7 @@ static void load(struct art *a)
     if (stbi_info_from_memory(data, size, &w, &h, &n)) {
         k = w / a->w;
         if (k < 1 || k > 4 || w != a->w * k || h != a->h * k)
-            fprintf(stderr, "mmxdos: %s is %d x %d: it can be %d x %d, or 2, 3 or 4 times that\n", f->path, w, h, a->w, a->h);
+            note("%s is %d x %d: it can be %d x %d, or 2, 3 or 4 times that", short_path(f->path), w, h, a->w, a->h);
         else if ((p = stbi_load_from_memory(data, size, &w, &h, &n, 4))) {
             a->paint = (uint32_t *)(void *)p;
             for (i = 0; i < w * h; i++, p += 4)
@@ -248,7 +249,7 @@ static void load(struct art *a)
             if (k > large)
                 large = k;
         } else
-            fprintf(stderr, "mmxdos: %s can't be read: %s\n", f->path, stbi_failure_reason());
+            note("%s can't be read: %s", short_path(f->path), stbi_failure_reason());
     }
     free(data);
 }

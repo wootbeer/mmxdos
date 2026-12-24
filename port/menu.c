@@ -13,22 +13,22 @@ int menu_open, menu_quit;
 char menu_corner[60];
 
 enum { MAIN, GAME, DISPLAY, VIDEO, EFFECTS_PAGE, SOUND, SOUND_MORE, GAMEPAD, KEYBOARD, STATES, CHEATS, TIMES, TOUCH_PAGE, ABOUT, PAGES };
-enum { RESUME = -1, QUIT = -2, USUAL = -3, SAVE = -4, LOAD = -5, AGAIN = -6, GO = -7, PAGE = -10 };   /* rows that aren't a setting */
+enum { RESUME = -1, QUIT = -2, USUAL = -3, SAVE = -4, LOAD = -5, AGAIN = -6, GO = -7, SHARE = -8, PAGE = -10 };   /* rows that aren't a setting */
 
 static const struct page {
     const char *title;
     int first, last;                /* its settings */
 } pages[PAGES] = {
     { "Settings", 0, -1 },
-    { "Game", SPEED, DAMAGE },
+    { "Game", SPEED, MENDS_IT },
     { "Display", FULLSCREEN, SHOW_TIME },
     { "Enhanced video", UPSCALE, SAVE_ART },
     { "Effects", SHAKE, CALM_MOTION },
     { "Sound", VOLUME, LEVEL_BLASTS },
     { "Sound extras", CHANNELS, OWN_MUSIC },
     { "Gamepad", DEADZONE, PAD_RIGHT_STICK },
-    { "Keyboard", KEY_FIRE, KEY_RIGHT },
-    { "Save states", SLOT, REWIND },
+    { "Keyboard", KEY_FIRE, KEY_BACK },
+    { "Save states", SLOT, CARRY_ON },
     { "Cheats", CHEAT_ENERGY, CHEAT_HADOUKEN },
     { "Best times", 0, -1 },
     { "Touch controls", TOUCH, TOUCH_SHOWN },
@@ -36,7 +36,7 @@ static const struct page {
 };
 static const int main_rows[] = { RESUME, PAGE - GAME, PAGE - DISPLAY, PAGE - VIDEO, PAGE - EFFECTS_PAGE, PAGE - SOUND, PAGE - SOUND_MORE, PAGE - GAMEPAD,
                                  PAGE - KEYBOARD, PAGE - TOUCH_PAGE, PAGE - STATES, PAGE - CHEATS, PAGE - TIMES, PAGE - ABOUT, QUIT };
-static const int state_rows[] = { SLOT, SAVE, LOAD, STATE_KEYS, REWIND, USUAL };
+static const int state_rows[] = { SLOT, SAVE, LOAD, STATE_KEYS, REWIND, CARRY_ON, USUAL };
 #define MAIN_ROWS ((int)(sizeof main_rows / sizeof *main_rows))
 
 /* a row there before the page's last */
@@ -55,7 +55,7 @@ static int rows(void)
 {
     if (page == STATES)
         return (int)(sizeof state_rows / sizeof *state_rows);
-    return page == MAIN ? MAIN_ROWS : page == ABOUT || page == TIMES ? 0 : pages[page].last - pages[page].first + 2 + (more[page] != 0);
+    return page == MAIN ? MAIN_ROWS : page == ABOUT ? 1 : page == TIMES ? 0 : pages[page].last - pages[page].first + 2 + (more[page] != 0);
 }
 
 static int row(int i)
@@ -64,6 +64,8 @@ static int row(int i)
         return main_rows[i];
     if (page == STATES)
         return state_rows[i];
+    if (page == ABOUT)
+        return SHARE;
     if (more[page] && i == rows() - 2)
         return more[page];
     return i == rows() - 1 ? USUAL : pages[page].first + i;
@@ -121,6 +123,8 @@ static void pick(int r)
                 change(i, settings[i].usual);
     } else if (r == SAVE || r == LOAD)
         state_do(r == SAVE ? DO_SAVE : DO_LOAD);
+    else if (r == SHARE)
+        log_share();
     else if (r == AGAIN || r == GO) {
         if (extras_go(r == GO ? stage : -1))
             menu_open = 0;
@@ -179,7 +183,7 @@ void menu_key(int scancode)
     waiting = 0;
     if (!scancode)
         return;
-    for (i = KEY_FIRE; i <= KEY_RIGHT; i++)     /* a key does one thing */
+    for (i = KEY_FIRE; i <= KEY_BACK; i++)     /* a key does one thing */
         if (settings[i].value == scancode && i != row(at))
             change(i, 0);
     change(row(at), scancode);
@@ -281,10 +285,10 @@ static int width(const char *s)
 
 static void key_text(int i, char *out, size_t size)
 {
-    const char *own = own_key_name(i - KEY_FIRE);
+    const char *own = i > KEY_RIGHT ? 0 : own_key_name(i - KEY_FIRE);
     int k;
 
-    for (k = KEY_FIRE; k <= KEY_RIGHT && own; k++)      /* another button has taken it */
+    for (k = KEY_FIRE; k <= KEY_BACK && own; k++)      /* another button has taken it */
         if (settings[k].value && !strcmp(own, SDL_GetScancodeName((SDL_Scancode)settings[k].value)))
             own = 0;
     if (settings[i].value)
@@ -369,6 +373,12 @@ static void draw_row(int i, int y, int lit)
         write_at(LEFT_EDGE, y, "Reset this page", colour, 1);
     else if (r == SAVE || r == LOAD)
         write_at(LEFT_EDGE, y, r == SAVE ? "Save here" : "Load this", colour, 1);
+    else if (r == SHARE)
+#ifdef __ANDROID__
+        write_at(LEFT_EDGE, y, "Share the log", colour, 1);
+#else
+        write_at(LEFT_EDGE, y, "Copy the log", colour, 1);
+#endif
     else if (r == AGAIN)
         write_at(LEFT_EDGE, y, "Start this stage again", colour, 1);
     else if (r == GO) {
@@ -402,12 +412,19 @@ static int row_gap(void)
 {
     int n = rows();
 
-    return n > 14 ? 10 : n > 12 ? 11 : n > 8 || page == STATES ? 12 : 16;
+    return n > 14 ? 10 : n > 12 || page == STATES ? 11 : n > 8 ? 12 : 16;
+}
+
+#define ABOUT_H 134                 /* its text, over its row */
+
+static int rows_top(void)
+{
+    return 49 + (page == STATES ? SHOT_H + 9 : page == ABOUT ? ABOUT_H : 0);
 }
 
 void menu_tap(int x, int y)
 {
-    int top = 49 + (page == STATES ? SHOT_H + 9 : 0), gap = row_gap(), i = (y - top + 3) / gap, r;
+    int top = rows_top(), gap = row_gap(), i = (y - top + 3) / gap, r;
 
     if (x < 24 || x >= 296 || y < 14 || y >= 226 || y >= 200 || !rows()) {     /* beside it, or the line that says back */
         menu_press(MENU_BACK);
@@ -433,7 +450,7 @@ void menu_draw(uint32_t *out)
     static const char *const about[] = {
         "Mega Man X for DOS, as a native program.", "",
         "A fan project. It plays from your own", "copy of the game and has none of it inside.", "",
-        "github.com/wootbeer/mmxdos", "GPL-3.0. Uses SDL2.", "",
+        "github.com/wootbeer/mmxdos", "GPL-3.0. With SDL2, stb, dr_flac,", "minimp3 and TinySoundFont.", "",
         "Mega Man X is Capcom's. This isn't", "made or approved by them.", 0,
     };
     const char *hint = "Up/Down: choose   Left/Right: change";
@@ -457,7 +474,7 @@ void menu_draw(uint32_t *out)
     box(44, 40, 232, 1, 0xFF24407Au);
     y = 49;
     for (i = 0; page == ABOUT && about[i]; i++)
-        centred(y + i * 14, about[i], i == 5 ? BLUE : WHITE);
+        centred(y + i * 11, about[i], i == 5 ? BLUE : WHITE);
     for (i = 0; page == TIMES && i < STAGES; i++) {
         char time[20];
         write_at(LEFT_EDGE, y + i * 11, stages[i], GREY, 1);
@@ -466,8 +483,8 @@ void menu_draw(uint32_t *out)
     }
     if (page == STATES) {
         draw_slot((MENU_W - SHOT_W) / 2, y);
-        y += SHOT_H + 9;
     }
+    y = rows_top();
     for (i = 0; i < n; i++)
         draw_row(i, y + i * gap, i == at);
     if (page == KEYBOARD)
@@ -477,7 +494,10 @@ void menu_draw(uint32_t *out)
     else if (page == TIMES)
         hint = SET(SHOW_TIME) ? "" : "Kept while Show stage time is on";
     else if (page == ABOUT)
-        hint = "";
+        hint = version();
+    else if (row(at) == SCREEN_RATE)
+        hint = SET(SCREEN_RATE) == 4 ? "The most the screen can" : SET(SCREEN_RATE) ? "Pictures a second, if the screen can" :
+               "As the screen is set";
     else if (row(at) == GO)
         hint = "Left/Right: which   Enter or A: go";
     else if (row(at) == OWN_MUSIC)
@@ -487,10 +507,14 @@ void menu_draw(uint32_t *out)
     else if (row(at) == FIRE_BUTTON)
         hint = SET(FIRE_BUTTON) == 1 ? "Hold it to shoot on; it doesn't charge" : SET(FIRE_BUTTON) ?
                "The buster charges until you press it" : "Hold it to charge";
+    else if (row(at) == MENDS_IT)
+        hint = "Those of the original: see README";
     else if (row(at) == DAMAGE)
         hint = SET(DAMAGE) == 3 ? "Any hit is the last" : "What a hit costs X";
     else if (row(at) == AWAY)
         hint = "While another window is in front";
+    else if (row(at) == CARRY_ON)
+        hint = "Starts where you were when it closed";
     else if (row(at) == QUICK)
         hint = "Around the bosses, weapons and menus";
     else if (row(at) == ART || row(at) == SAVE_ART)

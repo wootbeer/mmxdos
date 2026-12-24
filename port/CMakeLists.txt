@@ -8,7 +8,7 @@ endif()
 file(GLOB ENGINE CONFIGURE_DEPENDS engine/*.c)          # from match/, by tools/port_c.py
 
 # the game's memory is one block read as bytes, words and dwords
-add_library(game STATIC cpu.c exe.c machine.c vga.c sound.c music.c opl.c state.c wide.c extras.c stretch.c rich.c visual.c tracks.c midi.c pack.c decoders/decoders.c decoders/mp3.c decoders/images.c decoders/soundfont.c script.c cgame.c
+add_library(game STATIC cpu.c exe.c machine.c vga.c sound.c music.c opl.c state.c wide.c extras.c stretch.c rich.c visual.c tracks.c midi.c pack.c decoders/decoders.c decoders/mp3.c decoders/images.c decoders/soundfont.c script.c log.c cgame.c
   ../game/effects.c ../game/enemies.c ../game/map.c ../game/objects.c ../game/player.c
   ../game/sprites.c ../game/video.c ../game/view.c ${ENGINE})
 if(MSVC)
@@ -21,11 +21,24 @@ target_compile_options(game PUBLIC -Wall -Wextra -fno-strict-aliasing -fwrapv -W
 if(NOT WIN32)
   target_link_libraries(game PUBLIC m)
 endif()
+target_compile_definitions(game PRIVATE PORT)
 target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 set(PROGRAM main.c filter.c menu.c settings.c times.c device.c touch.c)
+
+# what the About page says: the day and the commit
+execute_process(COMMAND git log -1 --format=%cd-%h --date=format:%Y.%m.%d WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+  OUTPUT_VARIABLE VERSION OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT VERSION)
+  set(VERSION unknown)
+endif()
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../.git/logs/HEAD)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../.git/logs/HEAD)
+endif()
+set_source_files_properties(main.c PROPERTIES COMPILE_DEFINITIONS "VERSION=\"${VERSION}\"")
+
 if(ANDROID)                                             # a library of the app's: see ../android
-  add_library(main SHARED ${PROGRAM})
+  add_library(main SHARED ${PROGRAM} phone.c)
   target_link_libraries(main game SDL2::SDL2)
   return()
 endif()

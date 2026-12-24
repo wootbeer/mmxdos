@@ -20,6 +20,8 @@ extern uint32_t rig_stack;
 #define FREE(n)   (rig_stack += (n))
 
 void sound_asked(int id);           /* port/sound.c */
+#include "../extras.h"
+#define MENDS extra[X_MENDS]        /* the original's mistakes put right */
 
 /* a routine by its address: the original's, or, if it is C, that */
 extern uint32_t (*rig_asm)(uint32_t address, uint32_t n, const uint32_t *args);

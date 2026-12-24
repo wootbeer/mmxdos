@@ -1678,7 +1678,7 @@ void w_save_screen(uint32_t base)
     do {
         if (U8(0x9291B) != v->last) {
             v->last = U8(0x9291B);
-            v->held = 2;
+            v->held = MENDS ? 0 : 2;
             if ((v->last == (uint8_t)(14)) && (v->cursor >= 0)) {
                 STEP(13, 0x189C6 /* sound_play */, 0x11);
                 if (v->cursor > 0) {
@@ -1792,7 +1792,7 @@ void w_save_screen(uint32_t base)
                 }
             }
         }
-        if ((I16(0x2AF7A4) && (v->line > 1)) && ((uint8_t)(U8(0x9291C) & 0x80) || (U8(0x9291B) == (uint8_t)(0x1C)))) {
+        if ((I16(0x2AF7A4) && (v->line > 1)) && ((!naming(v->cursor) && (uint8_t)(U8(0x9291C) & 0x80)) || (U8(0x9291B) == (uint8_t)(0x1C)))) {
             U8(0x9291C) &= (~0x80);
             U8(0x9291F) &= (~0x80);
             U8(0x92920) &= (~0x80);

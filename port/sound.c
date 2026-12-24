@@ -1,6 +1,8 @@
 /* The sound library (Miles AIL 3.02) as the game uses it: eight samples and a song. The samples
  * are mixed here, the song is played by music.c on opl.c's chip, or it's a file of the player's (tracks.c). Everything goes by the game's
  * clock: a sound's end, which the game waits for, comes when it would have. */
+#include "extras.h"
+#include "log.h"
 #include "machine.h"
 #include "music.h"
 #include "midi.h"
@@ -125,12 +127,50 @@ static struct manner manner[SAMPLES] = {
     PLAIN, PLAIN, PLAIN, PLAIN, PLAIN, PLAIN, PLAIN, PLAIN };
 static int asked;                   /* the next one is a new sound, not one that goes on */
 
+/* A few sounds the original plays without having loaded them, so they aren't heard: the file each has where it is
+ * loaded, put after those that are */
+static void sound_mend(int id)
+{
+    static const struct { int id; const char *file; } missing[] = {
+        { 0x07, "RAW/MMX36.RAW" },      /* the charged Chameleon Sting */
+        { 0x31, "RAW/MMX60.RAW" },      /* Spark Mandrill's sparks */
+        { 0x3B, "RAW/MMX65.RAW" },      /* Chill Penguin's slide */
+        { 0x44, "RAW/MMX42.RAW" },      /* Launch Octopus */
+        { 0x5C, "RAW/MMX78.RAW" },      /* Flame Mammoth's oil, landing */
+    };
+    uint32_t at, top = id < 0x13 ? 0x284330 : 0x2486B0, end = id < 0x13 ? 0x288330 : SOUND_TABLE, i;
+    char path[1200];
+    long size = 0;
+    FILE *f = 0;
+
+    if (!extra[X_MENDS] || mem32(STAGE) >= 13 || id < 0 || id >= 0x90 || mem32(SOUND_TABLE + 8 * (uint32_t)id))
+        return;
+    for (i = 0; i < sizeof missing / sizeof *missing && !f; i++)
+        if (missing[i].id == id)
+            f = fopen(game_path(missing[i].file, path, sizeof path), "rb");
+    if (!f)
+        return;
+    for (at = top, i = 0; i < 0x90; i++) {
+        uint32_t from = mem32(SOUND_TABLE + 8 * i), to = from + mem32(SOUND_TABLE + 8 * i + 4);
+        if (from >= top && to <= end && to > at)
+            at = to;
+    }
+    if (!fseek(f, 0, SEEK_END) && (size = ftell(f)) > 0 && at + (uint32_t)size <= end && !fseek(f, 0, SEEK_SET) &&
+        fread(M + at, 1, (size_t)size, f) == (size_t)size) {
+        set32(SOUND_TABLE + 8 * (uint32_t)id, at);
+        set32(SOUND_TABLE + 8 * (uint32_t)id + 4, (uint32_t)size);
+    } else
+        note("no room for %s", short_path(path));
+    fclose(f);
+}
+
 void sound_asked(int id)
 {
     struct manner m;
     uint32_t start, size;
     int i;
 
+    sound_mend(id);
     asked = 1;
     rich_sound = id;
     if (!rich[RICH_CHANNELS] || (mem32(0x092918) & 0x10) || id < 0 || id >= 0x90)

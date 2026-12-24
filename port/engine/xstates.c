@@ -267,6 +267,12 @@ uint32_t e_sin_deg(uint32_t p0)
 
 uint32_t e_player_die(void)
 {
+    /* the third ring waits for the second, and none of the balls starts half faded */
+    if (MENDS && !I16(0x2AF7AC)) {
+        for (uint32_t ball = 0; ball < 30; ball++)
+            I32(0x2B0816 + ball * 0xBF + 0xA2) = 0;
+    } else if (MENDS && I32(0x90A8C) < 3 && I16(0x2B0816 + 0xBF + 0x7D) < 50)
+        I16(0x2B0812) = 0;
     int32_t i = 0;
     int32_t dx = 0;
     int32_t j = 0;

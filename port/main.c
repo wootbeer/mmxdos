@@ -3,6 +3,7 @@
 #include "extras.h"
 #include "device.h"
 #include "filter.h"
+#include "log.h"
 #include "machine.h"
 #include "menu.h"
 #include "rich.h"
@@ -17,6 +18,7 @@
 #include "tracks.h"
 #include "visual.h"
 #include "pack.h"
+#include "phone.h"
 #include "wide.h"
 #include <SDL.h>
 #include <stdlib.h>
@@ -34,6 +36,7 @@
 #define KEY_CODES 0x09292Bu         /* the game's keys as set in its options: fire, jump, dash,
                                        weapon, status, then up, down, left, right */
 
+#define ENTER 0x1C
 static SDL_Window *window;
 static SDL_Renderer *renderer;
 static SDL_Texture *over;
@@ -189,18 +192,55 @@ void state_do(int what)
     wanted = what;
 }
 
+/* it may be reading a file: lets it */
+static int ready_now(void)
+{
+    int i;
+
+    for (i = 0; i < 1000 && !state_ready(); i++)
+        machine_run(now + IPS / 1000);
+    return state_ready();
+}
+
+/* Where the player was, kept as the program closes and there again when it starts */
+static void leave_off(void)
+{
+    char path[1300];
+
+    settings_beside("mmxdos-last.state", path, sizeof path);
+    if (cpu_stopped)
+        remove(path);                           /* the game itself has ended */
+    else if (SET(CARRY_ON) && (!ready_now() || !state_save(path)))
+        note("can't keep where the game was");
+}
+
+static void carry_on(void)
+{
+    char path[1300];
+    const char *wrong;
+    FILE *f;
+
+    settings_beside("mmxdos-last.state", path, sizeof path);
+    if (!SET(CARRY_ON) || !(f = fopen(path, "rb")))
+        return;
+    fclose(f);
+    if ((wrong = state_load(path)))
+        note("can't carry on: %s", wrong);
+    else
+        keys_again();
+    menu_say(wrong ? "Can't carry on: from the start" : "Where you left off");
+}
+
 static void state_now(void)
 {
     char path[1300], text[80];
     const char *wrong;
-    int what = wanted, i;
+    int what = wanted;
 
     wanted = 0;
     slot_path(path, sizeof path);
     if (what == DO_SAVE) {
-        for (i = 0; i < 1000 && !state_ready(); i++)    /* it's reading a file: let it */
-            machine_run(now + IPS / 1000);
-        if (!state_ready())
+        if (!ready_now())
             snprintf(text, sizeof text, "Can't save just now: try again");
         else
             snprintf(text, sizeof text, state_save(path) ? "Saved in slot %d"
@@ -278,6 +318,11 @@ static void game_key(int s, int on)
     for (i = 0; i < BUTTONS; i++)
         if (s && SET(KEY_FIRE + i) == s)
             code = button_code(i);
+    if (s && SET(KEY_BACK) == s) {
+        code = button_code(WEAPON);
+        if (on)
+            extras_weapon_back();
+    }
     hold(s, code, on);
 }
 
@@ -386,9 +431,15 @@ static void pad_control(int control, int on)
         faster = control;
     } else if (action == DO_SHOT) {
         shot_wanted |= pressed;
+    } else if (action == DO_BACK) {
+        if (pressed)
+            extras_weapon_back();
+        hold(control, button_code(WEAPON), 1);
     } else if (action == DO_SAVE || action == DO_LOAD) {
         if (pressed)
             wanted = action;
+    } else if (action == FIRE + 1 && naming_now()) {
+        hold(control, ENTER, 1);                /* space would be a letter */
     } else if (action)
         hold(control, button_code(action >= WAY ? action - WAY : action - 1), 1);
 }
@@ -453,7 +504,7 @@ static void touch_now(void)
     }
     for (i = 0; i < TOUCH_MENU; i++)
         if ((held_now ^ touched) >> i & 1)
-            hold(TOUCHED + i, button_code(i), held_now >> i & 1);
+            hold(TOUCHED + i, i == TOUCH_FIRE && naming_now() ? ENTER : button_code(i), held_now >> i & 1);
     i = (held_now & ~touched) >> TOUCH_MENU & 1;
     touched = held_now;
     if (i) {
@@ -841,6 +892,44 @@ static int fitting(int scale)
     return scale;
 }
 
+static void screen_rate(void)
+{
+#ifdef __ANDROID__
+    static const int hz[] = { 0, 60, 90, 120, 1000 };
+    phone_rate(hz[SET(SCREEN_RATE)]);
+#endif
+}
+
+/* waits so that there aren't more pictures a second than the setting says; a screen with that many does it itself */
+static void hold_rate(uint64_t second)
+{
+    static const int most[] = { 0, 60, 90, 120, 0 };
+    static uint64_t due;
+    static uint32_t looked;
+    static int screen;
+    int hz = most[SET(SCREEN_RATE)];
+    uint32_t t = SDL_GetTicks();
+    uint64_t at;
+    SDL_DisplayMode mode;
+
+    if (!hz)
+        return;
+    if (!looked || t - looked > 1000) {
+        looked = t | 1;
+        screen = SDL_GetWindowDisplayMode(window, &mode) ? 0 : mode.refresh_rate;
+    }
+    at = SDL_GetPerformanceCounter();
+    if (screen && screen <= hz + 3) {
+        due = at;
+        return;
+    }
+    due += second / (uint64_t)hz;
+    if (due > at && due - at <= second / 10)
+        SDL_Delay((uint32_t)((due - at) * 1000 / second));
+    else if (due + second / 20 < at || due > at)
+        due = at;
+}
+
 void setting_changed(int i)
 {
     int w, h;
@@ -848,6 +937,9 @@ void setting_changed(int i)
     switch (i) {
     case FULLSCREEN:
         full_screen(SET(i));
+        break;
+    case SCREEN_RATE:
+        screen_rate();
         break;
     case REWIND:
         if (!SET(i))
@@ -989,11 +1081,80 @@ static void play(void)
         tone = 0;
 }
 
+/* ---------------------------------------------------------------- the log */
+
+const char *version(void) { return "Version " VERSION; }
+
+/* What's needed to know why something went wrong, and nothing of whose it is: no folders */
+static const char *log_text(void)
+{
+    static char text[20000];
+    char value[100];
+    SDL_version sdl;
+    SDL_RendererInfo r;
+    SDL_DisplayMode mode;
+    int w = 0, h = 0, i, n = 0;
+
+#define ADD(...) (n += snprintf(text + n, sizeof text - (size_t)n, __VA_ARGS__), n = n < (int)sizeof text ? n : (int)sizeof text - 1)
+    SDL_GetVersion(&sdl);
+    ADD("mmxdos %s, %s %d-bit%s\n", VERSION, SDL_GetPlatform(), (int)sizeof(void *) * 8, use_c ? "" : ", --original");
+    ADD("SDL %d.%d.%d, %d processors\n", sdl.major, sdl.minor, sdl.patch, SDL_GetCPUCount());
+    if (window) {
+        SDL_GetWindowSize(window, &w, &h);
+        ADD("Window %d x %d", w, h);
+        if (!SDL_GetWindowDisplayMode(window, &mode))
+            ADD(", screen %d x %d at %d Hz", mode.w, mode.h, mode.refresh_rate);
+        ADD("\n");
+    }
+    if (renderer && !SDL_GetRendererInfo(renderer, &r))
+        ADD("Drawn by %s%s\n", r.name, r.flags & SDL_RENDERER_PRESENTVSYNC ? "" : ", without vsync");
+    ADD("Sound %s%s\n", audio ? SDL_GetCurrentAudioDriver() : "none", sound_music() ? "" : ", no SAMPLE.OPL");
+    ADD("Gamepad %s\n", pad ? SDL_GameControllerName(pad) : "none");
+    ADD("%.1f seconds in, stage %d%s\n", (double)now / IPS, extras_stage(), machine_in_menu() ? ", in a menu" : "");
+    if (cpu_stopped)
+        ADD("Stopped: %s\n", cpu_why);
+    for (i = 0; i < SETTINGS; i++)
+        if (SET(i) != settings[i].usual) {
+            settings_text(i, SET(i), value, sizeof value);
+            ADD("%s = %s\n", settings[i].name, value);
+        }
+    ADD("%s", log_notes());
+#undef ADD
+    return text;
+}
+
+static int log_write(void)
+{
+    char path[1300];
+    FILE *f;
+
+    settings_beside("mmxdos-log.txt", path, sizeof path);
+    f = fopen(path, "w");
+    if (!f)
+        return 0;
+    fputs(log_text(), f);
+    return !fclose(f);
+}
+
+void log_share(void)
+{
+#ifdef __ANDROID__
+    if (!phone_share(log_text()))
+        menu_say("The log can't be shared");
+#else
+    int copied = !SDL_SetClipboardText(log_text()), kept = log_write();
+
+    menu_say(copied && kept ? "Copied. In mmxdos-log.txt too" : copied ? "Copied: paste it where it's asked for" :
+             kept ? "It's in mmxdos-log.txt" : "The log can't be written");
+#endif
+}
+
 /* ---------------------------------------------------------------- start */
 
 static int failed(const char *what)
 {
-    fprintf(stderr, "mmxdos: %s\n", what);
+    note("%s", what);
+    log_write();
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Mega Man X", what, window);
     SDL_Quit();
     return 1;
@@ -1126,6 +1287,7 @@ int main(int argc, char **argv)
     }
     if (SET(FULLSCREEN))
         full_screen(1);
+    screen_rate();
     if (!mute) {
         want.freq = SOUND_RATE;
         want.format = AUDIO_S16SYS;
@@ -1135,7 +1297,7 @@ int main(int argc, char **argv)
         if (audio)
             SDL_PauseAudioDevice(audio, 0);
         else
-            fprintf(stderr, "mmxdos: no sound: %s\n", SDL_GetError());
+            note("no sound: %s", SDL_GetError());
     }
     machine_start(folder);
     settings_beside("music", message, sizeof message);
@@ -1157,7 +1319,9 @@ int main(int argc, char **argv)
     extras_start();
     times_load();
     if (audio && !sound_music())
-        fprintf(stderr, "mmxdos: no music: SAMPLE.OPL isn't in the game's folder\n");
+        note("no music: SAMPLE.OPL isn't in the game's folder");
+    carry_on();
+    clock = now;
     last = SDL_GetPerformanceCounter();
     while (running && !cpu_stopped) {
         uint64_t at, second = SDL_GetPerformanceFrequency(), passed;
@@ -1206,6 +1370,8 @@ int main(int argc, char **argv)
             case SDL_APP_WILLENTERBACKGROUND:   /* Android may end it there */
                 settings_save();
                 let_go();
+                leave_off();
+                clock = clock > now ? clock : now;
                 break;
             case SDL_WINDOWEVENT:
                 if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
@@ -1283,9 +1449,11 @@ int main(int argc, char **argv)
         draw();
         if (SDL_GetPerformanceCounter() - at < second / 500)
             SDL_Delay(2);                       /* no vsync (or a minimized window) */
+        hold_rate(second);
     }
     device_open(0);
     settings_save();
+    leave_off();
     if (cpu_stopped && !strstr(cpu_why, "exited") && !strstr(cpu_why, "ended")) {
         snprintf(message, sizeof message, "The game stopped: %s", cpu_why);
         return failed(message);

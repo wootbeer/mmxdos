@@ -22,10 +22,12 @@
 #define X_STATUS        0x2AFEE7u   /* 0x80, then 0xC0, then 0x40: the buster charges */
 #define CHARGE_LEVEL    0x29F1BCu
 #define WEAPON          0x29F19Cu
+#define WEAPON_NEXT     0x0145D1u
 #define WAIT_TICKS      0x016E56u
 #define PALETTE_FADE_OUT 0x033C55u
 #define PLAYER_TYPES    0x082D92u   /* X's routine by what he does: one of them each frame */
 #define TYPES 22
+#define HOOKS (9 + TYPES)
 
 #define PLAYER          0x2AFE67u
 #define HITS            0x2AFE7Cu   /* word */
@@ -53,8 +55,8 @@
 
 int extra[EXTRAS];
 
-static uint32_t hooked[8 + TYPES];
-static uint8_t first_byte[8 + TYPES];
+static uint32_t hooked[HOOKS];
+static uint8_t first_byte[HOOKS];
 static int hooks, opening_skipped;
 static struct {
     uint32_t upgrades, hearts, tanks;
@@ -255,6 +257,44 @@ static void frame(void)
     }
 }
 
+static uint64_t named_at;
+
+int naming(int cursor)
+{
+    if (!extra[X_MENDS] || cursor < 0)
+        return 0;
+    named_at = now;
+    return 1;
+}
+
+int naming_now(void) { return extra[X_MENDS] && named_at && now >= named_at && now - named_at < IPS / 4; }
+
+static uint64_t back_asked;
+
+void extras_weapon_back(void) { back_asked = now; }
+
+static int weapon_had(int n)
+{
+    uint32_t won = mem32(WEAPON_ITEMS + 16 * (uint32_t)n + 8);
+
+    return !won || won & mem32(STAGES_DONE);
+}
+
+/* The game looks for the next weapon from the one X has: from another one, it finds the one before his */
+static void weapon_back(void)
+{
+    int has = (int)mem32(WEAPON), n = has;
+
+    if (!back_asked || now < back_asked || now - back_asked > IPS / 4 || has < 0 || has > 8)
+        return;
+    back_asked = 0;
+    do
+        n = (n + 8) % 9;
+    while (n != has && !weapon_had(n));
+    if (n != has)
+        set32(WEAPON, (uint32_t)(n - 1));
+}
+
 /* back to who called, with a result */
 static int leave(uint32_t result)
 {
@@ -286,6 +326,9 @@ static int called(uint32_t address)
     case SAVE_SCREEN:
         armour_set(0);
         tanks_set(0);
+        break;
+    case WEAPON_NEXT:
+        weapon_back();
         break;
     case WAIT_TICKS:                /* a pause: a quarter of it, but the opening's and the ending's are for reading */
         if (extra[X_QUICK] && machine_caller() < PICTURE_SHOW && mem32(cpu.r[ESP] + 4) >= 4)
@@ -397,6 +440,7 @@ void extras_start(void)
     hook(SAVE_SCREEN);
     hook(WAIT_TICKS);
     hook(PALETTE_FADE_OUT);
+    hook(WEAPON_NEXT);
     for (i = 0; i < TYPES; i++)
         hook(mem32(PLAYER_TYPES + 4 * i));
     extras_changed();

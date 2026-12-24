@@ -2,6 +2,7 @@
  * General MIDI box (MPU401.MDI). The songs' drums are on ordinary channels, with the instruments
  * Taiko Drum, Melodic Tom and Synth Drum. Sound only: the chip plays on unheard, so that the game and
  * a saved state are the same either way. Or it sends the notes on to a MIDI device, which plays them itself. */
+#include "log.h"
 #include "midi.h"
 #include "decoders/tsf.h"
 #include <dirent.h>
@@ -87,7 +88,7 @@ int midi_use(int what)
             snprintf(path, sizeof path, "%.1200s/%.255s", folder[i], file);
             font = load(path);
             if (!font)
-                fprintf(stderr, "mmxdos: %s: can't be used as a SoundFont\n", path);
+                note("%s: can't be used as a SoundFont", short_path(path));
             else
                 snprintf(name, sizeof name, "%.60s", file);
         }

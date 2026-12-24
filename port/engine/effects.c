@@ -523,6 +523,12 @@ uint32_t e_type_40_update(uint32_t obj)
 
 uint32_t e_type_41_update(uint32_t obj)
 {
+    /* a flare has burnt it: the original writes over that, and the oil stays */
+    if (MENDS && U16(obj + 0x1B) >> 7 & 1 && U16(obj + 0x19) == 1 && !I32(0x2B25E8 + (uint32_t)I16(obj + 0x79) * 8)) {
+        U16(obj + 0x1B) = 0;
+        I32(0x2B260C)--;
+        return 0;
+    }
     int32_t i = 0;
     int32_t hit = 0;
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {

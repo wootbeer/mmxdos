@@ -33,6 +33,8 @@ the same memory, laid out as the original's.
 | `menu.c` | the settings menu |
 | `filter.c` | the screen filters |
 | `wide.c` | widescreen: draws the stages again, wider |
+| `log.c` | the log |
+| `phone.c` | what only Android has: the screen's rate, sharing |
 | `state.c` | save states and rewind |
 | `extras.c` | the cheats, starting a stage again, skipping the opening |
 | `rich.c` | the sound extras: channels, stereo, reverb and the rest |
@@ -58,9 +60,15 @@ build/port/mmxdos
 Windows: the same with [MSYS2](https://www.msys2.org/) (MinGW-w64, SDL2), or from Linux with
 `port/mingw.cmake`. `SDL2.dll` goes beside `mmxdos.exe`.
 
+`port/package.sh` packs a build as a zip or a tar.gz, without any of the game's files.
+
+Steam Deck: the Linux build. In desktop mode, unpack it, put your game in its `gamefiles`, and add `mmxdos` to Steam as a
+non-Steam game (`mmxdos.png` is its picture). It starts in full screen there, and the Deck's controls are a gamepad.
+
 Android: `android/build.sh` makes `android/build/mmxdos.apk` with the Android SDK's own tools and SDL 2's source; what
 it needs is at its top. It asks for the game's folder when it's first started and copies it into the app, so saves are
-in the app's own copy, and go with it if it's removed.
+in the app's own copy, and go with it if it's removed. Android's Files app has the app's folder as a place of its own,
+`Mega Man X (DOS)`: copy your `music` and `pack` folders in there, or the saves out.
 
 The music needs `SAMPLE.OPL` from the game's folder (its instruments); without it there are only the
 effects.
@@ -90,6 +98,7 @@ plays as the original.
     buster charges by itself, and a press fires what's charged. The Fire Wave stays as it is with both, since
     it needs the button held
   - Damage X takes: half, double, or `one-hit`: any hit is the last. A fall costs a life as ever
+  - Fix the game's bugs: mistakes of the original put right, see [below](#the-originals-bugs)
   - Start this stage again, from its beginning, with the lives you have
 - **Display:** full screen, the window's size, and the picture: 4:3 (as on the monitors of the time),
   stretch, or integer (every pixel the same whole size, as near to 4:3 as that allows)
@@ -102,6 +111,9 @@ plays as the original.
     Past a stage's ends, and beside menus and cutscenes, it's black
   - Filter (none as it comes): LCD, CRT, curved CRT, scanlines, smooth
   - Brightness, and colours: vivid, warm, cool, cinematic, muted, grey, or by stage: one of those for each
+  - Screen rate: 60, 90 or 120 pictures a second at most, or the highest the screen can. On Android it asks the phone for
+    that rate too, for those that keep games at 60. More is smoother with Smooth motion on; less saves battery. `own`
+    leaves the screen as it's set
   - Show frame rate: the game's own pictures a second, and the window's
   - Show stage time: since the stage was picked, over all its lives, without the time in menus. A saved state keeps it.
     While it's on, each stage's best is kept too, in `mmxdos-times.txt` beside `mmxdos.ini`, and shown beside the time
@@ -130,17 +142,20 @@ plays as the original.
   - Reverb (room, hall, cave), bass boost, and music that makes room for the effects
   - Music card: Sound Blaster, General MIDI or a MIDI device, see below
   - Your own music, see below
-- **Gamepad:** what each button does, and the stick's dead zone. The D-pad, Start and Back stay as they are
+- **Gamepad:** what each button does, and the stick's dead zone. The D-pad, Start and Back stay as they are.
+  `weapon-back` goes to the weapon before; the original only has the next. Try it on the left trigger
 - **Touch controls:** a pad and buttons over the picture; `auto` shows them from the first touch until a key or a
   gamepad is used. Their size, and how solid they are. The settings can be tapped too: a row, then the left or right
   of its value
 - **Keyboard:** a second key for each of the game's buttons, the arrows too. The game's own keys go on
-  working; its Options change those
+  working; its Options change those. There's one for the weapon before too
 - **Save states:** nine slots, each with its picture. They keep the whole game at any moment, and are
   apart from the game's own saves. Two extras here are off until you turn them on:
   - Quick keys: F3 start the stage again, F4 fast forward while held (four times as fast), F5 save, F7 load, F6 and F8 the slot before and after,
     F9 a screenshot: a PNG of the window, in a folder named `screenshots` beside `mmxdos.ini`
   - Rewind: hold Backspace to go back. It keeps up to 128 MB, a minute or more
+
+  - Carry on next time: the game starts where you were when you closed it, or when Android did. In `mmxdos-last.state`
 
   Gamepad buttons can be set to save, load, rewind, fast forward, start again and take a screenshot too.
 - **Cheats**, all off as they come: never lose energy (falling still costs a life), never lose lives, full
@@ -148,6 +163,30 @@ plays as the original.
   and without its capsule. What they give isn't yours: it's gone when you switch them off, and never in the
   game's own saves. While a part or tank is given, the real one can't be found, so switch it off for that.
   `Go to` starts any stage at once, the four Sigma stages too; what you win there is kept
+
+- **About:** the version, and the log: what the program ran into, your settings, the screen, the sound and the gamepad, with
+  no folders or names in it. Copy it (on Android, share it) to go with a problem you report. It's also in
+  `mmxdos-log.txt`, beside `mmxdos.ini`; that's written too when the program can't go on
+
+### The original's bugs
+They stay as they are, unless you switch on Fix the game's bugs. Then:
+- `-` turns the music off, and on again. In the original it never comes back. A stage begun without the music has its own song
+  when it's on again, not what's left of the last stage's
+- `=` turns the sound effects off and on. In the original it does nothing, and sounds that should be cut short aren't
+- Sounds the original plays without having loaded them are heard: Launch Octopus, Chill Penguin's slide, Spark
+  Mandrill's sparks, Flame Mammoth's oil as it lands, the charged Chameleon Sting
+- A space in a saved game's name is a space. With Space as the fire button, it ends the name there; now Enter does
+- The left arrow goes back in a saved game's name. It does nothing in the original
+- Hurt while climbing off the top of a ladder, X holds on to the next one. In the original he lets go of it
+- Oil that Flame Mammoth has lit burns up, as he does it to be. It stays, and can be lit again and again
+- Mega Tortoise's grenades can be shot down: two shots, as they take. In the original the second only looks as if it did
+- X breaks up in three rings, not two with the third hidden behind the second
+
+The `-` and `=` keys fail because the original never sets its own flags for "there's music" and "there are effects". The fix
+doesn't set them either: the elevator in Boomer Kuwanger's tower would then wait for ever.
+
+These are in the routines that are C, so not with `--original`. Known, and left as it is, since it would make the game harder: the
+explosions of grenades and bombs hurt X only in their first moment, though the code to go on is there.
 
 ### Your own art
 Paint over the game's sprites, scenery, menus and pictures:
@@ -240,6 +279,9 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
   rewinding: in all 13 stages not a byte differs.
 - With every extra off, 1,800 frames of all 13 stages end with the same memory, byte for byte, as before there
   were any. `-X 0110...` switches them on in the order of `extras.h`, `-G FRAME STAGE` goes to a stage.
+- With Fix the game's bugs off, all 13 stages' whole play-throughs (`tests/play/`, nearly 430,000 frames) end with the same
+  memory and the same list of sounds as before it was there; with it on, all are still won. Oil burns up in
+  them twice, six grenades are shot down, and one ladder is held on to.
 - With every sound extra off, 1,800 frames of all 13 stages also sound the same, sample for sample, as before
   there were any; with them on, the game's memory is the same as without.
   Sound variety is a new throw of the dice each time, so a state played on twice isn't heard quite the same.

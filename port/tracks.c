@@ -1,6 +1,7 @@
 /* The player's own music. The game says which song it plays only by where it is in memory, so it's
  * known by its contents: the XMI files in the game's folder are compared with it. A file for it has the
  * song's name (snow.ogg for SNOW.XMI) or the stage's or screen's (chillpenguin.ogg). */
+#include "log.h"
 #include "machine.h"
 #include "tracks.h"
 #include <math.h>
@@ -211,7 +212,7 @@ static int open_as(const char *path, int kind)
     } else if (kind == WAV)
         good = wav_open();
     if (track.rate < 4000 || track.rate > 400000 || track.channels < 1 || track.channels > 8 || !track.length || !good) {
-        fprintf(stderr, "mmxdos: can't play %s\n", path);
+        note("can't play %s", short_path(path));
         track_stop();
         return 0;
     }

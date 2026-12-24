@@ -1,5 +1,6 @@
 /* The settings and their file, mmxdos.ini. It is beside the program if there's a portable.txt (or
  * already an mmxdos.ini) there, else in the user's own folder. */
+#include "log.h"
 #include "settings.h"
 #include <SDL.h>
 #include <stdio.h>
@@ -7,13 +8,14 @@
 #include <string.h>
 
 static const char *const off_on[] = { "off", "on" };
+static const char *const rates[] = { "own", "60", "90", "120", "highest" };
 static const char *const aspects[] = { "4:3", "stretch", "integer" };
 static const char *const wides[] = { "off", "dimmed", "bright", "wide" };
 static const char *const filters[] = { "none", "lcd", "crt", "crt-curved", "scanlines", "smooth" };
 static const char *const amounts[] = { "off", "soft", "strong" };
 static const char *const rooms[] = { "off", "room", "hall", "cave" };
 static const char *const actions[] = { "nothing", "fire", "jump", "dash", "weapon", "status",
-                                       "settings", "save", "load", "rewind", "restart", "screenshot", "fast-forward" };
+                                       "settings", "save", "load", "rewind", "restart", "screenshot", "fast-forward", "weapon-back" };
 static const char *const looks[] = { "none", "vivid", "warm", "cool", "cinematic", "muted", "grey", "by-stage" };
 static const char *const ups[] = { "off", "2x", "3x", "smooth" };
 static const char *const cards[] = { "sound-blaster", "general-midi", "midi-device" };
@@ -28,7 +30,7 @@ static const char *const huds[] = { "original", "edges", "small", "off" };
 #define FULL 0
 #endif
 #define LEVEL(name, label) { name, label, 100, 0, 100, 10, 0, "%", 0, 0 }
-#define PAD(name, label, usual) { name, label, usual, 0, DO_FAST, 1, actions, 0, 0, 0 }
+#define PAD(name, label, usual) { name, label, usual, 0, DO_BACK, 1, actions, 0, 0, 0 }
 #define SWITCH(name, label) { name, label, 0, 0, 1, 1, off_on, 0, 0, 0 }
 #define KEY(name, label) { name, label, 0, 0, SDL_NUM_SCANCODES - 1, 0, 0, 0, 0, 0 }
 
@@ -40,6 +42,7 @@ struct setting settings[SETTINGS] = {
     { "filter", "Filter", 0, 0, 5, 1, filters, 0, 0, 0 },
     { "brightness", "Brightness", 100, 50, 150, 10, 0, "%", 0, 0 },
     { "look", "Colours", 0, 0, 7, 1, looks, 0, 0, 0 },
+    { "screenrate", "Screen rate", 0, 0, 4, 1, rates, 0, 0, 0 },
     SWITCH("showfps", "Show frame rate"),
     SWITCH("showtime", "Show stage time"),
     { "upscale", "Upscale", 0, 0, 3, 1, ups, 0, 0, 0 },
@@ -91,12 +94,14 @@ struct setting settings[SETTINGS] = {
     { "slot", "Slot", 1, 1, 9, 1, 0, 0, 0, 0 },
     SWITCH("statekeys", "Quick keys"),
     SWITCH("rewind", "Rewind"),
+    SWITCH("carryon", "Carry on next time"),
     { "speed", "Game speed", 100, 50, 150, 10, 0, "%", 0, 0 },
     SWITCH("pauseaway", "Pause in background"),
     SWITCH("skipintro", "Skip the opening"),
     SWITCH("quick", "Shorter pauses"),
     { "firebutton", "Fire button", 0, 0, 2, 1, fires, 0, 0, 0 },
     { "damage", "Damage X takes", 0, 0, 3, 1, damages, 0, 0, 0 },
+    SWITCH("bugfixes", "Fix the game's bugs"),
     SWITCH("cheat_energy", "Never lose energy"),
     SWITCH("cheat_lives", "Never lose lives"),
     SWITCH("cheat_weaponenergy", "Full weapon energy"),
@@ -113,6 +118,7 @@ struct setting settings[SETTINGS] = {
     KEY("key_down", "Down"),
     KEY("key_left", "Left"),
     KEY("key_right", "Right"),
+    KEY("key_weaponback", "Weapon before"),
 };
 
 static char path[1200];
@@ -230,9 +236,12 @@ static char *trim(char *s)
 void settings_load(void)
 {
     char line[300], *equals, *name, *value;
+    const char *deck;
     int i;
     FILE *f;
 
+    if ((deck = getenv("SteamDeck")) && !strcmp(deck, "1"))
+        settings[FULLSCREEN].usual = 1;
     for (i = 0; i < SETTINGS; i++)
         settings[i].value = settings[i].usual;
     find_path();
@@ -246,7 +255,7 @@ void settings_load(void)
         value = trim(equals + 1);
         i = settings_find(name);
         if (i < 0 || !settings_read(i, value))
-            fprintf(stderr, "mmxdos: %s: can't use \"%s = %s\"\n", path, name, value);
+            note("mmxdos.ini: can't use \"%s = %s\"", name, value);
     }
     if (f)
         fclose(f);
@@ -264,7 +273,7 @@ void settings_save(void)
         return;
     f = fopen(path, "w");
     if (!f) {
-        fprintf(stderr, "mmxdos: can't write %s\n", path);
+        note("can't write %s", short_path(path));
         return;
     }
     fputs("# mmxdos settings. F12 in the game changes them; delete this file for the usual ones.\n", f);

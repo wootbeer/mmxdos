@@ -118,7 +118,7 @@ mode with `portable.txt`.
   more than the original; screens it can't rebuild stay as the original draws them
 - [x] Widescreen, play unchanged: Dimmed or Bright sides
 - [x] Widescreen, Wide (**changes play**:
-  enemies and shots active out to the edges; boss rooms stay as with Dimmed)
+  enemies and shots active out to the edges; boss rooms stay as with Dimmed, as there's nothing beyond their walls)
 - [x] HUD: Default, Edge (the energy bars at the widescreen edges), small or none
 - [x] Interpolation for 120/144 Hz displays and slow game speeds
 - [x] Upscale 2x-4x (Scale2x/3x or smooth) before the filter
@@ -134,15 +134,16 @@ mode with `portable.txt`.
 - [x] Best time of each stage
 - [x] Stage time in the corner; screenshots (F9, any gamepad button set to it)
 - [x] Go to any stage, the Sigma stages too (on the Cheats page)
-- Fixes for the original's bugs, each listed in the changelog
+- [x] Fixes for the original's bugs, each listed in port/README.md
 
 ### Save states
 - [x] Save and load (F5, F7, any gamepad button set to it), slots (F6, F8)
 - [x] Restart the stage (F3, the Game page, any gamepad button set to it)
+- [x] Carry on where you left off when the program starts again
 - [x] Rewind while held (Backspace, any gamepad button set to it); 0.4 to 2.5 MB of memory a second
 
 ### Sound
-- Music the way the original played it on each card: OPL (AdLib/Sound Blaster), General MIDI
+- [x] Music the way the original played it on each card: OPL (AdLib/Sound Blaster), General MIDI
   with a soundfont (Sound Canvas), MT-32 (with your own ROMs), the three `run.bat` offers
 - [x] Volume, and a level each for Music, Sound effects, X's sounds and other sounds
 - [x] A level for Explosions
@@ -159,18 +160,20 @@ mode with `portable.txt`.
 - [x] Accessibility: Reduce flashing, Reduce motion
 
 ### Controls
-- Gamepad on every screen: A jump, B/X fire (hold to charge), dash on a button of its own (the
-  original's "press forward twice" kept too), shoulders to cycle weapons, Y the status screen,
-  Start pause, Back the settings. In menus A/Start confirm and B goes back
-- Remappable keys and buttons, stick dead zone
+- [x] Gamepad on every screen: A jump, B/X fire (hold to charge), dash on the right shoulder (the
+  original's "press forward twice" kept too), the next weapon on the left, Y and Start the status screen,
+  Back the settings. In menus A/Start confirm and B goes back
+- [x] Remappable keys and buttons, stick dead zone
 - [x] Touch controls (auto, always, off; size and opacity), in the settings menu too
-- Screen rate for 90/120 Hz phones
+- [x] Screen rate for 90/120 Hz phones, and a limit to save battery
+- [x] The weapon before, on a button or key of your choice
 
 ### Cheats
 - [x] God mode, infinite lives, unlimited weapon energy, all weapons, all armour parts, all Heart
   Tanks and Sub-Tanks, Hadouken whenever. All off by default, and not kept in the game's saves.
 
 ### Platforms and release
-- Windows, Linux, Steam Deck (Steam Runtime build), Android APK with the folder picker launcher,
-  Obtainium updates
-- About page with credits; Share log on Android
+- [x] Windows, Linux, Steam Deck, Android APK with the folder picker launcher (`port/package.sh`, `android/build.sh`)
+- [x] The app's folder in Android's Files app, for music, art and saves
+- [x] About page with credits; a log to copy, or to share on Android
+- [ ] Releases to download, which Obtainium can follow for updates on Android

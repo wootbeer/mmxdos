@@ -74,6 +74,8 @@ void player_hurt(void)
         I32(PLAYER_SPEED_LIMIT + 4) = 3;
         U8(PLAYER + 0x81) = 0;
         U8(PLAYER + 0x80) &= 0xC0;
+        if (MENDS)
+            U16(0x2B0380) = 0;      /* else the next ladder he takes, he lets go of */
         U32(0x29F1A0) = 0;
         U16(0x2B037C) = 0;
         U16(HURT_TIME) = 0x40;

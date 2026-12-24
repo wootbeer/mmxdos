@@ -86,7 +86,7 @@ uint32_t e_sound_replay(uint32_t p0, uint32_t p1, uint32_t fn)
 uint32_t e_sound_stop(uint32_t p0)
 {
     int32_t sample = (int32_t)p0;
-    if ((I32(0x92918) & 8) && (sample < I32(0x2B036C))) {
+    if ((MENDS || I32(0x92918) & 8) && (sample < I32(0x2B036C))) {
         CALL(0x38C87 /* AIL_end_sample */, I32(0x2B0340 + (uint32_t)(sample) * 0x4));
     }
     return 0;
@@ -95,7 +95,7 @@ uint32_t e_sound_stop(uint32_t p0)
 uint32_t e_sound_effects_toggle(void)
 {
     int32_t i = 0;
-    if (I32(0x92918) & 8) {
+    if (MENDS || I32(0x92918) & 8) {
         if (!(I32(0x92918) & 0x10)) {
             I32(0x92918) |= 0x10;
             I16(0x82ABC) = 0;
@@ -105,7 +105,7 @@ uint32_t e_sound_effects_toggle(void)
                 }
             }
         } else {
-            if ((I32(0x92918) & 8) && I32(0x29EFE4)) {
+            if ((MENDS || I32(0x92918) & 8) && I32(0x29EFE4)) {
                 I32(0x92918) &= (~0x10);
                 I16(0x82ABC) = 1;
             }
@@ -116,6 +116,13 @@ uint32_t e_sound_effects_toggle(void)
 
 uint32_t e_music_play(uint32_t p0, uint32_t p1)
 {
+    /* the music is off: the new song waits, for when it's on again */
+    if (MENDS && U8(0x92918) & 4 && I32(0x29EFD8) && I32(0x2B0364)) {
+        U8(0x92918) &= (uint8_t)~4;
+        e_music_play(p0, p1);
+        e_music_toggle();
+        return 0;
+    }
     int32_t song = (int32_t)p0;
     int32_t loops = (int32_t)p1;
     if ((!(I32(0x92918) & 4)) && I32(0x2B0364)) {
@@ -163,6 +170,13 @@ uint32_t e_music_unfade(uint32_t p0)
 
 uint32_t e_music_stop(void)
 {
+    /* the music is off: what's paused ends all the same */
+    if (MENDS && U8(0x92918) & 4 && I32(0x29EFD8) && I32(0x2B0364)) {
+        U8(0x92918) &= (uint8_t)~4;
+        e_music_stop();
+        U8(0x92918) |= 4;
+        return 0;
+    }
     if (((!(I32(0x92918) & 4)) && I32(0x2B0364)) && ((int32_t)CALL(0x3A5C4 /* AIL_sequence_status */, I32(0x2B0364)) != 2)) {
         CALL(0x3A3DD /* AIL_end_sequence */, I32(0x2B0364));
     }
@@ -190,7 +204,7 @@ uint32_t e_music_toggle(void)
                 CALL(0x3A303 /* AIL_stop_sequence */, I32(0x2B0364));
             }
         } else {
-            if ((I32(0x92918) & 2) && I32(0x29EFD8)) {
+            if ((MENDS || I32(0x92918) & 2) && I32(0x29EFD8)) {
                 I32(0x92918) &= (~4);
                 if ((int32_t)CALL(0x3A5C4 /* AIL_sequence_status */, I32(0x2B0364)) == 8) {
                     CALL(0x3A370 /* AIL_resume_sequence */, I32(0x2B0364));

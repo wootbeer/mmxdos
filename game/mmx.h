@@ -11,6 +11,13 @@
 
 extern uint8_t *M;
 
+#ifdef PORT
+#include "extras.h"
+#define MENDS extra[X_MENDS]        /* the port's player wants the original's mistakes put right */
+#else
+#define MENDS 0
+#endif
+
 /* A routine of the original not yet in C: called through the rig (rig_asm), with dword
    arguments. ASM(addr, args...) or ASM0(addr); the result is the routine's eax. */
 /* The original's routines the C calls (until they're C too) */

@@ -33,6 +33,52 @@ INTERRUPTS = {'keyboard_isr'}       # an interrupt's: not called
 START = {       # what the port adds first
     'sound_play': '    sound_asked((int)p0);       /* for the sound extras */\n',
 }
+# The original's mistakes, put right when the player asks for it (extras.h). Each routine's:
+# what's put first, and what's changed in it. port/README.md tells what each is.
+MENDED = {
+    # these ask for the flags for "there's music" (2) and "there are effects" (8), which the original never sets. They
+    # aren't set here either: the elevator in Boomer Kuwanger's tower would wait for good on 8
+    'music_toggle': ('', [('(I32(0x92918) & 2)', '(MENDS || I32(0x92918) & 2)')]),
+    'sound_effects_toggle': ('', [('if (I32(0x92918) & 8) {', 'if (MENDS || I32(0x92918) & 8) {'),
+                                  ('if ((I32(0x92918) & 8)', 'if ((MENDS || I32(0x92918) & 8)')]),
+    'sound_stop': ('', [('(I32(0x92918) & 8)', '(MENDS || I32(0x92918) & 8)')]),
+    'type_41_update': ('''    /* a flare has burnt it: the original writes over that, and the oil stays */
+    if (MENDS && U16(obj + 0x1B) >> 7 & 1 && U16(obj + 0x19) == 1 && !I32(0x2B25E8 + (uint32_t)I16(obj + 0x79) * 8)) {
+        U16(obj + 0x1B) = 0;
+        I32(0x2B260C)--;
+        return 0;
+    }
+''', []),
+    'player_die': ('''    /* the third ring waits for the second, and none of the balls starts half faded */
+    if (MENDS && !I16(0x2AF7AC)) {
+        for (uint32_t ball = 0; ball < 30; ball++)
+            I32(0x2B0816 + ball * 0xBF + 0xA2) = 0;
+    } else if (MENDS && I32(0x90A8C) < 3 && I16(0x2B0816 + 0xBF + 0x7D) < 50)
+        I16(0x2B0812) = 0;
+''', []),
+    'music_stop': ('''    /* the music is off: what's paused ends all the same */
+    if (MENDS && U8(0x92918) & 4 && I32(0x29EFD8) && I32(0x2B0364)) {
+        U8(0x92918) &= (uint8_t)~4;
+        e_music_stop();
+        U8(0x92918) |= 4;
+        return 0;
+    }
+''', []),
+    'music_play': ('''    /* the music is off: the new song waits, for when it's on again */
+    if (MENDS && U8(0x92918) & 4 && I32(0x29EFD8) && I32(0x2B0364)) {
+        U8(0x92918) &= (uint8_t)~4;
+        e_music_play(p0, p1);
+        e_music_toggle();
+        return 0;
+    }
+''', []),
+    'save_screen': ('', [       # a space in a name isn't the end of it, and the left key goes back
+        ('            v->last = U8(0x9291B);\n            v->held = 2;\n',
+         '            v->last = U8(0x9291B);\n            v->held = MENDS ? 0 : 2;\n'),
+        ('(v->line > 1)) && ((uint8_t)(U8(0x9291C) & 0x80) ||',
+         '(v->line > 1)) && ((!naming(v->cursor) && (uint8_t)(U8(0x9291C) & 0x80)) ||'),
+    ]),
+}
 LEAVE = {
     'game_exit': 'it ends the program', 'too_many_sprites': 'a message, and the end',
     'install_check': 'of no use in the port (port/machine.c)',
@@ -1090,6 +1136,14 @@ def tries(entries, files, run):
         o.write('};\n')
 
 
+def mended(name, body):
+    first, changes = MENDED.get(name, ('', []))
+    for a, b in changes:
+        assert body.count(a) == 1, (name, a)
+        body = body.replace(a, b)
+    return first + body
+
+
 def main():
     global HDR
     HDR = tempfile.mkdtemp(prefix='port_c')
@@ -1139,7 +1193,7 @@ def main():
         n = 0
         for name, (sig, body, kind, count) in f.functions.items():
             if name in run:
-                body = START.get(name, '') + body
+                body = START.get(name, '') + mended(name, body)
                 out.append('\n%s\n{\n%s    return 0;\n}\n' % (sig, body))
                 entries.append((addresses[name], name, kind, count, sig))
                 n += 1
@@ -1148,13 +1202,15 @@ def main():
             files.append(base)
         out = ['/* Made by tools/port_c.py from match/%s, which has the comments: not to be edited. */\n'
                '#include "waits.h"\n' % base]
+        plain = list(out)
         for name, (text, _, kind, count) in f.functions.items():
             if name in pause:
-                out.append('\n' + text)
+                plain.append('\n' + text)
+                out.append('\n' + mended(name, text))
                 paused.append((addresses[name], name, count))
         if len(out) > 1:
             open(os.path.join(OUT, 'waits_' + base), 'w').write(''.join(out))
-            texts += out
+            texts += plain              # what's mended doesn't change the frames
     entries.sort()
     paused.sort()
     with open(os.path.join(OUT, 'waits.inc'), 'w') as o:

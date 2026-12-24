@@ -1363,6 +1363,9 @@ void type_14_update(uint32_t obj)
         I32(obj + OBJ_Y) += I32(PUSH_Y);
         object_set_frame(obj, stage_frames(0x29F034, 8));
         ASM(SOUND_PLAY, 0x41);
+    } else if (MENDS && I16(obj + 0x15) <= 0) {     /* shot down, as type 0x62 can be */
+        U16(obj + OBJ_FLAGS) = 0;
+        return;
     } else {
         int falling = I32(obj + OBJ_SPEED_Y) >= 0;
         if (falling) {
