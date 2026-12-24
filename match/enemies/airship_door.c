@@ -1,17 +1,21 @@
-/* Airship door: the boss door of stage 5.
- * Not here yet, as they don't match: enemy_6E_eagle_arena. */
+/* Airship door: the boss door of stage 5. */
 #include "enemy.h"
 
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
+extern unsigned short camera_free;      /* (word) 0 while a fight holds the camera */
 extern unsigned short camera_sliding;   /* (word) set while it slides there */
 extern int camera_target_x;             /* where the camera slides to, 4 pixels a frame */
+extern int stage_scroll;                /* -> the stage's scroll: +0x18 its left, +0x1C its right */
+extern unsigned short x_posed;          /* X has his talking pose, set once a scene */
+extern unsigned char game_flags;        /* 8: the camera is held (objects aren't spawned or removed) */
+extern int stages_done;                 /* a bit per stage beaten (0: the intro) */
 extern int type_slots[];                /* objects in a group, by type */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern unsigned char game_flags;        /* 8: the camera is held (objects aren't spawned or removed) */
-extern char airship_door_script[];
-extern int camera_x, flash_type, boss_door_set;
-extern void object_save_box(struct object *obj);
+extern char eagle_arena_script[], airship_door_script[];
+extern unsigned short camera_free_y, camera_sliding_y;
+extern int camera_target_y, camera_x, flash_type, boss_door_set;
 extern void anim_run(struct anim_step *script, struct object *obj);
+extern void object_save_box(struct object *obj);
 extern short hitbox_collide(struct object *a, struct object *b);
 extern void camera_update(int push_y), camera_slide_x(void), camera_slide_y(void);
 extern void map_copy_area(int x, int y, int w, int h, int to_x, int to_y, int layer);
@@ -19,6 +23,59 @@ extern void palette_set_band(int band, int count, int set);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 extern void object_spawn_at(struct object *obj, struct object *from, int dx, int dy, struct frame *frame);
 extern short spawn_in_view(struct object *spot);
+
+/* brings the camera to Storm Eagle's arena, holding X */
+void enemy_6E_eagle_arena(struct object *obj)
+{
+    struct object *part;
+
+    part = obj - 2;
+    anim_run(eagle_arena_script, obj);
+    switch (anim_cmd) {
+    case 1:
+        if (stages_done & 0x20 && stage < 9) {
+            if (player.x > obj->range_left) {
+                FLAGS(obj) = 0;
+                player.type = 9;
+                player.anim_step = 0;
+            }
+        } else if (AS_INT(game_flags) & 0x4 || stage > 8) {
+            if (player.x >= obj->spawn_x && stage < 9) {
+                camera_free = 0;
+                camera_free_y = 0;
+                camera_sliding = 1;
+                camera_target_x = obj->range_right + 1;
+                camera_sliding_y = 1;
+                camera_target_y = obj->check_top;
+                player.type = 18;
+                player.anim_step = 0;
+                x_posed = 0;
+                obj->anim_step++;
+            } else if (player.x >= obj->spawn_x && stage > 8 && (!(stages_done & 0x10000))) {
+                camera_free = 0;
+                camera_sliding = 1;
+                camera_target_x = obj->spawn_x - 48;
+                *((int *)(stage_scroll + 24)) = obj->range_left;
+                *((int *)(stage_scroll + 28)) = obj->range_right;
+                player.type = 18;
+                player.anim_step = 0;
+                x_posed = 0;
+                obj->anim_step++;
+            }
+        } else {
+            FLAGS(obj) = 0;
+        }
+        break;
+    case 2:
+        if ((!camera_sliding) && (!camera_sliding_y))
+            obj->anim_step++;
+        break;
+    case 3:
+        FLAGS(obj) = 0;
+        part->state.b.s15 = 1;
+        break;
+    }
+}
 
 /* the boss door of stage 5 */
 void enemy_6D_airship_door(struct object *obj)
