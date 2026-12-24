@@ -1136,6 +1136,22 @@ def tries(entries, files, run):
         o.write('};\n')
 
 
+# match/ words these otherwise since a build that saved their frames: here they keep the old frames, so
+# that build's saved states still load
+FRAMES = {
+    'player_talk': [('int16_t hit;\n    int32_t n;', 'int32_t hit;'), ('(int16_t)RESULT', '(int32_t)RESULT'),
+                    ('if ((int16_t)(v->hit & 4))', 'if (v->hit & 4)'), ('v->n', 'v->hit')],
+}
+
+
+def frames(name, text):
+    for old, new in FRAMES.get(name, ()):
+        if old not in text:
+            raise SystemExit('%s: no "%s"' % (name, old))
+        text = text.replace(old, new)
+    return text
+
+
 def mended(name, body):
     first, changes = MENDED.get(name, ('', []))
     for a, b in changes:
@@ -1205,6 +1221,7 @@ def main():
         plain = list(out)
         for name, (text, _, kind, count) in f.functions.items():
             if name in pause:
+                text = frames(name, text)
                 plain.append('\n' + text)
                 out.append('\n' + mended(name, text))
                 paused.append((addresses[name], name, count))

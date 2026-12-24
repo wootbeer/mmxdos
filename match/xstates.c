@@ -55,7 +55,7 @@ void player_beam_in(void)
 }
 
 extern int probe_w, probe_dx, probe_h, probe_dy;
-extern int layer_render(struct object *obj, int layer, int flags);
+extern short layer_render(struct object *obj, int layer, int flags);
 extern void camera_update(int push_y);
 extern int sprite_single(int camera_x, int camera_y, struct object *obj, struct frame *frame);
 extern int beam_floor;                  /* how far down the beam brings X */
@@ -77,7 +77,7 @@ short player_beam_land(void)
     if (player.steps == (short)0) {
         push_y = 16;
         if (player.bottom + 16 >= beam_floor) {
-            if (layer_render(&player, 1, 0) & 4) {
+            if ((short)(layer_render(&player, 1, 0) & 4)) {
                 sound_play(0x17);
                 player.steps++;
             }
@@ -109,7 +109,7 @@ short player_beam_land(void)
 /* X dropped in, out of control until he lands (type 5) */
 void player_drop(void)
 {
-    long hit;
+    short hit;
 
     probe_w = 6;
     probe_dx = -16;
@@ -120,7 +120,7 @@ void player_drop(void)
     land_hit = hit = layer_render(&player, 1, 3);
     player.x += push_x;
     player.y += push_y;
-    if (hit & 4) {
+    if ((short)(hit & 4)) {
         player.status.all = 0;
         player.steps = 0;
         object_set_frame(&player, &x_frames[76]);
@@ -153,7 +153,8 @@ extern char talk_script[], leave_script[], upgrade_script[], win_script[];
  * 0x8000 it's over), 5 done. */
 void player_talk(void)
 {
-    long hit;
+    short hit;
+    long n;
 
     probe_w = 6;
     probe_dx = -16;
@@ -169,7 +170,7 @@ void player_talk(void)
         player.y += push_y;
         player.facing.all = 0;
         object_set_frame(&player, anim_frame);
-        if (hit & 4) {
+        if ((short)(hit & 4)) {
             anim_goto(talk_script, &player, 0x8001);
             sound_play(0x17);
         }
@@ -180,10 +181,10 @@ void player_talk(void)
     case 2:
         break;
     case 4:
-        hit = dialog_run(anim_args[0], anim_args[1]);
-        if (hit & 0x4000)
-            object_set_frame(&player, &x_frames[(hit & 0x3FFF) + 76]);
-        if (hit & 0x8000)
+        n = dialog_run(anim_args[0], anim_args[1]);
+        if (n & 0x4000)
+            object_set_frame(&player, &x_frames[(n & 0x3FFF) + 76]);
+        if (n & 0x8000)
             player.anim_step++;
         break;
     case 5:
@@ -258,7 +259,7 @@ void player_gone(void)
  * the one with the parts he has */
 void player_upgrade(void)
 {
-    long hit;
+    short hit;
 
     probe_w = 6;
     probe_dx = -16;
@@ -277,7 +278,7 @@ void player_upgrade(void)
             hit = layer_render(&player, 1, 3);
             player.x += push_x;
             player.y += push_y;
-            if (hit & 4) {
+            if ((short)(hit & 4)) {
                 player.flags.landed = 1;
                 object_set_frame(&player, &x_frames[(*(unsigned short *)&upgrades & 0xF) + 143]);
                 player.anim_step++;
@@ -427,12 +428,10 @@ void player_show(void)
 extern short camera_sliding;            /* set while the camera slides through a door */
 
 /* X going through a boss door (type 0x13): his walk while the camera slides, then he drops to
- * the floor and stands.
- * NOT YET MATCHING by one register: the walk's frame is worked out in edx in the original, in
- * eax here. */
+ * the floor and stands */
 void player_door(void)
 {
-    long hit;
+    short hit;
 
     probe_w = 6;
     probe_dx = -16;
@@ -454,7 +453,7 @@ void player_door(void)
         hit = layer_render(&player, 1, 3);
         player.x += push_x;
         player.y += push_y;
-        if (hit & 4) {
+        if ((short)(hit & 4)) {
             object_set_frame(&player, &x_frames[0]);
             player.status.all &= 0xC0;
         } else
@@ -602,7 +601,7 @@ extern short hurt_time;
 /* X knocked down (type 0x16): 64 frames, or until he's hurt, then back to play */
 void player_stunned(void)
 {
-    long hit;
+    short hit;
 
     probe_w = 6;
     probe_dx = -16;
@@ -613,7 +612,7 @@ void player_stunned(void)
     land_hit = hit = layer_render(&player, 1, 3);
     player.x += push_x;
     player.y += push_y;
-    if (hit & 4) {
+    if ((short)(hit & 4)) {
         player.status.all = 0;
         player.steps = 0;
         object_set_frame(&player, &x_frames[76]);

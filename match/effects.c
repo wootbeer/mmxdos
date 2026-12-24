@@ -40,7 +40,7 @@ extern short object_despawn_off(struct object *obj, struct object *group);
 extern void object_aim_at(struct object *obj, int x, int y, int speed);
 extern int object_aim_dir(struct object *obj, int x, int y);
 extern void object_step(struct object *obj);
-extern int layer_render(struct object *obj, int layer, int flags);
+extern short layer_render(struct object *obj, int layer, int flags);
 extern int sprite_list_0(int camera_x, int camera_y, struct object *obj, struct frame *frame);
 extern int sprite_list_2(int camera_x, int camera_y, struct object *obj, struct frame *frame);
 extern int sprite_list_3(int camera_x, int camera_y, struct object *obj, struct frame *frame);
@@ -841,7 +841,7 @@ void type_1E_update(struct object *obj)
 /* a shot that comes down at a slant, then runs along the floor (state 1) */
 void type_11_update(struct object *obj)
 {
-    long hit;
+    short hit;
 
     if (!obj->flags.on_screen) {
         FLAGS(obj) |= 0xC0;
@@ -860,7 +860,7 @@ void type_11_update(struct object *obj)
             push_x = -4;
             push_y = 4;
             land_hit = hit = layer_render(obj, 1, 3);
-            if (hit & 4)
+            if ((short)(hit & 4))
                 obj->state |= 1;
         }
         obj->x += push_x;
@@ -2726,8 +2726,6 @@ void type_59_update(struct object *obj)
 /* foam falling 32 pixels a frame; on the floor it splashes up (type 0x5B) and goes in 6 frames */
 void type_5A_update(struct object *obj)
 {
-    long hit;
-
     if (!obj->flags.on_screen) {
         FLAGS(obj) |= 0xC0;
         obj->state = 0;
@@ -2742,10 +2740,10 @@ void type_5A_update(struct object *obj)
         push_y = 32;
         push_x = 0;
         obj->speed_y = 0;
-        land_hit = hit = layer_render(obj, 1, 0);
+        land_hit = layer_render(obj, 1, 0);
         obj->x += push_x;
         obj->y += push_y;
-        if (!(hit & 4)) {
+        if (!(short)(land_hit & 4)) {
             obj->state |= 1;
             obj->steps ^= 1;
             object_set_frame(obj, &stage_frames[foam_set + 18 + obj->steps]);
@@ -2816,7 +2814,7 @@ void type_5C_update(struct object *obj)
  * floor, half that if he keeps pushing left or right; then it goes and he is free */
 void type_5D_update(struct object *obj)
 {
-    long hit;
+    short hit;
 
     if (!obj->flags.on_screen) {
         FLAGS(obj) |= 0xC0;
@@ -2834,8 +2832,8 @@ void type_5D_update(struct object *obj)
         land_hit = hit = layer_render(obj, 1, 1);
         obj->x += push_x;
         obj->y += push_y;
-        if (!(hit & 4)) {
-            if (hit & 0x18)
+        if (!((short)(hit & 4))) {
+            if ((short)(hit & 0x18))
                 obj->aim_x = -obj->aim_x;
             if ((short)(hitbox_collide(&player, obj) & 2)) {
                 if (player.type == 3) {

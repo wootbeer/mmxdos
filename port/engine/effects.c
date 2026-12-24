@@ -451,7 +451,7 @@ uint32_t e_type_40_update(uint32_t obj)
                 I32(0x29F240) = 0;
                 I32(0x29F244) = 0;
                 I16(obj + 0x7D)++;
-                hit = (uint16_t)((int32_t)CALL(0x35F87 /* layer_render */, obj, 1, 1));
+                hit = (uint16_t)((int16_t)CALL(0x35F87 /* layer_render */, obj, 1, 1));
                 I32(obj + 0x25) += I32(0x29F240);
                 I32(obj + 0x86)--;
                 if ((hit & 4) || (hit & 0x18)) {
@@ -495,7 +495,7 @@ uint32_t e_type_40_update(uint32_t obj)
                 }
             } else {
                 I32(0x29F244) = 0;
-                (int32_t)CALL(0x35F87 /* layer_render */, obj, 1, 1);
+                (int16_t)CALL(0x35F87 /* layer_render */, obj, 1, 1);
                 I32(obj + 0x31) += I32(0x29F244);
                 I32(obj + 0x25) += (I32(0x2B2610) ? (-1) : 1);
                 if (((I16(obj + 0x7B) >= (int16_t)(2)) && (I16(obj + 0x7B) <= (int16_t)(6))) && (!(I32(obj + 0x7B) & 1))) {
@@ -554,7 +554,7 @@ uint32_t e_type_41_update(uint32_t obj)
             U32(obj + 0x1D) = (0x28A1C8 + (uint32_t)(((I32(0x29F0D4) + 27) + ((I16(obj + 0x7B) >> 2) % 3))) * 0x58);
             I32(0x29F234) = (-10);
             I32(0x29F25C) = 10;
-            hit = (uint16_t)((int32_t)CALL(0x35F87 /* layer_render */, obj, 1, 1));
+            hit = (uint16_t)((int16_t)CALL(0x35F87 /* layer_render */, obj, 1, 1));
             I32(obj + 0x25) += I32(0x29F240);
             I32(obj + 0x31) += I32(0x29F244);
             if (hit & 0x18) {
@@ -577,7 +577,7 @@ uint32_t e_type_41_update(uint32_t obj)
             CALL(0x121E9 /* object_set_frame */, obj, U32(obj + 0x1D));
             I32(obj + 0x25) += (I32(0x2B2610) ? (-1) : 1);
             I32(0x29F244) = 1;
-            (int32_t)CALL(0x35F87 /* layer_render */, obj, 1, 0);
+            (int16_t)CALL(0x35F87 /* layer_render */, obj, 1, 0);
             I32(obj + 0x31) += I32(0x29F244);
         }
     }
@@ -628,7 +628,7 @@ uint32_t e_type_42_update(uint32_t obj)
             }
             I32(0x29F234) = (-10);
             I32(0x29F25C) = 10;
-            hit = (uint16_t)((int32_t)CALL(0x35F87 /* layer_render */, obj, 1, 1));
+            hit = (uint16_t)((int16_t)CALL(0x35F87 /* layer_render */, obj, 1, 1));
             if ((int32_t)((CALL(0x3622E /* map_attr_at */, I32(obj + 0x25), I32(obj + 0x31), 1) >> 12) & 0x1)) {
                 I32(0x29F240) = 0;
                 I32(obj + 0x82) = 0;
@@ -702,7 +702,7 @@ uint32_t e_type_44_update(uint32_t obj)
         if (I16(obj + 0x7B) != (int16_t)(0)) {
             I16(obj + 0x7B)--;
             if (I32(obj + 0x19) & 1) {
-                hit = (uint16_t)((int32_t)CALL(0x35F87 /* layer_render */, obj, 1, 1));
+                hit = (uint16_t)((int16_t)CALL(0x35F87 /* layer_render */, obj, 1, 1));
                 I32(obj + 0x31) += I32(0x29F244);
                 U32(obj + 0x1D) = (0x28A1C8 + (uint32_t)(((I32(0x29F054) + 8) + I32(0x911F0 + (uint32_t)((I16(obj + 0x7D) >> 1)) * 0x4))) * 0x58);
                 I16(obj + 0x7D)++;
@@ -939,7 +939,7 @@ uint32_t e_type_57_update(uint32_t obj)
         }
         I32(0x29F244) = 0;
         I32(0x29F240) = I32(obj + 0xA2);
-        ({ int32_t t1 = (int32_t)CALL(0x35F87 /* layer_render */, obj, 1, 1); I16(0x2AF794) = t1; });
+        ({ int16_t t1 = (int16_t)CALL(0x35F87 /* layer_render */, obj, 1, 1); I16(0x2AF794) = t1; });
         I32(obj + 0x25) += I32(0x29F240);
         I32(obj + 0x31) += I32(0x29F244);
         CALL(0x121E9 /* object_set_frame */, obj, (0x28A1C8 + (uint32_t)((I32(0x29F064) + 16)) * 0x58));
@@ -1053,7 +1053,6 @@ uint32_t e_type_59_update(uint32_t obj)
 
 uint32_t e_type_5A_update(uint32_t obj)
 {
-    int32_t hit = 0;
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
         U16(obj + 0x1B) |= 0xC0;
         U16(obj + 0x19) = 0;
@@ -1068,10 +1067,10 @@ uint32_t e_type_5A_update(uint32_t obj)
         I32(0x29F244) = 32;
         I32(0x29F240) = 0;
         I32(obj + 0x86) = 0;
-        ({ int32_t t1 = (hit = (int32_t)CALL(0x35F87 /* layer_render */, obj, 1, 0)); I16(0x2AF794) = t1; });
+        ({ int16_t t1 = (int16_t)CALL(0x35F87 /* layer_render */, obj, 1, 0); I16(0x2AF794) = t1; });
         I32(obj + 0x25) += I32(0x29F240);
         I32(obj + 0x31) += I32(0x29F244);
-        if (!(hit & 4)) {
+        if (!((int16_t)(I16(0x2AF794) & 4))) {
             U16(obj + 0x19) |= 1;
             I16(obj + 0x7D) ^= 1;
             CALL(0x121E9 /* object_set_frame */, obj, (0x28A1C8 + (uint32_t)(((I32(0x29F044) + 18) + I16(obj + 0x7D))) * 0x58));
@@ -1144,7 +1143,7 @@ uint32_t e_type_5C_update(uint32_t obj)
 
 uint32_t e_type_5D_update(uint32_t obj)
 {
-    int32_t hit = 0;
+    int16_t hit = 0;
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
         U16(obj + 0x1B) |= 0xC0;
         U16(obj + 0x19) = 0;
@@ -1159,11 +1158,11 @@ uint32_t e_type_5D_update(uint32_t obj)
             I32(0x29F244) = 0;
             I32(0x29F240) = I32(obj + 0xA2);
             I32(obj + 0x82) = 0;
-            ({ int32_t t1 = (hit = (int32_t)CALL(0x35F87 /* layer_render */, obj, 1, 1)); I16(0x2AF794) = t1; });
+            ({ int16_t t1 = (hit = (int16_t)CALL(0x35F87 /* layer_render */, obj, 1, 1)); I16(0x2AF794) = t1; });
             I32(obj + 0x25) += I32(0x29F240);
             I32(obj + 0x31) += I32(0x29F244);
-            if (!(hit & 4)) {
-                if (hit & 0x18) {
+            if (!((int16_t)(hit & 4))) {
+                if ((int16_t)(hit & 0x18)) {
                     I32(obj + 0xA2) = (-(I32(obj + 0xA2)));
                 }
                 if ((int16_t)((int16_t)CALL(0x3617B /* hitbox_collide */, 0x2AFE67, obj) & 2)) {
@@ -1284,7 +1283,7 @@ uint32_t e_type_60_update(uint32_t obj)
     } else {
         I32(0x29F240) = I32(obj + 0xA2);
         I32(obj + 0x82) = 0;
-        ({ int32_t t1 = (int32_t)CALL(0x35F87 /* layer_render */, obj, 1, 3); I16(0x2AF794) = t1; });
+        ({ int16_t t1 = (int16_t)CALL(0x35F87 /* layer_render */, obj, 1, 3); I16(0x2AF794) = t1; });
         I32(obj + 0x25) += I32(0x29F240);
         I32(obj + 0x31) += I32(0x29F244);
         CALL(0x121E9 /* object_set_frame */, obj, (0x28A1C8 + (uint32_t)((I32(0x29F03C) + 14)) * 0x58));
@@ -1352,7 +1351,7 @@ uint32_t e_type_62_update(uint32_t obj)
             if (U16(obj + 0x19) == (uint16_t)(0)) {
                 I32(0x29F240) = I32(obj + 0xA2);
                 I32(obj + 0x82) = 0;
-                ({ int32_t t1 = (int32_t)CALL(0x35F87 /* layer_render */, obj, 1, 3); I16(0x2AF794) = t1; });
+                ({ int16_t t1 = (int16_t)CALL(0x35F87 /* layer_render */, obj, 1, 3); I16(0x2AF794) = t1; });
                 I32(obj + 0x25) += I32(0x29F240);
                 I32(obj + 0x31) += I32(0x29F244);
                 CALL(0x121E9 /* object_set_frame */, obj, (0x28A1C8 + (uint32_t)((I32(0x29F040) + 8)) * 0x58));
@@ -1395,7 +1394,7 @@ uint32_t e_type_62_update(uint32_t obj)
                     if (U16(obj + 0x19) == (uint16_t)(2)) {
                         I32(0x29F240) = I32(obj + 0xA2);
                         I32(obj + 0x82) = 0;
-                        ({ int32_t t2 = (int32_t)CALL(0x35F87 /* layer_render */, obj, 1, 3); I16(0x2AF794) = t2; });
+                        ({ int16_t t2 = (int16_t)CALL(0x35F87 /* layer_render */, obj, 1, 3); I16(0x2AF794) = t2; });
                         I32(obj + 0x25) += I32(0x29F240);
                         I32(obj + 0x31) += I32(0x29F244);
                         I16(obj + 0x7D)++;
