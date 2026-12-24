@@ -144,10 +144,10 @@ mode with `portable.txt`.
   Maverick: `chillpenguin`, `sparkmandrill`, ...; `sigma.1` to `sigma.4`), with loop points
 
 ### Effects (opcarnage style, all off by default)
-- Screen shake, rumble, damage flash, hit flash
-- Muzzle flash on the X-Buster, sparks, bigger explosions
-- Lighting from shots and charge, bloom on bright colours, shadows
-- Accessibility: Reduce flashing, Reduce motion
+- [x] Screen shake, rumble, damage flash
+- [x] Muzzle flash on the X-Buster, sparks where something is hit, bigger explosions
+- [x] Lighting from shots and charge, bloom on bright colours, shadows
+- [x] Accessibility: Reduce flashing, Reduce motion
 
 ### Controls
 - Gamepad on every screen: A jump, B/X fire (hold to charge), dash on a button of its own (the

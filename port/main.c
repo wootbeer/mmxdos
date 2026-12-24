@@ -10,6 +10,7 @@
 #include "state.h"
 #include "stretch.h"
 #include "tracks.h"
+#include "visual.h"
 #include "wide.h"
 #include <SDL.h>
 #include <stdlib.h>
@@ -156,6 +157,7 @@ static void keys_again(void)
     int i;
 
     script_seek();
+    visual_forget();
     for (i = 0; i < CONTROLS; i++)
         now_held[held[i]] = 1;
     for (i = 1; i < (int)sizeof keys_down; i++)
@@ -477,17 +479,30 @@ static void rate(void)
     ours = 0;
 }
 
+/* the seconds since the last picture that the game has run, for the effects */
+static float moving(void)
+{
+    static uint32_t last;
+    uint32_t t = SDL_GetTicks(), passed = t - last;
+
+    last = t;
+    return menu_open ? 0 : (float)(passed > 100 ? 100 : passed) / 1000 * (float)SET(SPEED) / 100;
+}
+
 static void draw(void)
 {
     static uint8_t index[WIDE_W * 200];
     static uint32_t picture[WIDE_W * 200];
     uint32_t colour[256], dim[256];
     int w, h, i, x, y, side, left, right, all, active[2];
+    float seconds = moving(), strong;
     SDL_Rect to;
 
+    for (i = 0; i < 256; i++)
+        colour[i] = looked(vga_dac + i * 3);
+    visual_calm(colour, seconds);
     for (i = 0; i < 256; i++) {
         int r, g, b, part = SET(WIDESCREEN) == WIDE_BRIGHT ? 100 : 55;
-        colour[i] = looked(vga_dac + i * 3);
         r = colour[i] >> 16 & 0xFF;
         g = colour[i] >> 8 & 0xFF;
         b = colour[i] & 0xFF;
@@ -503,6 +518,9 @@ static void draw(void)
             picture[i] = x < left || x >= all - right ? 0xFF000000u
                          : (x < side - active[0] || x >= side + 320 + active[1] ? dim : colour)[index[i]];
         }
+    visual_draw(picture, all, side, !machine_in_menu(), seconds);
+    if ((strong = visual_rumble()) > 0 && pad)
+        SDL_GameControllerRumble(pad, (uint16_t)(strong * 65535), (uint16_t)(strong * 40000), (uint32_t)(100 + strong * 220));
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     filter_draw(renderer, picture, all, 200, SET(FILTER), to, SET(ASPECT) == AS_INTEGER);
@@ -569,6 +587,10 @@ void setting_changed(int i)
         if (i <= LEVEL_OTHERS || i >= REVERB)
             tone = SOUND_RATE / 10;
         sound_tone_x = i == LEVEL_X;
+        break;
+    case SHAKE: case RUMBLE: case FLASH: case SPARKS: case MUZZLE: case BLASTS: case LIGHT: case BLOOM:
+    case SHADOWS: case CALM_FLASHES: case CALM_MOTION:
+        visual[i - SHAKE] = SET(i);
         break;
     case OWN_MUSIC:
         sound_own_music(SET(i));
@@ -788,6 +810,8 @@ int main(int argc, char **argv)
     sound_own_music(SET(OWN_MUSIC));
     for (i = 0; i < RICHES; i++)
         rich[i] = SET(LEVEL_X + i);
+    for (i = 0; i < VISUALS; i++)
+        visual[i] = SET(SHAKE + i);
     wide_on(SET(WIDESCREEN));
     for (i = 0; i < EXTRAS; i++)
         extra[i] = SET(SKIP_INTRO + i);

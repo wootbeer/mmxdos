@@ -37,6 +37,7 @@ the same memory, laid out as the original's.
 | `extras.c` | the cheats, starting a stage again, skipping the opening |
 | `rich.c` | the sound extras: channels, stereo, reverb and the rest |
 | `tracks.c`, `decoders/` | your own music |
+| `visual.c` | the visual effects |
 | `stretch.c` | the sound at another game speed, at its own pitch |
 | `check.c`, `script.c`, `try.c` | `mmxdos-check`: the game without a window, for tests |
 
@@ -86,6 +87,14 @@ plays as the original.
   - Filter (none as it comes): LCD, CRT, curved CRT, scanlines, smooth
   - Brightness, and colours: vivid, warm, cool, cinematic, muted, grey
   - Show frame rate: the game's own pictures a second, and the window's
+- **Effects**, all off as they come:
+  - Screen shake (soft, strong) and gamepad rumble: explosions, X hurt, a boss beaten
+  - Flash when hurt, sparks from hits, muzzle flash, and bigger explosions with a ring and sparks
+  - Light from shots, in each weapon's colour, from the buster charging and from explosions
+  - Glow (soft, strong): what's bright shines a little over what's round it
+  - Shadows: X and the enemies on the ground below them
+  - Reduce flashing: colours go slowly from one to the next, and the effects' own flashes are fainter
+  - Reduce motion: no shaking, the game's own sideways shake taken out too
 - **Sound:** volume, the music's and the effects' own, and one each for X's sounds and everyone else's
 - **Sound extras**, all off as they come:
   - More channels: the game plays eight sounds at once and leaves out any more (the mine cart in Armored
@@ -160,6 +169,8 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
 - With every sound extra off, 1,800 frames of all 13 stages also sound the same, sample for sample, as before
   there were any; with them on, the game's memory is the same as without.
   Sound variety is a new throw of the dice each time, so a state played on twice isn't heard quite the same.
+- With every effect off, 1,900 frames of all 13 stages end with the same memory and the same picture as before
+  there were any; with all of them on (`-V 0110...`, in the order of `visual.h`) the memory is the same too.
 - `-v` checks each call of a C routine against the original from the same state, and the calls inside
   it as well: about 200 are called in the first 25 seconds of the 13 stages, and all agree.
 - `-C` leaves the routines that wait to the original, and `-L FILE` writes down every call of a C routine, so a run with

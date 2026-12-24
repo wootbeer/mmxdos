@@ -11,7 +11,7 @@
 int menu_open, menu_quit;
 char menu_corner[40];
 
-enum { MAIN, GAME, DISPLAY, SOUND, SOUND_MORE, GAMEPAD, KEYBOARD, STATES, CHEATS, ABOUT, PAGES };
+enum { MAIN, GAME, DISPLAY, EFFECTS_PAGE, SOUND, SOUND_MORE, GAMEPAD, KEYBOARD, STATES, CHEATS, ABOUT, PAGES };
 enum { RESUME = -1, QUIT = -2, USUAL = -3, SAVE = -4, LOAD = -5, AGAIN = -6, GO = -7, PAGE = -10 };   /* rows that aren't a setting */
 
 static const struct page {
@@ -21,6 +21,7 @@ static const struct page {
     { "Settings", 0, -1 },
     { "Game", SPEED, SKIP_INTRO },
     { "Display", FULLSCREEN, SHOW_FPS },
+    { "Effects", SHAKE, CALM_MOTION },
     { "Sound", VOLUME, LEVEL_OTHERS },
     { "Sound extras", CHANNELS, OWN_MUSIC },
     { "Gamepad", DEADZONE, PAD_RIGHT_STICK },
@@ -29,7 +30,7 @@ static const struct page {
     { "Cheats", CHEAT_ENERGY, CHEAT_HADOUKEN },
     { "About", 0, -1 },
 };
-static const int main_rows[] = { RESUME, PAGE - GAME, PAGE - DISPLAY, PAGE - SOUND, PAGE - SOUND_MORE, PAGE - GAMEPAD,
+static const int main_rows[] = { RESUME, PAGE - GAME, PAGE - DISPLAY, PAGE - EFFECTS_PAGE, PAGE - SOUND, PAGE - SOUND_MORE, PAGE - GAMEPAD,
                                  PAGE - KEYBOARD, PAGE - STATES, PAGE - CHEATS, PAGE - ABOUT, QUIT };
 static const int state_rows[] = { SLOT, SAVE, LOAD, STATE_KEYS, REWIND, USUAL };
 #define MAIN_ROWS ((int)(sizeof main_rows / sizeof *main_rows))

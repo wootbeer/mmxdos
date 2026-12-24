@@ -10,6 +10,7 @@ static const char *const off_on[] = { "off", "on" };
 static const char *const aspects[] = { "4:3", "stretch", "integer" };
 static const char *const wides[] = { "off", "dimmed", "bright", "wide" };
 static const char *const filters[] = { "none", "lcd", "crt", "crt-curved", "scanlines", "smooth" };
+static const char *const amounts[] = { "off", "soft", "strong" };
 static const char *const rooms[] = { "off", "room", "hall", "cave" };
 static const char *const actions[] = { "nothing", "fire", "jump", "dash", "weapon", "status",
                                        "settings", "save", "load", "rewind", "restart" };
@@ -41,6 +42,17 @@ struct setting settings[SETTINGS] = {
     { "bass", "Bass boost", 0, 0, 12, 3, 0, " dB", 0, 0 },
     SWITCH("duck", "Music makes room"),
     SWITCH("ownmusic", "Your own music"),
+    { "shake", "Screen shake", 0, 0, 2, 1, amounts, 0, 0, 0 },
+    SWITCH("rumble", "Gamepad rumble"),
+    SWITCH("damageflash", "Flash when hurt"),
+    SWITCH("sparks", "Sparks from hits"),
+    SWITCH("muzzle", "Muzzle flash"),
+    SWITCH("blasts", "Bigger explosions"),
+    SWITCH("light", "Light from shots"),
+    { "bloom", "Glow", 0, 0, 2, 1, amounts, 0, 0, 0 },
+    SWITCH("shadows", "Shadows"),
+    SWITCH("calmflashes", "Reduce flashing"),
+    SWITCH("calmmotion", "Reduce motion"),
     { "deadzone", "Stick dead zone", 35, 10, 90, 5, 0, "%", 0, 0 },
     PAD("pad_a", "A", JUMP + 1),
     PAD("pad_b", "B", FIRE + 1),

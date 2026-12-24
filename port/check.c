@@ -11,6 +11,7 @@
  * rewinding, and compares everything.
  * -X 0101... switches on extras (extras.h), in their order; -G FRAME STAGE goes to a stage, -1 to this one again.
  * -R WHICH VALUE sets a sound extra (rich.h), -M FOLDER has the music from files there (tracks.h).
+ * -V 0101... draws visual effects (visual.h), in their order: for -p and the hash.
  * It prints the same hash of the screen as rig/run.py for the same run. */
 #include "script.h"
 #include "state.h"
@@ -18,6 +19,7 @@
 #include "extras.h"
 #include "rich.h"
 #include "tracks.h"
+#include "visual.h"
 #include "stretch.h"
 #include <stdlib.h>
 #include <string.h>
@@ -108,6 +110,25 @@ static void check_states(uint64_t from, uint64_t end, const char *file)
     free(a);
 }
 
+/* a frame at a time, the effects drawn over each */
+static uint32_t drawn[320 * 200];
+static void run_drawn(uint64_t end)
+{
+    static uint8_t index[64000];
+    int i;
+
+    while (now < end && !cpu_stopped) {
+        machine_run(now + FRAME < end ? now + FRAME : end);
+        vga_indexes(index);
+        for (i = 0; i < 64000; i++) {
+            const uint8_t *c = vga_dac + index[i] * 3;
+            drawn[i] = 0xFF000000u | (uint32_t)(c[0] * 255 / 63) << 16 | (uint32_t)(c[1] * 255 / 63) << 8 | c[2] * 255 / 63;
+        }
+        visual_draw(drawn, 320, 0, !machine_in_menu(), 1 / 60.0f);
+        visual_rumble();
+    }
+}
+
 int main(int argc, char **argv)
 {
     static uint8_t index[64000], rgb[64000 * 3];
@@ -115,7 +136,7 @@ int main(int argc, char **argv)
     const char *memory = 0, *picture = 0, *wav = 0, *state = 0, *wide = 0, *play = 0, *only = 0, *error;
     uint64_t state_at = 0;
     clock_t t;
-    const char *extras = 0;
+    const char *extras = 0, *looks = 0;
     uint64_t go_at = 0;
     int i, k, bad, times = 0, go_to = 0;
 
@@ -157,6 +178,9 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "-R") && i + 2 < argc)
             rich[atoi(argv[i + 1])] = atoi(argv[i + 2]), i += 2;
         else if (!strcmp(argv[i], "-M")) tracks_folders(argv[++i], ""), sound_own_music(1);
+        else if (!strcmp(argv[i], "-V"))
+            for (looks = argv[++i], k = 0; k < VISUALS && looks[k]; k++)
+                visual[k] = looks[k] - '0';
         else if (!strcmp(argv[i], "-G") && i + 2 < argc) {
             go_at = strtoull(argv[++i], 0, 10) * FRAME;
             go_to = atoi(argv[++i]);
@@ -186,6 +210,8 @@ int main(int argc, char **argv)
             machine_run(go_at);
             printf("go to %d: %s\n", go_to, extras_go(go_to) ? "yes" : "no");
         }
+        if (looks)
+            run_drawn((uint64_t)strtoull(argv[2], 0, 10) * FRAME);
         machine_run((uint64_t)strtoull(argv[2], 0, 10) * FRAME);
     }
     if (sound_wav)
@@ -195,6 +221,8 @@ int main(int argc, char **argv)
     vga_indexes(index);
     for (i = 0; i < 64000 * 3; i++)
         rgb[i] = vga_dac[index[i / 3] * 3 + i % 3] * 255 / 63;
+    for (i = 0; looks && i < 64000 * 3; i++)
+        rgb[i] = (uint8_t)(drawn[i / 3] >> (16 - 8 * (i % 3)));
     sha1_hex(rgb, sizeof rgb, sum);
     printf("%d frames in %.1f s, %d million instructions; eip %#x; screen %.12s%s\n",
            (int)(now / FRAME), (double)(clock() - t) / CLOCKS_PER_SEC, (int)(cpu_ran / 1000000),
