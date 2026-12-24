@@ -4,7 +4,7 @@ Routines written to compile, with the game's own compiler (Watcom C/C++ 10.0a), 
 `MMXRUN.EXE`. Check them with:
 
 ```
-python3 tools/wmatch.py match/*.c
+python3 tools/wmatch.py match/*.c match/enemies/*.c
 ```
 
 See [BUILDING.md](../BUILDING.md) for what it needs. `mmx.h` declares what they use, by the
@@ -53,6 +53,12 @@ return a `short`, and a test of it is a short's: `if ((short)(land_hit & 4))`. S
 keeps the result in ax and puts what follows in edx; with an `int` it takes eax again (`player_door`
 and `type_5A_update`, matched by it).
 
+The enemies (`enemies/`) had a source file each, it seems: routines share an ending only within an
+enemy and what it calls, and the routines here only match compiled that way. What they are like:
+the object also under a second name (`me = obj;`), a pointer to each of its parts taken at the top
+(`part1 = &obj[1];`), `if (!obj->flags.on_screen)` first, and a value given inside the next
+expression (`obj->top = (obj->y = n - 1) + ...`).
+
 What did move some of them: a `short` local instead of a `long` one also changes where the
 compiler puts its temporaries (`dialog_box_open`, matched by it), and one variable used for several
 loops (`stage_select`, closer by it). The game isn't C++: `wpp386` loses many of the routines that
@@ -73,3 +79,4 @@ loops (`stage_select`, closer by it). The game isn't C++: `wpp386` loses many of
 | `main.c` | 59 of 67: main and the game's loop, reading files, the timer, the keyboard, the camera, dialogs, animation scripts, the bosses' poses, X's new weapons | 010010-0186B6 | the whole file is written; the big screens (stage select, status, a boss's introduction) and a few small routines are off by registers and stack slots |
 | `menus.c` | 24 of 27: the options and MMX.OPT, text, pictures, the opening, the options menu, the credits, saved games | 028CD5-02C943 | the ending and the save screen have a few locals in other places on the stack, `text_run` is one jump off |
 | `ship.c` | 1: the battleship's engine sound | 05268E | |
+| `enemies/` | 47 of 177: a file for each enemy or boss, what isn't there yet named at its top | in 045000-070FFF | the rest run in the port from `port/engine/enemies_4.c` to `enemies_7.c` |

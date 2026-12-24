@@ -50,6 +50,7 @@ def compile_nt(exe, src, opts):
         env = {k: os.environ[k] for k in keep if k in os.environ}
         env.update(WATCOM=path(watcom_dir()),
                    INCLUDE=path(os.path.dirname(os.path.abspath(src))) + ';' +
+                   path(os.path.join(ROOT, 'match')) + ';' +
                    path(os.path.join(watcom_dir(), 'H')))
         r = subprocess.run(([] if win else ['wine']) + [exe] + opts.split() +
                            ['-zq', 'SRC.C', '-fo=SRC.OBJ'], env=env, cwd=work, timeout=300,
@@ -76,6 +77,8 @@ def compile_c(src, opts):
     work = tempfile.mkdtemp(prefix='wmatch')
     try:
         shutil.copy(src, os.path.join(work, 'SRC.C'))
+        if os.path.exists(os.path.join(ROOT, 'match', 'mmx.h')):    # for the files in its folders
+            shutil.copy(os.path.join(ROOT, 'match', 'mmx.h'), work)
         conf = os.path.join(work, 'dosbox.conf')
         with open(conf, 'w') as f:
             f.write('[cpu]\ncore=dynamic\ncycles=max\n[dosbox]\nmemsize=64\n[mixer]\nnosound=true\n'
@@ -284,8 +287,19 @@ def check(path, opts, syms, img, verbose):
                 if size == 4 or -128 <= v < 128:
                     code[at - size:at] = (v & ((1 << 8 * size) - 1)).to_bytes(size, 'little')
     ok = True
+    # a switch's jump table comes before its routine: it's the next one's, not the end of this one
+    table = {off for seg, off, rel, kind, tm, ti, disp in o.fixups
+             if seg == text and not rel and kind in (9, 13) and tm == 0 and ti == text}
+    parts = []
     for k, (off, n, va) in enumerate(funcs):
         end = funcs[k + 1][0] if k + 1 < len(funcs) else len(code)
+        at = end
+        while at - 4 in table and at - 4 > off:
+            at -= 4
+        parts.append((off, at, n, va))
+        if at < end and k + 1 < len(funcs) and funcs[k + 1][2] is not None:
+            parts.append((at, end, '(its table)', funcs[k + 1][2] - (end - at)))
+    for off, end, n, va in parts:
         mine = code[off:end]
         if va is None:
             print('  %-24s not in symbols.txt' % n)
@@ -304,7 +318,7 @@ def check(path, opts, syms, img, verbose):
                 for k in range(max(map(len, cols))):
                     a, b = (c[k] if k < len(c) else '' for c in cols)
                     print('    %-50s %s %s' % (a[:50], '  ' if a == b else '<>', b))
-        else:
+        elif n != '(its table)' or verbose:
             print('  %-24s %06X  %d bytes  match%s' % (
                 n, va, len(mine), ' (%d relocation bytes unchecked)' % len(
                     [j for j in wild if off <= j < end]) if any(off <= j < end for j in wild)

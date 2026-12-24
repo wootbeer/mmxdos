@@ -1396,3 +1396,9 @@
 2B28E0 anglerge_old_left
 2B28E4 zero_talk_frame
 2B28E8 rangda_colors          ; which of its palettes
+13D060 spark_script           ; anim_run scripts
+13E7B4 yadder_script
+142B54 worm_script
+13C060 vent_frames
+1416FC slimer_bob             ; how far down it hangs, 8 steps
+14171C slimer_arm_frames

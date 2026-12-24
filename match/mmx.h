@@ -99,7 +99,17 @@ struct object {
     short weapon;                       /* a shot's weapon */
     short hits;                         /* hits left; a pickup's energy */
     short damage;
-    unsigned short state;               /* its own state bits */
+#ifdef ENEMY                            /* its own state bits: a word, or one by one */
+    union {
+        unsigned short all;
+        struct {
+            unsigned short s0:1, s1:1, s2:1, s3:1, s4:1, s5:1, s6:1, s7:1,
+                           s8:1, s9:1, s10:1, s11:1, s12:1, s13:1, s14:1, s15:1;
+        } b;
+    } state;
+#else
+    unsigned short state;
+#endif
     struct object_flags flags;
     struct frame *frame;
     int left, x, right, top, y, bottom; /* the hitbox, in the stage's pixels */
@@ -181,7 +191,13 @@ struct keys {
 /* a block's attributes: 1 solid from above, 2 from below, 0x80 both (a wall), 0x100 a ladder,
  * 0x200 breakable, 0x1000 water, 0x2000 a slope (X walks slower) */
 union attr {
-#ifdef ATTR_INT                         /* as update.c declares it: a whole register */
+#ifdef ENEMY                            /* as the enemies do: each bit */
+    unsigned short all;
+    struct {
+        unsigned short a0:1, a1:1, a2:1, a3:1, a4:1, a5:1, a6:1, wall:1,
+                       ladder:1, breakable:1, a10:2, water:1, slope:1, a14:2;
+    } b;
+#elif defined(ATTR_INT)                 /* as update.c declares it: a whole register */
     unsigned all;
     struct { unsigned solid:8, ladder:1, breakable:1, a10:2, water:1, slope:1, a14:18; } b;
 #else                                   /* as player.c does: a 16-bit word */
