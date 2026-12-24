@@ -6,6 +6,7 @@ extern struct { unsigned short first, count; } type_bands[]; /* per type: palett
 extern int whirl_set, flash_type;
 extern char whirlpool_script[];
 extern void anim_run(struct anim_step *script, struct object *obj);
+extern void palette_set_band(int band, int count, int set);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 extern short spawn_in_view_x(struct object *spot, short again);
 extern short object_despawn_off_x(struct object *obj, struct object *group);

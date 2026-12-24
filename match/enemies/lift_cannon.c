@@ -4,6 +4,7 @@
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern int flash_type, cannon_plate2_set, star_set;
 extern char lift_cannon_script[];
+extern void palette_set_band(int band, int count, int set);
 extern short spawn_in_view(struct object *spot);
 extern short spawn_in_view_x(struct object *spot, short again);
 extern void object_save_box(struct object *obj);

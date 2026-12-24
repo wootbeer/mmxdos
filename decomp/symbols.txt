@@ -592,7 +592,7 @@
 011B92 object_clear       ; (obj): all 0xBF bytes zero
 29F134 crusher_set
 29F15C swooper_set
-13AFB8 cannon_script      ; the wall cannon's animation script
+13AFB8 gun_volt_script    ; the Gun Volt's animation script
 13BCC0 arenas             ; 0x44 each: the mid-boss's arena (rubble_spots is +0x3C of it)
 13BD48 arena_blocks_left  ; 8 words: the hole it crashes through
 13BD58 arena_blocks_right

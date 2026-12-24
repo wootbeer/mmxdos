@@ -7,6 +7,7 @@ extern struct { unsigned short first, count; } type_bands[]; /* per type: palett
 extern struct object player_shots[5];   /* X's three shots */
 extern int player_energy_max, heart_set, flash_type;
 extern short hitbox_collide(struct object *a, struct object *b);
+extern void palette_set_band(int band, int count, int set);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 extern short spawn_in_view(struct object *spot);
 extern short object_despawn_off(struct object *obj, struct object *group);

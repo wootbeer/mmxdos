@@ -5,6 +5,7 @@
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern int rangda_colors;               /* which of its palettes */
 extern int flash_type, spit_set;
+extern void palette_set_band(int band, int count, int set);
 
 /* the part's colours, white while it's hit */
 void rangda_flash(struct object *obj)

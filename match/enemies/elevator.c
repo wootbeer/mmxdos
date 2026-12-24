@@ -5,6 +5,7 @@ extern struct { unsigned short first, count; } type_bands[]; /* per type: palett
 extern int elevator_started, elevator_sample, elevator_set, flash_type;
 extern unsigned short elevator_moving;
 extern void object_save_box(struct object *obj);
+extern void palette_set_band(int band, int count, int set);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 
 /* the elevator's sound, on and on */

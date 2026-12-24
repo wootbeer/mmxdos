@@ -9,6 +9,7 @@ extern void anim_run(struct anim_step *script, struct object *obj);
 extern void object_spawn_at(struct object *obj, struct object *from, int dx, int dy, struct frame *frame);
 extern void anim_call(struct anim_step *script, struct object *obj, unsigned short label);
 extern short object_hurt_player(struct object *obj);
+extern void palette_set_band(int band, int count, int set);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 extern short spawn_in_view(struct object *spot);
 extern short object_despawn_off(struct object *obj, struct object *group);

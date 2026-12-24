@@ -10,6 +10,7 @@ extern void object_attach(struct object *part, struct object *to, struct frame *
 extern void drop_random_item(struct object *obj);
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern short object_hurt_player(struct object *obj);
+extern void palette_set_band(int band, int count, int set);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 extern short spawn_in_view_x(struct object *spot, short again);
 extern short object_despawn_off_x(struct object *obj, struct object *group);

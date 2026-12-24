@@ -5,6 +5,7 @@ extern struct { unsigned short first, count; } type_bands[]; /* per type: palett
 extern int platform1_set, flash_type;
 extern void object_save_box(struct object *obj);
 extern void object_spawn_at(struct object *obj, struct object *from, int dx, int dy, struct frame *frame);
+extern void palette_set_band(int band, int count, int set);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 extern short spawn_in_view(struct object *spot);
 extern short object_despawn_off(struct object *obj, struct object *group);

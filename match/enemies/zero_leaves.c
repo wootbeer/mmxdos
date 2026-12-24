@@ -12,6 +12,7 @@ extern void object_spawn_at(struct object *obj, struct object *from, int dx, int
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern unsigned short layer_render(struct object *obj, int layer, int flags);
 extern int dialog_run(int speaker, unsigned short page);
+extern void palette_set_band(int band, int count, int set);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 
 /* the first talk with Zero in Sigma's fortress */

@@ -15,6 +15,7 @@ extern void anim_run(struct anim_step *script, struct object *obj);
 extern short hitbox_collide(struct object *a, struct object *b);
 extern void camera_update(int push_y), camera_slide_x(void), camera_slide_y(void);
 extern void map_copy_area(int x, int y, int w, int h, int to_x, int to_y, int layer);
+extern void palette_set_band(int band, int count, int set);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 extern void object_spawn_at(struct object *obj, struct object *from, int dx, int dy, struct frame *frame);
 extern short spawn_in_view(struct object *spot);

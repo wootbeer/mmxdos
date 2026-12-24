@@ -6,6 +6,7 @@ extern struct { unsigned short first, count; } type_bands[]; /* per type: palett
 extern int puff_set, flash_type;
 extern void drop_random_item(struct object *obj);
 extern short object_hurt_player(struct object *obj);
+extern void palette_set_band(int band, int count, int set);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 extern short spawn_in_view(struct object *spot);
 extern short object_despawn_off(struct object *obj, struct object *group);

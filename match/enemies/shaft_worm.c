@@ -11,6 +11,7 @@ extern void anim_run(struct anim_step *script, struct object *obj);
 extern void anim_goto(struct anim_step *script, struct object *obj, unsigned short label);
 extern short object_hurt_player(struct object *obj);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
+extern void palette_set_band(int band, int count, int set);
 
 /* goes up and down in the last shaft */
 void enemy_7B_shaft_worm(struct object *obj)

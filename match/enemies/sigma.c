@@ -4,6 +4,7 @@
 
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern int flash_type;
+extern void palette_set_band(int band, int count, int set);
 
 /* the part's colours, white while it's hit */
 void sigma_flash(struct object *obj, long b, long c)
