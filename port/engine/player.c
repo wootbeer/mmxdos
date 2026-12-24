@@ -484,7 +484,11 @@ uint32_t e_player_air(uint32_t keys, uint32_t keys2)
             I16(0x2AFEE4) = 0;
             I32(0x2AFEED) = 0;
             ({ uint32_t t49 = (frame = (I32(0x29F1A0) ? 0x291848 : 0x291798)); uint32_t t50 = 0x2AFE67; CALL(0x121E9 /* object_set_frame */, t50, t49); });
-            I32(at + 0x25) = (wall_r ? I32(0x2AFE90) : I32(0x2AFE88));
+            if (wall_r) {
+                I32(at + 0x25) = I32(0x2AFE90);
+            } else {
+                I32(at + 0x25) = I32(0x2AFE88);
+            }
             I32(at + 0x31) = I32(0x2AFE9C);
             U8(at + 0x7F) = 0;
             CALL(0x121E9 /* object_set_frame */, at, 0x2885D8);

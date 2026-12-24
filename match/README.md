@@ -33,6 +33,9 @@ the compiler can choose differently for one and the other, and several routines 
 Sums a routine repeats (`set + 16`) are written out where they are used: the compiler works them out
 once, at the top, by itself. Keeping them in locals gives them other registers.
 
+`x = c ? a : b;` and `if (c) x = a; else x = b;` aren't the same to the compiler either: the first gives
+the value a temporary of its own (`player_air`, matched by the second).
+
 **The game comes from the first Watcom 10.0, not 10.0a.** 10.0a compiles the routines below to the
 game's bytes, but its C library is not quite the game's: in the module `timeutil` 10.0a tests the
 summer time rule for being empty before it works out the dates, and the game does not. Watcom's notes
@@ -54,7 +57,7 @@ loops (`stage_select`, closer by it). The game isn't C++: `wpp386` loses many of
 | File | Routines | Addresses | |
 |---|---|---|---|
 | `sound.c` | 17: start-up, loading, effects, music | 0186B7-018F8D | the whole file, and its strings |
-| `player.c` | 7 of 8: X on a ladder, rubble, the buster's charge and its sound, X hurt, his frame after a big shot, X on the ground | 018F8E-01AE0E | the first of X's files, whole but for `player_air` (019798), written but with one register off in places |
+| `player.c` | 8: X on a ladder, rubble, the buster's charge and its sound, X hurt, his frame after a big shot, X on the ground | 018F8E-01AE0E | the first of X's files, whole |
 | `update.c` | 5: a solid enemy at a pixel, shooting, a frame's shooting form, the charge sparkles, X held | 01B55A-01BA57 | the second of X's files, from 01AE0F: its map attributes are 32 bits wide (`ATTR_INT`), player.c's 16; `player_update` (01AE0F, X's main routine) is written, two instructions off |
 | `sprite.c` | 9: the sprite lists, the energy bars | 01BA58-01BEBC | the lists the frame's sprites go in |
 | `xstates.c` | 15: X beaming in and landing, dropped in, standing, posed, talking, beaming out, gone, getting a part, shown, winning, frozen, stunned (types 4-7, 9-0D, 0E-11, 16); `cos_deg`, `sin_deg` | 01BEBD-01D12B | X's states other than play, by `player.type` (`player_types`, 082D92). Written but registers off: `player_door` (01CB11) |

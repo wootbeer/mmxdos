@@ -463,7 +463,10 @@ void player_air(unsigned keys, unsigned keys2)
             player.steps = 0;
             player.speed_y = 0;
             object_set_frame(&player, frame = shooting ? &x_frames[50] : &x_frames[48]);
-            dust.x = wall_r ? player.right : player.left;
+            if (wall_r)
+                dust.x = player.right;
+            else
+                dust.x = player.left;
             dust.y = player.bottom;
             dust.facing.all = 0;
             object_set_frame(&dust, &fx_frames[7]);
