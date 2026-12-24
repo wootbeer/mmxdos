@@ -1128,7 +1128,7 @@ def s_x_hurt(m, r):
 
 
 # routines checked on another stage than --stage's: where their map blocks do something
-STAGE = {'enemy_06_update': 2, 'enemy_05_update': 2}     # cracking floor, drop blocks
+STAGE = {'enemy_06_crusher': 2, 'enemy_05_crane': 2}     # cracking floor, drop blocks
 
 STATES = {
     'type_05_update': s_type, 'type_08_update': s_type, 'type_0E_update': s_type,
@@ -1144,13 +1144,13 @@ STATES = {
     'type_39_update': s_type, 'type_3A_update': s_type,
     'type_3B_update': s_type, 'type_3C_update': s_type, 'type_3D_update': s_type,
     'type_3E_update': s_zigzag, 'type_3F_update': s_zigzag,
-    'enemy_04_update': s_enemy_near_x, 'enemy_0A_update': s_enemy_near_x,
-    'enemy_09_update': s_enemy_near_x, 'enemy_00_update': s_walker,
-    'enemy_02_update': s_car, 'enemy_06_update': s_crusher, 'enemy_0E_update': s_swooper, 'enemy_0B_update': s_falling_block, 'enemy_12_update': s_roller,
-    'enemy_11_update': s_foot_rider,
-    'enemy_05_update': s_crane, 'enemy_0D_update': s_breaking_floor,
-    'enemy_01_update': s_armoured_car, 'enemy_1A_update': s_wall_cannon,
-    'enemy_07_update': s_midboss, 'enemy_13_update': s_battleship, 'enemy_0F_update': s_bomber,
+    'enemy_04_shot': s_enemy_near_x, 'enemy_0A_falling_piece': s_enemy_near_x,
+    'enemy_09_missile': s_enemy_near_x, 'enemy_00_spiky': s_walker,
+    'enemy_02_car': s_car, 'enemy_06_crusher': s_crusher, 'enemy_0E_jamminger': s_swooper, 'enemy_0B_falling_block': s_falling_block, 'enemy_12_ball_de_voux': s_roller,
+    'enemy_11_roller_rider': s_foot_rider,
+    'enemy_05_crane': s_crane, 'enemy_0D_breaking_floor': s_breaking_floor,
+    'enemy_01_gun_car': s_armoured_car, 'enemy_1A_gun_volt': s_wall_cannon,
+    'enemy_07_bee_blader': s_midboss, 'enemy_13_battleship': s_battleship, 'enemy_0F_bomb_been': s_bomber,
     'type_14_update': s_grenade, 'type_24_update': s_type,
     'type_33_update': s_breaking_shot, 'type_30_update': s_missile,
     'type_34_update': s_breaking_shot, 'type_35_update': s_shot_at_x,

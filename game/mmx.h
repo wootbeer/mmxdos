@@ -286,23 +286,23 @@ int view_gives_way(uint32_t obj);
     X(0x025D5C, type_33_update,     void,     (uint32_t obj)) \
     X(0x024653, type_14_update,     void,     (uint32_t obj)) \
     X(0x025026, type_24_update,     void,     (uint32_t obj)) \
-    X(0x05591D, enemy_04_update,    void,     (uint32_t obj)) \
-    X(0x04F742, enemy_0A_update,    void,     (uint32_t obj)) \
-    X(0x04F62E, enemy_09_update,    void,     (uint32_t obj)) \
-    X(0x057EC0, enemy_00_update,    void,     (uint32_t obj)) \
-    X(0x04F7CE, enemy_0B_update,    void,     (uint32_t obj)) \
-    X(0x04B99A, enemy_0F_update,    void,     (uint32_t obj)) \
-    X(0x0536D3, enemy_12_update,    void,     (uint32_t obj)) \
-    X(0x058E4F, enemy_06_update,    void,     (uint32_t obj)) \
-    X(0x053AE9, enemy_0E_update,    void,     (uint32_t obj)) \
-    X(0x05504C, enemy_02_update,    void,     (uint32_t obj)) \
-    X(0x05310F, enemy_11_update,    void,     (uint32_t obj)) \
-    X(0x0587D9, enemy_05_update,    void,     (uint32_t obj)) \
-    X(0x05271A, enemy_13_update,    void,     (uint32_t obj)) \
-    X(0x04EB07, enemy_07_update,    void,     (uint32_t obj)) \
-    X(0x04BF13, enemy_1A_update,    void,     (uint32_t obj)) \
-    X(0x054748, enemy_01_update,    void,     (uint32_t obj)) \
-    X(0x05AEF8, enemy_0D_update,    void,     (uint32_t obj)) \
+    X(0x05591D, enemy_04_shot,    void,     (uint32_t obj)) \
+    X(0x04F742, enemy_0A_falling_piece,    void,     (uint32_t obj)) \
+    X(0x04F62E, enemy_09_missile,    void,     (uint32_t obj)) \
+    X(0x057EC0, enemy_00_spiky,    void,     (uint32_t obj)) \
+    X(0x04F7CE, enemy_0B_falling_block,    void,     (uint32_t obj)) \
+    X(0x04B99A, enemy_0F_bomb_been,    void,     (uint32_t obj)) \
+    X(0x0536D3, enemy_12_ball_de_voux,    void,     (uint32_t obj)) \
+    X(0x058E4F, enemy_06_crusher,    void,     (uint32_t obj)) \
+    X(0x053AE9, enemy_0E_jamminger,    void,     (uint32_t obj)) \
+    X(0x05504C, enemy_02_car,    void,     (uint32_t obj)) \
+    X(0x05310F, enemy_11_roller_rider,    void,     (uint32_t obj)) \
+    X(0x0587D9, enemy_05_crane,    void,     (uint32_t obj)) \
+    X(0x05271A, enemy_13_battleship,    void,     (uint32_t obj)) \
+    X(0x04EB07, enemy_07_bee_blader,    void,     (uint32_t obj)) \
+    X(0x04BF13, enemy_1A_gun_volt,    void,     (uint32_t obj)) \
+    X(0x054748, enemy_01_gun_car,    void,     (uint32_t obj)) \
+    X(0x05AEF8, enemy_0D_breaking_floor,    void,     (uint32_t obj)) \
     X(0x0232A1, type_01_update,     void,     (uint32_t obj)) \
     X(0x0234C2, type_04_update,     void,     (uint32_t obj)) \
     X(0x023ABF, type_06_update,     void,     (uint32_t obj)) \

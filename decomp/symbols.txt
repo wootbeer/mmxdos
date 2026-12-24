@@ -562,13 +562,13 @@
 025026 type_24_update
 025A65 type_30_update     ; a homing missile (its trail, type 0x31)
 025D5C type_33_update     ; a bouncing shot that breaks on blocks
-05591D enemy_04_update    ; a straight shot
-04F742 enemy_0A_update    ; a piece sliding down-left, bursting on landing
-04F62E enemy_09_update    ; a missile turning once at X
-057EC0 enemy_00_update    ; a walker, turning at ledges
-04F7CE enemy_0B_update    ; a falling block of 14 parts; the map takes its rubble
-04B99A enemy_0F_update    ; a bomber dropping three bombs
-0536D3 enemy_12_update    ; a roller and its rider, on a script
+05591D enemy_04_shot              ; a straight shot
+04F742 enemy_0A_falling_piece     ; a piece sliding down-left, bursting on landing
+04F62E enemy_09_missile           ; a missile turning once at X
+057EC0 enemy_00_spiky             ; a walker, turning at ledges
+04F7CE enemy_0B_falling_block     ; a falling block of 14 parts; the map takes its rubble
+04B99A enemy_0F_bomb_been         ; a bomber dropping three bombs
+0536D3 enemy_12_ball_de_voux      ; a roller and its rider, on a script
 29F14C walker_set
 29F140 roller_set
 29EFDC player_distance
@@ -578,16 +578,16 @@
 13BD68 rubble_blocks
 13BDB8 rubble_pieces
 13CF22 roller_script
-058E4F enemy_06_update    ; a crusher on a column; cracks the floor it lands on
-053AE9 enemy_0E_update    ; a swooper diving at X
-05504C enemy_02_update    ; a car of nine objects
-05310F enemy_11_update    ; the roller's rider on foot; mounts it (becomes 0x12)
-0587D9 enemy_05_update    ; a crane on a beam; drops the crusher where it lines up
-05271A enemy_13_update    ; the battleship that ends the intro: the map's second layer; lets out cars and Vile
-04EB07 enemy_07_update    ; the intro's mid-boss (7 and 8, by arena): holds the camera, crashes through the floor
-04BF13 enemy_1A_update    ; a wall cannon (also 0x67, in a wall that opens when it's destroyed)
-054748 enemy_01_update    ; an armoured car: turns when X gets behind; its gunner fires
-05AEF8 enemy_0D_update    ; a floor that breaks under X and falls
+058E4F enemy_06_crusher           ; a crusher on a column; cracks the floor it lands on
+053AE9 enemy_0E_jamminger         ; a swooper diving at X
+05504C enemy_02_car               ; a car of nine objects
+05310F enemy_11_roller_rider      ; the roller's rider on foot; mounts it (becomes 0x12)
+0587D9 enemy_05_crane             ; a crane on a beam; drops the crusher where it lines up
+05271A enemy_13_battleship        ; the battleship that ends the intro: the map's second layer; lets out cars and Vile
+04EB07 enemy_07_bee_blader        ; the intro's mid-boss (7 and 8, by arena): holds the camera, crashes through the floor
+04BF13 enemy_1A_gun_volt          ; a wall cannon (also 0x67, in a wall that opens when it's destroyed)
+054748 enemy_01_gun_car           ; an armoured car: turns when X gets behind; its gunner fires
+05AEF8 enemy_0D_breaking_floor    ; a floor that breaks under X and falls
 13CEA4 rider_script
 011B92 object_clear       ; (obj): all 0xBF bytes zero
 29F134 crusher_set
@@ -647,7 +647,7 @@
 2AFFE7 script_keys        ; the keys while X walks by himself (types 0A, 0F, 14)
 2AFFE5 script_keys2
 082AEA shake_time         ; set to 15 when X hits his head
-082AEE word_082AEE
+082AEE x_posed            ; X has his talking pose, set once a scene
 29F1AC shot_level         ; the shot's strength: the charge level, 4 the biggest
 29F238 special_count      ; counts towards the special shot's pose (frames 140-142)
 2AFF26 dash_fx            ; object: the dash's burst behind X
@@ -1218,3 +1218,181 @@
 29EFA0 rate_drawn
 29EFA4 rate_run
 083B0A cheats
+
+# the enemies, bosses and what else is placed in the stages, by type (enemy_XX): called what they
+# are commonly called, or by the name of their sprites' file, or for what they do (docs/ENEMIES.md)
+04508B enemy_26_hoganmer          ; a guard with a shield and a ball on a chain
+04597A enemy_27_ray_bit           ; a rabbit that hops and fires
+045E0C enemy_4E_scrap_robo        ; a robot from the scrap (0x50 lets them out)
+04637F enemy_4F_scrap_robo_half   ; a broken one, crawling
+04665A enemy_4D_press             ; the scrap press: crushes the robots on the belt
+046D8A enemy_50_scrap_chute       ; lets out scrap robots, up to five
+046F1E enemy_41_dig_labour        ; a miner that throws his pickaxe
+0470B7 enemy_42_pickaxe           ; the Dig Labour's pickaxe
+04729C enemy_3E_sensor_h          ; a sensor's level beam
+047370 enemy_3F_sensor_v          ; a sensor's upright beam
+047430 enemy_3D_ray_trap          ; fires a ray when a sensor (0x3E, 0x3F) sees X
+0476E6 enemy_43_metal_wing        ; a flock of flying machines
+047C69 enemy_4B_sting_chameleon   ; boss of stage 8
+049080 enemy_52_lava_drips        ; drops of lava
+0492C9 enemy_2D_metall            ; hides under its helmet
+049713 enemy_40_mine_cart         ; a cart X rides; it runs enemies over
+049C20 enemy_22_sky_claw          ; a flying claw that grabs X
+04A218 enemy_53_flame_mammoth     ; boss of stage 4
+04B1D4 enemy_24_burner_platform   ; a flying platform with a Flamer on it
+04B69A enemy_25_flamer            ; a fire jet on a platform (0x24)
+04C7F9 enemy_32_mad_pecker        ; a digging bird
+04CA32 enemy_33_pecker_drill      ; what the Mad Pecker sends out: along the ground, turning at walls
+04CC57 enemy_23_moving_platform   ; a platform on a route
+04CF01 enemy_2E_cannon_lift       ; a column of plates that carries a Turn Cannon up and down
+04D361 enemy_3C_slide_cannon      ; a cannon that slides on the floor, pushing X
+04D5DE enemy_4C_boomer_kuwanger   ; boss of stage 6
+04E6D7 enemy_34_amenhopper        ; a water strider
+04FCA3 enemy_3A_wall_cannon       ; a cannon that slides on a wall
+04FF46 enemy_31_light_capsule     ; a capsule: Dr. Light talks and gives an upgrade
+050DAD enemy_46_chill_penguin     ; boss of stage 2
+051D3E enemy_47_ice_statue        ; Chill Penguin's statue of ice
+051FBA enemy_28_axe_max           ; a woodcutter that knocks logs at X
+053F90 enemy_20_mega_tortoise     ; a big tortoise that throws grenades
+054450 enemy_2C_snow_shooter      ; throws snow at X
+05551B enemy_03_car_wreck         ; a car without its driver: hops on its wheels, then falls apart
+055995 enemy_1D_ground_spark      ; a spark along the ground; gone once its stage's power is off
+055A99 enemy_17_vile_intro        ; Vile in his ride armor, at the end of the intro
+056B86 enemy_48_armored_armadillo ; boss of stage 3
+0581D0 enemy_1B_flammingle        ; a bird on one leg
+05959F enemy_49_rt_55j            ; stage 8's mid-boss
+05A552 enemy_4A_rt_55j_block      ; the blocks that fall with RT-55J: bounce once, then are the map's
+05A65F enemy_18_zero_intro        ; Zero saves X, at the end of the intro
+05AACF enemy_19_zero_shot         ; Zero's shot: 20 pixels a frame, hits enemies
+05AC6F enemy_29_batton            ; a bat that hangs until X is near
+05B605 enemy_38_ladder_yadder     ; goes up and down a ladder
+05B76E enemy_2B_snowball          ; a snowball that grows as it rolls
+05BB08 enemy_51_factory_fire      ; fire from the floor
+05C14D enemy_30_gulpfer           ; a fish that swallows X
+05C7B2 enemy_21_hotarion          ; a firefly that lights the dark
+05C8F4 enemy_39_sine_faller       ; falls in waves
+05CB35 enemy_1C_molebore          ; a small driller
+05D0DF enemy_45_launch_octopus    ; boss of stage 1
+05F22D enemy_2F_sea_attacker      ; a sea horse
+05F43F enemy_44_boss_door         ; the doors before a boss
+05F81F enemy_3B_elevator          ; the tower's elevator
+05FA1E enemy_1E_turn_cannon       ; a cannon that turns at X (0x1F: its other base)
+05FD32 enemy_2A_tombot            ; a dragonfly, of five objects
+060392 enemy_35_crag_man          ; a stone man: falls as a rock, then stands up
+06084A enemy_36_planty            ; a plant that throws its seed
+060B34 enemy_37_planty_seed       ; the Planty's seed: thrown, then along the ground
+060D33 enemy_54_lift_cannon       ; a flying platform with a Turn Cannon on it
+060F58 enemy_55_heart_tank        ; a longer energy bar
+061125 enemy_56_leaves            ; leaves flying up where X lands
+061209 enemy_57_rolling_gabyoall  ; rolls around pipes
+06145B enemy_58_blown_gate        ; a gate that blows open, once it's told to
+061550 enemy_59_cruiziler         ; a submarine, stage 1's first mid-boss
+061F41 enemy_5A_utuboros          ; a sea serpent X can stand on; its body follows where its head was
+062EC0 enemy_5B_anglerge          ; a big fish that sucks X in
+0643BC enemy_5C_rocky             ; digs its tunnel as it goes, in the map; its spikes kill at once
+06475A enemy_5E_whirlpool         ; a whirlpool that lifts X
+064A23 enemy_62_snow_shelter      ; an igloo; breaks into pieces
+064E01 enemy_63_boss_bat          ; stage 3's bat, with a bomb
+0650B1 enemy_64_sub_tank          ; a tank for spare energy
+065215 enemy_65_breaking_wall     ; a wall that falls column by column, 32 hits
+065355 enemy_66_glass_wall        ; a glass wall, one hit
+06545F enemy_68_sinking_platform  ; a flying platform that falls once X is on it
+0656D4 enemy_69_cannon            ; a standing cannon (stage 5)
+065A59 enemy_6A_airship           ; Storm Eagle's airship: carries X up to it, then breaks off the stage's map
+066177 enemy_6B_storm_eagle       ; boss of stage 5
+066ECC enemy_6C_eagle_wind        ; the wind from Storm Eagle's wings: pushes X
+067126 enemy_6E_eagle_arena       ; brings the camera to Storm Eagle's arena, holding X
+0672DB enemy_6D_airship_door      ; the boss door of stage 5
+06753F enemy_6F_closing_gate      ; a gate that shuts behind X
+06773A enemy_70_thunder_slimer    ; stage 7's mid-boss
+0682C4 enemy_71_spark_mandrill    ; boss of stage 7
+069569 enemy_72_falling_rocks     ; rocks that fall from the ceiling
+0699E7 enemy_73_sigma_door        ; the doors in Sigma's stages; some wait for the boss
+069D4B enemy_74_zero_leaves       ; the first talk with Zero in Sigma's fortress
+06A037 enemy_75_vile_runs         ; Vile talks and runs off, Zero goes after him
+06A778 enemy_76_vile              ; the fight with Vile: first in his ride armor, then on foot
+06CA70 enemy_77_zero_dies         ; the last talk with Zero
+06CD08 enemy_78_bospider          ; boss of Sigma 1
+06D7DF enemy_79_rangda_bangda     ; boss of Sigma 2
+06EB16 enemy_7A_d_rex             ; boss of Sigma 3
+06FDD6 enemy_7B_shaft_worm        ; goes up and down in the last shaft
+0700CE enemy_7C_sigma             ; the last fight: Velguarder, Sigma, Wolf Sigma
+
+# what they call
+045C9E scrap_robo_burst       ; throws the robot's three pieces
+045D72 scrap_robo_half_burst  ; throws the broken robot's three pieces
+0479AF chameleon_tongue       ; the tongue (obj) from his mouth: how far up it goes, 0-4
+047AA6 chameleon_frame        ; his frame, by how he hangs or stands
+047AF8 chameleon_spike        ; a spike from his tail, at an angle: 0, 30, 45, 60, 90, either side
+0496CB cart_sound_next        ; the mine cart's sound, on and on while it rolls
+04A0EE belt_draw              ; the belt's blocks in the map, for the way it runs
+04A12B belt_turn              ; the belt runs the other way
+04A14C belt_maybe_turn        ; every 100 frames, half the time
+04A17E mammoth_with_belt      ; whether he faces the way the belt runs
+04A1A7 mammoth_should_turn    ; whether he faces the wall he's nearer to
+04D2C6 slide_cannon_move      ; moves both parts; returns 1 at the end of its rail
+04D585 slide_cannon_in_box    ; whether its middle is in a box (never called)
+04FC31 wall_cannon_down
+04FC62 wall_cannon_up
+050C68 capsule_draw           ; the capsule's four parts
+056957 vile_seat              ; Vile and his arm on the ride armor, where it is now
+0569C7 vile_catch_shot        ; the shot that holds X; returns 1 when it has him
+056ACE armadillo_shot_near    ; whether one of X's shots is close, to guard against
+059520 rt_55j_box             ; an object over another's box
+05A5E9 zero_sound_next        ; Zero's charging sound, on and on
+05C8DD sign_unused            ; -1, 0 or 1 (never called)
+05F079 octopus_missiles       ; three missiles
+05F109 octopus_turn           ; turns to X, with his arms
+05F7CD elevator_sound_next    ; the elevator's sound, on and on
+06027A tombot_draw            ; its five parts
+060356 crag_man_piece         ; throws a piece: speed x, y, frame
+0607F8 planty_throw           ; its seed, from an offset
+061525 cruiziler_burst        ; an explosion at x, y
+061EE2 utuboros_trail_start   ; fills the trail its body follows
+06419A rocky_can_dig          ; whether the block at x, y is one it digs
+0641E5 rocky_dug              ; whether it's dug already
+06423E rocky_dig              ; the block at x, y, dug, by what's around it
+0649F7 shelter_piece          ; throws a piece: speed x, y, frame
+0675D0 slimer_draw            ; its five parts
+06A64B vile_sound_next        ; the charging sound, on and on
+06A681 vile_piece             ; throws a piece: speed x, y, frame
+06A6AD vile_net               ; what holds X, from where he is
+06CA00 vile_seat2             ; as vile_seat, in the fight
+06D6C6 rangda_flash           ; the part's colours, white while it's hit
+06D738 rangda_pieces          ; eight pieces
+06FFAC sigma_flash            ; the part's colours, white while it's hit
+07000E sigma_piece            ; throws a piece: speed x, y, frame
+
+# their variables
+13ACB8 cart_rolling
+13ACBA cart_sample            ; the sample its sound is on, 8 for none
+13D60E armadillo_armor        ; Armored Armadillo has his armor (Electric Spark takes it)
+13D610 armadillo_guard        ; frames left of his guard, when a shot is near
+13E4E0 zero_charging
+13E4E2 zero_sample
+13F630 elevator_moving
+13F632 elevator_sample
+13F636 elevator_started
+140644 cruiziler_away         ; out of sight: its colours are to be set again
+142580 vile_charging
+142582 vile_sample
+14353F sigma_progress         ; 0x20 Velguarder beaten, 0x40 Sigma beaten, 0x80 Wolf Sigma's here
+2B25E4 press_wait
+2B2618 belt_time
+2B2620 penguin_wind           ; Chill Penguin's blizzard: how hard it pushes X
+2B2624 penguin_wind_way
+2B2628 penguin_wind_time
+2B2664 octopus_steps_kept
+2B2680 utuboros_trail_y       ; where the head was, 56 frames back
+2B2760 utuboros_trail_x
+2B2840 utuboros_trail_dir
+2B2878 utuboros_trail_facing
+2B28BC utuboros_old_right     ; the camera's limits before the fight
+2B28C0 utuboros_old_left
+2B28CC utuboros_flash
+2B28D0 utuboros_burst_y
+2B28D4 utuboros_burst_x
+2B28DC anglerge_old_right
+2B28E0 anglerge_old_left
+2B28E4 zero_talk_frame
+2B28E8 rangda_colors          ; which of its palettes

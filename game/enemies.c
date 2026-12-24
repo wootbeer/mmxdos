@@ -144,7 +144,7 @@ void scripted_group_update(uint32_t obj)
 
 /* Enemy 4: a shot flying the way it faces, 9 pixels a frame, until it's off its area or hits
    X (1 unit). */
-void enemy_04_update(uint32_t obj)
+void enemy_04_shot(uint32_t obj)
 {
     if (object_despawn_off(obj, 0) & 0xFFFF) {
         U8(obj + OBJ_FLAGS) &= 0x37;
@@ -163,7 +163,7 @@ void enemy_04_update(uint32_t obj)
 
 /* Enemy 0xA: a piece sliding down and left, 8 pixels each way a frame, as far as the map
    lets it; landing, it bursts (type 7) and is gone. It hurts X. */
-void enemy_0A_update(uint32_t obj)
+void enemy_0A_falling_piece(uint32_t obj)
 {
     I32(PUSH_X) = -8;
     I32(PUSH_Y) = 8;
@@ -183,7 +183,7 @@ void enemy_0A_update(uint32_t obj)
 /* Enemy 9: a missile flying the way it faces, 5 pixels a frame. When X is within 0x30 across,
    it turns once towards him, up (state 1) or down (state 2): 2 pixels for two frames, then 5.
    A trail (type 6) every other frame. Gone off the screen's width. It hurts X. */
-void enemy_09_update(uint32_t obj)
+void enemy_09_missile(uint32_t obj)
 {
     if (!(U8(obj + OBJ_STATE) & 3)) {
         int32_t dx = I32(obj + OBJ_X) - I32(PLAYER + OBJ_X);
@@ -238,7 +238,7 @@ static void set_type_band(uint32_t obj)
    hop, and 12 frames) at a ledge ahead (map attribute 0x80 past its edge). Down to its last
    hit, it staggers forward for 0x18 frames; with none left it explodes and may drop an item.
    It hurts X (2 units). Its energy: 3. */
-void enemy_00_update(uint32_t obj)
+void enemy_00_spiky(uint32_t obj)
 {
     I32(PROBE_W) = 6;
     I32(PROBE_DX) = -0x10;
@@ -334,7 +334,7 @@ void enemy_00_update(uint32_t obj)
    the map takes rubble where it lands (three rows of blocks and two more), the screen shakes,
    ten pieces fly (type 1), and for four frames it puffs smoke (type 4) at its two ends; then it's
    gone. */
-void enemy_0B_update(uint32_t obj)
+void enemy_0B_falling_block(uint32_t obj)
 {
     uint32_t last = obj + (BLOCK_PARTS - 1) * OBJ_SIZE;
     I32(PROBE_W) = 4;
@@ -411,7 +411,7 @@ void enemy_0B_update(uint32_t obj)
    it opens (3 frames), drops its bombs one by one (each thrown 9 pixels a frame further,
    the next when the last has landed), closes, and flies on. Its energy: 4. It hurts X
    (2 units). */
-void enemy_0F_update(uint32_t obj)
+void enemy_0F_bomb_been(uint32_t obj)
 {
     uint32_t body = obj + OBJ_SIZE;
     uint32_t bombs = obj + 2 * OBJ_SIZE;
@@ -560,7 +560,7 @@ static void roller_carry(uint32_t obj, int32_t frame)
     roller_carry_frame(obj, frame);
 }
 
-void enemy_12_update(uint32_t obj)
+void enemy_12_ball_de_voux(uint32_t obj)
 {
     uint32_t rider = obj + OBJ_SIZE;
     I32(PROBE_DX) = -0x10;
@@ -697,7 +697,7 @@ static void crack_side(uint32_t obj, int32_t x, int32_t out, uint32_t table, int
    the screen shakes, the floor cracks under both its edges and four pieces fly (type 1); half
    the time it goes on falling. Beaten, it explodes, then the column goes a piece a frame (type
    5, rising), and it's gone. It hurts X. */
-void enemy_06_update(uint32_t obj)
+void enemy_06_crusher(uint32_t obj)
 {
     uint32_t body = obj + OBJ_SIZE;
     I32(PROBE_W) = 6;
@@ -778,7 +778,7 @@ void enemy_06_update(uint32_t obj)
    (state 2) or, after, climbs at him (4); then it backs off (8), and rises (0x10), hovers
    flapping (1) and aims again. Touching X it rises and starts over. Out of its range (+0x69,
    +0x6D) it flies up and away. Its energy: 2. */
-void enemy_0E_update(uint32_t obj)
+void enemy_0E_jamminger(uint32_t obj)
 {
     uint32_t body = obj + OBJ_SIZE;
     if (object_despawn_off(body, obj) & 0xFFFF) {
@@ -914,7 +914,7 @@ static void object_clear(uint32_t obj)
    drives on the way it faces, a pixel a frame (the map's push), and bounces (state 8); its
    parts ride along. Driven off, it's gone; wrecked (4 hits), it bursts into five pieces
    (type 2) and after 12 frames turns into the next type. It hurts X when he's no higher. */
-void enemy_02_update(uint32_t obj)
+void enemy_02_car(uint32_t obj)
 {
     uint32_t a = obj + OBJ_SIZE, w1 = obj + 2 * OBJ_SIZE, w2 = obj + 3 * OBJ_SIZE;
     uint32_t car = obj + 4 * OBJ_SIZE, wreck = obj + 8 * OBJ_SIZE;
@@ -1040,7 +1040,7 @@ void enemy_02_update(uint32_t obj)
    a frame he climbs into). A script (anim_run) says: drop (1), walk (2, 0x20 frames, two
    pixels a frame), mount (3: the roller shows), settle (4, 5); then it's a roller (0x12).
    Off the ground, he's gone. */
-void enemy_11_update(uint32_t obj)
+void enemy_11_roller_rider(uint32_t obj)
 {
     uint32_t rider = obj + OBJ_SIZE;
     I32(PROBE_DX) = -0x10;
@@ -1184,7 +1184,7 @@ static int drop_block(uint16_t block)
    crusher falls (state 2 then the crusher's own), the cable paying out after it (0x40 at
    most); far enough down it hauls it back up (1) to where it started. Wrecked, it explodes and
    the cable goes a piece a frame. Its energy: 4. */
-void enemy_05_update(uint32_t obj)
+void enemy_05_crane(uint32_t obj)
 {
     uint32_t cable = obj + OBJ_SIZE, crusher = obj + 9 * OBJ_SIZE, crane = obj + 10 * OBJ_SIZE;
     uint32_t left = obj + 11 * OBJ_SIZE, right = obj + 12 * OBJ_SIZE;
@@ -1412,7 +1412,7 @@ static void break_edge(int32_t x, int32_t to, int32_t y, uint32_t table, int n)
    (sound 0x35): it puffs at both its sides (two frames, rows 0x20 apart), waits, crumbles
    with pieces flying, waits; then the map loses it (its edges patched) and the chunks fall
    until they're off the screen. */
-void enemy_0D_update(uint32_t obj)
+void enemy_0D_breaking_floor(uint32_t obj)
 {
     uint32_t p0 = obj, p1 = obj + OBJ_SIZE;
     int32_t sx = I32(obj + OBJ_SPAWN_X), sy = I32(obj + OBJ_SPAWN_Y);
@@ -1506,7 +1506,7 @@ void enemy_0D_update(uint32_t obj)
    stops, turns (its parts hidden while it does) and drives off the other way. Now and then
    with X ahead the gunner rises and fires. Wrecked, it bursts (the gunner thrown up, three
    pieces) and after 12 frames turns into the next type. */
-void enemy_01_update(uint32_t obj)
+void enemy_01_gun_car(uint32_t obj)
 {
     uint32_t p1 = obj + OBJ_SIZE, w1 = obj + 2 * OBJ_SIZE, w2 = obj + 3 * OBJ_SIZE;
     uint32_t car = obj + 4 * OBJ_SIZE, turret = obj + 5 * OBJ_SIZE;
@@ -1717,7 +1717,7 @@ static void cannon_fire(uint32_t body, int muzzle, uint32_t type)
    settles (8), and fires: a shell (0x10) from a muzzle at random, or two bombs (0x11).
    Destroyed (16 hits), it bursts and maybe drops an item; as 0x67 the wall around it then
    opens, 0x10 to 0x30 blocks wider every 4 frames, with smoke at its edges. */
-void enemy_1A_update(uint32_t obj)
+void enemy_1A_gun_volt(uint32_t obj)
 {
     uint32_t body = obj + OBJ_SIZE, barrel = obj + 2 * OBJ_SIZE, recoil = obj + 3 * OBJ_SIZE;
     if (I16(body + OBJ_HITS) > 0 && (object_despawn_off(body, obj) & 0xFFFF)) {
@@ -1949,7 +1949,7 @@ static void midboss_blocks(int32_t x0, int32_t y0, uint32_t table)
    +0x75) firing. Hit, it's pushed back 3 pixels a hit. Beaten, it crashes through the floor
    in four bounces (the hole, the rubble, debris, smoke) and the camera is let go; X under it
    as it lands is crushed. */
-void enemy_07_update(uint32_t obj)
+void enemy_07_bee_blader(uint32_t obj)
 {
     uint32_t body = obj + OBJ_SIZE, shot = obj + 2 * OBJ_SIZE, burst = obj + 3 * OBJ_SIZE;
     uint32_t sent[2] = { obj + 0x12 * OBJ_SIZE, obj + 0x14 * OBJ_SIZE };
@@ -2402,7 +2402,7 @@ static void ship_hatch(uint32_t ship, uint32_t hatch, uint32_t deck, uint32_t ca
    camera slides there and the screen shakes; then it loads and rises, rocking, and its script
    runs it: opening the hatch, sending the cars and the rest, following X, sinking when done.
    Every frame its deck and hatch follow it, and the layer is drawn where it is. */
-void enemy_13_update(uint32_t obj)
+void enemy_13_battleship(uint32_t obj)
 {
     uint32_t ship = obj, hatch = obj + OBJ_SIZE, deck = obj + 2 * OBJ_SIZE;
     int32_t car_size = I32(TYPE_SLOTS + 4 * 1);

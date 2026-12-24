@@ -16,16 +16,17 @@ native program on that C with the extras.
       converted: the port has its own. AIL done (its routines print their own names); the C
       library routines the game calls are named, the rest of the library not yet
 - [ ] Name the game's routines and variables in `decomp/symbols.txt` (the generator reads it, so
-      the source reads as names, not addresses). 325 of 1,525 routines so far: start-up, files,
+      the source reads as names, not addresses). 804 of about 1,520 routines so far: start-up, files,
       the unpacker, sound and music, the screens and menus, every stage's loaders, the object
-      system (spawning, hitboxes, damage, drawing, animation scripts), the map. `tools/analyze.py`
+      system (spawning, hitboxes, damage, drawing, animation scripts), the map, the enemies and bosses. `tools/analyze.py`
       lists the most-called routines still unnamed
 - [x] The unpacker for the packed files (`tools/unpack.py`), full screens to PNG (`tools/show.py`)
 - [x] Sprites (FRS) and stages (BLS, SCS) in `tools/show.py` ([FORMATS.md](FORMATS.md))
 - [ ] The objects list in layer 1's map, the block attributes (collision), the extra BLS tables
 - [x] The names from the manual and the game (the Mavericks, weapons, items, screens); the
       routines that load each stage
-- [ ] The object types (enemies, bosses, X's weapons, items): `object_init_table` by type
+- [x] The enemies, bosses and what else is placed in the stages, by type ([ENEMIES.md](ENEMIES.md))
+- [ ] The other object types (X's weapons, effects, items): `object_init_table` by type
 
 ## 3. The game as C
 - [x] A test rig that runs the original code and checks C routines against it (`rig/`): the
@@ -52,7 +53,8 @@ native program on that C with the extras.
       routines that aren't in `game/` and don't wait), each tried against the original (`mmxdos-check -t`)
 - [x] All 120 enemy and boss types as C in the port: the 96 that were not C yet read back from the machine code by
       `tools/port_asm.py` (140 routines with their helpers, `port/engine/enemies_*.c`), each tried against the original
-- [ ] Names for the enemies that are still `enemy_XX`, and for their variables
+- [x] Names for the enemies, their helpers and most of their variables ([ENEMIES.md](ENEMIES.md)); a few are marked not sure
+- [ ] Names for what's still a number or `n2` in them: their animation tables and the plain working variables
 - [ ] The routines that wait as C (menus, opening, the main loop): needs a way to pause C, for save states too
 - [ ] Convert the game's routines to C (`game/`), the way mmdos-duo did. 125 routines so far:
       objects (frames, hitboxes, movement, aiming, spawning and removing, hurting X, riding

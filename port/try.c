@@ -212,7 +212,7 @@ static void happens(const struct try *t, uint32_t a, uint32_t x, uint32_t y, uin
     }
     if (rough > 1 && !any(10))
         put(0xF << 3 | 4, at, any(2) ? any(40) : any(200));
-    if (!strcmp(t->name, "enemy_79_update"))            /* which of its two hands: from a table on the stack */
+    if (!strncmp(t->name, "enemy_79_", 9))            /* which of its two hands: from a table on the stack */
         put(0x7B << 3 | 2, a, *(uint16_t *)(M + a + 0x7B) & 1);
 }
 
@@ -291,7 +291,7 @@ int try_routines(int times, const char *only, uint32_t from)
             }
             for (k = 0; k < (int)c_arguments(j); k++)
                 args[k] = t->args[k] && i >= FIRST && any(8) ? enemy(t, t->args[k]) : t->args[k] ? thing(t, t->args[k]) : number(t);
-            if (!strcmp(t->name, "enemy_79_update"))
+            if (!strncmp(t->name, "enemy_79_", 9))
                 M[args[0] + 0x7B] &= 1, M[args[0] + 0x7C] = 0;
             if (!strcmp(t->name, "save_draw")) {      /* ten places, names of twelve letters */
                 args[0] %= 10;

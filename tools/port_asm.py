@@ -2344,9 +2344,15 @@ class Project(Tool):
             if a >= 0x80000 and a not in self.names and a < 0x3A0000:
                 self.names[a] = n
         taken = set(re.findall(r'#define (\w+)', mmx))
+        # a set of sprites by the game's own name for its file (match/stages.c loads them)
+        sets = {}
+        for n, sprites in re.findall(r'SPRITES(?:_FIRST)?\((\w+), \d+, "(\w+)\.FRS"\)',
+                                     open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'match', 'stages.c')).read()):
+            sets.setdefault(n, set()).add(sprites)
+        sets = {n: s.pop() + '_SET' for n, s in sets.items() if len(s) == 1}
         for a, (n, note) in sorted(self.syms.items()):
             if a >= 0x80000 and a not in self.names:
-                m = n.upper()
+                m = sets.get(n, n.upper())
                 while m in taken or m in ('M', 'LOCALS', 'FREE'):
                     m += '_'
                 taken.add(m)
@@ -2390,6 +2396,9 @@ class Project(Tool):
             return 'PLAYER + OBJ_' + FIELDS[f]
         if 0 <= f < OBJ:
             return 'PLAYER + 0x%X' % f
+        for base, n in ((0x2AF92E, 'SPAWNER'), (0x29F266, 'ENEMIES'), (0x2AFAAC, 'PLAYER_SHOTS')):
+            if 0 < k - base < OBJ and k - base in FIELDS:
+                return '%s + OBJ_%s' % (n, FIELDS[k - base])
         f = k - 0x28A1C8
         if 0 < f < 0x58 * 700 and f % 0x58 == 0:
             return 'EFFECT_FRAMES + %d * FRAME_SIZE' % (f // 0x58)

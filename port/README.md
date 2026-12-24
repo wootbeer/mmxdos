@@ -24,7 +24,7 @@ the same memory, laid out as the original's.
 | `opl.c` | the sound chip they play on: a Yamaha OPL3, as on a Sound Blaster Pro 2 or 16 |
 | `cgame.c` | the C routines, by address |
 | `engine/` | routines made from `match/`: X, his weapons, the objects, the stages, sound. Not edited: change `match/` and run `tools/port_c.py` (needs pycparser and your `MMXRUN.EXE`) |
-| `engine/enemies_*.c` | the enemies and bosses, made by `tools/port_asm.py` from your `MMXRUN.EXE`. It's C that does the same, not the source as it was: most enemies are still `enemy_XX` (their type), their variables are named by what's read into them, and there are `goto`s. Not edited either |
+| `engine/enemies_*.c` | the enemies and bosses, made by `tools/port_asm.py` from your `MMXRUN.EXE`. It's C that does the same, not the source as it was: the enemies are named by type ([ENEMIES.md](../docs/ENEMIES.md)), their working variables by what's read into them, and there are `goto`s. Not edited either |
 | `main.c` | the window, the sound device, keyboard, gamepads |
 | `settings.c` | the settings: `mmxdos.ini` and the command line |
 | `menu.c` | the settings menu |
