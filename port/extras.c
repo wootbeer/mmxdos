@@ -175,7 +175,7 @@ static void fire_keys(int32_t type)
             counts.since = 0;
             M[KEYS] |= 0x80;
         }
-    } else if (extra[X_FIRE] == FIRE_CHARGES && (!weapon || get16(UPGRADES) & 8)) {
+    } else if (extra[X_FIRE] == FIRE_CHARGES && weapon != 4 && (!weapon || get16(UPGRADES) & 8)) {
         if (down && mem32(CHARGE_LEVEL)) {
             M[KEYS] &= (uint8_t)~0xA0;
             M[KEYS_BOARD] &= 0x7F;

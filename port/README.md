@@ -79,8 +79,8 @@ plays as the original.
   - Shorter pauses: a quarter of those at the Mavericks' introductions, the stage select, the status screen
     and when a weapon is won. The opening's and the ending's stay, as they're for reading
   - Fire button: `rapid` shoots on while it's held, and then the buster doesn't charge; with `self-charging` the
-    buster charges by itself, and a press fires what's charged. Rapid leaves the Fire Wave as it is, since
-    that needs the button held
+    buster charges by itself, and a press fires what's charged. The Fire Wave stays as it is with both, since
+    it needs the button held
   - Start this stage again, from its beginning, with the lives you have
 - **Display:** full screen, the window's size, and the picture: 4:3 (as on the monitors of the time),
   stretch, or integer (every pixel the same whole size, as near to 4:3 as that allows)
