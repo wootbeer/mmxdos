@@ -37,6 +37,7 @@ the same memory, laid out as the original's.
 | `extras.c` | the cheats, starting a stage again, skipping the opening |
 | `rich.c` | the sound extras: channels, stereo, reverb and the rest |
 | `tracks.c`, `decoders/` | your own music |
+| `midi.c` | the songs on a SoundFont |
 | `visual.c` | the visual effects |
 | `pack.c` | your own art |
 | `stretch.c` | the sound at another game speed, at its own pitch |
@@ -75,6 +76,8 @@ plays as the original.
 - **Game:**
   - Speed, 50 to 150%. Music and sound go with it and keep their pitch
   - Skip the opening: straight to the title. The opening still comes if you leave the title alone
+  - Shorter pauses: a quarter of those at the Mavericks' introductions, the stage select, the status screen
+    and when a weapon is won. The opening's and the ending's stay, as they're for reading
   - Start this stage again, from its beginning, with the lives you have
 - **Display:** full screen, the window's size, and the picture: 4:3 (as on the monitors of the time),
   stretch, or integer (every pixel the same whole size, as near to 4:3 as that allows)
@@ -109,6 +112,7 @@ plays as the original.
   - Stereo effects: a sound comes from where it's made on the screen
   - Sound variety: each a little higher or lower, louder or softer
   - Reverb (room, hall, cave), bass boost, and music that makes room for the effects
+  - Music card: Sound Blaster or General MIDI, see below
   - Your own music, see below
 - **Gamepad:** what each button does, and the stick's dead zone. The D-pad, Start and Back stay as they are
 - **Keyboard:** a second key for each of the game's buttons, the arrows too. The game's own keys go on
@@ -157,6 +161,13 @@ music. OGG, FLAC, MP3 and WAV play; a song without a file stays the game's. The 
 A file starts over at its end, or goes back to its loop: the tags `LOOPSTART` and `LOOPLENGTH` (or `LOOPEND`), in
 samples, in an OGG or FLAC, or a WAV's own loop.
 
+### General MIDI
+The original could also play its songs on a General MIDI box (Roland's Sound Canvas, in `run.bat`). For that, put a
+SoundFont, a `.sf2` or `.sf3` file, in the `music` folder (the first by name is taken) and set Music card to
+General MIDI. Free ones are TimGM6mb, FluidR3 GM and GeneralUser GS; none comes with the port. Files of your own
+music still come first.
+
+### Where they are kept
 They are kept in `mmxdos.ini`, in your user folder (Windows: `%APPDATA%\mmxdos`, Linux:
 `~/.local/share/mmxdos`). With a file named `portable.txt` beside the program, they are kept there
 instead. Every setting works on the command line too, for that run only: `mmxdos --aspect integer
@@ -199,6 +210,7 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
   the game's own pictures is drawn as it draws them, to the pixel.
 - `-D` saves the art of each of the 13 stages and `-P` draws them again from those files alone: not a pixel
   differs, and the game's memory is the same.
+- With General MIDI (`-F FOLDER`) the memory is the same in all 13 stages, and a saved state plays on to the same.
 - `-v` checks each call of a C routine against the original from the same state, and the calls inside
   it as well: about 200 are called in the first 25 seconds of the 13 stages, and all agree.
 - `-C` leaves the routines that wait to the original, and `-L FILE` writes down every call of a C routine, so a run with
@@ -225,6 +237,6 @@ The game quits at the stage select unless it's in the folder its installer noted
 It writes to the game folder as the game does: give it a copy.
 
 ## Not there yet
-- Music as on a Roland MT-32 or General MIDI card, which the game could also use
+- Music as on a Roland MT-32, which the game could also use
 - Settings, and the extras in [docs/PLAN.md](../docs/PLAN.md)
 - Android

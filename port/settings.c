@@ -16,6 +16,7 @@ static const char *const actions[] = { "nothing", "fire", "jump", "dash", "weapo
                                        "settings", "save", "load", "rewind", "restart" };
 static const char *const looks[] = { "none", "vivid", "warm", "cool", "cinematic", "muted", "grey", "by-stage" };
 static const char *const ups[] = { "off", "2x", "3x", "smooth" };
+static const char *const cards[] = { "sound-blaster", "general-midi" };
 static const char *const huds[] = { "original", "edges", "small", "off" };
 
 #define LEVEL(name, label) { name, label, 100, 0, 100, 10, 0, "%", 0, 0 }
@@ -49,6 +50,7 @@ struct setting settings[SETTINGS] = {
     { "reverb", "Reverb", 0, 0, 3, 1, rooms, 0, 0, 0 },
     { "bass", "Bass boost", 0, 0, 12, 3, 0, " dB", 0, 0 },
     SWITCH("duck", "Music makes room"),
+    { "card", "Music card", 0, 0, 1, 1, cards, 0, 0, 0 },
     SWITCH("ownmusic", "Your own music"),
     { "shake", "Screen shake", 0, 0, 2, 1, amounts, 0, 0, 0 },
     SWITCH("rumble", "Gamepad rumble"),
@@ -77,6 +79,7 @@ struct setting settings[SETTINGS] = {
     SWITCH("rewind", "Rewind"),
     { "speed", "Game speed", 100, 50, 150, 10, 0, "%", 0, 0 },
     SWITCH("skipintro", "Skip the opening"),
+    SWITCH("quick", "Shorter pauses"),
     SWITCH("cheat_energy", "Never lose energy"),
     SWITCH("cheat_lives", "Never lose lives"),
     SWITCH("cheat_weaponenergy", "Full weapon energy"),

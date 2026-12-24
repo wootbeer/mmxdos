@@ -10,7 +10,8 @@
  * -S saves the state at a frame; at the end it loads that and plays on to the end again, also by
  * rewinding, and compares everything.
  * -X 0101... switches on extras (extras.h), in their order; -G FRAME STAGE goes to a stage, -1 to this one again.
- * -R WHICH VALUE sets a sound extra (rich.h), -M FOLDER has the music from files there (tracks.h).
+ * -R WHICH VALUE sets a sound extra (rich.h), -M FOLDER has the music from files there (tracks.h), -F FOLDER
+ * on the SoundFont there (midi.h).
  * -H N has the energy bars of -w's picture as wide.h has them. -I FILE: then the 120 pictures of the next
  * half second with smooth motion, 448 x 200 of three bytes a pixel.
  * -D FOLDER saves the art seen (pack.h); -P FOLDER FILE draws the last picture with the art there.
@@ -21,6 +22,7 @@
 #include "wide.h"
 #include "extras.h"
 #include "rich.h"
+#include "midi.h"
 #include "tracks.h"
 #include "visual.h"
 #include "pack.h"
@@ -235,6 +237,7 @@ int main(int argc, char **argv)
                 extra[k] = extras[k] == '1';
         else if (!strcmp(argv[i], "-R") && i + 2 < argc)
             rich[atoi(argv[i + 1])] = atoi(argv[i + 2]), i += 2;
+        else if (!strcmp(argv[i], "-F")) midi_folders(argv[++i], ""), midi_use(1);
         else if (!strcmp(argv[i], "-M")) tracks_folders(argv[++i], ""), sound_own_music(1);
         else if (!strcmp(argv[i], "-V"))
             for (looks = argv[++i], k = 0; k < VISUALS && looks[k]; k++)

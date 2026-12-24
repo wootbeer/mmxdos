@@ -15,6 +15,7 @@
 #define OPENING         0x029DBBu
 #define SAVE_SCREEN     0x02BEACu
 #define X_FRAMES_LOAD   0x033230u
+#define WAIT_TICKS      0x016E56u
 #define PALETTE_FADE_OUT 0x033C55u
 #define PLAYER_TYPES    0x082D92u   /* X's routine by what he does: one of them each frame */
 #define TYPES 22
@@ -214,6 +215,10 @@ static int called(uint32_t address)
         armour_set(0);
         tanks_set(0);
         break;
+    case WAIT_TICKS:                /* a pause: a quarter of it, but the opening's and the ending's are for reading */
+        if (extra[X_QUICK] && machine_caller() < PICTURE_SHOW && mem32(cpu.r[ESP] + 4) >= 4)
+            set32(cpu.r[ESP] + 4, mem32(cpu.r[ESP] + 4) / 4);
+        break;
     case PALETTE_FADE_OUT:          /* a stage is over; without `stage_leave` it costs a life */
         if (extra[X_LIVES] && !given.going && in_game() && !get16(STAGE_LEAVE) &&
             (int32_t)mem32(LIVES) < 10)
@@ -294,6 +299,7 @@ void extras_start(void)
     hook(PICTURE_SHOW);
     hook(OPENING);
     hook(SAVE_SCREEN);
+    hook(WAIT_TICKS);
     hook(PALETTE_FADE_OUT);
     for (i = 0; i < TYPES; i++)
         hook(mem32(PLAYER_TYPES + 4 * i));

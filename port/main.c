@@ -9,6 +9,8 @@
 #include "settings.h"
 #include "state.h"
 #include "stretch.h"
+#include "midi.h"
+#include "music.h"
 #include "tracks.h"
 #include "visual.h"
 #include "pack.h"
@@ -481,6 +483,12 @@ static void wide_set(void)
 }
 
 /* the player's own art, or files of the game's, or neither */
+static void card_set(void)
+{
+    midi_use(SET(CARD));
+    music_midi();
+}
+
 static void art_set(void)
 {
     pack_on = SET(ART);
@@ -706,6 +714,9 @@ void setting_changed(int i)
     case SHADOWS: case CALM_FLASHES: case CALM_MOTION:
         visual[i - SHAKE] = SET(i);
         break;
+    case CARD:
+        card_set();
+        break;
     case OWN_MUSIC:
         sound_own_music(SET(i));
         break;
@@ -728,6 +739,16 @@ void setting_changed(int i)
 }
 
 /* ---------------------------------------------------------------- sound */
+
+const char *card_text(void)
+{
+    static char text[80];
+
+    if (!SET(CARD))
+        return "General MIDI needs a .sf2 file: see README";
+    snprintf(text, sizeof text, "%s%.36s", midi_on() ? "With " : "No .sf2 file found: see README", midi_name());
+    return text;
+}
 
 const char *own_music_text(void)
 {
@@ -935,6 +956,9 @@ int main(int argc, char **argv)
     settings_beside("music", message, sizeof message);
     tracks_folders(message, game_path("music", path, sizeof path));
     sound_own_music(SET(OWN_MUSIC));
+    settings_beside("music", message, sizeof message);
+    midi_folders(message, game_path("music", path, sizeof path));
+    card_set();
     for (i = 0; i < RICHES; i++)
         rich[i] = SET(LEVEL_X + i);
     for (i = 0; i < VISUALS; i++)

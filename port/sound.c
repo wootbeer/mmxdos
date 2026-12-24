@@ -3,6 +3,7 @@
  * clock: a sound's end, which the game waits for, comes when it would have. */
 #include "machine.h"
 #include "music.h"
+#include "midi.h"
 #include "rich.h"
 #include "state.h"
 #include "tracks.h"
@@ -103,6 +104,8 @@ static void song_sample(int32_t out[2])
     out[0] = out[1] = 0;
     if (music)
         music_sample(out);
+    if (midi_on())
+        midi_sample(out);
     if (!track_on())
         return;
     volume = music ? music_heard() : song.state == HELD ? -1 : song.volume;

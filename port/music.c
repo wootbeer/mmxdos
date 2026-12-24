@@ -2,6 +2,7 @@
  * does (OPL3.MDI, SBPRO2.MDI): the same writes to the chip, checked against recordings of the
  * original. The instruments are the game's own, from SAMPLE.OPL. */
 #include "music.h"
+#include "midi.h"
 #include "state.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -208,6 +209,7 @@ static void note_on(int c, int key, int velocity, uint32_t length)
     ending[i].channel = c;
     ending[i].key = key;
     ending[i].left = length ? length : 1;       /* one of no length sounds for a tick */
+    midi_note(c, key, velocity);
     for (i = 0; i < NOTES && note[i].on; i++)
         ;
     if (i == NOTES || !sound)
@@ -232,8 +234,11 @@ static void all_off(void)
     for (i = 0; i < NOTES; i++)
         if (note[i].on)
             note_end(&note[i]);
-    for (i = 0; i < ENDS; i++)
+    for (i = 0; i < ENDS; i++) {
+        if (ending[i].left)
+            midi_note_end(ending[i].channel, ending[i].key);
         ending[i].left = 0;
+    }
 }
 
 /* ---------------------------------------------------------------- the song */
@@ -301,6 +306,7 @@ static int events(void)
                 int i;
                 channel[c & 15].volume = p[1] & 0x7F;
                 channel[c & 15].heard = channel[c & 15].volume * song.volume / 127;
+                midi_volume(c & 15, channel[c & 15].heard);
                 for (i = 0; i < NOTES; i++)
                     if (note[i].on && note[i].voice >= 0 && note[i].channel == (c & 15))
                         levels(&note[i]);
@@ -309,6 +315,7 @@ static int events(void)
             break;
         case 0xC:
             channel[c & 15].program = p[0];
+            midi_program(c & 15, p[0] & 0x7F);
             p++;
             break;
         case 0xD:
@@ -327,8 +334,10 @@ static void volume_now(void)
     int i;
 
     for (i = 0; i < CHANNELS; i++)
-        if (channel[i].volume >= 0)
+        if (channel[i].volume >= 0) {
             channel[i].heard = channel[i].volume * song.volume / 127;
+            midi_volume(i, channel[i].heard);
+        }
     for (i = 0; i < NOTES; i++)
         if (note[i].on && note[i].voice >= 0)
             levels(&note[i]);
@@ -342,8 +351,10 @@ void music_tick(void)
         return;
     song.ticks++;
     for (i = 0; i < ENDS; i++)
-        if (ending[i].left && --ending[i].left == 0)
+        if (ending[i].left && --ending[i].left == 0) {
             note_off(ending[i].channel, ending[i].key);
+            midi_note_end(ending[i].channel, ending[i].key);
+        }
     if ((!song.wait || --song.wait == 0) && events())
         return;
     if (song.volume != song.to) {
@@ -367,6 +378,7 @@ void music_start(const uint8_t *at, uint32_t size, uint32_t loops)
         channel[i].volume = -1;
         channel[i].heard = 127;
     }
+    midi_reset();
     song.start = song.at = at;
     song.end = at + size;
     song.wait = 0;
@@ -408,6 +420,22 @@ void music_volume(int to, int ms)
 
 int music_heard(void) { return song.paused ? -1 : song.volume; }
 double music_passed(void) { return song.ticks / 120.0; }
+
+/* General MIDI starts in the middle of it, or the song is now at another place */
+void music_midi(void)
+{
+    int i;
+
+    midi_reset();
+    for (i = 0; i < CHANNELS; i++) {
+        midi_program(i, channel[i].program & 0x7F);
+        if (channel[i].volume >= 0)
+            midi_volume(i, channel[i].heard);
+    }
+    for (i = 0; i < NOTES; i++)
+        if (song.playing && !song.paused && note[i].on)
+            midi_note(note[i].channel, note[i].key, note[i].velocity);
+}
 
 int music_open(const char *instruments)
 {
@@ -470,4 +498,6 @@ void music_state(state_part *part, int loading, uint8_t *memory)
             note[i].on = 0;
             song.playing = 0;
         }
+    if (loading)
+        music_midi();
 }

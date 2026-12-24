@@ -8,7 +8,7 @@ endif()
 file(GLOB ENGINE CONFIGURE_DEPENDS engine/*.c)          # from match/, by tools/port_c.py
 
 # the game's memory is one block read as bytes, words and dwords
-add_library(game STATIC cpu.c exe.c machine.c vga.c sound.c music.c opl.c state.c wide.c extras.c stretch.c rich.c visual.c tracks.c pack.c decoders/decoders.c decoders/mp3.c decoders/images.c script.c cgame.c
+add_library(game STATIC cpu.c exe.c machine.c vga.c sound.c music.c opl.c state.c wide.c extras.c stretch.c rich.c visual.c tracks.c midi.c pack.c decoders/decoders.c decoders/mp3.c decoders/images.c decoders/soundfont.c script.c cgame.c
   ../game/effects.c ../game/enemies.c ../game/map.c ../game/objects.c ../game/player.c
   ../game/sprites.c ../game/video.c ../game/view.c ${ENGINE})
 if(MSVC)
@@ -16,7 +16,7 @@ if(MSVC)
 endif()
 set_source_files_properties(${ENGINE} PROPERTIES COMPILE_OPTIONS "-Wno-type-limits;-Wno-restrict;-Wno-implicit-fallthrough;-Wno-sign-compare;-Wno-unused-variable;-Wno-unused-parameter;-Wno-unused-value;-Wno-unused-but-set-variable")
 set_source_files_properties(try.c PROPERTIES COMPILE_OPTIONS -Wno-missing-field-initializers)
-set_source_files_properties(decoders/decoders.c decoders/mp3.c decoders/images.c PROPERTIES COMPILE_OPTIONS -w)
+set_source_files_properties(decoders/decoders.c decoders/mp3.c decoders/images.c decoders/soundfont.c PROPERTIES COMPILE_OPTIONS -w)
 target_compile_options(game PUBLIC -Wall -Wextra -fno-strict-aliasing -fwrapv -Wno-cast-function-type)
 if(NOT WIN32)
   target_link_libraries(game PUBLIC m)

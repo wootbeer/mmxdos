@@ -17,6 +17,7 @@ void music_stop(void);
 void music_pause(int on);
 void music_volume(int to, int ms);              /* 0 to 127 */
 int music_heard(void);                          /* its volume now, as it fades; -1: paused */
+void music_midi(void);                          /* tells midi.c how the song is now */
 double music_passed(void);                      /* seconds of it so far */
 void music_tick(void);                          /* 120 a second */
 extern void (*music_wrote)(int reg, int value); /* for tests: every write to the chip */

@@ -19,7 +19,7 @@ static const struct page {
     int first, last;                /* its settings */
 } pages[PAGES] = {
     { "Settings", 0, -1 },
-    { "Game", SPEED, SKIP_INTRO },
+    { "Game", SPEED, QUICK },
     { "Display", FULLSCREEN, SHOW_FPS },
     { "Enhanced video", UPSCALE, SAVE_ART },
     { "Effects", SHAKE, CALM_MOTION },
@@ -433,6 +433,10 @@ void menu_draw(uint32_t *out)
         hint = "Left/Right: which   Enter or A: go";
     else if (row(at) == OWN_MUSIC)
         hint = own_music_text();
+    else if (row(at) == CARD)
+        hint = card_text();
+    else if (row(at) == QUICK)
+        hint = "Around the bosses, weapons and menus";
     else if (row(at) == ART || row(at) == SAVE_ART)
         hint = art_text(row(at) == SAVE_ART);
     centred(203, hint, GREY);

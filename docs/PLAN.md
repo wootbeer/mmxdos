@@ -83,7 +83,8 @@ small 386 interpreter, so the whole game plays while the rest is converted.
 - [x] Sound effects
 - [x] Music: the XMI songs on an OPL3, with the game's own instruments; the same chip writes as the
       original's driver
-- [ ] Music: MT-32 and General MIDI, as the original could
+- [x] Music: General MIDI with a SoundFont, as the original could
+- [ ] Music: MT-32, as the original could
 - [x] Saves in `MMX.GMS` as the original
 - [x] Settings: the menu (F12), `mmxdos.ini`, the command line, portable mode
 - [ ] The test programs start the game's timer on time, not at the script's first key (moves every
@@ -125,7 +126,7 @@ mode with `portable.txt`.
 ### Game
 - [x] Game speed 50%-150%, music and sound together at the same pitch
 - [x] Skip the logos and the opening
-- [ ] Skip the other screens' waits
+- [x] Shorter pauses on the other screens
 - [x] Go to any stage, the Sigma stages too (on the Cheats page)
 - Fixes for the original's bugs, each listed in the changelog
 

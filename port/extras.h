@@ -1,10 +1,10 @@
 /* What the original doesn't have, all off as it comes: the cheats, starting a stage again, going to any,
- * and no waiting for the opening. */
+ * and less waiting. */
 #ifndef EXTRAS_H
 #define EXTRAS_H
 #include "state.h"
 
-enum { X_SKIP, X_ENERGY, X_LIVES, X_WEAPON_ENERGY, X_WEAPONS, X_ARMOUR, X_TANKS, X_HADOUKEN, EXTRAS };
+enum { X_SKIP, X_QUICK, X_ENERGY, X_LIVES, X_WEAPON_ENERGY, X_WEAPONS, X_ARMOUR, X_TANKS, X_HADOUKEN, EXTRAS };
 extern int extra[EXTRAS];
 void extras_start(void);            /* after machine_start; without it the game is the original's */
 void extras_changed(void);          /* some of `extra` changed, or a state was loaded */
