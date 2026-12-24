@@ -119,7 +119,8 @@ mode with `portable.txt`.
 - [x] HUD: Default, Edge (the energy bars at the widescreen edges), small or none
 - [x] Interpolation for 120/144 Hz displays and slow game speeds
 - [x] Upscale 2x-4x (Scale2x/3x or smooth) before the filter
-- Replacement packs: PNGs named by the hash of each tile and sprite, with a dump mode to paint over
+- [x] Replacement packs: PNGs named by the hash of each tile and sprite, with a dump mode to paint over
+- [ ] The same for the menus, the title and the pictures between the stages
 
 ### Game
 - [x] Game speed 50%-150%, music and sound together at the same pitch

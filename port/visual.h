@@ -14,5 +14,6 @@ void visual_calm(uint32_t *colour, float seconds);
 extern float visual_part;           /* the picture is this far from the last one noted to the newest */
 void visual_note(void);             /* the game has finished a picture: where things are in it */
 void visual_draw(uint32_t *picture, int w, int side, int playing, float seconds);
+void visual_move(uint32_t *picture, int w, int h, int times);     /* what of it is a shake: after it, this many times as far */
 float visual_rumble(void);          /* how strong a rumble there should be since the last call, 0 to 1 */
 #endif

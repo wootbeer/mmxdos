@@ -18,6 +18,11 @@ enum { WIDE_HUD_USUAL, WIDE_HUD_EDGES, WIDE_HUD_SMALL, WIDE_HUD_NONE };
 extern int wide_hud;                /* the energy bars; small: they're for the caller to draw, from these */
 #define WIDE_BARS 4
 extern struct wide_bar { int x, units, most; } wide_bars[WIDE_BARS];    /* `most` 0: there isn't one */
+extern int wide_art;                /* the frames are kept with the art of pack.h, for wide_large */
+void wide_forget(void);             /* that art is gone */
+/* After wide_indexes gave 2: the picture k times as large, in these colours, with the player's art. First
+ * all but the energy bars, then those over it */
+void wide_large(uint32_t *out, int side, int k, const uint32_t *colour, int bars_too);
 extern float wide_part;             /* how far the picture is from the last of the game's to this one */
 extern void (*wide_finished)(void); /* called at each picture of a stage the game has finished */
 void wide_state(state_part *part, int loading);

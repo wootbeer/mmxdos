@@ -11,6 +11,7 @@
 #include "stretch.h"
 #include "tracks.h"
 #include "visual.h"
+#include "pack.h"
 #include "wide.h"
 #include <SDL.h>
 #include <stdlib.h>
@@ -473,9 +474,20 @@ static void wide_set(void)
 {
     wide_smooth = SET(MOTION);
     wide_hud = SET(HUD);
-    wide_on(SET(WIDESCREEN) ? SET(WIDESCREEN) : wide_smooth || wide_hud ? WIDE_BRIGHT : WIDE_OFF);
+    wide_art = SET(ART) || SET(SAVE_ART);
+    wide_on(SET(WIDESCREEN) ? SET(WIDESCREEN) : wide_smooth || wide_hud || wide_art ? WIDE_BRIGHT : WIDE_OFF);
     vga_shown = wide_smooth ? 0 : visual_note;
     wide_finished = wide_smooth ? visual_note : 0;
+}
+
+/* the player's own art, or files of the game's, or neither */
+static void art_set(void)
+{
+    pack_on = SET(ART);
+    pack_dump = SET(SAVE_ART);
+    wide_forget();
+    pack_look();
+    wide_set();
 }
 
 static void fill(uint32_t *to, int w, int x, int y, int wide, int high, uint32_t colour)
@@ -488,7 +500,7 @@ static void fill(uint32_t *to, int w, int x, int y, int wide, int high, uint32_t
 }
 
 /* the small energy bars: X's, his weapon's below, and the boss's on the right */
-static void small_bars(uint32_t *to, int w)
+static void small_bars(uint32_t *to, int w, int k)
 {
     int i;
 
@@ -499,10 +511,50 @@ static void small_bars(uint32_t *to, int w)
             continue;
         units = b->units < 0 ? 0 : b->units > most ? most : b->units;
         x = right ? w - 6 - most * 2 : 6;
-        fill(to, w, x - 1, y - 1, most * 2 + 2, 5, 0xFF101018u);
-        fill(to, w, x + (right ? (most - units) * 2 : 0), y, units * 2, 3,
+        fill(to, w * k, (x - 1) * k, (y - 1) * k, (most * 2 + 2) * k, 5 * k, 0xFF101018u);
+        fill(to, w * k, (x + (right ? (most - units) * 2 : 0)) * k, y * k, units * 2 * k, 3 * k,
              right ? 0xFFF05048u : !own ? 0xFF58B8F8u : units * 4 <= most ? 0xFFF07038u : 0xFFF8D858u);
     }
+}
+
+/* The picture as `now` and before the effects as `was`, `k` times as large with the player's own art */
+static const uint32_t *with_art(const uint32_t *was, const uint32_t *now, int side, int left, int right, const int active[2],
+                                const uint32_t *colour, int k)
+{
+    static uint32_t *large;
+    static int size;
+    int w = 320 + 2 * side, x, y, i, j, part = SET(WIDESCREEN) == WIDE_BRIGHT ? 256 : 141;
+
+    if (size < w * 200 * k * k) {
+        free(large);
+        large = malloc((size_t)(size = w * 200 * k * k) * 4);
+    }
+    if (!large) {
+        size = 0;
+        return 0;
+    }
+    wide_large(large, side, k, colour, 0);
+    for (y = 0; y < 200 * k; y++)               /* the sides, as in draw */
+        for (x = 0; x < w; x++) {
+            uint32_t *to = large + (y * w + x) * k;
+            int none = x < left || x >= w - right, dim = x < side - active[0] || x >= side + 320 + active[1];
+            for (i = 0; (none || dim) && i < k; i++)
+                to[i] = none ? 0xFF000000u : 0xFF000000u | ((to[i] & 0xFF00FF) * (uint32_t)part >> 8 & 0xFF00FF) |
+                                             ((to[i] & 0xFF00) * (uint32_t)part >> 8 & 0xFF00);
+        }
+    wide_large(large, side, k, colour, 1);
+    for (y = 0; y < 200; y++)                   /* the effects, as they changed each pixel */
+        for (x = 0; x < w; x++) {
+            uint32_t a = was[y * w + x], b = now[y * w + x];
+            if (a != b)
+                for (j = 0; j < k; j++)
+                    for (i = 0; i < k; i++) {
+                        uint32_t *to = large + ((y * k + j) * w + x) * k + i;
+                        *to = pack_tint(*to, a, b);
+                    }
+        }
+    visual_move(large, w * k, 200 * k, k);
+    return large;
 }
 
 /* the game's pictures and ours, over the last half second */
@@ -538,7 +590,8 @@ static float moving(void)
 static void draw(void)
 {
     static uint8_t index[WIDE_W * 200], bright[WIDE_W * 200];
-    static uint32_t picture[WIDE_W * 200];
+    static uint32_t picture[WIDE_W * 200], before[WIDE_W * 200];
+    const uint32_t *large = 0;
     uint32_t colour[256], dim[256];
     int w, h, i, x, y, side, left, right, all, active[2], how = look(), shown;
     float seconds = moving(), strong;
@@ -565,14 +618,20 @@ static void draw(void)
                          : (x < side - active[0] || x >= side + 320 + active[1] ? dim : colour)[index[i]];
         }
     visual_part = wide_part;
+    if (SET(ART))
+        memcpy(before, picture, sizeof before);
     visual_draw(picture, all, side, !machine_in_menu(), seconds);
+    if (shown == 2 && SET(ART) && pack_files())
+        large = with_art(before, picture, side, left, right, active, colour, pack_large());
+    if (!large)
+        visual_move(picture, all, 200, 1);
     if (shown == 2 && SET(HUD) == WIDE_HUD_SMALL)
-        small_bars(picture, all);
+        small_bars(large ? (uint32_t *)large : picture, all, large ? pack_large() : 1);
     if ((strong = visual_rumble()) > 0 && pad)
         SDL_GameControllerRumble(pad, (uint16_t)(strong * 65535), (uint16_t)(strong * 40000), (uint32_t)(100 + strong * 220));
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
-    filter_draw(renderer, picture, all, 200, SET(FILTER), SET(UPSCALE), to, SET(ASPECT) == AS_INTEGER);
+    filter_draw(renderer, picture, all, 200, SET(FILTER), SET(UPSCALE), large, pack_large(), to, SET(ASPECT) == AS_INTEGER);
     rate();
     if (menu_open || menu_saying() || menu_corner[0])
         draw_menu(w, h);
@@ -629,6 +688,9 @@ void setting_changed(int i)
             SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
         }
         break;
+    case ART: case SAVE_ART:
+        art_set();
+        break;
     case MOTION: case HUD:
         wide_set();
         break;
@@ -675,6 +737,19 @@ const char *own_music_text(void)
         return "Files in a folder named music: see README";
     snprintf(text, sizeof text, "%s%s", track_on() ? "Playing " : "No file for this song: see README",
              track_on() ? track_name() : "");
+    return text;
+}
+
+const char *art_text(int saving)
+{
+    static char text[80];
+
+    if (saving && SET(SAVE_ART))
+        snprintf(text, sizeof text, "%d saved, in a folder named art", pack_dumped());
+    else if (!saving && SET(ART))
+        snprintf(text, sizeof text, pack_files() ? "%d files, up to %dx as large" : "No files in a folder named pack", pack_files(), pack_large());
+    else
+        return saving ? "As you play: PNG files, to paint over" : "PNG files in a folder named pack: see README";
     return text;
 }
 
@@ -779,7 +854,7 @@ static void print_help(void)
 int main(int argc, char **argv)
 {
     const char *given = 0, *error;
-    char folder[1024], message[1400], path[1200];
+    char folder[1024], message[1400], path[1200], own_folder[1400];
     int i, k, mute = 0, running = 1, bad;
     uint64_t last, clock = 0;
     SDL_AudioSpec want = { 0 };
@@ -864,7 +939,10 @@ int main(int argc, char **argv)
         rich[i] = SET(LEVEL_X + i);
     for (i = 0; i < VISUALS; i++)
         visual[i] = SET(SHAKE + i);
-    wide_set();
+    settings_beside("pack", message, sizeof message);
+    settings_beside("art", own_folder, sizeof own_folder);
+    pack_folders(message, game_path("pack", path, sizeof path), own_folder);
+    art_set();
     for (i = 0; i < EXTRAS; i++)
         extra[i] = SET(SKIP_INTRO + i);
     extras_start();

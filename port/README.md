@@ -38,6 +38,7 @@ the same memory, laid out as the original's.
 | `rich.c` | the sound extras: channels, stereo, reverb and the rest |
 | `tracks.c`, `decoders/` | your own music |
 | `visual.c` | the visual effects |
+| `pack.c` | your own art |
 | `stretch.c` | the sound at another game speed, at its own pitch |
 | `check.c`, `script.c`, `try.c` | `mmxdos-check`: the game without a window, for tests |
 
@@ -85,12 +86,13 @@ plays as the original.
     of enemies that need the same colours aren't both woken: one waits until the original's distance.
     Past a stage's ends, and beside menus and cutscenes, it's black
   - Filter (none as it comes): LCD, CRT, curved CRT, scanlines, smooth
+  - Brightness, and colours: vivid, warm, cool, cinematic, muted, grey, or by stage: one of those for each
+  - Show frame rate: the game's own pictures a second, and the window's
+- **Enhanced video**, all off as it comes:
   - Upscale: 2x and 3x (Scale2x and Scale3x) or smooth, before any of the filters
   - Smooth motion: the stages move as evenly as your screen can show, not in the game's 35 pictures a second.
     Its pictures are a 35th of a second behind the original's, no more. The game itself runs just the same
   - Energy bars: the original's, at the edges in widescreen, small (thin lines in the corners), or off
-  - Brightness, and colours: vivid, warm, cool, cinematic, muted, grey, or by stage: one of those for each
-  - Show frame rate: the game's own pictures a second, and the window's
 - **Effects**, all off as they come:
   - Screen shake (soft, strong) and gamepad rumble: explosions, X hurt, a boss beaten
   - Flash when hurt, sparks from hits, muzzle flash, and bigger explosions with a ring and sparks
@@ -122,6 +124,23 @@ plays as the original.
   and without its capsule. What they give isn't yours: it's gone when you switch them off, and never in the
   game's own saves. While a part or tank is given, the real one can't be found, so switch it off for that.
   `Go to` starts any stage at once, the four Sigma stages too; what you win there is kept
+
+### Your own art
+Paint over the stages' sprites and scenery:
+1. Switch on Save the game's art and play. Each picture seen goes as a PNG into a folder named `art`, beside
+   `mmxdos.ini`: `x` (him and his shots), `effects`, `bars`, and for each stage `chillpenguin-sprites`,
+   `chillpenguin-blocks` (the stage, 16 x 16 a block) and `chillpenguin-back` (what's behind it). One of each, once.
+2. Copy those you want to change, and `colours.txt`, into a folder named `pack`, beside `mmxdos.ini` or in the game's
+   folder. Paint them. Keep the name; how the folders in it are named doesn't matter.
+3. Switch on Your own art. Files are read as it's switched on, so off and on again shows what you've changed.
+
+A file can be the size it was, or exactly 2, 3 or 4 times that, with see-through parts and soft edges. When the
+game changes colours (fades, a hurt enemy's flash, X with another weapon) the painted ones change alike:
+`colours.txt` has what they were. The blocks and frames meet without a gap, so mind the edges. While there are
+files to use, Upscale and the smooth filter are left out of the stages. The menus, the title and the
+pictures between the stages can't be changed yet.
+
+The files in `art` are Capcom's pictures. Don't share them; share only what you've drawn.
 
 ### Your own music
 Put files in a folder named `music`, beside `mmxdos.ini` or in the game's folder, and switch on Your own
@@ -178,6 +197,8 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
   there were any; with all of them on (`-V 0110...`, in the order of `visual.h`) the memory is the same too.
 - With smooth motion and the bars moved (`-I FILE`, `-H N`) the memory is the same in all 13 stages, and each of
   the game's own pictures is drawn as it draws them, to the pixel.
+- `-D` saves the art of each of the 13 stages and `-P` draws them again from those files alone: not a pixel
+  differs, and the game's memory is the same.
 - `-v` checks each call of a C routine against the original from the same state, and the calls inside
   it as well: about 200 are called in the first 25 seconds of the 13 stages, and all agree.
 - `-C` leaves the routines that wait to the original, and `-L FILE` writes down every call of a C routine, so a run with

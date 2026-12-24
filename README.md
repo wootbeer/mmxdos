@@ -37,8 +37,8 @@ Early. See [docs/PLAN.md](docs/PLAN.md).
   `icon/`, drawn by `tools/make_icon.py` (PNGs from 16 to 1024 pixels, and a Windows `.ico`).
 - **Started:** the port ([port/](port)): a native Windows and Linux program that plays from your own
   copy, with music, sound effects, keyboard, gamepad, a settings menu, save states and
-  rewind, and optional screen filters, widescreen, game speed, cheats, visual effects, sound extras
-  and your own music. 530 routines run as C, among them every enemy and boss, the menus, the opening, the ending and the main loop
+  rewind, and optional screen filters, widescreen, game speed, cheats, visual effects, sound extras,
+  and your own music and art. 530 routines run as C, among them every enemy and boss, the menus, the opening, the ending and the main loop
   (`game/`, and `port/engine/`, made from `match/` and from the enemies' machine code), and the rest from your `MMXRUN.EXE`. All 13 stages start and run the same as the original, and the music plays note for note as its driver did.
 - **Next:** more of the port's extras; more routines to C.
 

@@ -25,6 +25,7 @@ void menu_draw(uint32_t *out);
 void setting_changed(int i);        /* makes it so */
 void state_do(int what);            /* DO_SAVE or DO_LOAD, in the slot set */
 void slot_path(char *out, size_t size);
+const char *art_text(int saving);               /* the same for the art, or for saving the game's */
 const char *own_music_text(void);         /* what plays, or how to have it */
 const char *own_key_name(int button);   /* the key the game's own options have for a button, or 0 */
 #endif

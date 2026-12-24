@@ -402,21 +402,33 @@ static void bloom(uint32_t *picture, int w, float much)
         }
 }
 
-static void moved(uint32_t *picture, int w, int dx, int dy)
+static int move_x, move_y;
+
+void visual_move(uint32_t *picture, int w, int h, int times)
 {
-    static uint32_t from[WIDEST * 200];
-    int i, j;
+    static uint32_t *from;
+    static size_t size;
+    size_t n = (size_t)w * (size_t)h;
+    int i, j, dx = move_x * times, dy = move_y * times;
 
     if (!dx && !dy)
         return;
-    memcpy(from, picture, (size_t)w * 200 * 4);
-    for (j = 0; j < 200; j++)
+    if (size < n) {
+        free(from);
+        from = malloc((size = n) * 4);
+    }
+    if (!from) {
+        size = 0;
+        return;
+    }
+    memcpy(from, picture, n * 4);
+    for (j = 0; j < h; j++) {
+        int y = j - dy < 0 ? 0 : j - dy >= h ? h - 1 : j - dy;
         for (i = 0; i < w; i++) {
-            int x = i - dx, y = j - dy;
-            x = x < 0 ? 0 : x >= w ? w - 1 : x;
-            y = y < 0 ? 0 : y > 199 ? 199 : y;
-            picture[j * w + i] = from[y * w + x];
+            int x = i - dx;
+            picture[j * w + i] = from[y * w + (x < 0 ? 0 : x >= w ? w - 1 : x)];
         }
+    }
 }
 
 /* a ring growing out of each explosion, and its light */
@@ -502,6 +514,7 @@ void visual_draw(uint32_t *picture, int w, int side, int playing, float seconds)
           calm = visual[VISUAL_CALM_FLASHES] ? 0.4f : 1;
     int i, j, k, dx = 0, dy = 0, lit;
 
+    move_x = move_y = 0;
     if (!visual_on() || w > WIDEST)
         return;
     if (playing && known) {
@@ -551,7 +564,8 @@ void visual_draw(uint32_t *picture, int w, int side, int playing, float seconds)
                 add[0] = 230 * much;
                 picture[j * w + i] = mixed(picture[j * w + i], add, 1 - much);
             }
-    moved(picture, w, dx, dy);
+    move_x = dx;
+    move_y = dy;
     red -= red * seconds * 7;
     muzzle -= seconds * 11;
     shaking -= (shaking * 5 + 1) * seconds;

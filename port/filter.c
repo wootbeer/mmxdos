@@ -288,17 +288,20 @@ static void put(SDL_Renderer *r, SDL_Texture *t, SDL_Rect to, int bent, int w, i
     SDL_RenderGeometry(r, t, v, (ACROSS + 1) * (DOWN + 1), index, ACROSS * DOWN * 6);
 }
 
-void filter_draw(SDL_Renderer *r, const uint32_t *picture, int w, int h, int filter, int up, SDL_Rect to, int whole)
+void filter_draw(SDL_Renderer *r, const uint32_t *picture, int w, int h, int filter, int up, const uint32_t *ready, int more, SDL_Rect to, int whole)
 {
     static uint32_t *large;
     static size_t large_size;
     static const int times[] = { 1, 2, 3, 4 };
     static const int brighter[] = { 0, 90, 130, 130, 110, 0 };  /* for what the mask takes away */
     int scale = (to.h / h > to.w / w ? to.h / h : to.w / w) + 1, across, bent = filter == FILTER_CURVED, edge = bent ? BORDER : 0;
-    int k = filter == FILTER_SMOOTH ? 4 : times[up];
+    int k = ready ? more : filter == FILTER_SMOOTH ? 4 : times[up], soft = !ready && k == 4 && (!filter || filter == FILTER_SMOOTH);
     SDL_Texture *t;
 
-    if (k > 1) {
+    if (ready) {
+        picture = ready;
+        filter = filter == FILTER_SMOOTH ? 0 : filter;
+    } else if (k > 1) {
         if (large_size < (size_t)(w * h * k * k)) {
             free(large);
             large = malloc((large_size = (size_t)(w * h * k * k)) * 4);
@@ -313,10 +316,10 @@ void filter_draw(SDL_Renderer *r, const uint32_t *picture, int w, int h, int fil
             corners(picture, w, h, k, large);
         picture = large;
     }
-    if (!need(r, &source, w * k, h * k, SDL_TEXTUREACCESS_STREAMING, k == 4 && (!filter || filter == FILTER_SMOOTH)))
+    if (!need(r, &source, w * k, h * k, SDL_TEXTUREACCESS_STREAMING, soft))
         return;
     SDL_UpdateTexture(source.t, 0, picture, w * k * 4);
-    if (k == 4 && (!filter || filter == FILTER_SMOOTH)) {
+    if (soft) {
         SDL_RenderCopy(r, source.t, 0, &to);
         return;
     }

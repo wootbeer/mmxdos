@@ -13,6 +13,7 @@
  * -R WHICH VALUE sets a sound extra (rich.h), -M FOLDER has the music from files there (tracks.h).
  * -H N has the energy bars of -w's picture as wide.h has them. -I FILE: then the 120 pictures of the next
  * half second with smooth motion, 448 x 200 of three bytes a pixel.
+ * -D FOLDER saves the art seen (pack.h); -P FOLDER FILE draws the last picture with the art there.
  * -V 0101... draws visual effects (visual.h), in their order: for -p and the hash.
  * It prints the same hash of the screen as rig/run.py for the same run. */
 #include "script.h"
@@ -22,6 +23,7 @@
 #include "rich.h"
 #include "tracks.h"
 #include "visual.h"
+#include "pack.h"
 #include "stretch.h"
 #include <stdlib.h>
 #include <string.h>
@@ -112,6 +114,35 @@ static void check_states(uint64_t from, uint64_t end, const char *file)
     free(a);
 }
 
+/* the stage with art from files, and whether it's the game's picture where it has none */
+static void show_large(const char *path)
+{
+    static uint8_t index[200 * WIDE_W];
+    static uint32_t out[200 * WIDE_W * 16];
+    uint32_t colour[256];
+    int i, k = pack_large(), left, right, active[2], shown = wide_indexes(index, WIDE_SIDE, &left, &right, active, 0), wrong = 0;
+    FILE *f = fopen(path, "wb");
+
+    for (i = 0; i < 256; i++)
+        colour[i] = 0xFF000000u | (uint32_t)(vga_dac[i * 3] * 255 / 63) << 16 | (uint32_t)(vga_dac[i * 3 + 1] * 255 / 63) << 8 |
+                    (uint32_t)(vga_dac[i * 3 + 2] * 255 / 63);
+    wide_large(out, WIDE_SIDE, k, colour, 0);
+    wide_large(out, WIDE_SIDE, k, colour, 1);
+    for (i = 0; i < 200 * WIDE_W; i++)
+        wrong += i % WIDE_W >= left && i % WIDE_W < WIDE_W - right &&
+                 out[i / WIDE_W * k * WIDE_W * k + i % WIDE_W * k] != colour[index[i]];
+    printf("art: %d files, %d times as large; %d pixels not as the game's%s\n", pack_files(), k, wrong,
+           shown == 2 ? "" : " (not a stage now)");
+    if (!f)
+        return;
+    fprintf(f, "P6 %d %d 255\n", WIDE_W * k, 200 * k);
+    for (i = 0; i < 200 * WIDE_W * k * k; i++) {
+        uint8_t c[3] = { (uint8_t)(out[i] >> 16), (uint8_t)(out[i] >> 8), (uint8_t)out[i] };
+        fwrite(c, 1, 3, f);
+    }
+    fclose(f);
+}
+
 /* half a second more, 120 pictures of it: the stage as it's drawn with smooth motion */
 static void run_between(const char *path)
 {
@@ -159,7 +190,7 @@ int main(int argc, char **argv)
     const char *memory = 0, *picture = 0, *wav = 0, *state = 0, *wide = 0, *play = 0, *only = 0, *error;
     uint64_t state_at = 0;
     clock_t t;
-    const char *extras = 0, *looks = 0, *between = 0;
+    const char *extras = 0, *looks = 0, *between = 0, *dump = 0, *pack = 0, *large = 0;
     uint64_t go_at = 0;
     int i, k, bad, times = 0, go_to = 0;
 
@@ -190,6 +221,8 @@ int main(int argc, char **argv)
         } else if (!strcmp(argv[i], "-m")) memory = argv[++i];
         else if (!strcmp(argv[i], "-p")) picture = argv[++i];
         else if (!strcmp(argv[i], "-H")) wide_hud = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "-D")) dump = argv[++i];
+        else if (!strcmp(argv[i], "-P")) pack = argv[++i], large = argv[++i];
         else if (!strcmp(argv[i], "-I")) between = argv[++i];
         else if (!strcmp(argv[i], "-w")) wide = argv[++i];
         else if (!strcmp(argv[i], "-a")) wide = play = argv[++i];
@@ -219,7 +252,14 @@ int main(int argc, char **argv)
     }
     machine_start(argv[1]);
     wide_smooth = between != 0;
-    if (wide || between || wide_hud)
+    if (dump || pack) {
+        pack_folders(pack ? pack : "", "", dump ? dump : "");
+        pack_dump = dump != 0;
+        pack_on = pack != 0;
+        wide_art = 1;
+        pack_look();
+    }
+    if (wide || dump || pack || between || wide_hud)
         wide_on(play ? WIDE_PLAY : WIDE_BRIGHT);
     if (extras)
         extras_start();
@@ -284,6 +324,10 @@ int main(int argc, char **argv)
         fwrite(rgb, 1, sizeof rgb, f);
         fclose(f);
     }
+    if (dump)
+        printf("%d pictures saved\n", pack_dumped());
+    if (pack)
+        show_large(large);
     if (between)
         run_between(between);
     if (wide) {
