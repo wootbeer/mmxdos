@@ -5,6 +5,7 @@
 #include "machine.h"
 #include "visual.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define PLAYER    0x2AFE67u
@@ -41,18 +42,20 @@ enum { TYPE = 0, STATE = 0x19, HITS = 0x15, FLAGS = 0x1B, LEFT = 0x21, X = 0x25,
 #define LAYER_ATTR_B 0x20
 
 int visual[VISUALS];
+float visual_part = 1;
 
-struct light { float x, y, r, colour[3]; };
+struct light { float x, y, dx, dy, r, colour[3]; };       /* dx, dy: to where it was a picture ago */
 static struct light lights[MANY];               /* in the picture shown: the stage's pixels */
 static int many_lights;
-static struct { float x, y, wide, dark; } shadow[64];
+static struct { float x, y, dx, wide, dark; } shadow[64];
 static int shadows, camera_x, camera_y, shaken;
 static struct { float x, y, vx, vy, left, all, colour[3]; } spark[400];
 static struct { float x, y, age, size; int on; } blast[24];
 static float red, shaking, rumble, muzzle, muzzle_x, muzzle_y, muzzle_colour[3];
 
-static struct { uint8_t used, hurt, boom; } was[MANY];
+static struct { uint8_t used, hurt, boom; int x; } was[MANY];
 static uint8_t shot_was[5];
+static int shot_x[5], shot_y[5], camera_dx, camera_dy, shaken_was, player_x, player_y;
 static int known, hits_was, flags_was, stage_was;
 static uint32_t frames_was;
 static int cleared;
@@ -140,7 +143,10 @@ static void blow(float x, float y, float size)
     rumble += 0.25f * size;
 }
 
-static void light(float x, float y, float r, const float colour[3], float much)
+/* how far back it was, if it's the same thing still */
+static float back(int was_at, int is, int same) { return same && abs(was_at - is) < 40 ? (float)(was_at - is) : 0; }
+
+static void light(float x, float y, float dx, float dy, float r, const float colour[3], float much)
 {
     int i;
 
@@ -148,6 +154,8 @@ static void light(float x, float y, float r, const float colour[3], float much)
         return;
     lights[many_lights].x = x;
     lights[many_lights].y = y;
+    lights[many_lights].dx = dx;
+    lights[many_lights].dy = dy;
     lights[many_lights].r = r;
     for (i = 0; i < 3; i++)
         lights[many_lights].colour[i] = colour[i] * much;
@@ -182,7 +190,7 @@ static int covered(int x, int y)
 }
 
 /* on the first ground below, to 90 pixels */
-static void shade(uint32_t obj)
+static void shade(uint32_t obj, float dx)
 {
     int x = whole(obj + X), bottom = whole(obj + BOTTOM), wide = whole(obj + RIGHT) - whole(obj + LEFT), y;
 
@@ -199,6 +207,7 @@ static void shade(uint32_t obj)
             if (covered(x, y - 2) && covered(x, y + 2)) /* deep snow: it hides their feet */
                 y -= 6;
             shadow[shadows].x = (float)x;
+            shadow[shadows].dx = dx;
             shadow[shadows].y = (float)y;
             shadow[shadows].wide = (float)wide * 0.6f + 5;
             shadow[shadows++].dark = 0.55f * (1 - (y > bottom ? (float)(y - bottom) : 0) / 100);
@@ -206,7 +215,7 @@ static void shade(uint32_t obj)
         }
 }
 
-static void taken(void)
+void visual_note(void)
 {
     int i, count = whole(OBJECT_COUNT), hits, flags, stage, fresh;
     uint32_t o, frames;
@@ -221,8 +230,11 @@ static void taken(void)
         visual_forget();
     fresh = !known;
     many_lights = shadows = 0;
+    camera_dx = (int)back(camera_x, whole(CAMERA_X), !fresh);
+    camera_dy = (int)back(camera_y, whole(CAMERA_Y), !fresh);
     camera_x = whole(CAMERA_X);
     camera_y = whole(CAMERA_Y);
+    shaken_was = shaken;
     shaken = whole(SHAKE_X);
     count = count < 0 ? 0 : count > MANY ? MANY : count;
     for (i = 0; i < count; i++) {
@@ -241,7 +253,8 @@ static void taken(void)
             sparks((float)whole(o + X), (float)whole(o + Y), 7, 130, metal);
         }
         if (used && M[o + FLAGS] & ON_SCREEN && run >= ENEMIES && visual[VISUAL_SHADOWS])
-            shade(o);
+            shade(o, back(was[i].x, whole(o + X), !fresh && was[i].used));
+        was[i].x = whole(o + X);
         was[i].used = (uint8_t)used;
         was[i].hurt = (uint8_t)hurt;
         was[i].boom = (uint8_t)boom;
@@ -255,7 +268,8 @@ static void taken(void)
         kind >>= 2;
         if (used && kind >= 0 && kind < 10 && !covered(whole(o + X), whole(o + Y))) {
             const float *c = kind ? weapons[kind] : charges[level];
-            light((float)whole(o + X), (float)whole(o + Y), 34 + 14.0f * (float)level, c, 0.55f + 0.2f * (float)level);
+            light((float)whole(o + X), (float)whole(o + Y), back(shot_x[i], whole(o + X), !fresh && shot_was[i]),
+                  back(shot_y[i], whole(o + Y), !fresh && shot_was[i]), 34 + 14.0f * (float)level, c, 0.55f + 0.2f * (float)level);
             if (!fresh && !shot_was[i]) {
                 muzzle = 1;
                 muzzle_x = (float)whole(o + X);
@@ -266,13 +280,18 @@ static void taken(void)
             }
         }
         shot_was[i] = (uint8_t)used;
+        shot_x[i] = whole(o + X);
+        shot_y[i] = whole(o + Y);
     }
     i = whole(CHARGE);
     if (M[STATUS] & 0x40 && i >= 1 && i <= 3)   /* the buster charging */
-        light((float)whole(PLAYER + X), (float)whole(PLAYER + Y), 34 + 12.0f * (float)i, charges[i],
+        light((float)whole(PLAYER + X), (float)whole(PLAYER + Y), back(player_x, whole(PLAYER + X), !fresh),
+              back(player_y, whole(PLAYER + Y), !fresh), 34 + 12.0f * (float)i, charges[i],
               0.35f + 0.15f * (float)i);
     if (whole(PLAYER) >= 3 && whole(PLAYER) != 8 && visual[VISUAL_SHADOWS])
-        shade(PLAYER);
+        shade(PLAYER, back(player_x, whole(PLAYER + X), !fresh));
+    player_x = whole(PLAYER + X);
+    player_y = whole(PLAYER + Y);
     if (!fresh && hits < hits_was) {
         red = 1;
         shaking += 3.5f;
@@ -441,7 +460,7 @@ static void shadows_draw(uint32_t *picture, int w, float ox, float oy)
             continue;
         for (j = -1; j <= 4; j++)
             for (i = (int)-shadow[n].wide; i <= (int)shadow[n].wide; i++) {
-                int x = (int)(shadow[n].x + ox) + i, y = (int)(shadow[n].y + oy) + j;
+                int x = (int)floorf(shadow[n].x + shadow[n].dx * (1 - visual_part) + ox + 0.5f) + i, y = (int)(shadow[n].y + oy) + j;
                 float d = (float)(i * i) / (shadow[n].wide * shadow[n].wide) + (float)((j - 1) * (j - 1)) / 12;
                 if (d < 1 && x >= 0 && x < w && y >= 0 && y < 200)
                     picture[y * w + x] = mixed(picture[y * w + x], none, 1 - shadow[n].dark * (1 - d * d));
@@ -478,10 +497,11 @@ static void sparks_draw(uint32_t *picture, int w, float ox, float oy, float seco
 
 void visual_draw(uint32_t *picture, int w, int side, int playing, float seconds)
 {
-    float ox = (float)(side - camera_x - shaken), oy = (float)-camera_y, calm = visual[VISUAL_CALM_FLASHES] ? 0.4f : 1;
+    float ago = 1 - visual_part, shook = (float)shaken + (float)(shaken_was - shaken) * ago;
+    float ox = (float)(side - camera_x) - (float)camera_dx * ago - shook, oy = (float)-camera_y - (float)camera_dy * ago,
+          calm = visual[VISUAL_CALM_FLASHES] ? 0.4f : 1;
     int i, j, k, dx = 0, dy = 0, lit;
 
-    vga_shown = taken;
     if (!visual_on() || w > WIDEST)
         return;
     if (playing && known) {
@@ -491,7 +511,7 @@ void visual_draw(uint32_t *picture, int w, int side, int playing, float seconds)
         memset(glow, 0, sizeof glow);
         lit = visual[VISUAL_LIGHT] || visual[VISUAL_MUZZLE] || visual[VISUAL_BLASTS];
         for (i = 0; i < many_lights && visual[VISUAL_LIGHT]; i++)
-            add_light(w, lights[i].x + ox, lights[i].y + oy, lights[i].r, lights[i].colour, 1);
+            add_light(w, lights[i].x + lights[i].dx * ago + ox, lights[i].y + lights[i].dy * ago + oy, lights[i].r, lights[i].colour, 1);
         if (visual[VISUAL_MUZZLE] && muzzle > 0) {
             static const float white[3] = { 1, 1, 1 };
             add_light(w, muzzle_x + ox, muzzle_y + oy, 46, muzzle_colour, 1.5f * muzzle * calm);
@@ -510,7 +530,7 @@ void visual_draw(uint32_t *picture, int w, int side, int playing, float seconds)
             }
         sparks_draw(picture, w, ox, oy, seconds);
         if (visual[VISUAL_CALM_MOTION])
-            dx = shaken;                        /* the game's own shake, taken back */
+            dx = (int)(shook + 0.5f);                        /* the game's own shake, taken back */
         else if (visual[VISUAL_SHAKE] && shaking > 0.3f) {
             float most = shaking > 5 ? 5 : shaking;
             most *= visual[VISUAL_SHAKE] == 1 ? 0.6f : 1.2f;

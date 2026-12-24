@@ -22,7 +22,7 @@ static const struct page {
     { "Game", SPEED, SKIP_INTRO },
     { "Display", FULLSCREEN, SHOW_FPS },
     { "Effects", SHAKE, CALM_MOTION },
-    { "Sound", VOLUME, LEVEL_OTHERS },
+    { "Sound", VOLUME, LEVEL_BLASTS },
     { "Sound extras", CHANNELS, OWN_MUSIC },
     { "Gamepad", DEADZONE, PAD_RIGHT_STICK },
     { "Keyboard", KEY_FIRE, KEY_RIGHT },

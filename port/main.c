@@ -435,7 +435,7 @@ static void draw_menu(int w, int h)
 }
 
 /* The colours of the look chosen, and the brightness */
-static uint32_t looked(const uint8_t *dac)
+static uint32_t looked(const uint8_t *dac, int k)
 {
     /* how much colour is left, and of red, green and blue; cinematic also has deeper darks */
     static const struct { double colour, part[3], deep; } looks[] = {
@@ -445,7 +445,7 @@ static uint32_t looked(const uint8_t *dac)
     };
     double grey = (dac[0] * 0.299 + dac[1] * 0.587 + dac[2] * 0.114) / 63, v;
     uint32_t all = 0xFF;
-    int i, k = SET(LOOK);
+    int i;
 
     if (!k && SET(BRIGHTNESS) == 100)
         return 0xFF000000u | (uint32_t)(dac[0] * 255 / 63) << 16 | dac[1] * 255 / 63 << 8 | dac[2] * 255 / 63;
@@ -457,6 +457,52 @@ static uint32_t looked(const uint8_t *dac)
         all = all << 8 | (uint32_t)((v > 1 ? 1 : v) * 255 + 0.5);
     }
     return all;
+}
+
+/* the colours' look: "by stage" has one for each, and none on the other screens */
+static int look(void)
+{
+    static const uint8_t each[13] = { 4, 3, 3, 2, 2, 1, 4, 1, 1, 4, 4, 5, 4 };     /* as in the settings' words */
+    uint32_t stage = mem32(0x29F1F4);
+
+    return SET(LOOK) <= 6 ? SET(LOOK) : stage < 13 && !machine_in_menu() ? each[stage] : 0;
+}
+
+/* The drawing that the stages' pictures need beyond the game's own, and who notes where things are */
+static void wide_set(void)
+{
+    wide_smooth = SET(MOTION);
+    wide_hud = SET(HUD);
+    wide_on(SET(WIDESCREEN) ? SET(WIDESCREEN) : wide_smooth || wide_hud ? WIDE_BRIGHT : WIDE_OFF);
+    vga_shown = wide_smooth ? 0 : visual_note;
+    wide_finished = wide_smooth ? visual_note : 0;
+}
+
+static void fill(uint32_t *to, int w, int x, int y, int wide, int high, uint32_t colour)
+{
+    int i;
+
+    for (; high--; y++)
+        for (i = 0; i < wide; i++)
+            to[y * w + x + i] = colour;
+}
+
+/* the small energy bars: X's, his weapon's below, and the boss's on the right */
+static void small_bars(uint32_t *to, int w)
+{
+    int i;
+
+    for (i = 0; i < WIDE_BARS; i++) {
+        const struct wide_bar *b = &wide_bars[i];
+        int right = b->x > 160, own = b->x < 12, most = b->most, units, x, y = right || own ? 6 : 12;
+        if (most < 1 || most > 64)
+            continue;
+        units = b->units < 0 ? 0 : b->units > most ? most : b->units;
+        x = right ? w - 6 - most * 2 : 6;
+        fill(to, w, x - 1, y - 1, most * 2 + 2, 5, 0xFF101018u);
+        fill(to, w, x + (right ? (most - units) * 2 : 0), y, units * 2, 3,
+             right ? 0xFFF05048u : !own ? 0xFF58B8F8u : units * 4 <= most ? 0xFFF07038u : 0xFFF8D858u);
+    }
 }
 
 /* the game's pictures and ours, over the last half second */
@@ -491,15 +537,15 @@ static float moving(void)
 
 static void draw(void)
 {
-    static uint8_t index[WIDE_W * 200];
+    static uint8_t index[WIDE_W * 200], bright[WIDE_W * 200];
     static uint32_t picture[WIDE_W * 200];
     uint32_t colour[256], dim[256];
-    int w, h, i, x, y, side, left, right, all, active[2];
+    int w, h, i, x, y, side, left, right, all, active[2], how = look(), shown;
     float seconds = moving(), strong;
     SDL_Rect to;
 
     for (i = 0; i < 256; i++)
-        colour[i] = looked(vga_dac + i * 3);
+        colour[i] = looked(vga_dac + i * 3, how);
     visual_calm(colour, seconds);
     for (i = 0; i < 256; i++) {
         int r, g, b, part = SET(WIDESCREEN) == WIDE_BRIGHT ? 100 : 55;
@@ -511,19 +557,22 @@ static void draw(void)
     SDL_GetRendererOutputSize(renderer, &w, &h);
     to = place(w, h, &side);
     all = 320 + 2 * side;
-    wide_indexes(index, side, &left, &right, active);
+    shown = wide_indexes(index, side, &left, &right, active, bright);
     for (y = 0; y < 200; y++)
         for (x = 0; x < all; x++) {
             i = y * all + x;
-            picture[i] = x < left || x >= all - right ? 0xFF000000u
+            picture[i] = bright[i] ? colour[index[i]] : x < left || x >= all - right ? 0xFF000000u
                          : (x < side - active[0] || x >= side + 320 + active[1] ? dim : colour)[index[i]];
         }
+    visual_part = wide_part;
     visual_draw(picture, all, side, !machine_in_menu(), seconds);
+    if (shown == 2 && SET(HUD) == WIDE_HUD_SMALL)
+        small_bars(picture, all);
     if ((strong = visual_rumble()) > 0 && pad)
         SDL_GameControllerRumble(pad, (uint16_t)(strong * 65535), (uint16_t)(strong * 40000), (uint32_t)(100 + strong * 220));
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
-    filter_draw(renderer, picture, all, 200, SET(FILTER), to, SET(ASPECT) == AS_INTEGER);
+    filter_draw(renderer, picture, all, 200, SET(FILTER), SET(UPSCALE), to, SET(ASPECT) == AS_INTEGER);
     rate();
     if (menu_open || menu_saying() || menu_corner[0])
         draw_menu(w, h);
@@ -567,7 +616,7 @@ void setting_changed(int i)
             rewind_forget();
         break;
     case WIDESCREEN:
-        wide_on(SET(i));
+        wide_set();
         /* fall through */
     case SCALE:
         if (i == SCALE && fitting(SET(i)) != SET(i))
@@ -580,11 +629,14 @@ void setting_changed(int i)
             SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
         }
         break;
-    case LEVEL_X: case LEVEL_OTHERS: case CHANNELS: case STEREO: case VARIETY: case REVERB: case BASS: case DUCK:
+    case MOTION: case HUD:
+        wide_set();
+        break;
+    case LEVEL_X: case LEVEL_OTHERS: case LEVEL_BLASTS: case CHANNELS: case STEREO: case VARIETY: case REVERB: case BASS: case DUCK:
         rich[i - LEVEL_X] = SET(i);
         if (!rich_on())
             rich_silence();
-        if (i <= LEVEL_OTHERS || i >= REVERB)
+        if (i <= LEVEL_BLASTS || i >= REVERB)
             tone = SOUND_RATE / 10;
         sound_tone_x = i == LEVEL_X;
         break;
@@ -812,7 +864,7 @@ int main(int argc, char **argv)
         rich[i] = SET(LEVEL_X + i);
     for (i = 0; i < VISUALS; i++)
         visual[i] = SET(SHAKE + i);
-    wide_on(SET(WIDESCREEN));
+    wide_set();
     for (i = 0; i < EXTRAS; i++)
         extra[i] = SET(SKIP_INTRO + i);
     extras_start();

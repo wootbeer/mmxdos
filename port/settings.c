@@ -14,7 +14,9 @@ static const char *const amounts[] = { "off", "soft", "strong" };
 static const char *const rooms[] = { "off", "room", "hall", "cave" };
 static const char *const actions[] = { "nothing", "fire", "jump", "dash", "weapon", "status",
                                        "settings", "save", "load", "rewind", "restart" };
-static const char *const looks[] = { "none", "vivid", "warm", "cool", "cinematic", "muted", "grey" };
+static const char *const looks[] = { "none", "vivid", "warm", "cool", "cinematic", "muted", "grey", "by-stage" };
+static const char *const ups[] = { "off", "2x", "3x", "smooth" };
+static const char *const huds[] = { "original", "edges", "small", "off" };
 
 #define LEVEL(name, label) { name, label, 100, 0, 100, 10, 0, "%", 0, 0 }
 #define PAD(name, label, usual) { name, label, usual, 0, DO_RESTART, 1, actions, 0, 0, 0 }
@@ -27,14 +29,18 @@ struct setting settings[SETTINGS] = {
     { "widescreen", "Widescreen", 0, 0, 3, 1, wides, 0, 0, 0 },
     { "aspect", "Picture", AS_4_3, 0, 2, 1, aspects, 0, 0, 0 },
     { "filter", "Filter", 0, 0, 5, 1, filters, 0, 0, 0 },
+    { "upscale", "Upscale", 0, 0, 3, 1, ups, 0, 0, 0 },
+    SWITCH("motion", "Smooth motion"),
+    { "hud", "Energy bars", 0, 0, 3, 1, huds, 0, 0, 0 },
     { "brightness", "Brightness", 100, 50, 150, 10, 0, "%", 0, 0 },
-    { "look", "Colours", 0, 0, 6, 1, looks, 0, 0, 0 },
+    { "look", "Colours", 0, 0, 7, 1, looks, 0, 0, 0 },
     SWITCH("showfps", "Show frame rate"),
     LEVEL("volume", "Volume"),
     LEVEL("music", "Music"),
     LEVEL("effects", "Sound effects"),
     LEVEL("level_x", "X's sounds"),
     LEVEL("level_others", "Other sounds"),
+    LEVEL("level_blasts", "Explosions"),
     SWITCH("channels", "More channels"),
     SWITCH("stereo", "Stereo effects"),
     SWITCH("variety", "Sound variety"),

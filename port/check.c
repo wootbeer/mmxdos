@@ -11,6 +11,8 @@
  * rewinding, and compares everything.
  * -X 0101... switches on extras (extras.h), in their order; -G FRAME STAGE goes to a stage, -1 to this one again.
  * -R WHICH VALUE sets a sound extra (rich.h), -M FOLDER has the music from files there (tracks.h).
+ * -H N has the energy bars of -w's picture as wide.h has them. -I FILE: then the 120 pictures of the next
+ * half second with smooth motion, 448 x 200 of three bytes a pixel.
  * -V 0101... draws visual effects (visual.h), in their order: for -p and the hash.
  * It prints the same hash of the screen as rig/run.py for the same run. */
 #include "script.h"
@@ -110,6 +112,26 @@ static void check_states(uint64_t from, uint64_t end, const char *file)
     free(a);
 }
 
+/* half a second more, 120 pictures of it: the stage as it's drawn with smooth motion */
+static void run_between(const char *path)
+{
+    static uint8_t index[200 * WIDE_W], rgb[200 * WIDE_W * 3];
+    FILE *f = fopen(path, "wb");
+    int k, i, left, right, active[2];
+
+    for (k = 0; f && k < 120; k++) {
+        machine_run(now + IPS / 240);
+        i = wide_indexes(index, WIDE_SIDE, &left, &right, active, 0);
+        if (k % 10 == 0)
+            printf("%d%s %.2f\n", k, i == 2 ? "" : " (not drawn again)", wide_part);
+        for (i = 0; i < 200 * WIDE_W * 3; i++)
+            rgb[i] = vga_dac[index[i / 3] * 3 + i % 3] * 255 / 63;
+        fwrite(rgb, 1, sizeof rgb, f);
+    }
+    if (f)
+        fclose(f);
+}
+
 /* a frame at a time, the effects drawn over each */
 static uint32_t drawn[320 * 200];
 static void run_drawn(uint64_t end)
@@ -117,6 +139,7 @@ static void run_drawn(uint64_t end)
     static uint8_t index[64000];
     int i;
 
+    vga_shown = visual_note;
     while (now < end && !cpu_stopped) {
         machine_run(now + FRAME < end ? now + FRAME : end);
         vga_indexes(index);
@@ -136,7 +159,7 @@ int main(int argc, char **argv)
     const char *memory = 0, *picture = 0, *wav = 0, *state = 0, *wide = 0, *play = 0, *only = 0, *error;
     uint64_t state_at = 0;
     clock_t t;
-    const char *extras = 0, *looks = 0;
+    const char *extras = 0, *looks = 0, *between = 0;
     uint64_t go_at = 0;
     int i, k, bad, times = 0, go_to = 0;
 
@@ -166,6 +189,8 @@ int main(int argc, char **argv)
             }
         } else if (!strcmp(argv[i], "-m")) memory = argv[++i];
         else if (!strcmp(argv[i], "-p")) picture = argv[++i];
+        else if (!strcmp(argv[i], "-H")) wide_hud = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "-I")) between = argv[++i];
         else if (!strcmp(argv[i], "-w")) wide = argv[++i];
         else if (!strcmp(argv[i], "-a")) wide = play = argv[++i];
         else if (!strcmp(argv[i], "-S") && i + 2 < argc) {
@@ -193,7 +218,8 @@ int main(int argc, char **argv)
         return 1;
     }
     machine_start(argv[1]);
-    if (wide)
+    wide_smooth = between != 0;
+    if (wide || between || wide_hud)
         wide_on(play ? WIDE_PLAY : WIDE_BRIGHT);
     if (extras)
         extras_start();
@@ -258,10 +284,12 @@ int main(int argc, char **argv)
         fwrite(rgb, 1, sizeof rgb, f);
         fclose(f);
     }
+    if (between)
+        run_between(between);
     if (wide) {
         static uint8_t out[200 * WIDE_W], colours[200 * WIDE_W * 3];
         FILE *f = fopen(wide, "wb");
-        int left, right, active[2], shown = wide_indexes(out, WIDE_SIDE, &left, &right, active);
+        int left, right, active[2], shown = wide_indexes(out, WIDE_SIDE, &left, &right, active, 0);
         for (i = 0; i < 200 * WIDE_W * 3; i++)
             if (i / 3 % WIDE_W >= left && i / 3 % WIDE_W < WIDE_W - right)
                 colours[i] = vga_dac[out[i / 3] * 3 + i % 3] * 255 / 63;
@@ -271,6 +299,9 @@ int main(int argc, char **argv)
         printf("wide: %u frames, %u pixels not as the game's%s\n", wide_frames, wide_wrong,
                shown ? "" : " (not a stage now)");
     }
+    for (i = 0; wide_hud == WIDE_HUD_SMALL && i < WIDE_BARS; i++)
+        if (wide_bars[i].most)
+            printf("bar at %d: %d of %d\n", wide_bars[i].x, wide_bars[i].units, wide_bars[i].most);
     if (call_log)
         fclose(call_log);
     if (sound_log)

@@ -96,6 +96,43 @@ void smooth(const uint32_t *in, int w, int h, uint32_t *out)
         }
 }
 
+/* ---------------------------------------------------------------- 2x and 3x */
+
+/* Andrea Mazzoleni's Scale2x and Scale3x: a pixel's corner takes the neighbours' colour where the two
+ * at that corner are alike. No new colours. */
+static void corners(const uint32_t *in, int w, int h, int k, uint32_t *out)
+{
+    int x, y, i, j;
+
+    for (y = 0; y < h; y++)
+        for (x = 0; x < w; x++) {
+            const uint32_t *p = in + y * w + x;
+            int u = y ? -w : 0, n = y < h - 1 ? w : 0, l = x ? -1 : 0, m = x < w - 1;
+            uint32_t a = p[u + l], b = p[u], c = p[u + m], d = p[l], e = *p, f = p[m], g = p[n + l], hh = p[n], ii = p[n + m];
+            uint32_t o[9] = { e, e, e, e, e, e, e, e, e };
+            if (b != hh && d != f) {
+                if (k == 2) {
+                    o[0] = d == b ? d : e;
+                    o[1] = b == f ? f : e;
+                    o[2] = d == hh ? d : e;
+                    o[3] = hh == f ? f : e;
+                } else {
+                    o[0] = d == b ? d : e;
+                    o[1] = (d == b && e != c) || (b == f && e != a) ? b : e;
+                    o[2] = b == f ? f : e;
+                    o[3] = (d == b && e != g) || (d == hh && e != a) ? d : e;
+                    o[5] = (b == f && e != ii) || (hh == f && e != c) ? f : e;
+                    o[6] = d == hh ? d : e;
+                    o[7] = (d == hh && e != ii) || (hh == f && e != g) ? hh : e;
+                    o[8] = hh == f ? f : e;
+                }
+            }
+            for (j = 0; j < k; j++)
+                for (i = 0; i < k; i++)
+                    out[(y * k + j) * w * k + x * k + i] = o[j * k + i];
+        }
+}
+
 /* ---------------------------------------------------------------- the mask */
 
 #define PI 3.14159265358979323846
@@ -182,7 +219,7 @@ static void make_mask(uint32_t *mask, int w, int h, int pw, int ph, int filter)
 
 static struct kept {
     SDL_Texture *t;
-    int w, h, filter;
+    int w, h, filter, soft;
 } source, big, mask;
 
 static void drop(struct kept *k)
@@ -201,13 +238,14 @@ void filter_reset(void)
 
 static int need(SDL_Renderer *r, struct kept *k, int w, int h, int access, int soft)
 {
-    if (k->t && k->w == w && k->h == h)
+    if (k->t && k->w == w && k->h == h && k->soft == soft)
         return 1;
     drop(k);
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, soft ? "1" : "0");
     k->t = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, access, w, h);
     k->w = w;
     k->h = h;
+    k->soft = soft;
     return k->t != 0;
 }
 
@@ -250,40 +288,46 @@ static void put(SDL_Renderer *r, SDL_Texture *t, SDL_Rect to, int bent, int w, i
     SDL_RenderGeometry(r, t, v, (ACROSS + 1) * (DOWN + 1), index, ACROSS * DOWN * 6);
 }
 
-void filter_draw(SDL_Renderer *r, const uint32_t *picture, int w, int h, int filter, SDL_Rect to, int whole)
+void filter_draw(SDL_Renderer *r, const uint32_t *picture, int w, int h, int filter, int up, SDL_Rect to, int whole)
 {
     static uint32_t *large;
     static size_t large_size;
+    static const int times[] = { 1, 2, 3, 4 };
     static const int brighter[] = { 0, 90, 130, 130, 110, 0 };  /* for what the mask takes away */
     int scale = (to.h / h > to.w / w ? to.h / h : to.w / w) + 1, across, bent = filter == FILTER_CURVED, edge = bent ? BORDER : 0;
+    int k = filter == FILTER_SMOOTH ? 4 : times[up];
     SDL_Texture *t;
 
-    if (filter == FILTER_SMOOTH) {
-        if (large_size < (size_t)w * h * 16) {
+    if (k > 1) {
+        if (large_size < (size_t)(w * h * k * k)) {
             free(large);
-            large = malloc((large_size = (size_t)w * h * 16) * 4);
+            large = malloc((large_size = (size_t)(w * h * k * k)) * 4);
         }
         if (!large) {
             large_size = 0;
             return;
         }
-        smooth(picture, w, h, large);
-        if (!need(r, &source, w * 4, h * 4, SDL_TEXTUREACCESS_STREAMING, 1))
-            return;
-        SDL_UpdateTexture(source.t, 0, large, w * 16);
+        if (k == 4)
+            smooth(picture, w, h, large);
+        else
+            corners(picture, w, h, k, large);
+        picture = large;
+    }
+    if (!need(r, &source, w * k, h * k, SDL_TEXTUREACCESS_STREAMING, k == 4 && (!filter || filter == FILTER_SMOOTH)))
+        return;
+    SDL_UpdateTexture(source.t, 0, picture, w * k * 4);
+    if (k == 4 && (!filter || filter == FILTER_SMOOTH)) {
         SDL_RenderCopy(r, source.t, 0, &to);
         return;
     }
-    if (!need(r, &source, w, h, SDL_TEXTUREACCESS_STREAMING, 0))
-        return;
-    SDL_UpdateTexture(source.t, 0, picture, w * 4);
     /* The pixels are made big first and then fitted, so they stay sharp and even at any size. A
      * tube has sharp lines, but along them one pixel goes over into the next. */
     scale = scale > 6 ? 6 : scale;
-    across = filter == FILTER_CRT ? 1 : scale;  /* bent: SDL's own renderer rounds the corners of its
+    scale = (scale + k - 1) / k * k;
+    across = filter == FILTER_CRT ? k : scale;  /* bent: SDL's own renderer rounds the corners of its
                                                  * triangles to whole pixels of this */
     t = source.t;
-    if (!whole || filter) {
+    if (!whole || filter || k > 1) {
         if (need(r, &big, (w + 2 * edge) * across, (h + 2 * edge) * scale, SDL_TEXTUREACCESS_TARGET, 1) && SDL_SetRenderTarget(r, big.t) == 0) {
             SDL_Rect in = { edge * across, edge * scale, w * across, h * scale };
             SDL_RenderClear(r);

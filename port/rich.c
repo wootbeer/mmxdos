@@ -10,8 +10,10 @@
 #define PLAYERS  0x2AFAACu          /* his shots */
 #define CAMERA_X 0x29F214u
 #define OBJ_X    0x25
+#define EXPLOSION 0x26             /* the sound of all of them */
 
-int rich[RICHES] = { 100, 100 };
+int rich[RICHES] = { 100, 100, 100 };
+int rich_sound;
 
 int rich_on(void)
 {
@@ -20,7 +22,7 @@ int rich_on(void)
     for (i = RICH_CHANNELS; i < RICHES; i++)
         if (rich[i])
             return 1;
-    return rich[RICH_X] != 100 || rich[RICH_OTHERS] != 100;
+    return rich[RICH_X] != 100 || rich[RICH_OTHERS] != 100 || rich[RICH_BLASTS] != 100;
 }
 
 void rich_manner(struct manner *m, uint32_t from)
@@ -28,6 +30,7 @@ void rich_manner(struct manner *m, uint32_t from)
     static uint32_t seed = 0x2545F491u;
 
     m->x = from >= PLAYERS && from <= PLAYER;
+    m->blast = rich_sound == EXPLOSION;
     m->side[0] = m->side[1] = m->speed = 1;
     if (rich[RICH_STEREO] && from) {            /* it's at most 9 dB softer on the other side */
         float x = ((float)(int32_t)mem32(from + OBJ_X) - (float)(int32_t)mem32(CAMERA_X) - 160) / 160;
@@ -76,7 +79,7 @@ void rich_voice(const uint8_t *data, uint32_t size, double at, double step, int 
 
 void rich_effect(float to[2], double value, const struct manner *m)
 {
-    float v = (float)value * (float)rich[m->x ? RICH_X : RICH_OTHERS] / 100;
+    float v = (float)value * (float)rich[m->blast ? RICH_BLASTS : m->x ? RICH_X : RICH_OTHERS] / 100;
 
     to[0] += v * m->side[0];
     to[1] += v * m->side[1];

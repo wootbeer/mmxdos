@@ -107,7 +107,7 @@ mode with `portable.txt`.
 - 4:3, Stretch or Integer scaling; full screen (F11, Alt+Enter)
 - [x] Screen filters: LCD, CRT, CRT curved, Scanlines, Smooth (after xBR)
 - [x] Colour looks (Vivid, Warm, Cool, Cinematic, Muted, Grey), brightness
-- [ ] A look for each stage
+- [x] A look for each stage
 - [x] Frame rate counter
 
 ### Enhanced video
@@ -116,9 +116,9 @@ mode with `portable.txt`.
 - [x] Widescreen, play unchanged: Dimmed or Bright sides
 - [x] Widescreen, Wide (**changes play**:
   enemies and shots active out to the edges; boss rooms stay as with Dimmed)
-- HUD: Default, Edge (the energy bars at the widescreen edges) or Minimal
-- Interpolation for 120/144 Hz displays and slow game speeds
-- Upscale 2x-4x (Scale2x/3x or nearest) before the filter
+- [x] HUD: Default, Edge (the energy bars at the widescreen edges), small or none
+- [x] Interpolation for 120/144 Hz displays and slow game speeds
+- [x] Upscale 2x-4x (Scale2x/3x or smooth) before the filter
 - Replacement packs: PNGs named by the hash of each tile and sprite, with a dump mode to paint over
 
 ### Game
@@ -137,7 +137,7 @@ mode with `portable.txt`.
 - Music the way the original played it on each card: OPL (AdLib/Sound Blaster), General MIDI
   with a soundfont (Sound Canvas), MT-32 (with your own ROMs), the three `run.bat` offers
 - [x] Volume, and a level each for Music, Sound effects, X's sounds and other sounds
-- [ ] Levels for Explosions and Voices
+- [x] A level for Explosions
 - [x] More channels, so sounds aren't left out; stereo by where they're made
 - [x] Reverb, bass boost, sound variety, music lower under the effects
 - [x] Your own music: OGG/MP3/FLAC/WAV for each screen, stage and boss (named by stage or

@@ -85,7 +85,11 @@ plays as the original.
     of enemies that need the same colours aren't both woken: one waits until the original's distance.
     Past a stage's ends, and beside menus and cutscenes, it's black
   - Filter (none as it comes): LCD, CRT, curved CRT, scanlines, smooth
-  - Brightness, and colours: vivid, warm, cool, cinematic, muted, grey
+  - Upscale: 2x and 3x (Scale2x and Scale3x) or smooth, before any of the filters
+  - Smooth motion: the stages move as evenly as your screen can show, not in the game's 35 pictures a second.
+    Its pictures are a 35th of a second behind the original's, no more. The game itself runs just the same
+  - Energy bars: the original's, at the edges in widescreen, small (thin lines in the corners), or off
+  - Brightness, and colours: vivid, warm, cool, cinematic, muted, grey, or by stage: one of those for each
   - Show frame rate: the game's own pictures a second, and the window's
 - **Effects**, all off as they come:
   - Screen shake (soft, strong) and gamepad rumble: explosions, X hurt, a boss beaten
@@ -95,7 +99,8 @@ plays as the original.
   - Shadows: X and the enemies on the ground below them
   - Reduce flashing: colours go slowly from one to the next, and the effects' own flashes are fainter
   - Reduce motion: no shaking, the game's own sideways shake taken out too
-- **Sound:** volume, the music's and the effects' own, and one each for X's sounds and everyone else's
+- **Sound:** volume, the music's and the effects' own, and one each for X's sounds, everyone else's
+  and explosions
 - **Sound extras**, all off as they come:
   - More channels: the game plays eight sounds at once and leaves out any more (the mine cart in Armored
     Armadillo's stage fills them all); with this they are heard
@@ -171,6 +176,8 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
   Sound variety is a new throw of the dice each time, so a state played on twice isn't heard quite the same.
 - With every effect off, 1,900 frames of all 13 stages end with the same memory and the same picture as before
   there were any; with all of them on (`-V 0110...`, in the order of `visual.h`) the memory is the same too.
+- With smooth motion and the bars moved (`-I FILE`, `-H N`) the memory is the same in all 13 stages, and each of
+  the game's own pictures is drawn as it draws them, to the pixel.
 - `-v` checks each call of a C routine against the original from the same state, and the calls inside
   it as well: about 200 are called in the first 25 seconds of the 13 stages, and all agree.
 - `-C` leaves the routines that wait to the original, and `-L FILE` writes down every call of a C routine, so a run with

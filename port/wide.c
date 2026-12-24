@@ -63,7 +63,7 @@ static const struct { uint32_t at; int cell; } reads[] = {
 #define SETUP_LEFT  0x034CB2u
 
 /* What's drawn in a frame, in the order of the calls */
-enum { BACK, LAYER, SPRITE };
+enum { BACK, LAYER, SPRITE, BAR };
 static struct call { int what, x, y, n; uint32_t entry; } calls[512];
 static int count;
 
@@ -76,7 +76,7 @@ static const struct { uint32_t from, to; int rank; } lists[] = {
     { 0x247390, 0x2475B0, 1 }, { 0x2475B0, 0x247D20, 4 }, { 0x248490, 0x2486B0, 5 },
     { 0x247D20, 0x248490, 6 }, { 0x1D83E8, 0x1D90A8, 8 }, { 0x2466D0, 0x247390, 9 },
 };
-enum { RANK_BACK = 0, RANK_LAYER1 = 3, RANK_LAYER2 = 7, RANK_END = 100 };
+enum { RANK_BACK = 0, RANK_LAYER1 = 3, RANK_LAYER2 = 7, RANK_BARS = 9, RANK_END = 100 };
 
 static uint8_t picture[200][WIDE_W];
 static uint8_t made[200][2 * WIDE_SIDE];    /* the last finished one's sides */
@@ -84,6 +84,10 @@ static int32_t made_shown, made_left, made_right;   /* how many of them are past
 
 uint32_t wide_frames, wide_wrong;
 uint8_t wide_wrong_at[320 * 200];
+
+/* the object an entry of a list was made from, noted at sprite_setup: some are only there for a moment */
+static struct maker { uint32_t entry, object, type; int x, y; } makers[512];
+static int maker_count;
 
 static uint8_t first_byte[HOOKS];
 
@@ -139,7 +143,7 @@ void wide_on(int how)
             set32(reads[i].at, play ? cell : camera);
     }
     if (is_on != how)
-        count = out_count = made_shown = 0;
+        count = out_count = made_shown = maker_count = 0;
     if (!play)
         view_left = view_right = view_was_left = view_was_right = 0;
     is_on = how;
@@ -191,28 +195,28 @@ static uint32_t block_now(const struct layer *l, int block, int *attribute)
 
 /* Both kinds of layers in columns of the picture. The background covers all; past its map's ends
  * its last blocks go on. The others are see-through, and end with their map. */
-static void draw_layer(const struct call *c, int back)
+static void draw_layer(int n, int at_x, int at_y, int back)
 {
     struct layer l;
     int sx, y, attribute;
 
-    if (!layer_get(c->n, &l))
+    if (!layer_get(n, &l))
         return;
     for (sx = -WIDE_SIDE; sx < 320 + WIDE_SIDE; sx++) {
-        int x = c->x + sx, outside = sx < 0 || sx >= 320, last = -1, block = 0;
+        int x = at_x + sx, outside = sx < 0 || sx >= 320, last = -1, block = 0;
         uint32_t from = 0;
         if (outside && (x < 0 || x >= l.width)) {
             if (back)
                 x = x < 0 ? x & 15 : l.width - 16 + (x & 15);
-            else if (c->n == 2 && x >= 640 && x - 640 < l.width)
+            else if (n == 2 && x >= 640 && x - 640 < l.width)
                 x -= 640;                       /* clouds, that go round */
-            else if (c->n == 2 && x < 0 && x + 640 < l.width)
+            else if (n == 2 && x < 0 && x + 640 < l.width)
                 x += 640;
             else
                 continue;
         }
         for (y = 0; y < 200; y++) {
-            int wy = c->y + y, px = x & 15, py = wy & 15;
+            int wy = at_y + y, px = x & 15, py = wy & 15;
             uint8_t *to = &picture[y][sx + WIDE_SIDE];
             uint32_t at;
             if (wy >> 4 != last) {
@@ -236,33 +240,98 @@ static void draw_layer(const struct call *c, int back)
     }
 }
 
+/* ---------------------------------------------------------------- a finished frame */
+
+/* What's in a frame, back to front, kept so that it can be drawn once more part of the way from the
+ * frame before it, or with the energy bars elsewhere. */
+struct item {
+    int what, n;                                /* BACK or LAYER: which layer */
+    int x, y;                                   /* the layer's place; a sprite's, on the screen */
+    int from_x, from_y;                         /* how far it was from there a frame ago */
+    uint32_t data, pixels;                      /* the pixels: the game's, and where they are in `kept` */
+    int skip, height, width8, turned, sides;
+    uint32_t object, type;                      /* which, and its place in the stage */
+    int nth, at_x, at_y, matched;
+};
+struct frame { struct item items[1024]; int count, camera_x, camera_y; };
+static struct frame frames[2], *this_frame = &frames[0], *last_frame = &frames[1];
+static uint8_t kept[1 << 20];
+static uint32_t kept_size;
+
+static uint8_t base[200][WIDE_W];               /* the last one without the bars */
+static uint8_t bars[200][320], bars_on[200][320];
+static uint8_t finished[2][320 * 200];          /* the last two as the game made them */
+static int finished_is, moves;                  /* `moves`: there are two frames to go between */
+static double frame_at, frame_time;             /* on the game's clock, evened out */
+struct wide_bar wide_bars[WIDE_BARS];
+int wide_smooth, wide_hud;
+float wide_part = 1;
+void (*wide_finished)(void);
+
+static const struct maker *maker_of(uint32_t entry)
+{
+    int i;
+
+    for (i = maker_count - 1; i >= 0; i--)
+        if (makers[i].entry == entry)
+            return &makers[i];
+    return 0;
+}
+
+static struct item *add_item(int what)
+{
+    struct item *t = &this_frame->items[this_frame->count];
+
+    if (this_frame->count == 1024)
+        return 0;
+    this_frame->count++;
+    memset(t, 0, sizeof *t);
+    t->what = what;
+    return t;
+}
+
 /* A frame's rows are groups of four pixels: a byte of who is there, then their colours. The game
  * mirrors a frame's pixels in place, and notes that in the byte before them. */
-static void draw_sprite(uint32_t data, int x, int row, int skip, int height, int width8, int turned, int sides)
+static void add_sprite(uint32_t data, int x, int row, int skip, int height, int width8, int turned, int sides,
+                       int hud, uint32_t entry)
 {
-    int line = width8 * 10, y, i;
+    int line = width8 * 10, i;
+    uint32_t size;
+    const struct maker *m = maker_of(entry);
+    struct item *t;
 
-    if (!in_game(data - 1, 1) || width8 <= 0 || width8 > 64 || height <= 0 || height > 256 ||
-        !in_game(data, (uint32_t)(skip + height) * line))
+    if (!in_game(data - 1, 1) || width8 <= 0 || width8 > 64 || height <= 0 || height > 256 || skip < 0 || skip > 256 ||
+        !in_game(data, (uint32_t)(skip + height) * line) || !(t = add_item(hud ? BAR : SPRITE)))
         return;
-    turned = (turned ^ M[data - 1]) & 0x80;
-    row -= (int)mem32(FINE_Y);
-    for (y = 0; y < height; y++, row++) {
-        const uint8_t *from = M + data + (skip + y) * line;
-        if (row < 0 || row >= 200)
-            continue;
-        for (i = 0; i < width8 * 8; i++) {
-            int k = turned ? width8 * 8 - 1 - i : i, sx = x + i + WIDE_SIDE;
-            if (sides && sx >= WIDE_SIDE && sx < WIDE_SIDE + 320)
-                continue;                       /* the game had it off the screen, and shook that */
-            if (sx >= 0 && sx < WIDE_W && from[k / 4 * 5] >> (6 - k % 4 * 2) & 1)
-                picture[row][sx] = from[k / 4 * 5 + 1 + k % 4];
-        }
+    t->data = t->pixels = data;
+    t->x = x;
+    t->y = row - (int)mem32(FINE_Y);
+    t->skip = skip;
+    t->height = height;
+    t->width8 = width8;
+    t->turned = (turned ^ M[data - 1]) & 0x80;
+    t->sides = sides;
+    size = (uint32_t)(skip + height) * (uint32_t)line;
+    if (wide_smooth && kept_size + size <= sizeof kept) {   /* the game goes on to the next frame meanwhile */
+        memcpy(kept + kept_size, M + data, size);
+        t->pixels = MEM_SIZE + kept_size;
+        kept_size += size;
+    }
+    if (m) {
+        t->object = m->object;
+        t->type = m->type;
+        t->at_x = m->x;
+        t->at_y = m->y;
+        for (i = this_frame->count - 2; i >= 0; i--)
+            if (this_frame->items[i].object == m->object) {
+                t->nth = this_frame->items[i].nth + 1;
+                break;
+            }
     }
 }
 
 /* the left-out sprites that come before something of this rank, or before this entry in its list */
-static void draw_outs(int rank, uint32_t entry, int camera)
+static void add_outs(int rank, uint32_t entry, int camera)
 {
     int i;
 
@@ -271,7 +340,7 @@ static void draw_outs(int rank, uint32_t entry, int camera)
         if (o->done || !(o->rank < rank || (o->rank == rank && entry && o->entry <= entry)))
             continue;
         o->done = 1;
-        draw_sprite(o->data, o->x - camera, o->row, 0, o->height, o->width, o->turned, 1);
+        add_sprite(o->data, o->x - camera, o->row, 0, o->height, o->width, o->turned, 1, 0, o->entry);
     }
 }
 
@@ -285,32 +354,179 @@ static int rank_of(uint32_t entry)
     return RANK_END;
 }
 
+#define FAR 40                      /* further than this in a frame isn't moving: it's somewhere else */
+#define STACK_OBJECTS 0x2B3000u     /* objects that are a routine's own for a moment */
+
+static int small(int v) { return v > -FAR && v < FAR; }
+
+/* where each thing was a frame ago */
+static void match(void)
+{
+    int i, k;
+
+    for (i = 0; i < this_frame->count; i++) {
+        struct item *t = &this_frame->items[i];
+        for (k = 0; k < last_frame->count; k++) {
+            struct item *p = &last_frame->items[k];
+            int dx, dy;
+            if (p->matched || p->what != t->what || p->n != t->n || p->object != t->object || p->nth != t->nth)
+                continue;
+            if (t->what == SPRITE && (!t->object || (t->object != PLAYER && p->type != t->type) ||
+                                      (t->object >= STACK_OBJECTS && p->data != t->data)))
+                continue;
+            dx = t->what == SPRITE ? p->at_x - t->at_x : p->x - t->x;
+            dy = t->what == SPRITE ? p->at_y - t->at_y : p->y - t->y;
+            p->matched = 1;
+            t->from_x = small(dx) && small(dy) ? dx : 0;
+            t->from_y = small(dx) && small(dy) ? dy : 0;
+            break;
+        }
+    }
+}
+
+/* of a way of `from` pixels, what's still to go; rounded so that what moves together stays together:
+ * `at` is where it ends */
+static int still(int from, float part)
+{
+    float v = (float)from * (1 - part);
+
+    return (int)(v < 0 ? v - 0.5f : v + 0.5f);
+}
+
+static void draw_sprite(const struct item *t, int x, int row, uint8_t *to, uint8_t *on, int wide)
+{
+    int line = t->width8 * 10, y, i, w = t->width8 * 8, side = (wide - 320) / 2;
+    const uint8_t *data = t->pixels >= MEM_SIZE ? kept + (t->pixels - MEM_SIZE) : M + t->pixels;
+
+    for (y = 0; y < t->height; y++, row++) {
+        const uint8_t *from = data + (t->skip + y) * line;
+        if (row < 0 || row >= 200)
+            continue;
+        for (i = 0; i < w; i++) {
+            int k = t->turned ? w - 1 - i : i, sx = x + i + side;
+            if (t->sides && sx >= side && sx < side + 320)
+                continue;                       /* the game had it off the screen, and shook that */
+            if (sx >= 0 && sx < wide && from[k / 4 * 5] >> (6 - k % 4 * 2) & 1) {
+                to[row * wide + sx] = from[k / 4 * 5 + 1 + k % 4];
+                if (on)
+                    on[row * wide + sx] = 1;
+            }
+        }
+    }
+}
+
+/* the whole frame but the bars, `part` of the way from the last */
+static void draw_frame(float part)
+{
+    const struct frame *f = this_frame;
+    int i, cx = 0, cy = 0;
+
+    memset(picture, 0, sizeof picture);
+    if (part < 1) {
+        cx = still(last_frame->camera_x - f->camera_x, part);
+        cy = still(last_frame->camera_y - f->camera_y, part);
+    }
+    for (i = 0; i < f->count; i++) {
+        const struct item *t = &f->items[i];
+        int dx = part < 1 ? still(t->from_x, part) : 0, dy = part < 1 ? still(t->from_y, part) : 0;
+        if (t->what == SPRITE)
+            draw_sprite(t, t->x + dx - cx, t->y + dy - cy, picture[0], 0, WIDE_W);
+        else if (t->what != BAR)
+            draw_layer(t->n, t->x + dx, t->y + dy, t->what == BACK);
+    }
+}
+
+/* The energy bars: a bar's cap, its icon, then a piece for each unit */
+static void draw_bars(void)
+{
+    const struct item *cap = 0;
+    int i, n = -1, pieces = 0;
+
+    memset(bars_on, 0, sizeof bars_on);
+    memset(wide_bars, 0, sizeof wide_bars);
+    for (i = 0; i < this_frame->count; i++) {
+        const struct item *t = &this_frame->items[i];
+        if (t->what != BAR)
+            continue;
+        draw_sprite(t, t->x, t->y, bars[0], bars_on[0], 320);
+        if (!cap || t->at_x != cap->at_x) {
+            cap = t;
+            pieces = 0;
+            if (++n == WIDE_BARS)
+                return;
+            wide_bars[n].x = t->at_x - this_frame->camera_x;
+        } else if (++pieces == 1)
+            wide_bars[n].most = (t->at_y - cap->at_y + 32) / 2;
+        else
+            wide_bars[n].units = pieces - 1;
+    }
+}
+
 static void finish(void)
 {
     uint32_t from = machine_caller();
     int i, x, y, stage = -1, camera = (int)mem32(CAMERA_X), fine = (int)mem32(FINE_Y);
+    struct frame *f = last_frame;
+    struct item *t;
     struct layer l;
+    double since;
 
-    memset(picture, 0, sizeof picture);
+    last_frame = this_frame;
+    this_frame = f;
+    f->count = 0;
+    kept_size = 0;
     for (i = 0; i < count; i++) {
         const struct call *c = &calls[i];
         if (c->what == SPRITE) {
             uint32_t e = c->entry;
-            draw_outs(rank_of(e), e, c->x);
-            draw_sprite(mem32(e + 0x1E), (int)mem32(e + 0x12) - c->x, (int)mem32(e + 0x16),
-                        (int)mem32(e + 0x1A), (int)mem32(e + 6), (int)mem32(e + 2), M[e + 1], 0);
+            int rank = rank_of(e);
+            add_outs(rank, e, c->x);
+            add_sprite(mem32(e + 0x1E), (int)mem32(e + 0x12) - c->x, (int)mem32(e + 0x16),
+                       (int)mem32(e + 0x1A), (int)mem32(e + 6), (int)mem32(e + 2), M[e + 1], 0, rank == RANK_BARS, e);
         } else {
-            draw_outs(c->what == BACK ? RANK_BACK : c->n == 2 ? RANK_LAYER2 : RANK_LAYER1, 0, camera);
-            draw_layer(c, c->what == BACK);
+            add_outs(c->what == BACK ? RANK_BACK : c->n == 2 ? RANK_LAYER2 : RANK_LAYER1, 0, camera);
+            if ((t = add_item(c->what))) {
+                t->n = c->n;
+                t->x = c->x;
+                t->y = c->y;
+            }
             if (c->what == LAYER && c->n == 1)
                 stage = i;
         }
     }
-    draw_outs(RANK_END, 0, camera);
+    add_outs(RANK_END, 0, camera);
+    maker_count = 0;
     /* other screens use the same calls */
+    since = (double)now - frame_at;
     made_shown = stage >= 0 && from >= GAME_LOOP && from < GAME_LOOP_END;
-    if (!made_shown)
+    if (!made_shown) {
+        moves = 0;
+        f->count = 0;
         return;
+    }
+    f->camera_x = calls[stage].x;
+    f->camera_y = calls[stage].y;
+    /* Pictures come at an uneven pace of a few milliseconds; what moves is to be even. */
+    moves = wide_smooth && last_frame->count && since > 0 && since < IPS / 8.0 &&
+            small(f->camera_x - last_frame->camera_x) && small(f->camera_y - last_frame->camera_y);
+    if (moves) {
+        frame_time += ((frame_time > 0 ? since : IPS / 35.0) - frame_time) / (frame_time > 0 ? 8 : 1);
+        frame_at += frame_time;
+        since = (double)now - frame_at;
+        if (since > frame_time || since < -frame_time)
+            frame_at = (double)now;
+        else
+            frame_at += since / 4;
+        match();
+    } else
+        frame_at = (double)now;
+    draw_frame(1);
+    memcpy(base, picture, sizeof base);
+    draw_bars();
+    for (y = 0; y < 200; y++)
+        for (x = 0; x < 320; x++)
+            if (bars_on[y][x])
+                picture[y][WIDE_SIDE + x] = bars[y][x];
     wide_frames++;
     made_left = made_right = 0;
     if (layer_get(1, &l)) {
@@ -318,16 +534,21 @@ static void finish(void)
         made_left = left < 0 ? 0 : left > WIDE_SIDE ? WIDE_SIDE : left;
         made_right = right < 0 ? 0 : right > WIDE_SIDE ? WIDE_SIDE : right;
     }
+    finished_is ^= 1;
     for (y = 0; y < 200; y++) {
         memcpy(made[y], picture[y], WIDE_SIDE);
         memcpy(made[y] + WIDE_SIDE, picture[y] + WIDE_SIDE + 320, WIDE_SIDE);
-        for (x = 0; x < 320; x++)
-            if (picture[y][WIDE_SIDE + x] !=
-                M[PICTURE + (x & 3) * PICTURE_PLANE + (y + fine) * 80 + (x >> 2)]) {
+        for (x = 0; x < 320; x++) {
+            uint8_t game = M[PICTURE + (x & 3) * PICTURE_PLANE + (y + fine) * 80 + (x >> 2)];
+            finished[finished_is][y * 320 + x] = game;
+            if (picture[y][WIDE_SIDE + x] != game) {
                 wide_wrong++;
                 wide_wrong_at[y * 320 + x] = 1;
             }
+        }
     }
+    if (wide_finished)
+        wide_finished();
 }
 
 /* ---------------------------------------------------------------- the calls */
@@ -340,6 +561,14 @@ static void setup(void)
     struct out *o = &outs[out_count];
     int width, height;
 
+    if (maker_count < 512) {
+        struct maker *m = &makers[maker_count++];
+        m->entry = arg(4);
+        m->object = obj;
+        m->type = mem32(obj);
+        m->x = (int)mem32(obj + 0x25);
+        m->y = (int)mem32(obj + 0x31);
+    }
     if (out_count == 512 || !in_game(obj, 0x80) || !in_game(frame, 0x58))
         return;
     width = (int)mem32(frame + 0x4C);
@@ -413,23 +642,55 @@ int wide_hook(uint32_t address)
     return 0;
 }
 
-int wide_indexes(uint8_t *out, int side, int *left, int *right, int active[2])
+/* `index` is a picture the game made of the stage, so it can be shown in another way: there's nothing
+ * else on the screen */
+static int ours(const uint8_t *index)
+{
+    return this_frame->count && (!memcmp(index, finished[finished_is], 64000) || !memcmp(index, finished[!finished_is], 64000));
+}
+
+int wide_indexes(uint8_t *out, int side, int *left, int *right, int active[2], uint8_t *bright)
 {
     static uint8_t index[320 * 200];
-    int y, shown = is_on && made_shown && !machine_in_menu(), past = WIDE_SIDE - side;
+    int w = 320 + 2 * side, x, y, shown = is_on && made_shown && !machine_in_menu(), past = WIDE_SIDE - side, again;
 
     vga_indexes(index);
-    for (y = 0; y < 200; y++) {
-        uint8_t *row = out + y * (320 + 2 * side);
-        memcpy(row, made[y] + past, (size_t)side);
-        memcpy(row + side, index + y * 320, 320);
-        memcpy(row + side + 320, made[y] + WIDE_SIDE, (size_t)side);
+    if (bright)
+        memset(bright, 0, (size_t)w * 200);
+    wide_part = 1;
+    again = shown && (wide_smooth || wide_hud) && ours(index);
+    if (again && moves) {
+        double part = ((double)now - frame_at) / frame_time;
+        wide_part = part < 0 ? 0 : part > 1 ? 1 : (float)part;
     }
+    if (again) {
+        const uint8_t *from = base[0];
+        if (wide_part < 1) {
+            draw_frame(wide_part);
+            from = picture[0];
+        }
+        for (y = 0; y < 200; y++)
+            memcpy(out + y * w, from + y * WIDE_W + past, (size_t)w);
+        for (y = 0; y < 200 && wide_hud < WIDE_HUD_SMALL; y++)
+            for (x = 0; x < 320; x++)
+                if (bars_on[y][x]) {
+                    int at = y * w + x + side + (wide_hud == WIDE_HUD_EDGES ? x < 160 ? -side : side : 0);
+                    out[at] = bars[y][x];
+                    if (bright)
+                        bright[at] = 1;
+                }
+    } else
+        for (y = 0; y < 200; y++) {
+            uint8_t *row = out + y * w;
+            memcpy(row, made[y] + past, (size_t)side);
+            memcpy(row + side, index + y * 320, 320);
+            memcpy(row + side + 320, made[y] + WIDE_SIDE, (size_t)side);
+        }
     active[0] = view_left < side ? view_left : side;
     active[1] = view_right < side ? view_right : side;
     *left = !shown ? side : made_left > past ? made_left - past : 0;
     *right = !shown ? side : made_right > past ? made_right - past : 0;
-    return shown;
+    return shown + again;
 }
 
 void wide_state(state_part *part, int loading)
@@ -448,6 +709,7 @@ void wide_state(state_part *part, int loading)
     part(&out_count, sizeof out_count);
     part(outs, sizeof outs);
     if (loading) {
+        frames[0].count = frames[1].count = maker_count = moves = 0;
         if ((unsigned)count > 512 || (unsigned)out_count > 512)
             count = out_count = 0;
         if (is_on != WIDE_PLAY)                 /* saved in the Wide mode, but it's off now */

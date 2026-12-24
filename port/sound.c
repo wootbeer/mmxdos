@@ -118,7 +118,7 @@ static void song_sample(int32_t out[2])
 /* The object whose routine runs, and whose each of the eight's sound is */
 uint32_t sound_from;
 static struct manner manner[SAMPLES] = {
-#define PLAIN { 0, { 1, 1 }, 1 }
+#define PLAIN { 0, 0, { 1, 1 }, 1 }
     PLAIN, PLAIN, PLAIN, PLAIN, PLAIN, PLAIN, PLAIN, PLAIN };
 static int asked;                   /* the next one is a new sound, not one that goes on */
 
@@ -129,6 +129,7 @@ void sound_asked(int id)
     int i;
 
     asked = 1;
+    rich_sound = id;
     if (!rich[RICH_CHANNELS] || (mem32(0x092918) & 0x10) || id < 0 || id >= 0x90)
         return;
     for (i = 0; i < many; i++)
