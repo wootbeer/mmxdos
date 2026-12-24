@@ -30,6 +30,9 @@ keyboard_remove set_text_mode set_mode_13h set_mode_x'''.split()
 # These end the game over a file that isn't right. What calls them doesn't wait.
 ERRORS = {'game_exit', 'too_many_sprites', 'install_check', 'open_game_file'}
 INTERRUPTS = {'keyboard_isr'}       # an interrupt's: not called
+START = {       # what the port adds first
+    'sound_play': '    sound_asked((int)p0);       /* for the sound extras */\n',
+}
 LEAVE = {
     'game_exit': 'it ends the program', 'too_many_sprites': 'a message, and the end',
     'install_check': 'of no use in the port (port/machine.c)',
@@ -1136,6 +1139,7 @@ def main():
         n = 0
         for name, (sig, body, kind, count) in f.functions.items():
             if name in run:
+                body = START.get(name, '') + body
                 out.append('\n%s\n{\n%s    return 0;\n}\n' % (sig, body))
                 entries.append((addresses[name], name, kind, count, sig))
                 n += 1

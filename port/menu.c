@@ -11,7 +11,7 @@
 int menu_open, menu_quit;
 char menu_corner[40];
 
-enum { MAIN, GAME, DISPLAY, SOUND, GAMEPAD, KEYBOARD, STATES, CHEATS, ABOUT, PAGES };
+enum { MAIN, GAME, DISPLAY, SOUND, SOUND_MORE, GAMEPAD, KEYBOARD, STATES, CHEATS, ABOUT, PAGES };
 enum { RESUME = -1, QUIT = -2, USUAL = -3, SAVE = -4, LOAD = -5, AGAIN = -6, GO = -7, PAGE = -10 };   /* rows that aren't a setting */
 
 static const struct page {
@@ -21,14 +21,15 @@ static const struct page {
     { "Settings", 0, -1 },
     { "Game", SPEED, SKIP_INTRO },
     { "Display", FULLSCREEN, SHOW_FPS },
-    { "Sound", VOLUME, EFFECTS },
+    { "Sound", VOLUME, LEVEL_OTHERS },
+    { "Sound extras", CHANNELS, OWN_MUSIC },
     { "Gamepad", DEADZONE, PAD_RIGHT_STICK },
     { "Keyboard", KEY_FIRE, KEY_RIGHT },
     { "Save states", SLOT, REWIND },
     { "Cheats", CHEAT_ENERGY, CHEAT_HADOUKEN },
     { "About", 0, -1 },
 };
-static const int main_rows[] = { RESUME, PAGE - GAME, PAGE - DISPLAY, PAGE - SOUND, PAGE - GAMEPAD,
+static const int main_rows[] = { RESUME, PAGE - GAME, PAGE - DISPLAY, PAGE - SOUND, PAGE - SOUND_MORE, PAGE - GAMEPAD,
                                  PAGE - KEYBOARD, PAGE - STATES, PAGE - CHEATS, PAGE - ABOUT, QUIT };
 static const int state_rows[] = { SLOT, SAVE, LOAD, STATE_KEYS, REWIND, USUAL };
 #define MAIN_ROWS ((int)(sizeof main_rows / sizeof *main_rows))
@@ -179,7 +180,7 @@ void menu_key(int scancode)
 
 int menu_sound_page(void)
 {
-    return menu_open && page == SOUND;
+    return menu_open && (page == SOUND || page == SOUND_MORE);
 }
 
 /* ---------------------------------------------------------------- the picture */
@@ -428,6 +429,8 @@ void menu_draw(uint32_t *out)
         hint = "";
     else if (row(at) == GO)
         hint = "Left/Right: which   Enter or A: go";
+    else if (row(at) == OWN_MUSIC)
+        hint = own_music_text();
     centred(203, hint, GREY);
     if (!waiting)
         centred(213, page == MAIN ? "Esc or B: resume" : "Esc or B: back", GREY);

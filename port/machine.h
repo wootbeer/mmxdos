@@ -69,6 +69,10 @@ extern FILE *sound_log;
 extern FILE *sound_wav;             /* all that is mixed also goes here */
 #define SOUND_RATE 44100
 int sound_music(void);             /* have the music heard; 0: no SAMPLE.OPL in the game's folder */
+void sound_own_music(int on);       /* files of the player's for the songs (tracks.h) */
+extern uint32_t sound_from;         /* the object whose routine runs, 0 for none */
+void sound_asked(int id);           /* sound_play is called */
+extern int sound_tone_x;            /* sound_preview's tone is as X's sounds */
 extern int sound_level[3];          /* all, the music, the effects: 0 to 100 */
 void sound_preview(int16_t *out, int frames, int *tone);
 int sound_take(int16_t *out, int frames);   /* stereo samples made so far; how many */

@@ -33,6 +33,7 @@ uint32_t e_sound_shutdown(void)
 
 uint32_t e_sound_play(uint32_t p0)
 {
+    sound_asked((int)p0);       /* for the sound extras */
     int32_t id = (int32_t)p0;
     int32_t i = 0;
     if (I32(0x92918) & 0x10) {

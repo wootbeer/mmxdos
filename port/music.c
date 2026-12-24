@@ -406,6 +406,9 @@ void music_volume(int to, int ms)
     volume_now();
 }
 
+int music_heard(void) { return song.paused ? -1 : song.volume; }
+double music_passed(void) { return song.ticks / 120.0; }
+
 int music_open(const char *instruments)
 {
     FILE *f = fopen(instruments, "rb");

@@ -19,6 +19,8 @@ extern uint32_t rig_stack;
 #define LOCALS(n) (rig_stack -= (n), memset(M + rig_stack, 0, (n)), rig_stack)
 #define FREE(n)   (rig_stack += (n))
 
+void sound_asked(int id);           /* port/sound.c */
+
 /* a routine by its address: the original's, or, if it is C, that */
 extern uint32_t (*rig_asm)(uint32_t address, uint32_t n, const uint32_t *args);
 #define CALL(address, ...) rig_asm((address), sizeof((uint32_t[]){__VA_ARGS__}) / 4, (const uint32_t[]){__VA_ARGS__})

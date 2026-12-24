@@ -136,12 +136,12 @@ mode with `portable.txt`.
 ### Sound
 - Music the way the original played it on each card: OPL (AdLib/Sound Blaster), General MIDI
   with a soundfont (Sound Canvas), MT-32 (with your own ROMs), the three `run.bat` offers
-- Volume, and a level each for Music, Sound effects, X's weapons, Explosions and Voices
-- More channels, so sounds don't cut each other off; positional stereo
-- Reverb, bass boost, sound variety
-- Custom music: your own OGG/MP3/FLAC/WAV for each screen, stage and boss (named by stage or
-  Maverick: `chillpenguin`, `sparkmandrill`, ...; `sigma.1` to `sigma.4`), with loop points,
-  music ducking under sound effects
+- [x] Volume, and a level each for Music, Sound effects, X's sounds and other sounds
+- [ ] Levels for Explosions and Voices
+- [x] More channels, so sounds aren't left out; stereo by where they're made
+- [x] Reverb, bass boost, sound variety, music lower under the effects
+- [x] Your own music: OGG/MP3/FLAC/WAV for each screen, stage and boss (named by stage or
+  Maverick: `chillpenguin`, `sparkmandrill`, ...; `sigma.1` to `sigma.4`), with loop points
 
 ### Effects (opcarnage style, all off by default)
 - Screen shake, rumble, damage flash, hit flash

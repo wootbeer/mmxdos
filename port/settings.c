@@ -10,6 +10,7 @@ static const char *const off_on[] = { "off", "on" };
 static const char *const aspects[] = { "4:3", "stretch", "integer" };
 static const char *const wides[] = { "off", "dimmed", "bright", "wide" };
 static const char *const filters[] = { "none", "lcd", "crt", "crt-curved", "scanlines", "smooth" };
+static const char *const rooms[] = { "off", "room", "hall", "cave" };
 static const char *const actions[] = { "nothing", "fire", "jump", "dash", "weapon", "status",
                                        "settings", "save", "load", "rewind", "restart" };
 static const char *const looks[] = { "none", "vivid", "warm", "cool", "cinematic", "muted", "grey" };
@@ -31,6 +32,15 @@ struct setting settings[SETTINGS] = {
     LEVEL("volume", "Volume"),
     LEVEL("music", "Music"),
     LEVEL("effects", "Sound effects"),
+    LEVEL("level_x", "X's sounds"),
+    LEVEL("level_others", "Other sounds"),
+    SWITCH("channels", "More channels"),
+    SWITCH("stereo", "Stereo effects"),
+    SWITCH("variety", "Sound variety"),
+    { "reverb", "Reverb", 0, 0, 3, 1, rooms, 0, 0, 0 },
+    { "bass", "Bass boost", 0, 0, 12, 3, 0, " dB", 0, 0 },
+    SWITCH("duck", "Music makes room"),
+    SWITCH("ownmusic", "Your own music"),
     { "deadzone", "Stick dead zone", 35, 10, 90, 5, 0, "%", 0, 0 },
     PAD("pad_a", "A", JUMP + 1),
     PAD("pad_b", "B", FIRE + 1),

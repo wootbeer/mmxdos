@@ -35,6 +35,8 @@ the same memory, laid out as the original's.
 | `wide.c` | widescreen: draws the stages again, wider |
 | `state.c` | save states and rewind |
 | `extras.c` | the cheats, starting a stage again, skipping the opening |
+| `rich.c` | the sound extras: channels, stereo, reverb and the rest |
+| `tracks.c`, `decoders/` | your own music |
 | `stretch.c` | the sound at another game speed, at its own pitch |
 | `check.c`, `script.c`, `try.c` | `mmxdos-check`: the game without a window, for tests |
 
@@ -84,7 +86,14 @@ plays as the original.
   - Filter (none as it comes): LCD, CRT, curved CRT, scanlines, smooth
   - Brightness, and colours: vivid, warm, cool, cinematic, muted, grey
   - Show frame rate: the game's own pictures a second, and the window's
-- **Sound:** volume, and the music's and the effects' own
+- **Sound:** volume, the music's and the effects' own, and one each for X's sounds and everyone else's
+- **Sound extras**, all off as they come:
+  - More channels: the game plays eight sounds at once and leaves out any more (the mine cart in Armored
+    Armadillo's stage fills them all); with this they are heard
+  - Stereo effects: a sound comes from where it's made on the screen
+  - Sound variety: each a little higher or lower, louder or softer
+  - Reverb (room, hall, cave), bass boost, and music that makes room for the effects
+  - Your own music, see below
 - **Gamepad:** what each button does, and the stick's dead zone. The D-pad, Start and Back stay as they are
 - **Keyboard:** a second key for each of the game's buttons, the arrows too. The game's own keys go on
   working; its Options change those
@@ -99,6 +108,21 @@ plays as the original.
   and without its capsule. What they give isn't yours: it's gone when you switch them off, and never in the
   game's own saves. While a part or tank is given, the real one can't be found, so switch it off for that.
   `Go to` starts any stage at once, the four Sigma stages too; what you win there is kept
+
+### Your own music
+Put files in a folder named `music`, beside `mmxdos.ini` or in the game's folder, and switch on Your own
+music. OGG, FLAC, MP3 and WAV play; a song without a file stays the game's. The settings page says what's playing.
+
+| Names (small letters) | |
+|---|---|
+| `highway` `launchoctopus` `chillpenguin` `armoredarmadillo` `flamemammoth` `stormeagle` `boomerkuwanger` `sparkmandrill` `stingchameleon` | the stages |
+| `sigma.1` to `sigma.4` | the fortress |
+| `boss`, or `boss.chillpenguin` and so on for one of them | the Mavericks' fights |
+| `title` `select` `select.sigma` `weapon` `clear` `zero` `ending` `credits` | the rest |
+| `snow`, `op_boss`, `shigma_a`... | any song by the name of its file in the game's `XMI` folder |
+
+A file starts over at its end, or goes back to its loop: the tags `LOOPSTART` and `LOOPLENGTH` (or `LOOPEND`), in
+samples, in an OGG or FLAC, or a WAV's own loop.
 
 They are kept in `mmxdos.ini`, in your user folder (Windows: `%APPDATA%\mmxdos`, Linux:
 `~/.local/share/mmxdos`). With a file named `portable.txt` beside the program, they are kept there
@@ -133,6 +157,9 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
   rewinding: in all 13 stages not a byte differs.
 - With every extra off, 1,800 frames of all 13 stages end with the same memory, byte for byte, as before there
   were any. `-X 0110...` switches them on in the order of `extras.h`, `-G FRAME STAGE` goes to a stage.
+- With every sound extra off, 1,800 frames of all 13 stages also sound the same, sample for sample, as before
+  there were any; with them on, the game's memory is the same as without.
+  Sound variety is a new throw of the dice each time, so a state played on twice isn't heard quite the same.
 - `-v` checks each call of a C routine against the original from the same state, and the calls inside
   it as well: about 200 are called in the first 25 seconds of the 13 stages, and all agree.
 - `-C` leaves the routines that wait to the original, and `-L FILE` writes down every call of a C routine, so a run with
@@ -159,6 +186,6 @@ The game quits at the stage select unless it's in the folder its installer noted
 It writes to the game folder as the game does: give it a copy.
 
 ## Not there yet
-- Music for a Roland MT-32 or General MIDI, which the game could also use
+- Music as on a Roland MT-32 or General MIDI card, which the game could also use
 - Settings, and the extras in [docs/PLAN.md](../docs/PLAN.md)
 - Android

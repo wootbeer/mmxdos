@@ -4,10 +4,12 @@
 #include "filter.h"
 #include "machine.h"
 #include "menu.h"
+#include "rich.h"
 #include "script.h"
 #include "settings.h"
 #include "state.h"
 #include "stretch.h"
+#include "tracks.h"
 #include "wide.h"
 #include <SDL.h>
 #include <stdlib.h>
@@ -560,8 +562,20 @@ void setting_changed(int i)
             SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
         }
         break;
+    case LEVEL_X: case LEVEL_OTHERS: case CHANNELS: case STEREO: case VARIETY: case REVERB: case BASS: case DUCK:
+        rich[i - LEVEL_X] = SET(i);
+        if (!rich_on())
+            rich_silence();
+        if (i <= LEVEL_OTHERS || i >= REVERB)
+            tone = SOUND_RATE / 10;
+        sound_tone_x = i == LEVEL_X;
+        break;
+    case OWN_MUSIC:
+        sound_own_music(SET(i));
+        break;
     case EFFECTS: case VOLUME:
         tone = SOUND_RATE / 10;
+        sound_tone_x = 0;
         /* fall through */
     case MUSIC:
         sound_level[i - VOLUME] = SET(i);
@@ -578,6 +592,17 @@ void setting_changed(int i)
 }
 
 /* ---------------------------------------------------------------- sound */
+
+const char *own_music_text(void)
+{
+    static char text[80];
+
+    if (!SET(OWN_MUSIC))
+        return "Files in a folder named music: see README";
+    snprintf(text, sizeof text, "%s%s", track_on() ? "Playing " : "No file for this song: see README",
+             track_on() ? track_name() : "");
+    return text;
+}
 
 static void queue(const int16_t *out, int n)
 {
@@ -680,7 +705,7 @@ static void print_help(void)
 int main(int argc, char **argv)
 {
     const char *given = 0, *error;
-    char folder[1024], message[1400];
+    char folder[1024], message[1400], path[1200];
     int i, k, mute = 0, running = 1, bad;
     uint64_t last, clock = 0;
     SDL_AudioSpec want = { 0 };
@@ -758,6 +783,11 @@ int main(int argc, char **argv)
             fprintf(stderr, "mmxdos: no sound: %s\n", SDL_GetError());
     }
     machine_start(folder);
+    settings_beside("music", message, sizeof message);
+    tracks_folders(message, game_path("music", path, sizeof path));
+    sound_own_music(SET(OWN_MUSIC));
+    for (i = 0; i < RICHES; i++)
+        rich[i] = SET(LEVEL_X + i);
     wide_on(SET(WIDESCREEN));
     for (i = 0; i < EXTRAS; i++)
         extra[i] = SET(SKIP_INTRO + i);

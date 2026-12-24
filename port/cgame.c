@@ -1,6 +1,7 @@
 /* The routines that are C (game/, and engine/, made from match/): found by address, and the way they call what isn't. */
 #include "../game/mmx.h"
 #include "machine.h"
+#include <stdlib.h>
 #include <string.h>
 
 typedef uint32_t (*routine)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
@@ -62,12 +63,42 @@ uint32_t c_arguments(int i)
 void c_start(void) { rig_asm = asm_call; }
 
 /* What the routine returns (as in entries) */
+/* Whose sounds a routine makes: X's own are his, others' are the object's they are given */
+#define OTHERS      0x29F266u
+#define OTHERS_END  0x2AF790u
+#define SHOTS       0x2AFAACu
+static uint32_t maker(uint32_t i, uint32_t first)
+{
+    static uint8_t *his;
+    uint32_t k;
+
+    if (!his) {                                 /* his routines, and the one that fires */
+        his = calloc((size_t)c_routines(), 1);
+        for (k = 0; his && k < (uint32_t)c_routines(); k++) {
+            uint32_t t;
+            for (t = 0; t < 22; t++)
+                his[k] |= mem32(0x082D92u + 4 * t) == entries[k].address;
+            his[k] |= entries[k].address == 0x01D581u;
+        }
+    }
+    if (his && his[i])
+        return PLAYER;
+    if ((first >= OTHERS && first < OTHERS_END && (first - OTHERS) % OBJ_SIZE == 0) ||
+        (first >= SHOTS && first <= PLAYER && (first - SHOTS) % OBJ_SIZE == 0))
+        return first;
+    return sound_from;
+}
+
 int c_routine(uint32_t i, const uint32_t *a, uint32_t esp, uint32_t *result)
 {
     uint32_t stack = rig_stack;
 
+    uint32_t from = sound_from;
+
     rig_stack = esp;
+    sound_from = maker(i, a[0]);
     *result = ((routine)entries[i].run)(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]);
     rig_stack = stack;
+    sound_from = from;
     return entries[i].returns;
 }

@@ -10,11 +10,14 @@
  * -S saves the state at a frame; at the end it loads that and plays on to the end again, also by
  * rewinding, and compares everything.
  * -X 0101... switches on extras (extras.h), in their order; -G FRAME STAGE goes to a stage, -1 to this one again.
+ * -R WHICH VALUE sets a sound extra (rich.h), -M FOLDER has the music from files there (tracks.h).
  * It prints the same hash of the screen as rig/run.py for the same run. */
 #include "script.h"
 #include "state.h"
 #include "wide.h"
 #include "extras.h"
+#include "rich.h"
+#include "tracks.h"
 #include "stretch.h"
 #include <stdlib.h>
 #include <string.h>
@@ -151,6 +154,9 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "-X"))
             for (extras = argv[++i], k = 0; k < EXTRAS && extras[k]; k++)
                 extra[k] = extras[k] == '1';
+        else if (!strcmp(argv[i], "-R") && i + 2 < argc)
+            rich[atoi(argv[i + 1])] = atoi(argv[i + 2]), i += 2;
+        else if (!strcmp(argv[i], "-M")) tracks_folders(argv[++i], ""), sound_own_music(1);
         else if (!strcmp(argv[i], "-G") && i + 2 < argc) {
             go_at = strtoull(argv[++i], 0, 10) * FRAME;
             go_to = atoi(argv[++i]);
@@ -184,6 +190,8 @@ int main(int argc, char **argv)
     }
     if (sound_wav)
         wav_end();
+    if (track_on())
+        printf("music: %s\n", track_name());
     vga_indexes(index);
     for (i = 0; i < 64000 * 3; i++)
         rgb[i] = vga_dac[index[i / 3] * 3 + i % 3] * 255 / 63;
