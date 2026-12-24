@@ -1,10 +1,18 @@
-/* Sea attacker: a sea horse.
- * Not here yet, as they don't match: enemy_2F_sea_attacker. */
+/* Sea attacker: a sea horse. */
 #include "enemy.h"
 
-extern int missile_set;
+extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
+extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
+extern int missile_set, flash_type, rise2_set;
+extern char sea_attacker_script[];
 extern void object_spawn_at(struct object *obj, struct object *from, int dx, int dy, struct frame *frame);
 extern void object_attach(struct object *part, struct object *to, struct frame *frame, short place);
+extern void drop_random_item(struct object *obj);
+extern void anim_run(struct anim_step *script, struct object *obj);
+extern short object_hurt_player(struct object *obj);
+extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
+extern short spawn_in_view_x(struct object *spot, short again);
+extern short object_despawn_off_x(struct object *obj, struct object *group);
 
 void object_attach(struct object *part, struct object *to, struct frame *frame, short place)
 {
@@ -75,5 +83,88 @@ void octopus_turn(struct object *obj)
         object_attach(part1, part3, &stage_frames[missile_set + 19], 2);
         object_attach(part6, part3, &stage_frames[missile_set + 61], 3);
         object_attach(part2, part3, &stage_frames[missile_set + 61], 4);
+    }
+}
+
+/* a sea horse */
+void enemy_2F_sea_attacker(struct object *obj)
+{
+    struct object *me;
+
+    me = obj;
+    if (object_despawn_off_x(obj, obj) != 0)
+        me->flags.in_use = 1;
+    else if (!me->flags.on_screen) {
+        if (spawn_in_view_x(obj, 1) != 0) {
+            flash_type = obj->type;
+            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            object_reset(me, obj, 47, &stage_frames[rise2_set], 2);
+            me->flags.on_screen = 1;
+            me->flags.f15 = 0;
+            me->steps = 10;
+            me->weapon = 3;
+            me->damage = 2;
+        }
+    } else {
+        if (me->hits <= (short)0) {
+            if (me->flags.drawn) {
+                drop_random_item(obj);
+                object_spawn(me, 0);
+            }
+            FLAGS(me) &= ~0x800A;
+        }
+        anim_run(sea_attacker_script, obj);
+        switch (anim_cmd) {
+        case 5:
+            object_spawn(me, 78);
+            goto L1;
+            anim_return(obj);
+            break;
+        case 3:
+            if (me->hits > (short)0) {
+                FLAGS(me) |= 0x800A;
+                me->damage = 1;
+            }
+            if (me->x < player.x)
+                me->facing.all = 0;
+            else
+                me->facing.all = 0x80;
+            me->y -= 16;
+            if (me->y < obj->check_top)
+                me->y = obj->check_top;
+            object_set_frame(me, me->frame);
+            me->steps--;
+            if (me->steps == (short)0) {
+                me->flags.f15 = 0;
+                anim_return(obj);
+            }
+            break;
+        case 1:
+            me->x += (me->facing.b.left) ? (-8) : (8);
+            object_set_frame(me, me->frame);
+            if (me->x < obj->range_left || me->x > obj->range_right) {
+                me->steps = 20;
+                anim_return(obj);
+            }
+            break;
+        case 2:
+            if (me->hits > (short)0)
+                me->flags.f15 = 1;
+            me->y += 8;
+            if (me->y > obj->check_bottom)
+                me->y = obj->check_bottom;
+            object_set_frame(me, me->frame);
+            me->steps--;
+            if (me->steps == (short)0)
+                anim_return(obj);
+            break;
+        case 4:
+            FLAGS_LOW(me) &= ~0x8A;
+            break;
+        }
+L1:
+        ;
+        if (me->flags.drawn)
+            object_hurt_player(me);
     }
 }

@@ -158,7 +158,9 @@ extern struct object spawner;           /* the object others are spawned from */
 extern void object_spawn(struct object *from, int type);
 extern void object_set_frame(struct object *obj, struct frame *frame);
 extern int sprite_single_set;
+#ifndef ENEMY                           /* the enemies' files each have their own */
 extern void palette_set_band(int band, int count, int set);
+#endif
 
 /* X */
 extern int weapon;                      /* X's weapon */
