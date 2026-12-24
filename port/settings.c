@@ -16,18 +16,24 @@ static const char *const actions[] = { "nothing", "fire", "jump", "dash", "weapo
                                        "settings", "save", "load", "rewind", "restart", "screenshot", "fast-forward" };
 static const char *const looks[] = { "none", "vivid", "warm", "cool", "cinematic", "muted", "grey", "by-stage" };
 static const char *const ups[] = { "off", "2x", "3x", "smooth" };
-static const char *const cards[] = { "sound-blaster", "general-midi" };
+static const char *const cards[] = { "sound-blaster", "general-midi", "midi-device" };
 static const char *const fires[] = { "original", "rapid", "self-charging" };
 static const char *const damages[] = { "original", "half", "double", "one-hit" };
+static const char *const touches[] = { "auto", "always", "off" };
 static const char *const huds[] = { "original", "edges", "small", "off" };
 
+#ifdef __ANDROID__
+#define FULL 1                      /* without its bars */
+#else
+#define FULL 0
+#endif
 #define LEVEL(name, label) { name, label, 100, 0, 100, 10, 0, "%", 0, 0 }
 #define PAD(name, label, usual) { name, label, usual, 0, DO_FAST, 1, actions, 0, 0, 0 }
 #define SWITCH(name, label) { name, label, 0, 0, 1, 1, off_on, 0, 0, 0 }
 #define KEY(name, label) { name, label, 0, 0, SDL_NUM_SCANCODES - 1, 0, 0, 0, 0, 0 }
 
 struct setting settings[SETTINGS] = {
-    SWITCH("fullscreen", "Full screen"),
+    { "fullscreen", "Full screen", FULL, 0, 1, 1, off_on, 0, 0, 0 },
     { "scale", "Window size", 3, 1, 8, 1, 0, "x", 0, 0 },
     { "widescreen", "Widescreen", 0, 0, 3, 1, wides, 0, 0, 0 },
     { "aspect", "Picture", AS_4_3, 0, 2, 1, aspects, 0, 0, 0 },
@@ -53,7 +59,8 @@ struct setting settings[SETTINGS] = {
     { "reverb", "Reverb", 0, 0, 3, 1, rooms, 0, 0, 0 },
     { "bass", "Bass boost", 0, 0, 12, 3, 0, " dB", 0, 0 },
     SWITCH("duck", "Music makes room"),
-    { "card", "Music card", 0, 0, 1, 1, cards, 0, 0, 0 },
+    { "card", "Music card", 0, 0, 2, 1, cards, 0, 0, 0 },
+    { "mididevice", "MIDI device", 1, 1, 16, 1, 0, 0, 0, 0 },
     SWITCH("ownmusic", "Your own music"),
     { "shake", "Screen shake", 0, 0, 2, 1, amounts, 0, 0, 0 },
     SWITCH("rumble", "Gamepad rumble"),
@@ -78,6 +85,9 @@ struct setting settings[SETTINGS] = {
     PAD("pad_rt", "Right trigger", 0),
     PAD("pad_ls", "Left stick click", 0),
     PAD("pad_rs", "Right stick click", 0),
+    { "touch", "Touch controls", 0, 0, 2, 1, touches, 0, 0, 0 },
+    { "touchsize", "Their size", 100, 60, 150, 10, 0, "%", 0, 0 },
+    { "touchopacity", "How solid they are", 50, 10, 100, 10, 0, "%", 0, 0 },
     { "slot", "Slot", 1, 1, 9, 1, 0, 0, 0, 0 },
     SWITCH("statekeys", "Quick keys"),
     SWITCH("rewind", "Rewind"),
@@ -174,6 +184,7 @@ void settings_beside(const char *name, char *out, size_t size)
     snprintf(out, size, "%.*s%s", (int)n, path, name);
 }
 
+#ifndef __ANDROID__
 static int exists(const char *name)
 {
     FILE *f = fopen(name, "rb");
@@ -182,9 +193,17 @@ static int exists(const char *name)
         fclose(f);
     return f != 0;
 }
+#endif
 
 static void find_path(void)
 {
+#ifdef __ANDROID__
+    const char *files = SDL_AndroidGetExternalStoragePath();
+
+    if (!files)
+        files = SDL_AndroidGetInternalStoragePath();
+    snprintf(path, sizeof path, "%s/mmxdos.ini", files ? files : ".");
+#else
     char *base = SDL_GetBasePath(), *own, mark[1200];
 
     snprintf(path, sizeof path, "%smmxdos.ini", base ? base : "");
@@ -194,6 +213,7 @@ static void find_path(void)
         SDL_free(own);
     }
     SDL_free(base);
+#endif
 }
 
 static char *trim(char *s)

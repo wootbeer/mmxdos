@@ -20,6 +20,8 @@ void menu_slot_changed(void);        /* its file is another */
 void menu_say(const char *what);     /* a line at the bottom for a while, menu or not */
 int menu_saying(void);
 const char *stage_name(int i);
+int menu_letter(int c, int row);    /* a row of a letter, 5 bits */
+void menu_tap(int x, int y);        /* a finger on the menu, at one of its MENU_W x MENU_H_ */
 void menu_draw(uint32_t *out);
 
 /* main.c's */

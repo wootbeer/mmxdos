@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mega Man X (DOS)</string>
+    <string name="choose">This plays Mega Man X for DOS from your own copy of the game, which isn\'t in the app.\n\nPut the game\'s folder on this device and choose it here: the one with MMXRUN.EXE in it. It\'s copied into the app once.\n\nFolders named music and pack in it (your own music and art) are copied too.</string>
+    <string name="button">Choose the folder</string>
+    <string name="copying">Copying: %1$d files</string>
+    <string name="none">MMXRUN.EXE isn\'t in that folder. Choose the one it\'s in.</string>
+    <string name="failed">It couldn\'t be copied: %1$s</string>
+</resources>

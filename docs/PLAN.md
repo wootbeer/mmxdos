@@ -79,18 +79,19 @@ small 386 interpreter, so the whole game plays while the rest is converted.
 - [x] Video: filters
 - [x] Input: keyboard, gamepad by the game's own key options
 - [x] Input: remapping, stick dead zone
-- [ ] Input: touch on Android
+- [x] Input: touch
 - [x] Sound effects
 - [x] Music: the XMI songs on an OPL3, with the game's own instruments; the same chip writes as the
       original's driver
 - [x] Music: General MIDI with a SoundFont, as the original could
-- [ ] Music: MT-32, as the original could
+- [x] Music: MT-32, as the original could: on a MIDI device, real or a program (Munt)
 - [x] Saves in `MMX.GMS` as the original
 - [x] Settings: the menu (F12), `mmxdos.ini`, the command line, portable mode
 - [ ] The test programs start the game's timer on time, not at the script's first key (moves every
       script and its reference)
 - [x] Every stage starts and runs as on the rig (`tests/stage.py`)
 - [ ] Play every stage through on the port
+- [x] Android: the app, with the folder picker (`android/`); runs in the emulator, not yet tried on a phone
 - [ ] A Windows build and an Android APK to download
 
 ## 5. Extras
@@ -161,7 +162,8 @@ mode with `portable.txt`.
   original's "press forward twice" kept too), shoulders to cycle weapons, Y the status screen,
   Start pause, Back the settings. In menus A/Start confirm and B goes back
 - Remappable keys and buttons, stick dead zone
-- Touch controls on Android (Auto/Always/Off, size and opacity), screen rate for 90/120 Hz phones
+- [x] Touch controls (auto, always, off; size and opacity), in the settings menu too
+- Screen rate for 90/120 Hz phones
 
 ### Cheats
 - [x] God mode, infinite lives, unlimited weapon energy, all weapons, all armour parts, all Heart

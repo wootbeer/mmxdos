@@ -41,3 +41,7 @@ __pycache__/
 .DS_Store
 Thumbs.db
 watcom
+
+android/build/
+*.apk
+*.keystore

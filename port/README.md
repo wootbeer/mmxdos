@@ -1,6 +1,6 @@
 # The port
 
-Mega Man X for DOS as a native program for Windows and Linux (SDL2). It plays from your own copy of
+Mega Man X for DOS as a native program for Windows, Linux and Android (SDL2). It plays from your own copy of
 the game: nothing of it is in here.
 
 ## How it works
@@ -37,7 +37,9 @@ the same memory, laid out as the original's.
 | `extras.c` | the cheats, starting a stage again, skipping the opening |
 | `rich.c` | the sound extras: channels, stereo, reverb and the rest |
 | `tracks.c`, `decoders/` | your own music |
-| `midi.c` | the songs on a SoundFont |
+| `midi.c`, `device.c` | the songs on a SoundFont, or sent to a MIDI device |
+| `touch.c` | the touch controls |
+| `times.c` | the best times |
 | `visual.c` | the visual effects |
 | `pack.c` | your own art |
 | `stretch.c` | the sound at another game speed, at its own pitch |
@@ -54,6 +56,10 @@ build/port/mmxdos
 ```
 Windows: the same with [MSYS2](https://www.msys2.org/) (MinGW-w64, SDL2), or from Linux with
 `port/mingw.cmake`. `SDL2.dll` goes beside `mmxdos.exe`.
+
+Android: `android/build.sh` makes `android/build/mmxdos.apk` with the Android SDK's own tools and SDL 2's source; what
+it needs is at its top. It asks for the game's folder when it's first started and copies it into the app, so saves are
+in the app's own copy, and go with it if it's removed.
 
 The music needs `SAMPLE.OPL` from the game's folder (its instruments); without it there are only the
 effects.
@@ -121,9 +127,12 @@ plays as the original.
   - Stereo effects: a sound comes from where it's made on the screen
   - Sound variety: each a little higher or lower, louder or softer
   - Reverb (room, hall, cave), bass boost, and music that makes room for the effects
-  - Music card: Sound Blaster or General MIDI, see below
+  - Music card: Sound Blaster, General MIDI or a MIDI device, see below
   - Your own music, see below
 - **Gamepad:** what each button does, and the stick's dead zone. The D-pad, Start and Back stay as they are
+- **Touch controls:** a pad and buttons over the picture; `auto` shows them from the first touch until a key or a
+  gamepad is used. Their size, and how solid they are. The settings can be tapped too: a row, then the left or right
+  of its value
 - **Keyboard:** a second key for each of the game's buttons, the arrows too. The game's own keys go on
   working; its Options change those
 - **Save states:** nine slots, each with its picture. They keep the whole game at any moment, and are
@@ -177,6 +186,13 @@ The original could also play its songs on a General MIDI box (Roland's Sound Can
 SoundFont, a `.sf2` or `.sf3` file, in the `music` folder (the first by name is taken) and set Music card to
 General MIDI. Free ones are TimGM6mb, FluidR3 GM and GeneralUser GS; none comes with the port. Files of your own
 music still come first.
+
+### MT-32, and other MIDI devices
+`run.bat` also has a Roland MT-32. Set Music card to `midi-device`, and MIDI device to its number (its name is
+shown below): the songs' notes go to it, and it plays them. A real MT-32 or Sound Canvas on a MIDI cable will do, or a
+program that acts as one: with your own MT-32 ROMs that's [Munt](https://sourceforge.net/projects/munt/), which adds
+itself to Windows' MIDI devices. On Linux the devices are the kernel's (`/dev/snd/midi*`), and the number after
+them is a port of ALSA's to join to a program with `aconnect`. Volume and Music set how loud it's told to play; the other sound settings don't reach it. Not on Android.
 
 ### Where they are kept
 They are kept in `mmxdos.ini`, in your user folder (Windows: `%APPDATA%\mmxdos`, Linux:

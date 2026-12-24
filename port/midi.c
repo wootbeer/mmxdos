@@ -1,7 +1,7 @@
 /* Plays what music.c reads from the songs on a SoundFont, note for note, as the original sent it to a
  * General MIDI box (MPU401.MDI). The songs' drums are on ordinary channels, with the instruments
  * Taiko Drum, Melodic Tom and Synth Drum. Sound only: the chip plays on unheard, so that the game and
- * a saved state are the same either way. */
+ * a saved state are the same either way. Or it sends the notes on to a MIDI device, which plays them itself. */
 #include "midi.h"
 #include "decoders/tsf.h"
 #include <dirent.h>
@@ -15,7 +15,10 @@
 
 static char folder[2][1200], name[80];
 static tsf *font;
-static int using;
+static int using, device, waiting;
+static int volumes[16], level = 100;
+static uint8_t sounding[16][128];   /* in the device */
+void (*midi_send)(int status, int a, int b);
 static float block[BLOCK][2];
 static int used = BLOCK;
 
@@ -67,12 +70,14 @@ static tsf *load(const char *path)
     return t;
 }
 
-int midi_use(int on)
+int midi_use(int what)
 {
     char file[256], path[1500];
-    int i;
+    int i, on = what == MIDI_FONT;
 
+    midi_quiet();
     using = 0;
+    device = what == MIDI_DEVICE && midi_send;
     if (font)
         tsf_close(font);            /* looked for again, so another can be put there meanwhile */
     font = 0;
@@ -90,13 +95,48 @@ int midi_use(int on)
         tsf_set_output(font, TSF_STEREO_INTERLEAVED, RATE, 0);
         tsf_set_max_voices(font, 128);
         using = 1;
-        midi_reset();
-    }
+    } else
+        using = device;
+    midi_reset();
     return using;
 }
 
 const char *midi_name(void) { return name; }
 int midi_on(void) { return using; }
+
+static void device_volume(int channel)
+{
+    if (!waiting)
+        midi_send(0xB0 | channel, 7, volumes[channel] * level / 100);
+}
+
+void midi_level(int percent)
+{
+    int i;
+
+    level = percent < 0 ? 0 : percent > 100 ? 100 : percent;
+    for (i = 0; device && i < 16; i++)
+        device_volume(i);
+}
+
+void midi_quiet(void)
+{
+    int i, k;
+
+    for (i = 0; device && i < 16; i++)
+        for (k = 0; k < 128; k++)
+            while (sounding[i][k]) {
+                sounding[i][k]--;
+                midi_send(0x80 | i, k, 64);
+            }
+}
+
+void midi_wait(int on)
+{
+    if (on && !waiting)
+        midi_quiet();
+    waiting = on;
+}
 
 void midi_reset(void)
 {
@@ -104,8 +144,10 @@ void midi_reset(void)
 
     if (!using)
         return;
+    midi_quiet();
     for (i = 0; i < 16; i++) {
-        tsf_channel_sounds_off_all(font, i);
+        if (font)
+            tsf_channel_sounds_off_all(font, i);
         midi_program(i, 0);
         midi_volume(i, 100);
     }
@@ -114,25 +156,42 @@ void midi_reset(void)
 
 void midi_program(int channel, int program)
 {
-    if (using)
+    if (device) {
+        if (!waiting)
+            midi_send(0xC0 | channel, program, 0);
+    } else if (using)
         tsf_channel_set_presetnumber(font, channel, program, channel == 9);
 }
 
 void midi_volume(int channel, int volume)
 {
-    if (using)
+    volumes[channel] = volume;
+    if (device)
+        device_volume(channel);
+    else if (using)
         tsf_channel_midi_control(font, channel, 7, volume);
 }
 
 void midi_note(int channel, int key, int velocity)
 {
-    if (using)
+    if (device) {
+        if (waiting)
+            return;
+        if (velocity && sounding[channel][key] < 255)
+            sounding[channel][key]++;
+        midi_send(0x90 | channel, key, velocity);
+    } else if (using)
         tsf_channel_note_on(font, channel, key, (float)velocity / 127);
 }
 
 void midi_note_end(int channel, int key)
 {
-    if (using)
+    if (device) {
+        if (sounding[channel][key]) {
+            sounding[channel][key]--;
+            midi_send(0x80 | channel, key, 64);
+        }
+    } else if (using)
         tsf_channel_note_off(font, channel, key);
 }
 
@@ -140,6 +199,10 @@ void midi_sample(int32_t out[2])
 {
     int i;
 
+    if (!font) {                    /* the device is heard by itself */
+        out[0] = out[1] = 0;
+        return;
+    }
     if (used == BLOCK) {
         tsf_render_float(font, block[0], BLOCK, 0);
         used = 0;

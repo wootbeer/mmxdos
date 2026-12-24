@@ -1,6 +1,7 @@
 /* mmxdos: Mega Man X (DOS) as a native program. The window, the sound device, the keyboard and
  * gamepads (SDL2); the game itself is machine.c's. */
 #include "extras.h"
+#include "device.h"
 #include "filter.h"
 #include "machine.h"
 #include "menu.h"
@@ -10,6 +11,7 @@
 #include "state.h"
 #include "stretch.h"
 #include "times.h"
+#include "touch.h"
 #include "midi.h"
 #include "music.h"
 #include "tracks.h"
@@ -41,7 +43,7 @@ static SDL_GameController *pad;
 /* What can be held: the keyboard's keys, then the gamepad's buttons, the left stick's four ways and
  * the triggers */
 enum { PAD = SDL_NUM_SCANCODES, STICK = PAD + SDL_CONTROLLER_BUTTON_MAX, TRIGGERS = STICK + 4,
-       CONTROLS = TRIGGERS + 2 };
+       TOUCHED = TRIGGERS + 2, CONTROLS = TOUCHED + TOUCHES };
 static int held[CONTROLS];          /* the scan code each holds */
 static uint8_t pad_on[CONTROLS];
 static int rewinding, rewinder;     /* the gamepad control that does it */
@@ -407,6 +409,60 @@ static void pad_axis(int axis, int v)
         pad_control(TRIGGERS + 1, v > 12000);
 }
 
+#ifdef __ANDROID__
+#define TOUCH_FIRST 1
+#else
+#define TOUCH_FIRST 0
+#endif
+static int touching = TOUCH_FIRST;              /* a finger was the last to do something */
+static unsigned touched;
+static SDL_Rect menu_place;         /* of the menu in the window */
+
+static int touch_on(void) { return SET(TOUCH) == 1 || (SET(TOUCH) == 0 && touching); }
+
+static void touch_event(const SDL_TouchFingerEvent *f, int down)
+{
+    int first = !touch_on(), w, h, x, y;
+
+    touching = 1;
+    if (SET(TOUCH) == 2)
+        return;
+    if (menu_open) {
+        touch_let_go();
+        if (f->type != SDL_FINGERDOWN || !menu_place.w || !menu_place.h)
+            return;
+        SDL_GetRendererOutputSize(renderer, &w, &h);
+        x = (int)(f->x * (float)w - (float)menu_place.x) * MENU_W / menu_place.w;
+        y = (int)(f->y * (float)h - (float)menu_place.y) * MENU_H_ / menu_place.h;
+        menu_tap(x, y);
+        if (!menu_open)
+            settings_save();
+    } else if (!first || !down)                 /* the first only brings them up */
+        touch_finger(f->fingerId, f->x, f->y, down);
+}
+
+/* what the fingers hold now, each frame: they slide from one to the next */
+static void touch_now(void)
+{
+    unsigned held_now = 0;
+    int w, h, i;
+
+    if (touch_on() && !menu_open) {
+        SDL_GetRendererOutputSize(renderer, &w, &h);
+        held_now = touch_held(w, h, SET(TOUCH_SIZE), machine_in_menu());
+    }
+    for (i = 0; i < TOUCH_MENU; i++)
+        if ((held_now ^ touched) >> i & 1)
+            hold(TOUCHED + i, button_code(i), held_now >> i & 1);
+    i = (held_now & ~touched) >> TOUCH_MENU & 1;
+    touched = held_now;
+    if (i) {
+        touch_let_go();
+        touched = 0;
+        menu_toggle();
+    }
+}
+
 /* ---------------------------------------------------------------- picture */
 
 /* Where the picture goes in a window of w x h, and how much there is of it on each side of the
@@ -463,6 +519,7 @@ static void draw_menu(int w, int h)
     to.x = (w - to.w) / 2;
     to.y = (h - to.h) / 2;
     SDL_RenderCopy(renderer, over, 0, &to);
+    menu_place = to;
 }
 
 /* The colours of the look chosen, and the brightness */
@@ -513,8 +570,30 @@ static void wide_set(void)
 /* the player's own art, or files of the game's, or neither */
 static void card_set(void)
 {
+    midi_use(MIDI_OFF);
+    device_open(SET(CARD) == MIDI_DEVICE ? SET(DEVICE) : 0);
     midi_use(SET(CARD));
+    midi_level(SET(VOLUME) * SET(MUSIC) / 100);
     music_midi();
+}
+
+/* a MIDI device plays by itself: it's told when the game waits, and when a file of the player's plays */
+static void device_mind(void)
+{
+    static int waited, covered;
+    int waits = menu_open || rewinding || (away && SET(AWAY)), covers = track_on();
+
+    if (SET(CARD) != MIDI_DEVICE)
+        return;
+    if (covers != covered)
+        midi_level(covers ? 0 : SET(VOLUME) * SET(MUSIC) / 100);
+    covered = covers;
+    if (waits != waited) {
+        midi_wait(waits);
+        if (!waits)
+            music_midi();
+    }
+    waited = waits;
 }
 
 static void art_set(void)
@@ -726,6 +805,8 @@ static void draw(void)
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     filter_draw(renderer, picture, all, 200, SET(FILTER), SET(UPSCALE), large, pack_large(), to, SET(ASPECT) == AS_INTEGER);
+    if (touch_on() && !menu_open)
+        touch_draw(renderer, w, h, SET(TOUCH_SIZE), SET(TOUCH_SHOWN), machine_in_menu(), touched);
     rate();
     if (menu_open || menu_saying() || menu_corner[0])
         draw_menu(w, h);
@@ -804,7 +885,7 @@ void setting_changed(int i)
     case SHADOWS: case BARS: case CALM_FLASHES: case CALM_MOTION:
         visual[i - SHAKE] = SET(i);
         break;
-    case CARD:
+    case CARD: case DEVICE:
         card_set();
         break;
     case OWN_MUSIC:
@@ -816,6 +897,7 @@ void setting_changed(int i)
         /* fall through */
     case MUSIC:
         sound_level[i - VOLUME] = SET(i);
+        midi_level(SET(VOLUME) * SET(MUSIC) / 100);
         break;
     case SPEED:
         stretch_forget();
@@ -836,6 +918,11 @@ const char *card_text(void)
 
     if (!SET(CARD))
         return "General MIDI needs a .sf2 file: see README";
+    if (SET(CARD) == MIDI_DEVICE) {
+        snprintf(text, sizeof text, midi_on() ? "To %.36s" : device_name()[0] ? "Can't open %.30s" : "There's no MIDI device %.0s%d",
+                 device_name(), SET(DEVICE));
+        return text;
+    }
     snprintf(text, sizeof text, "%s%.36s", midi_on() ? "With " : "No .sf2 file found: see README", midi_name());
     return text;
 }
@@ -1009,6 +1096,9 @@ int main(int argc, char **argv)
     }
     for (i = 0; i < 3; i++)
         sound_level[i] = SET(VOLUME + i);
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
     SDL_SetHint(SDL_HINT_WINDOWS_NO_CLOSE_ON_ALT_F4, "0");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) &&
         SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER))
@@ -1078,8 +1168,22 @@ int main(int argc, char **argv)
             case SDL_QUIT:
                 running = 0;
                 break;
+            case SDL_FINGERDOWN: case SDL_FINGERMOTION: case SDL_FINGERUP:
+                touch_event(&e.tfinger, e.type != SDL_FINGERUP);
+                break;
             case SDL_KEYDOWN:
                 k = e.key.keysym.scancode;
+                touching = 0;
+                if (k == SDL_SCANCODE_AC_BACK) {
+                    if (e.key.repeat)
+                        break;
+                    if (menu_open)
+                        menu_do(MENU_BACK);
+                    else
+                        menu_toggle();
+                    touching = 1;               /* Android's Back */
+                    break;
+                }
                 if (k == SDL_SCANCODE_F11 || (k == SDL_SCANCODE_RETURN && (e.key.keysym.mod & KMOD_ALT))) {
                     if (!e.key.repeat) {
                         settings_change(FULLSCREEN, !SET(FULLSCREEN));
@@ -1098,6 +1202,10 @@ int main(int argc, char **argv)
             case SDL_KEYUP:
                 state_key(e.key.keysym.scancode, 0);
                 game_key(e.key.keysym.scancode, 0);
+                break;
+            case SDL_APP_WILLENTERBACKGROUND:   /* Android may end it there */
+                settings_save();
+                let_go();
                 break;
             case SDL_WINDOWEVENT:
                 if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
@@ -1123,6 +1231,7 @@ int main(int argc, char **argv)
                 break;
             case SDL_CONTROLLERBUTTONDOWN:
             case SDL_CONTROLLERBUTTONUP:
+                touching = 0;
                 pad_control(PAD + e.cbutton.button, e.type == SDL_CONTROLLERBUTTONDOWN);
                 break;
             case SDL_CONTROLLERAXISMOTION:
@@ -1131,11 +1240,13 @@ int main(int argc, char **argv)
             case SDL_RENDER_TARGETS_RESET:
             case SDL_RENDER_DEVICE_RESET:
                 filter_reset();
+                touch_draw(0, 0, 0, 0, 0, 0, 0);
                 if (over)
                     SDL_DestroyTexture(over);
                 over = 0;
                 break;
             }
+        touch_now();
         at = SDL_GetPerformanceCounter();
         passed = at - last;
         last = at;
@@ -1144,6 +1255,7 @@ int main(int argc, char **argv)
         if (menu_quit)
             running = 0;
         passed = passed * (uint64_t)speed() / 100;
+        device_mind();
         if (!menu_open && !(away && SET(AWAY))) {       /* the game waits while the settings are open */
             if (rewinding) {                    /* as fast back as it went forward */
                 clock = clock > passed * IPS / second ? clock - passed * IPS / second : 0;
@@ -1155,6 +1267,7 @@ int main(int argc, char **argv)
                         clock = now;
                 }
             } else {
+                device_time(clock, at, (double)IPS * speed() / 100);
                 clock += passed * IPS / second;
                 machine_run(clock);
             }
@@ -1171,6 +1284,7 @@ int main(int argc, char **argv)
         if (SDL_GetPerformanceCounter() - at < second / 500)
             SDL_Delay(2);                       /* no vsync (or a minimized window) */
     }
+    device_open(0);
     settings_save();
     if (cpu_stopped && !strstr(cpu_why, "exited") && !strstr(cpu_why, "ended")) {
         snprintf(message, sizeof message, "The game stopped: %s", cpu_why);

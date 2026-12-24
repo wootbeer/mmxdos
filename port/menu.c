@@ -12,7 +12,7 @@
 int menu_open, menu_quit;
 char menu_corner[60];
 
-enum { MAIN, GAME, DISPLAY, VIDEO, EFFECTS_PAGE, SOUND, SOUND_MORE, GAMEPAD, KEYBOARD, STATES, CHEATS, TIMES, ABOUT, PAGES };
+enum { MAIN, GAME, DISPLAY, VIDEO, EFFECTS_PAGE, SOUND, SOUND_MORE, GAMEPAD, KEYBOARD, STATES, CHEATS, TIMES, TOUCH_PAGE, ABOUT, PAGES };
 enum { RESUME = -1, QUIT = -2, USUAL = -3, SAVE = -4, LOAD = -5, AGAIN = -6, GO = -7, PAGE = -10 };   /* rows that aren't a setting */
 
 static const struct page {
@@ -31,10 +31,11 @@ static const struct page {
     { "Save states", SLOT, REWIND },
     { "Cheats", CHEAT_ENERGY, CHEAT_HADOUKEN },
     { "Best times", 0, -1 },
+    { "Touch controls", TOUCH, TOUCH_SHOWN },
     { "About", 0, -1 },
 };
 static const int main_rows[] = { RESUME, PAGE - GAME, PAGE - DISPLAY, PAGE - VIDEO, PAGE - EFFECTS_PAGE, PAGE - SOUND, PAGE - SOUND_MORE, PAGE - GAMEPAD,
-                                 PAGE - KEYBOARD, PAGE - STATES, PAGE - CHEATS, PAGE - TIMES, PAGE - ABOUT, QUIT };
+                                 PAGE - KEYBOARD, PAGE - TOUCH_PAGE, PAGE - STATES, PAGE - CHEATS, PAGE - TIMES, PAGE - ABOUT, QUIT };
 static const int state_rows[] = { SLOT, SAVE, LOAD, STATE_KEYS, REWIND, USUAL };
 #define MAIN_ROWS ((int)(sizeof main_rows / sizeof *main_rows))
 
@@ -263,6 +264,12 @@ static void write_at(int x, int y, const char *s, uint32_t colour, int size)
     }
 }
 
+int menu_letter(int c, int j)
+{
+    c = c >= 'a' && c <= 'z' ? c - 32 : c;
+    return c < 32 || c > 95 ? 0 : font[c - 32][j];
+}
+
 static int width(const char *s)
 {
     int n = 0;
@@ -391,6 +398,36 @@ static void centred(int y, const char *s, uint32_t colour)
     write_at((MENU_W - width(s)) / 2, y, s, colour, 1);
 }
 
+static int row_gap(void)
+{
+    int n = rows();
+
+    return n > 14 ? 10 : n > 12 ? 11 : n > 8 || page == STATES ? 12 : 16;
+}
+
+void menu_tap(int x, int y)
+{
+    int top = 49 + (page == STATES ? SHOT_H + 9 : 0), gap = row_gap(), i = (y - top + 3) / gap, r;
+
+    if (x < 24 || x >= 296 || y < 14 || y >= 226 || y >= 200 || !rows()) {     /* beside it, or the line that says back */
+        menu_press(MENU_BACK);
+        return;
+    }
+    if (waiting || y < top - 3 || i >= rows())
+        return;
+    r = row(i);
+    if (i != at) {
+        sure = 0;
+        at = i;
+        if (r >= 0)                             /* a setting: first which, then what */
+            return;
+    }
+    if ((r >= 0 && page != KEYBOARD) || r == GO)
+        menu_press(r == GO && x < 160 ? MENU_PICK : x > 210 || settings[r < 0 ? 0 : r].high == 1 ? MENU_RIGHT : MENU_LEFT);
+    else
+        menu_press(MENU_PICK);
+}
+
 void menu_draw(uint32_t *out)
 {
     static const char *const about[] = {
@@ -400,7 +437,7 @@ void menu_draw(uint32_t *out)
         "Mega Man X is Capcom's. This isn't", "made or approved by them.", 0,
     };
     const char *hint = "Up/Down: choose   Left/Right: change";
-    int i, n = rows(), gap = n > 12 ? 11 : n > 8 || page == STATES ? 12 : 16, y;
+    int i, n = rows(), gap = row_gap(), y;
 
     to = out;
     box(0, 0, MENU_W, MENU_H_, 0);
@@ -445,7 +482,7 @@ void menu_draw(uint32_t *out)
         hint = "Left/Right: which   Enter or A: go";
     else if (row(at) == OWN_MUSIC)
         hint = own_music_text();
-    else if (row(at) == CARD)
+    else if (row(at) == CARD || row(at) == DEVICE)
         hint = card_text();
     else if (row(at) == FIRE_BUTTON)
         hint = SET(FIRE_BUTTON) == 1 ? "Hold it to shoot on; it doesn't charge" : SET(FIRE_BUTTON) ?

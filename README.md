@@ -1,7 +1,7 @@
 # Mega Man X DOS Decomp
 
 A decomp of Mega Man X for DOS (Capcom / Rainbow Arts, 1995), and a native port of it, just started,
-for Windows and Linux (later the Steam Deck and Android), in the style of
+for Windows, Linux and Android (later the Steam Deck), in the style of
 [mmdos-duo](https://github.com/wootbeer/mmdos-duo) and
 [opcarnagedecomp](https://github.com/wootbeer/opcarnagedecomp).
 
