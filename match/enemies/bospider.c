@@ -1,0 +1,314 @@
+/* Bospider. */
+#include "enemy.h"
+
+extern int type_slots[];                /* objects in a group, by type */
+extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
+extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
+extern unsigned short camera_free;      /* (word) 0 while a fight holds the camera */
+extern unsigned short camera_sliding;   /* (word) set while it slides there */
+extern int light_next, crawler_set, probe_dy, probe_h, flash_type;
+extern unsigned char byte_29F1C9;
+extern char bospider_script[], data_288420[];
+extern unsigned short land_hit, camera_free_y;
+extern void palette_set_band(int band, int count, short set);
+extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, short hits);
+extern void music_set_volume(int volume, int ms);
+extern void anim_run(struct anim_step *script, struct object *obj);
+extern void anim_goto(struct anim_step *script, struct object *obj, unsigned short label);
+extern void music_play(int song, int loops), music_stop(void), music_set_volume(int volume, int ms);
+extern unsigned short layer_render(struct object *obj, int layer, int flags);
+extern void meter_draw(int x, int y, int units, int max, struct frame *icon);
+extern void object_flash(struct object *obj);
+extern short object_hurt_player(struct object *obj);
+
+void enemy_78_bospider(struct object *obj)
+{
+    struct object *me;
+    struct object *at[8];
+    long n;
+
+    me = obj;
+    for (n = 0; n < 8; n++)
+        at[n] = &obj[n + 1];
+    if (!me->flags.on_screen) {
+        if (player.x > obj->range_left && (!camera_sliding)) {
+            flash_type = obj->type;
+            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            palette_set_band(type_bands[flash_type].first + 1, type_bands[flash_type].count + 1, 3);
+            object_reset(me, obj, 0x78, &stage_frames[crawler_set], 33);
+            FLAGS_LOW(me) |= 0x82;
+            me->state.all = 0;
+            me->state.b.s15 = 1;
+            me->weapon = 10;
+            me->damage = 8;
+            me->steps = 0;
+            me->timer = 0;
+            me->facing.all = 0;
+            for (n = 0; n < 8; n++) {
+                FLAGS(at[n]) = 0;
+                at[n]->flags.f15 = 1;
+                at[n]->state.all = 0;
+                at[n]->facing.all = 0;
+                at[n]->y = obj->check_top + n * 16;
+            }
+            camera_free = 0;
+            camera_free_y = 0;
+        }
+    } else if (me->hits > (short)0) {
+        if (me->state.b.s15) {
+            anim_run(bospider_script, obj);
+            switch (anim_cmd) {
+            case 1:
+                if (player.type == 3) {
+                    player.type = 13;
+                    obj->anim_step++;
+                    music_play(1, 0);
+                }
+                break;
+            case 2:
+                me->state.all &= ~0x8001;
+                me->state.b.s0 = 1;
+                me->steps = 0;
+                break;
+            case 3:
+                player.type = 3;
+                music_play(7, 0);
+                break;
+            case 4:
+                me->state.all &= ~0x8002;
+                me->state.b.s1 = 1;
+                me->steps = 0;
+                me->y = obj->spawn_y - 48;
+                object_set_frame(me, &stage_frames[crawler_set]);
+                break;
+            case 5:
+                if (me->timer > (short)0xFF && (!((unsigned char)(rand() & 7))))
+                    anim_goto(bospider_script, obj, 0x8000);
+                break;
+            case 6:
+                me->state.all &= ~0x8004;
+                me->state.b.s2 = 1;
+                me->steps = 0;
+                me->timer = 0;
+                break;
+            case 7:
+                me->state.all &= ~0x8008;
+                me->state.b.s3 = 1;
+                me->steps = 0;
+                break;
+            case 8:
+                me->state.all &= ~0x8010;
+                me->state.b.s4 = 1;
+                me->steps = 0;
+                break;
+            case 9:
+                me->state.all &= ~0x8020;
+                me->state.b.s5 = 1;
+                me->steps = 0;
+                break;
+            }
+        }
+        probe_dy = -12;
+        probe_h = 12;
+        push_x = 0;
+        push_y = 0;
+        if (me->state.b.s0) {
+            me->steps++;
+            if (me->steps > (short)63) {
+                me->state.b.s0 = 0;
+                me->state.b.s15 = 1;
+                me->weapon = 0;
+                player.type = 3;
+            }
+            if (me->hits > (short)32 && me->steps > (short)7) {
+                me->hits = 1;
+                sound_play(30);
+            } else if (me->hits < (short)32) {
+                me->hits++;
+                sound_play(30);
+            }
+        } else if (me->state.b.s1) {
+            me->steps++;
+            if (me->steps > (short)35) {
+                me->state.b.s1 = 0;
+                me->state.b.s15 = 1;
+            } else if (me->steps > (short)23) {
+                me->flags.drawn = 1;
+                me->y += 4;
+                object_set_frame(me, &stage_frames[crawler_set]);
+            }
+        } else if (me->state.b.s2) {
+            if (me->steps < (short)12) {
+                if (!me->steps) {
+                    spawner.frame = &stage_frames[crawler_set + 8];
+                    spawner.x = obj->x;
+                    spawner.y = obj->y;
+                    spawner.facing.all = 0;
+                    spawner.aim_y = 3;
+                    spawner.aim_x = -2;
+                    object_spawn(&spawner, 98);
+                    spawner.aim_x = 2;
+                    object_spawn(&spawner, 98);
+                    spawner.aim_y = -3;
+                    spawner.aim_x = -7;
+                    object_spawn(&spawner, 98);
+                    spawner.aim_x = 7;
+                    object_spawn(&spawner, 98);
+                }
+                me->y -= 4;
+                object_set_frame(me, &stage_frames[crawler_set]);
+                me->steps++;
+            } else {
+                me->flags.drawn = 0;
+                me->state.b.s2 = 0;
+                me->state.b.s15 = 1;
+                me->x = obj->spawn_x - ((rand() & 3) << 6);
+            }
+        } else if (me->state.b.s3) {
+            me->steps++;
+            if (me->steps < (short)24)
+                object_set_frame(me, &stage_frames[(me->steps >> 1 & 3) + crawler_set]);
+            else if (me->steps < (short)40) {
+                object_set_frame(me, &stage_frames[crawler_set]);
+                if (me->steps == (short)24) {
+                    for (n = 0; n < 8; n++) {
+                        at[n]->flags.drawn = 1;
+                        at[n]->x = obj->spawn_x - (rand() % 3 << 6);
+                    }
+                }
+                for (n = 0; n < 8; n++)
+                    object_set_frame(at[n], &stage_frames[crawler_set + 15 + (me->steps - 24 >> 1)]);
+            } else if (me->steps > (short)63) {
+                me->state.all &= ~0x8008;
+                me->state.b.s15 = 1;
+            }
+        } else if (me->state.b.s4) {
+            if (me->state.b.s14) {
+                if (me->timer == (short)8) {
+                    spawner.frame = &stage_frames[crawler_set + 8];
+                    spawner.x = obj->x;
+                    spawner.y = obj->y;
+                    spawner.facing.all = 0;
+                    spawner.aim_y = 3;
+                    spawner.aim_x = -2;
+                    object_spawn(&spawner, 98);
+                    spawner.aim_x = 2;
+                    object_spawn(&spawner, 98);
+                    spawner.aim_y = -3;
+                    spawner.aim_x = -7;
+                    object_spawn(&spawner, 98);
+                    spawner.aim_x = 7;
+                    object_spawn(&spawner, 98);
+                } else if (me->timer > (short)15)
+                    me->state.b.s14 = 0;
+                land_hit = 0;
+            } else if (me->state.b.s12) {
+                me->x -= 8;
+                me->wreck_time--;
+                if (me->wreck_time <= 0)
+                    me->state.b.s12 = 0;
+                land_hit = 0;
+            } else if (me->state.b.s13) {
+                me->x += 8;
+                me->wreck_time--;
+                if (me->wreck_time <= 0)
+                    me->state.b.s13 = 0;
+                land_hit = 0;
+            } else {
+                push_x = 0;
+                push_y = 8;
+                land_hit = layer_render(me, 1, 0);
+                me->y += push_y;
+                for (n = 0; n < 8; n++) {
+                    if (me->x >= at[n]->left && me->x <= at[n]->right && me->y >= at[n]->top
+                            && me->y < at[n]->bottom) {
+                        if (at[n]->x - 32 > me->x)
+                            me->state.b.s13 = 1;
+                        else
+                            me->state.b.s12 = 1;
+                        me->wreck_time = 8;
+                        break;
+                    }
+                }
+            }
+            if (!me->state.b.s14)
+                object_set_frame(me, &stage_frames[(me->steps >> 1 & 3) + crawler_set]);
+            else
+                object_set_frame(me, &stage_frames[crawler_set]);
+            if ((!me->state.b.s14) && (!((unsigned short)(land_hit & 4))) && me->timer > (short)0xFF
+                    && (!((unsigned char)(rand() & 0x3F)))) {
+                me->state.b.s14 = 1;
+                me->timer = 0;
+            }
+            if ((unsigned short)(land_hit & 4)) {
+                me->state.all &= ~0x8010;
+                me->state.b.s15 = 1;
+                me->weapon = 10;
+                object_set_frame(me, &stage_frames[crawler_set + 7]);
+            }
+        } else if (me->state.b.s5) {
+            me->steps++;
+            if (me->steps < (short)4)
+                object_set_frame(me, &stage_frames[crawler_set + 6]);
+            else if (me->steps < (short)8)
+                object_set_frame(me, &stage_frames[crawler_set + 5]);
+            else if (me->steps < (short)12) {
+                object_set_frame(me, &stage_frames[crawler_set + 4]);
+            } else {
+                me->weapon = 0;
+                me->y -= 6;
+                me->steps++;
+                object_set_frame(me, &stage_frames[(me->steps >> 1 & 3) + crawler_set]);
+                if (me->steps < (short)28) {
+                    for (n = 0; n < 8; n++)
+                        object_set_frame(at[n], &stage_frames[crawler_set + 15 + (27 - me->steps >> 1)]);
+                } else {
+                    for (n = 0; n < 8; n++)
+                        at[n]->flags.drawn = 0;
+                }
+            }
+            if (obj->spawn_y - 48 > me->y) {
+                me->flags.drawn = 0;
+                me->state.all &= ~0x8020;
+                me->state.b.s15 = 1;
+                me->x = obj->spawn_x - ((rand() & 3) << 6);
+            }
+        }
+        me->timer++;
+        if (me->hits <= (short)32)
+            meter_draw(0x12C, 56, me->hits, 32, data_288420);
+        object_flash(me);
+        object_hurt_player(me);
+    } else if (!me->flags.f4) {
+        me->wreck_time = 0;
+        me->flags.f4 = 1;
+        for (n = 0; n < 8; n++)
+            FLAGS(at[n]) = 0;
+        music_set_volume(0, 0x3E8);
+    } else if (me->wreck_time < 96) {
+        if (me->wreck_time > 79)
+            me->flags.drawn = 0;
+        else if (me->wreck_time > 47) {
+            light_next = (79 - me->wreck_time >> 1) + 32;
+            if (me->wreck_time == 56)
+                sound_play(0x73);
+        } else {
+            spawner.x = me->x + ((rand() & 0x7F) - 64);
+            spawner.y = me->y + ((rand() & 0x3F) - 32);
+            object_spawn(&spawner, 0);
+        }
+        me->wreck_time++;
+    } else if (me->wreck_time < 0x80) {
+        light_next = (me->wreck_time - 96 >> 1) + 32;
+        me->wreck_time++;
+    } else {
+        light_next = 15;
+        for (n = 0; n < type_slots[obj->type]; n++) {
+            FLAGS(&obj[n]) = 0;
+            obj[n].state.all = 0;
+        }
+        byte_29F1C9 |= 2;
+        player.type = 14;
+        player.anim_step = 0;
+    }
+}
