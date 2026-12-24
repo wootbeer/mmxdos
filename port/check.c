@@ -1,9 +1,10 @@
 /* mmxdos-check: the game without a window, for tests: runs an input script and writes what's left:
  *
- *   mmxdos-check GAME_FOLDER FRAMES [-i SCRIPT] [-c | -v] [-t TIMES[,ROUTINE]] [-m MEMORY_FILE] [-A SOUND_LOG] [-p PICTURE.ppm]
+ *   mmxdos-check GAME_FOLDER FRAMES [-i SCRIPT] [-c | -C | -v] [-t TIMES[,ROUTINE]] [-m MEMORY_FILE] [-A SOUND_LOG] [-p PICTURE.ppm]
  *       [-w | -a WIDE.ppm] [-W SOUND.wav] [-S FRAME STATE_FILE]
  *
- * -c runs the routines that are C as C; -v checks each of their calls against the original.
+ * -c runs the routines that are C as C; -C but those that wait; -v checks each of their calls against the original.
+ * -L writes the calls the game makes to a file: the same with -c and -C, but for how often it looks at a key.
  * -w draws the stages wide too, and compares the middle with the game's own.
  * -a is the same with the Wide mode's play: what's at the sides is active.
  * -S saves the state at a frame; at the end it loads that and plays on to the end again, also by
@@ -111,13 +112,15 @@ int main(int argc, char **argv)
     int i, bad, times = 0;
 
     if (argc < 3) {
-        fprintf(stderr, "mmxdos-check GAME_FOLDER FRAMES [-i SCRIPT] [-c | -v] [-m MEMORY] [-A LOG] [-p PPM] [-w | -a PPM] [-W WAV] [-S FRAME FILE]\n");
+        fprintf(stderr, "mmxdos-check GAME_FOLDER FRAMES [-i SCRIPT] [-c | -C | -v] [-m MEMORY] [-A LOG] [-p PPM] [-w | -a PPM] [-W WAV] [-S FRAME FILE]\n");
         return 2;
     }
     M = calloc(1, MEM_SIZE);
     for (i = 3; i < argc; i++) {
         if (!strcmp(argv[i], "-c"))
             use_c = 1;
+        else if (!strcmp(argv[i], "-C"))
+            use_c = 1, use_waits = 0;
         else if (!strcmp(argv[i], "-v"))
             use_c = check_c = 1;
         else if (i + 1 == argc)
@@ -140,6 +143,7 @@ int main(int argc, char **argv)
             state_at = strtoull(argv[++i], 0, 10) * FRAME;
             state = argv[++i];
         } else if (!strcmp(argv[i], "-W")) wav = argv[++i];
+        else if (!strcmp(argv[i], "-L")) call_log = fopen(argv[++i], "w");
         else if (!strcmp(argv[i], "-A")) sound_log = fopen(argv[++i], "w");
     }
     snprintf(path, sizeof path, "%s/MMXRUN.EXE", argv[1]);
@@ -213,6 +217,8 @@ int main(int argc, char **argv)
         printf("wide: %u frames, %u pixels not as the game's%s\n", wide_frames, wide_wrong,
                shown ? "" : " (not a stage now)");
     }
+    if (call_log)
+        fclose(call_log);
     if (sound_log)
         fclose(sound_log);
     return cpu_stopped;

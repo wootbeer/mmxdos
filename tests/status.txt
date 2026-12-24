@@ -1,0 +1,37 @@
+# stage 2 with everything (a cheat): the weapon key, the status screen (3500 frames)
+5 poke 134F0 B8
+5 poke 134F1 02
+5 poke 134F2 00
+5 poke 134F3 00
+5 poke 134F4 00
+5 poke 134F5 C3
+5 poke 29F1C8 1
+700 tap space
+1000 tap space
+1002 every 1 1100 poke 29F1C8 1
+1500 tap x
+1512 tap s
+1524 tap t
+1536 tap u
+1548 tap f
+1600 tap tab
+1640 tap tab
+1660 tap space
+1700 tap tab
+1800 tap esc
+2000 tap down
+2040 tap right
+2080 tap down
+2120 tap left
+2160 tap up
+2200 tap down
+2240 tap down
+2280 tap right
+2320 tap space
+2400 tap right
+2500 tap space
+2600 tap up
+2640 tap space
+2700 tap esc
+2900 every 60 3300 tap up
+2930 every 60 3300 tap space

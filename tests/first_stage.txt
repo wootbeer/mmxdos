@@ -1,0 +1,21 @@
+# from the first screens: the intro stage left by a cheat, the save screen, the stage select, stage 2 (5500 frames)
+700 tap space
+1000 tap space
+1250 tap space
+2000 tap x
+2012 tap l
+2024 tap v
+2036 tap l
+2048 tap f
+2500 tap down
+2560 tap up
+2700 tap space
+3400 tap right
+3460 tap down
+3600 tap space
+4000 tap space
+4100 tap space
+4200 tap space
+4900 down right
+4950 every 90 5500 tap alt
+4970 every 40 5500 tap space

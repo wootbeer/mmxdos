@@ -8,11 +8,15 @@ its address (decomp/symbols.txt), a pointer is a 32-bit address, a structure's m
 the locals that are passed by address are on the game's stack. match/ stays as it is; what's written
 isn't edited.
 
-A routine isn't written when it waits (for a tick, a key, the screen: the port's clock only runs in
-between), when it's in game/ already, or when it's in LEAVE. The C calls those through the
-interpreter, as the original's calls reach the C. mmxdos-check -v compares every call.
+A routine isn't written when it's in game/ already, or when it's in LEAVE. The C calls those through
+the interpreter, as the original's calls reach the C. mmxdos-check -v compares every call.
+
+The port's clock only runs between two calls of C, so a routine that waits (for a tick, a key, the
+screen), or calls one that does, is written another way (waits_*.c): it goes back to the interpreter at
+every call it makes and wherever it waits, and goes on from there later. Its variables, and where it is, are
+in a frame on the game's stack, so save states have them.
 """
-import glob, os, re, subprocess, sys, tempfile
+import glob, os, re, subprocess, sys, tempfile, zlib
 from pycparser import c_parser, c_ast as A
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gen_asm import Image, load_symbols, ROOT
@@ -25,8 +29,10 @@ palette_fade_out picture_show screen_present timer_start timer_stop keyboard_isr
 keyboard_remove set_text_mode set_mode_13h set_mode_x'''.split()
 # These end the game over a file that isn't right. What calls them doesn't wait.
 ERRORS = {'game_exit', 'too_many_sprites', 'install_check', 'open_game_file'}
+INTERRUPTS = {'keyboard_isr'}       # an interrupt's: not called
 LEAVE = {
     'game_exit': 'it ends the program', 'too_many_sprites': 'a message, and the end',
+    'install_check': 'of no use in the port (port/machine.c)',
     'tornado_update': 'the Wide mode gives it other edges (port/wide.c)',
 }
 
@@ -122,6 +128,7 @@ class File:
         self.volatile, self.waits = set(), set()
         self.uses, self.numbers, self.inside = {}, {}, None
         self.functions, self.calls, self.skipped = {}, {}, {}
+        self.paused, self.pre, self.steps = None, [], 0       # a routine that waits: see pausing()
         self.text = subprocess.run(['gcc', '-E', '-P', '-undef', '-nostdinc', '-D__cdecl=', '-D__interrupt=',
                                     '-D__far=', '-I', HDR, '-I', os.path.dirname(path), path], check=True,
                                    capture_output=True, text=True).stdout
@@ -379,12 +386,24 @@ class File:
         return r
 
     def x_ExprList(self, n):
+        if self.paused:
+            for x in n.exprs[:-1]:
+                e, pre = self.apart(lambda: self.voided(x))
+                self.pre += pre + [self.bare(e) + ';']
+            return self.load(self.expr(n.exprs[-1]))
         es = [self.expr(x) for x in n.exprs]
         es = [self.load(e) if e.ty != ('void',) else e for e in es]
         return E('(%s)' % ', '.join(e.code for e in es), es[-1].ty, se=any(e.se for e in es), call=any(e.call for e in es), mem=True)
 
     def x_TernaryOp(self, n):
-        c, a, b = self.cond(n.cond), self.load(self.expr(n.iftrue)), self.load(self.expr(n.iffalse))
+        c = self.cond(n.cond)
+        a, apre = self.apart(lambda: self.load(self.expr(n.iftrue)))
+        b, bpre = self.apart(lambda: self.load(self.expr(n.iffalse)))
+        if apre or bpre:
+            t = a.ty if a.ty[0] == 'ptr' else b.ty if b.ty[0] == 'ptr' else self.usual(a.ty, b.ty)
+            v = self.kept(t)
+            self.pre.append(('if', c.code, apre + ['%s = %s;' % (v, self.to(a, t).code)], bpre + ['%s = %s;' % (v, self.to(b, t).code)]))
+            return E(v, t)
         t = a.ty if a.ty[0] == 'ptr' else b.ty if b.ty[0] == 'ptr' else self.usual(a.ty, b.ty)
         if t[0] == 'ptr':
             a, b = self.to(a, t), self.to(b, t)
@@ -406,7 +425,18 @@ class File:
            '/': lambda a, b: int(a / b), '%': lambda a, b: a - b * int(a / b)}
 
     def x_BinaryOp(self, n):
-        a, b, op = self.load(self.expr(n.left)), self.load(self.expr(n.right)), n.op
+        a, op = self.load(self.expr(n.left)), n.op
+        b, pre = self.apart(lambda: self.load(self.expr(n.right)))
+        if pre and op in ('&&', '||'):
+            v = self.kept(INT)
+            self.pre += ['%s = %s != 0;' % (v, self.atom(a.code)),
+                         ('if', v if op == '&&' else '!' + v, pre + ['%s = %s != 0;' % (v, self.atom(b.code))], [])]
+            return E(v, INT)
+        if pre and a.se:
+            v = self.kept(a.ty)
+            self.pre.append('%s = %s;' % (v, a.code))
+            a = E(v, a.ty)
+        self.pre += pre
         flags = dict(se=a.se or b.se, call=a.call or b.call, mem=a.mem or b.mem)
         if op in ('&&', '||'):
             return E('(%s %s %s)' % (a.code, op, b.code), INT, **flags)
@@ -482,7 +512,11 @@ class File:
         return r
 
     def x_Assignment(self, n):
-        l, r, op = self.expr(n.lvalue), self.expr(n.rvalue), n.op
+        l, op = self.expr(n.lvalue), n.op
+        r, pre = self.apart(lambda: self.expr(n.rvalue))
+        if pre and l.se:
+            raise No('a place that changes something, and a call')
+        self.pre += pre
         if l.ty[0] == 'struct':
             if op != '=':
                 raise No('a structure with ' + op)
@@ -525,7 +559,17 @@ class File:
 
     def x_FuncCall(self, n):
         name = n.name.name if isinstance(n.name, A.ID) else None
-        args = [self.load(self.expr(x)) for x in (n.args.exprs if n.args else [])]
+        args = []
+        for x in reversed(n.args.exprs if n.args else []):      # pushed from the last to the first
+            a, pre = self.apart(lambda: self.load(self.expr(x)))
+            if pre:
+                for i, b in enumerate(args):
+                    if b.const is None and (b.mem or b.se):
+                        v = self.kept(b.ty)
+                        self.pre.append('%s = %s;' % (v, b.code))
+                        args[i] = E(v, b.ty)
+            self.pre += pre
+            args.insert(0, a)
         direct = False
         if name:
             try:
@@ -561,6 +605,15 @@ class File:
         codes = [a.code for a in out]
         if direct and name in NATIVE:
             c = 'E_%s(%s)' % (name, ', '.join(codes))
+        elif self.paused:
+            self.calls.setdefault(self.inside, set()).add(name)
+            to = '0x%X /* %s */' % (self.address(name) or self.lost(name), name) if direct else codes.pop(0)
+            self.steps += 1
+            token = 'T_%d_' % self.steps
+            self.pre.append(('call', self.steps, pre, 'STEP%s(%d, %s)' % ('' if codes else '0', self.steps, ', '.join([to] + codes)), token))
+            if t[1][0] == 'int' and (t[1][1] < 4 or t[1][2]):
+                token = '(%s)%s' % (ctype(t[1]), token)
+            return E(token, t[1], se=t[1] == ('void',))
         elif direct:
             self.calls.setdefault(self.inside, set()).add(name)
             if name in self.run:
@@ -580,9 +633,154 @@ class File:
             c = '({ %s%s; })' % (pre, c)
         return E(c, rt, se=True, call=True, mem=True)
 
+    @staticmethod
+    def lost(name):
+        raise No('no address for the routine ' + name)
+
+    # ------------------------------------------------ a routine that waits
+    # What has to be done before an expression is worked out is in self.pre: C, or ('call', its number,
+    # C first, the call, the name its result goes by), or ('if', condition, then, else).
+    def apart(self, f):
+        """f(), and what it put in self.pre"""
+        kept, self.pre = self.pre, []
+        try:
+            return f(), self.pre
+        finally:
+            self.pre = kept
+
+    def kept(self, t):
+        """a variable of the frame for a value"""
+        self.frame.append((ctype(t), 'k%d' % (len(self.frame) + 1)))
+        return 'v->' + self.frame[-1][1]
+
+    def before(self, pre, last, d):
+        """the lines of pre, and `last` (one of C) as it is after them"""
+        p, out = '    ' * d, []
+        for i, x in enumerate(pre):
+            if isinstance(x, str):
+                out.append(p + x + '\n')
+            elif x[0] == 'if':
+                out.append('%sif (%s) {\n%s%s}%s\n' % (p, self.bare(x[1]), self.before(x[2], '', d + 1)[0], p,
+                           ' else {\n%s%s}' % (self.before(x[3], '', d + 1)[0], p) if x[3] else ''))
+            else:
+                out.append(p + (('{ %s%s; }' if x[2] else '%s%s;') % (x[2], x[3])) + '\n')
+        for i, x in enumerate(pre):             # where a call's result goes
+            if isinstance(x, tuple) and x[0] == 'call':
+                rest = ''.join(out) + last
+                if x[4] not in rest:
+                    continue
+                after = out[i + 1] if i + 1 < len(out) else last
+                simple = i + 1 == len(out) or not isinstance(pre[i + 1], tuple) or pre[i + 1][0] == 'call'
+                if simple and rest.count(x[4]) == after.count(x[4]) == 1:
+                    if i + 1 < len(out):
+                        out[i + 1] = after.replace(x[4], 'RESULT')
+                    else:
+                        last = last.replace(x[4], 'RESULT')
+                else:
+                    v = self.kept(UINT)
+                    out[i] += p + v + ' = RESULT;\n'
+                    out[i + 1:] = [o.replace(x[4], v) for o in out[i + 1:]]
+                    last = last.replace(x[4], v)
+        return ''.join(out), last
+
+    def wait(self, d):
+        self.steps += 1
+        return '%sWAIT(%d);\n' % ('    ' * d, self.steps)
+
+    def on_interrupt(self, cond):
+        """whether an interrupt changes what the condition is about"""
+        found = []
+
+        class Id(A.NodeVisitor):
+            def visit_ID(s, i):
+                found.append(i.name in self.volatile)
+        if cond is not None:
+            Id().visit(cond)
+        return any(found)
+
+    def pausing(self, n, d):
+        """a statement of a routine that waits, where it isn't as any other's"""
+        p, k = '    ' * d, type(n).__name__
+        if k in ('If', 'Switch'):
+            c, pre = self.apart(lambda: self.cond(n.cond).code)
+            before, c = self.before(pre, c, d)
+            if k == 'Switch':
+                return before + '%sswitch (%s) {\n%s%s}\n' % (p, self.bare(c), self.stmt(n.stmt, d), p)
+            s = '%sif (%s) {\n%s%s}' % (p, self.bare(c), self.stmt(n.iftrue, d + 1), p)
+            if n.iffalse is not None:
+                s += ' else {\n%s%s}' % (self.stmt(n.iffalse, d + 1), p)
+            return before + s + '\n'
+        if k in ('While', 'DoWhile', 'For'):
+            if k == 'For' and isinstance(n.init, A.DeclList):
+                raise No('a declaration in for')
+            start = self.steps
+            c, pre = self.apart(lambda: self.cond(n.cond).code) if n.cond is not None else ('', [])
+            q, first, last = ['', ''], '', ''
+            if k == 'For':
+                for i, x in enumerate((n.init, n.next)):
+                    if x is not None:
+                        q[i], more = self.apart(lambda: self.voided(x))
+                        q[i] = self.bare(q[i])
+                        if all(isinstance(y, str) for y in more):   # a, b
+                            q[i] = ', '.join([y.rstrip(';') for y in more] + [q[i]])
+                if self.steps > start and n.init is not None:       # a call in the first part: before the loop
+                    self.steps = start
+                    first, q[0] = self.stmt(n.init, d), ''
+                    start = self.steps
+            before, c = self.before(pre, c, d + 1)
+            again = self.again
+            calls = k == 'For' and n.next is not None and any(
+                not isinstance(x, str) for x in self.apart(lambda: self.expr(n.next))[1])
+            self.again = 'again%d' % (len(self.agains) + 1) if (k == 'DoWhile' and before) or calls else None
+            if self.again:
+                self.agains.append(self.again)
+            body, label = self.stmt(n.stmt, d + 1), self.again
+            self.again = again
+            if calls:                       # a call in the last part: after the body
+                last = self.stmt(n.next, d + 1)
+                q[1] = ''
+                if 'goto %s;' % label in body:
+                    last = '%s:\n' % label + last
+            body += last
+            if self.steps == start and self.on_interrupt(n.cond):
+                body = self.wait(d + 1) + body if 'continue;' in body else body + self.wait(d + 1)
+                body = body.replace('    ' * (d + 1) + ';\n', '')
+            if not before:
+                if k == 'DoWhile':
+                    return '%sdo {\n%s%s} while (%s);\n' % (p, body, p, self.bare(c))
+                if k == 'While':
+                    return '%swhile (%s) {\n%s%s}\n' % (p, self.bare(c), body, p)
+                return first + '%sfor (%s; %s; %s) {\n%s%s}\n' % (p, q[0], self.bare(c), q[1], body, p)
+            out = '%s%sif (!%s) {\n%s    break;\n%s}\n' % (before, p + '    ', self.atom(c), p + '    ', p + '    ')
+            if k == 'DoWhile':
+                if 'goto %s;' % label in body:
+                    out = '%s:\n' % label + out
+                return '%sfor (;;) {\n%s%s%s}\n' % (p, body, out, p)
+            return first + '%sfor (%s; ; %s) {\n%s%s%s}\n' % (p, q[0], q[1], out, body, p)
+        if k == 'Continue' and self.again:
+            return p + 'goto %s;\n' % self.again
+        if k == 'Return':
+            if n.expr is None:
+                return p + 'GIVE(0);\n'
+            e, pre = self.apart(lambda: self.to(self.expr(n.expr), self.ret).code)
+            before, e = self.before(pre, e, d)
+            return before + p + 'GIVE(%s);\n' % self.bare(e)
+        if k in ('Compound', 'Decl', 'DeclList', 'Case', 'Default', 'Break', 'Continue', 'Goto', 'Label'):
+            return None
+        return self.line(lambda: self.voided(n), d)
+
+    def line(self, f, d):
+        c, pre = self.apart(f)
+        before, c = self.before(pre, self.bare(c), d)
+        return before + ('    ' * d + c + ';\n' if not re.match(r'^(\(\w+\))?(T_\d+_|RESULT)$', c) else '')
+
     # ---------------------------------------------------------- statements
     def stmt(self, n, d):
         p = '    ' * d
+        if self.paused and n is not None and not isinstance(n, A.EmptyStatement):
+            s = self.pausing(n, d)
+            if s is not None:
+                return s
         if n is None or isinstance(n, A.EmptyStatement):
             return p + ';\n'
         k = type(n).__name__
@@ -666,9 +864,17 @@ class File:
             if v in ('at', 'M', 'r', 'now') or re.match(r'^t\d+$|^[UIE]\w*\d$', v):
                 v += '_'
             self.used.add(v)
+            if self.paused:
+                self.frame.append((ctype(t), v))
+                self.scopes[-1][n.name] = ('local', t, 'v->' + v)
+                if n.init is None:              # the frame starts as 0
+                    return ''
+                return self.line(lambda: self.x_Assignment(A.Assignment('=', A.ID(n.name), n.init)).code, d)
             self.scopes[-1][n.name] = ('local', t, v)
             if n.init is None:
                 return '%s%s %s = 0;\n' % ('    ' * d, ctype(t), v)
+        if self.paused:
+            return self.line(lambda: self.x_Assignment(A.Assignment('=', A.ID(n.name), n.init)).code, d)
         e = self.x_Assignment(A.Assignment('=', A.ID(n.name), n.init))
         if self.scopes[-1][n.name][0] == 'local':
             return '%s%s\n' % ('    ' * d, ctype(t) + ' ' + self.bare(e.code) + ';')
@@ -688,6 +894,8 @@ class File:
                         outer.addressed.add(x.name)
                 s.generic_visit(u)
         Find().visit(n.body)
+        if self.paused is not None and name in self.pause:
+            return self.waiting(n)
         for self.back in (False, True):         # the second time if it has a part of the stack
             self.temps = self.slots = 0
             self.used = set()
@@ -707,6 +915,37 @@ class File:
         kind = 0 if ret == ('void',) else {4: 1, 2: 2, 1: 3}[size(ret)]
         sig = 'uint32_t e_%s(%s)' % (name, ', '.join(ps) or 'void')
         return sig, start + body, kind, len(ps)
+
+    def waiting(self, n):
+        """a routine that waits: its C, what kind of result, how many arguments"""
+        name = n.decl.name
+        self.paused, self.frame, self.steps, self.agains, self.again = True, [], 0, [], None
+        mark, tmark = len(self.scopes), len(self.tags)
+        self.scopes.append({})
+        try:
+            ps, start = self.parameters(n)
+            count = len(ps)
+            start = ''
+            for i, x in enumerate(n.decl.type.args.params if count else []):
+                d = self.scopes[-1][x.name]
+                if d[0] == 'slot':
+                    start += '    U32(at + 0x%X) = ARG(%d);\n' % (d[2], i)
+                else:
+                    self.frame.append((ctype(d[1]), x.name))
+                    self.scopes[-1][x.name] = ('local', d[1], 'v->' + x.name)
+                    start += '    v->%s = %sARG(%d);\n' % (x.name, '' if ctype(d[1]) == 'uint32_t' else '(%s)' % ctype(d[1]), i)
+            body = self.stmt(n.body, 1)
+        finally:
+            del self.scopes[mark:], self.tags[tmark:]
+            self.paused = False
+        out = 'struct %s {\n%s};\n' % (name, ''.join('    %s %s;\n' % f for f in self.frame) or '    int32_t none;\n')
+        out += 'const uint32_t z_%s = FRAME(%s, 0x%X);\n' % (name, name, self.slots)
+        out += 'void w_%s(uint32_t base)\n{\n    struct %s *v = (struct %s *)(M + base);\n' % (name, name, name)
+        if self.slots:
+            out += '    uint32_t at = base + ROUND(sizeof *v);\n'
+        out += '\n    switch (PLACE(%s)) {\n%s    }\n' % (name, ''.join('    case %d: goto s%d;\n' % (k, k) for k in range(1, self.steps + 1)))
+        ret = self.ret
+        return out + start.replace('ARG(', 'ARG(%s, ' % name) + body + '    GIVE(0);\n}\n', '', 0 if ret == ('void',) else 1, count
 
     def parameters(self, n):
         ps, start = [], ''
@@ -882,12 +1121,15 @@ def main():
     addresses = {n: a for n, a in ((n, first[0].address(n)) for n in every) if a}
     run = every - waits - set(bad) - game - set(LEAVE)
     run = {n for n in run if n in addresses}
+    pause = {n for n in (every & waits) - game - set(LEAVE) - INTERRUPTS if n in addresses}
     if not os.path.isdir(OUT):
         os.makedirs(OUT)
-    entries, files = [], []
+    entries, files, paused, texts = [], [], [], []
     for p in paths:
         f = File(p, img, syms, run, names)
+        f.paused, f.pause = False, pause
         f.go()
+        bad.update(f.skipped)
         base = os.path.basename(p)
         out = ['/* Made by tools/port_c.py from match/%s, which has the comments: not to be edited. */\n'
                '#include "engine.h"\n' % base]
@@ -900,17 +1142,32 @@ def main():
         if n:
             open(os.path.join(OUT, base), 'w').write(''.join(out))
             files.append(base)
+        out = ['/* Made by tools/port_c.py from match/%s, which has the comments: not to be edited. */\n'
+               '#include "waits.h"\n' % base]
+        for name, (text, _, kind, count) in f.functions.items():
+            if name in pause:
+                out.append('\n' + text)
+                paused.append((addresses[name], name, count))
+        if len(out) > 1:
+            open(os.path.join(OUT, 'waits_' + base), 'w').write(''.join(out))
+            texts += out
     entries.sort()
+    paused.sort()
+    with open(os.path.join(OUT, 'waits.inc'), 'w') as o:
+        o.write('/* Made by tools/port_c.py: the routines that wait, by address; their arguments */\n')
+        o.write('#define WAITS_MADE 0x%Xu     /* another number when a frame may be another */\n' % zlib.crc32(''.join(texts).encode()))
+        for a, name, count in paused:
+            o.write('X(0x%06X, %s, (%s))\n' % (a, name, ', '.join(['uint32_t'] * count) or 'void'))
     with open(os.path.join(OUT, 'engine.inc'), 'w') as o:
         o.write('/* Made by tools/port_c.py: the routines, by address; what they return: 0 nothing, 1 32 bits, 2 16, 3 8 */\n')
         for a, name, kind, count, sig in entries:
             o.write('X(0x%06X, %s, %d, (%s))\n' % (a, name, kind, sig[sig.index('(') + 1:-1]))
     tries(entries, first, run)
     print('%d routines in %d files' % (len(entries), len(files)))
-    print('waiting: ' + ' '.join(sorted(waits & every)))
+    print('%d that wait' % len(paused))
     print('in game/: %d' % len(every & game))
     for k, v in sorted(bad.items()):
-        if k not in waits:
+        if True:
             print('not written: %s: %s' % (k, v))
 
 

@@ -38,6 +38,13 @@ uint32_t try_call(int i, const uint32_t *args, int go_on);     /* 0: the origina
 int try_routines(int times, const char *only, uint32_t from);
 uint32_t c_arguments(int i);          /* how many arguments routine i takes */
 int c_routines(void);               /* cgame.c: how many there are */
+enum { WAITS = 4 };
+int c_waits(int i);                 /* it waits (waits.h) */
+uint32_t c_frame(int i);            /* the size of its variables */
+void c_wait_run(int i, uint32_t base);
+extern FILE *call_log;             /* the game's calls, a line each */
+extern int use_waits;               /* those are C too */
+uint32_t machine_caller(void);      /* the way back of the routine just entered; into C, that routine */
 int c_routine(uint32_t address, const uint32_t *args, uint32_t esp, uint32_t *result);
 void c_start(void);
 uint32_t c_address(int i);

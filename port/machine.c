@@ -4,6 +4,7 @@
  * Time is the number of instructions run, IPS a second, so the same input always gives the same
  * game. It works as the test rig's (rig/run.py), step for step, and is checked against it. */
 #include "machine.h"
+#include "waits.h"
 #include "state.h"
 #include <ctype.h>
 #include <dirent.h>
@@ -24,7 +25,7 @@
 uint8_t *M;
 uint64_t now, next_event = ~0ull;
 event_fn *run_event;
-int use_c, quiet, real_time;
+int use_c, use_waits = 1, quiet, real_time;
 static char folder[1024];
 static FILE *files[MANY_FILES];
 static uint32_t vectors[256], timer, timer_hz, key_port, main_ip;
@@ -234,6 +235,9 @@ static const struct { uint32_t address; uint32_t (*run)(void); } library[] = {
     { 0x0731C7, c_puts }, { 0x07374C, c_printf }, { 0x0739CE, c_sprintf }, { 0x072AA2, c_exit },
     { 0x07325B, dos_getvect }, { 0x072A6C, dos_setvect },
     { 0x07355C, nothing },          /* __restore_ds: segments are flat here */
+    /* install_check: that the game is in the folder its installer wrote in \CPXPC001.HPF. There's no such
+       drive here, and exe_load knows the player's MMXRUN.EXE by its sum: any folder will do. */
+    { 0x011BA9, nothing },
 };
 static const struct { uint32_t address; const char *name; } ail[] = {
 #include "ail.inc"
@@ -263,6 +267,83 @@ static uint32_t ail_call(const char *name)
     return sound_call(name);
 }
 
+/* ---------------------------------------------------------------- routines that wait
+ *
+ * One is entered as any routine is, by the call of the game's code or of C. It makes its frame on the game's
+ * stack and runs up to its first call or wait; what it calls comes back to WAITS_BACK, with ebp as it was,
+ * as the game's code keeps it. So nothing of it is on our own stack between two instructions. */
+
+static void waits_go(int i)
+{
+    cpu.r[ESP] = cpu.r[EBP] - 8 - c_frame(i);
+    c_wait_run(i, cpu.r[ESP]);
+}
+
+static void waits_enter(int i)
+{
+    uint32_t top = cpu.r[ESP] - 4, size = c_frame(i) + 8;
+
+    if (call_log)
+        fprintf(call_log, "> %s\n", c_name(i));
+    set32(top, cpu.r[EBP]);
+    memset(M + top - size, 0, size);
+    set32(top - 4, WAITS_MARK | c_address(i));
+    cpu.r[EBP] = top;
+    waits_go(i);
+}
+
+/* the routine a frame is of, or -1 */
+static int waits_of(uint32_t mark)
+{
+    uint32_t at = (mark ^ WAITS_MARK) - 0x10000;
+
+    return at < code_size && trapped[at] >= 0x200 && c_waits(trapped[at] - 0x200) ? trapped[at] - 0x200 : -1;
+}
+
+static void waits_resume(void)
+{
+    uint32_t top = cpu.r[EBP];
+    int i = top >= 0x80000 && top < VGA ? waits_of(mem32(top - 4)) : -1;
+
+    if (i < 0)
+        cpu_stop("no routine to go on with at %#x", top);
+    else
+        waits_go(i);
+}
+
+void waits_call(uint32_t place, uint32_t address, uint32_t n, const uint32_t *args)
+{
+    set32(cpu.r[EBP] - 8, place);
+    while (n)
+        set32(cpu.r[ESP] -= 4, args[--n]);
+    set32(cpu.r[ESP] -= 4, WAITS_BACK);
+    cpu.ip = address;
+}
+
+void waits_rest(uint32_t place)
+{
+    set32(cpu.r[EBP] - 8, place);
+    cpu.ip = WAITS_BACK;
+    cpu_rest = 1;
+}
+
+void waits_return(uint32_t result)
+{
+    uint32_t top = cpu.r[EBP];
+
+    cpu.r[EAX] = result;
+    cpu.r[EBP] = mem32(top);
+    cpu.ip = mem32(top + 4);
+    cpu.r[ESP] = top + 8;
+}
+
+uint32_t machine_caller(void)
+{
+    uint32_t to = mem32(cpu.r[ESP]);
+
+    return to == WAITS_BACK ? mem32(cpu.r[EBP] - 4) ^ WAITS_MARK : to;
+}
+
 /* Checking: the original runs first, then the C from the same state, and everything they leave
  * is compared but the stack below the call. The game goes on from the original's result. The
  * C library and sound calls the C makes aren't made a second time. */
@@ -274,6 +355,8 @@ static uint32_t check_calls[1024];
 static void untrap(uint32_t i, int off)
 {
     uint8_t *at = M + c_address((int)i);
+    if (c_waits((int)i) && !use_waits)
+        return;
     at[0] = off ? first[i][0] : 0xCD;
     at[1] = off ? first[i][1] : TRAP;
 }
@@ -308,7 +391,7 @@ static uint32_t mem_differs(const uint8_t *wanted, uint32_t esp, uint32_t argume
 static void checked_call(uint32_t i, const uint32_t *args)
 {
     static uint8_t *copies[64][2];
-    uint32_t esp = cpu.r[ESP], back = mem32(esp), n = ++check_calls[i], r = 0, a, k, from;
+    uint32_t esp = cpu.r[ESP], back = mem32(esp), n = ++check_calls[i], r = 0, a, k, from, own;
     int check = original_run < 64 && (n <= 40 || n % 64 == 0), gives;
     int many = c_routines();
     struct cpu start = cpu;
@@ -326,8 +409,13 @@ static void checked_call(uint32_t i, const uint32_t *args)
     if (!original_run++)
         answered = 0;
     from = answered;
-    if (cpu_run(50000000, back) == RAN)
+    own = WAITS_BACK + 0x10 * (uint32_t)original_run;   /* not `back`, which others below it may come to */
+    set32(esp, own);
+    if (cpu_run(50000000, own) == RAN)
         cpu_stop("%#x didn't come back", c_address((int)i));
+    set32(esp, back);
+    if (!cpu_stopped)
+        cpu.ip = back;
     original_run--;
     if (check && !cpu_stopped) {
         struct cpu end = cpu;
@@ -476,19 +564,46 @@ broken:
     return a;
 }
 
+/* The calls of the game's code, and of the C that waits: the same with either */
+FILE *call_log;
+static int in_interrupt;
+
+static void log_call(uint32_t what)
+{
+    uint32_t i, many = what >= 0x200 ? c_arguments((int)what - 0x200) : what >= 0x100 ? 2 : 1;
+
+    if (what >= 0x200)
+        fputs(c_name((int)what - 0x200), call_log);
+    else
+        fprintf(call_log, "%s %X", what >= 0x100 ? ail[what - 0x100].name : "library", what);
+    for (i = 0; i < many; i++)
+        fprintf(call_log, " %X", arg((int)i));
+    fputc('\n', call_log);
+}
+
 void interrupt_call(int n)
 {
     uint32_t address = cpu.ip - 2, what, r;
 
     if (n == TRAP) {
+        if (address == WAITS_BACK) {
+            waits_resume();
+            return;
+        }
         what = address - 0x10000 < code_size ? trapped[address - 0x10000] : 0;
         if (!what) {
             cpu_stop("a trap at %#x that isn't one", address);
             return;
         }
+        if (call_log && !in_interrupt && !(what >= 0x200 && c_waits((int)what - 0x200)))
+            log_call(what);
         if (what >= 0x200) {
             uint32_t args[8];
             int i;
+            if (c_waits((int)what - 0x200)) {
+                waits_enter((int)what - 0x200);
+                return;
+            }
             for (i = 0; i < 8; i++)
                 args[i] = arg(i);
             if (check_c) {
@@ -525,7 +640,8 @@ void interrupt_call(int n)
         cpu.r[ECX] = (cpu.r[ECX] & 0xFFFF0000) | ticks >> 16;
         cpu.r[EDX] = (cpu.r[EDX] & 0xFFFF0000) | (ticks & 0xFFFF);
         cpu.r[EAX] &= 0xFFFFFF00;
-    }
+    } else if (n == 0x1A && call_log)           /* the same in both runs; else what's left, as in the rig */
+        cpu.r[ECX] = cpu.r[EDX] = 0;
     cpu.cf = 0;                     /* the other DOS and DPMI calls: success */
 }
 
@@ -567,8 +683,10 @@ void interrupt(uint32_t handler, int kind, uint32_t argument)
     cpu.r[ESP] -= 4;
     set32(cpu.r[ESP], RETURN);
     cpu.ip = handler;
+    in_interrupt++;
     if (cpu_run(5000000, until) == RAN)
         cpu_stop("an interrupt's handler (%#x) didn't come back", handler);
+    in_interrupt--;
     cpu = kept;
 }
 
@@ -647,7 +765,13 @@ void machine_start(const char *game_folder)
     size_t i;
 
     snprintf(folder, sizeof folder, "%s", game_folder);
+    /* A new object can be drawn before it has a frame (Storm Eagle's wind): from address 0. There a PC has
+       its interrupt vectors, as places far off the screen; zeros would be a sprite of no width, drawn on and on. */
+    for (i = 0; i < 0x400; i += 4)
+        set32((uint32_t)i, 0xF000FF53);
     M[RETURN] = 0xF4;
+    M[WAITS_BACK] = 0xCD;
+    M[WAITS_BACK + 1] = TRAP;
     trapped = calloc(code_size, sizeof *trapped);
     for (i = 0; i < sizeof library / sizeof *library; i++)
         trap(library[i].address, (uint16_t)(i + 1));
@@ -656,6 +780,8 @@ void machine_start(const char *game_folder)
     c_start();
     if (use_c)
         for (i = 0; i < (size_t)c_routines(); i++) {
+            if (c_waits((int)i) && !use_waits)
+                continue;
             memcpy(first[i], M + c_address((int)i), 2);
             trap(c_address((int)i), (uint16_t)(0x200 + i));
         }
@@ -714,15 +840,25 @@ int machine_in_menu(void)
         { 0x29215, 0x2C944 },           /* pictures, title, opening, options, ending, saves */
     };
     uint32_t at = cpu.ip, sp, top = 0x2B4960;       /* main's */
-    int i;
+    int i, within = at == WAITS_BACK;       /* a routine that is C's frame, up to its mark */
 
     memcpy(&sp, M + 0x2B4954, 4);
     if (sp == 0x10443)                  /* main's call of game_loop */
         top = 0x2B4924;                 /* the end of game_loop's pushes */
 
     for (sp = cpu.r[ESP]; ; sp += 4) {
+        uint32_t in = 0;
+        if (within) {
+            if ((i = waits_of(at)) >= 0) {
+                in = c_address(i);
+                within = 0;
+            }
+        } else if (at == WAITS_BACK)
+            within = 1;
         for (i = 0; i < 4; i++)
-            if (at >= screens[i][0] && at < screens[i][1] &&
+            if (in >= screens[i][0] && in < screens[i][1])
+                return 1;
+            else if (!in && !within && at >= screens[i][0] && at < screens[i][1] &&
                 (at == cpu.ip || M[at - 5] == 0xE8 || M[at - 6] == 0xFF))
                 return 1;
         if (sp < 0x80000 || sp >= top)

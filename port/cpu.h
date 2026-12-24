@@ -25,6 +25,7 @@ int cpu_run(uint32_t count, uint32_t until);
 void cpu_stop(const char *why, ...); /* ends every run under way */
 extern uint32_t cpu_past;              /* reads and writes above the game's memory */
 extern int cpu_stopped;
+extern int cpu_rest;                /* set by a native routine: the run ends here, as if its count had */
 extern char cpu_why[256];
 
 /* what the machine gives the CPU */

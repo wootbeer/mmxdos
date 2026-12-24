@@ -1,0 +1,21 @@
+# the options, and what each line does (3000 frames)
+300 tap space
+700 tap down
+800 tap down
+850 tap down
+950 tap up
+1000 tap space
+1400 tap down
+1450 tap left
+1500 tap right
+1540 tap right
+1580 tap down
+1640 tap a
+1700 tap down
+1760 tap g
+1800 every 50 2150 tap down
+2200 tap space
+2300 tap space
+2350 tap down
+2400 tap space
+2700 tap space

@@ -5,9 +5,12 @@ the game: nothing of it is in here.
 
 ## How it works
 It is one game made of two kinds of routines:
-- the ones that are C already run as C: 468. 125 were written for it ([game/](../game)), 203 are made from the
+- the ones that are C already run as C: 530. 125 were written for it ([game/](../game)), 265 are made from the
   byte-matching source ([match/](../match)) by `tools/port_c.py`, and 140, the other enemies and the bosses,
   are read back from the machine code by `tools/port_asm.py` (both in `engine/`);
+  62 of them wait for something (a tick, a key, the end of a fade) or call one that does: the menus, the opening,
+  the ending, the loaders, the main loop (`engine/waits_*.c`). They go back to the interpreter at every call and wait,
+  and keep their variables on the game's own stack, so a save state can be made in the middle of any;
 - the rest run from your `MMXRUN.EXE`, on a small 386 interpreter (`cpu.c`).
 
 So the whole game plays now, and the second part shrinks as more routines become C. Both work on
@@ -116,7 +119,13 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
 - `-S FRAME FILE` saves a state, plays on, loads it and plays the same again, then once more after
   rewinding: in all 13 stages not a byte differs.
 - `-v` checks each call of a C routine against the original from the same state, and the calls inside
-  it as well: 214 of the 468 are called in the first 25 seconds of the 13 stages, and all agree.
+  it as well: about 200 are called in the first 25 seconds of the 13 stages, and all agree.
+- `-C` leaves the routines that wait to the original, and `-L FILE` writes down every call of a C routine, so a run with
+  `-c -L` and one with `-C -L` can be compared (without the lines that start with `>` or `library`; an address on the
+  stack may differ, and so may the address of a file's name). The opening, title, options, load, save, stage select,
+  status and weapon screens, the ending with its credits and all 13 stages with their bosses' halves were: the C makes
+  the same calls in the same order. Where a screen runs as fast as it can, or an animation is timed, it can make a
+  turn more or less, as on a faster machine.
 - `-t TIMES` tries each routine in `engine/` that many times from the game as it is, with what it takes
   and uses set to other values, original against C. Over 150,000 tries from all 13 stages, none differs;
   89% of the lines in `engine/` have been run. What the original does with a variable it never set
@@ -125,11 +134,12 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
   each time from where the last call left it, with things happening to it in between (X moves, it's hit, its
   state or step changes). Over 400,000 calls, no difference; 93% of the lines in `enemies_*.c` have been run.
   Loading files and the dialogue are left out of it. No boss fight has been played through yet.
-- Still the original's: whatever waits (for a tick, a key, the end of a fade), as the game's clock only
-  runs between the original's instructions: the menus, the opening, the game's main loop. Also the
-  hand-written assembly for the screen.
+- Still the original's: most of the hand-written assembly (the screen, fades, unpacking), and what isn't in `match/` yet.
 - With the C on, a long run ends elsewhere than the original's: the C takes none of the game's clock,
   as on a faster machine.
+
+The game quits at the stage select unless it's in the folder its installer noted in the root of the drive
+(`\CPXPC001.HPF`). The port has no such drive and knows your `MMXRUN.EXE` by its SHA-1, so it leaves that check out.
 
 It writes to the game folder as the game does: give it a copy.
 

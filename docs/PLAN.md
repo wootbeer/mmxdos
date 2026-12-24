@@ -55,7 +55,8 @@ native program on that C with the extras.
       `tools/port_asm.py` (140 routines with their helpers, `port/engine/enemies_*.c`), each tried against the original
 - [x] Names for the enemies, their helpers and most of their variables ([ENEMIES.md](ENEMIES.md)); a few are marked not sure
 - [ ] Names for what's still a number or `n2` in them: their animation tables and the plain working variables
-- [ ] The routines that wait as C (menus, opening, the main loop): needs a way to pause C, for save states too
+- [x] The routines that wait as C (menus, opening, ending, loaders, the main loop): 62, written by `tools/port_c.py` so
+      that they can stop at any call or wait and go on later, save states and rewind too
 - [ ] Convert the game's routines to C (`game/`), the way mmdos-duo did. 125 routines so far:
       objects (frames, hitboxes, movement, aiming, spawning and removing, hurting X, riding
       platforms, checkpoints, spawning by type, dropping items), all 60 shared object types

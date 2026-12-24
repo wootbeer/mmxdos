@@ -3,6 +3,7 @@
 #include "machine.h"
 #include "state.h"
 #include "wide.h"
+#include "waits.h"
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -12,6 +13,8 @@
 static uint8_t *at_out;
 static const uint8_t *at_in;
 static size_t counted;
+
+static uint32_t made;               /* which frames routines that wait have on the stack; 0: none */
 
 static void count(void *at, size_t size) { (void)at; counted += size; }
 static void out(void *at, size_t size) { memcpy(at_out, at, size); at_out += size; }
@@ -25,7 +28,8 @@ static void all(state_part *part, int loading)
     machine_state(part, loading);
     vga_state(part);
     sound_state(part, loading);
-    wide_state(part, loading);                  /* what's new goes at the end */
+    wide_state(part, loading);
+    part(&made, sizeof made);                   /* what's new goes at the end */
 }
 
 size_t state_size(void)
@@ -38,6 +42,7 @@ size_t state_size(void)
 void state_take(uint8_t *to)
 {
     memset(to + state_size() - 8, 0, 8);
+    made = waits_made;
     at_out = to;
     all(out, 0);
 }
@@ -201,6 +206,8 @@ const char *state_load(const char *path)
         sha1_hex(state, h.size, sum);           /* an older one is shorter: the rest is 0 */
         if (memcmp(sum, h.sum, 40))
             wrong = "It's damaged";
+        else if (memcpy(&made, state + counted - sizeof made, sizeof made), made && made != waits_made)
+            wrong = "From another version";
         else
             state_put(state);
     }

@@ -287,7 +287,7 @@ static int rank_of(uint32_t entry)
 
 static void finish(void)
 {
-    uint32_t from = mem32(cpu.r[ESP]);
+    uint32_t from = machine_caller();
     int i, x, y, stage = -1, camera = (int)mem32(CAMERA_X), fine = (int)mem32(FINE_Y);
     struct layer l;
 

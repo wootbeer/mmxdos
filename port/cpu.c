@@ -8,7 +8,7 @@
 
 struct cpu cpu;
 uint64_t cpu_ran;
-int cpu_stopped;
+int cpu_stopped, cpu_rest;
 uint32_t cpu_past;
 char cpu_why[256];
 
@@ -500,6 +500,12 @@ decode:
             cpu.ip = ip;
             interrupt_call(n);
             ip = cpu.ip;
+            if (cpu_rest) {                     /* nothing more until the next interrupt */
+                cpu_rest = 0;
+                cpu.ip = ip;
+                cpu_ran += count - left;
+                return cpu_stopped ? STOPPED : RAN;
+            }
             break;
         }
         case 0xD7: rset(EAX, rd8(cpu.r[EBX] + (cpu.r[EAX] & 0xFF)), 8); break;

@@ -1,5 +1,6 @@
 /* The routines that are C (game/, and engine/, made from match/): found by address, and the way they call what isn't. */
 #include "../game/mmx.h"
+#include "machine.h"
 #include <string.h>
 
 typedef uint32_t (*routine)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
@@ -13,19 +14,35 @@ typedef uint32_t (*routine)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, ui
 #define X(address, name, returns, type, args) type name args;
 #include "engine/enemies.inc"
 #undef X
+#define X(address, name, args) extern const uint32_t z_##name; void w_##name(uint32_t base);
+#include "engine/waits.inc"
+#undef X
+const uint32_t waits_made = WAITS_MADE;
 #define X(address, name, returns, args) { address, #name, (void *)e_##name, returns, #args },
-/* returns: 0 nothing, 1 all of eax, 2 its low 16 bits, 3 its low 8 */
+/* returns: 0 nothing, 1 all of eax, 2 its low 16 bits, 3 its low 8, WAITS: see waits.h */
 static const struct { uint32_t address; const char *name; void *run; int returns; const char *args; } entries[] = {
     ROUTINES(ENTRY)
 #include "engine/engine.inc"            /* the ones from match/ */
 #undef X
 #define X(address, name, returns, type, args) { address, #name, (void *)name, returns, #args },
 #include "engine/enemies.inc"           /* the enemies, from the machine code */
+#undef X
+#define X(address, name, args) { address, #name, (void *)w_##name, WAITS, #args },
+#include "engine/waits.inc"             /* the ones that wait, from match/ */
 };
+#undef X
+#define X(address, name, args) &z_##name,
+static const uint32_t *const frames[] = {
+#include "engine/waits.inc"
+};
+#define MANY ((int)(sizeof entries / sizeof *entries))
+#define FIRST_WAITS (MANY - (int)(sizeof frames / sizeof *frames))
+int c_waits(int i) { return i >= FIRST_WAITS; }
+uint32_t c_frame(int i) { return *frames[i - FIRST_WAITS]; }
+void c_wait_run(int i, uint32_t base) { ((void (*)(uint32_t))entries[i].run)(base); }
 
 uint32_t (*rig_asm)(uint32_t addr, uint32_t n, const uint32_t *args);
 uint32_t rig_stack;
-uint32_t asm_call(uint32_t address, uint32_t n, const uint32_t *args);
 
 int c_routines(void) { return sizeof entries / sizeof *entries; }
 uint32_t c_address(int i) { return entries[i].address; }
