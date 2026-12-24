@@ -53,7 +53,7 @@ static struct { float x, y, vx, vy, left, all, colour[3]; } spark[400];
 static struct { float x, y, age, size; int on; } blast[24];
 static float red, shaking, rumble, muzzle, muzzle_x, muzzle_y, muzzle_colour[3];
 
-static struct { uint8_t used, hurt, boom; int x; } was[MANY];
+static struct { uint8_t used, alive, hurt, boom; int x, top, hits, most, type; float dx, bar; } was[MANY];
 static uint8_t shot_was[5];
 static int shot_x[5], shot_y[5], camera_dx, camera_dy, shaken_was, player_x, player_y;
 static int known, hits_was, flags_was, stage_was;
@@ -239,12 +239,13 @@ void visual_note(void)
     count = count < 0 ? 0 : count > MANY ? MANY : count;
     for (i = 0; i < count; i++) {
         uint32_t type, run;
-        int used, hurt, boom;
+        int used, hurt, boom, alive;
         o = OBJECTS + (uint32_t)i * SIZE;
         type = mem32(o + TYPE);
         run = type < 0x100 ? mem32(OBJECT_TYPES + 4 * type) : 0;
         used = (M[o + FLAGS] & IN_USE) != 0;
-        hurt = used && M[o + FLAGS] & HURT;
+        alive = used || (M[o + FLAGS] & ON_SCREEN && run >= ENEMIES);   /* the large ones see to their hits themselves */
+        hurt = alive && M[o + FLAGS] & HURT;
         boom = used && (run == EXPLOSION || run == EXPLOSION_2 || run == BURST);
         if (!fresh && boom && !was[i].boom)
             blow((float)whole(o + X), (float)whole(o + Y), run == BURST ? 0.6f : 1);
@@ -254,7 +255,19 @@ void visual_note(void)
         }
         if (used && M[o + FLAGS] & ON_SCREEN && run >= ENEMIES && visual[VISUAL_SHADOWS])
             shade(o, back(was[i].x, whole(o + X), !fresh && was[i].used));
+        if (!alive || fresh || !was[i].alive || was[i].type != (int)type || word(o + HITS) > was[i].hits) {
+            was[i].most = alive ? word(o + HITS) : 0;       /* a new one, or it has its energy back */
+            was[i].bar = 0;
+        } else if (word(o + HITS) < was[i].hits && run >= ENEMIES)
+            was[i].bar = 1.6f;
+        if (!(M[o + FLAGS] & ON_SCREEN) || word(o + HITS) <= 0)
+            was[i].bar = 0;
+        was[i].hits = word(o + HITS);
+        was[i].type = (int)type;
+        was[i].dx = back(was[i].x, whole(o + X), !fresh && was[i].alive);
+        was[i].alive = (uint8_t)alive;
         was[i].x = whole(o + X);
+        was[i].top = whole(o + TOP);
         was[i].used = (uint8_t)used;
         was[i].hurt = (uint8_t)hurt;
         was[i].boom = (uint8_t)boom;
@@ -507,6 +520,31 @@ static void sparks_draw(uint32_t *picture, int w, float ox, float oy, float seco
     }
 }
 
+/* what's left of the energy of those hit just now, over their heads */
+static void bars_draw(uint32_t *picture, int w, float ox, float oy, float seconds)
+{
+    int n, i, j;
+
+    for (n = 0; n < MANY; n++) {
+        int x, y, wide = 18, full;
+        if (was[n].bar <= 0 || was[n].most <= 1)
+            continue;
+        was[n].bar -= seconds;
+        x = (int)floorf((float)was[n].x + was[n].dx * (1 - visual_part) + ox + 0.5f) - wide / 2;
+        y = (int)((float)was[n].top + oy) - 7;
+        y = y < 2 ? 2 : y;
+        full = (was[n].hits * (wide - 2) + was[n].most - 1) / was[n].most;
+        for (j = 0; j < 4; j++)
+            for (i = 0; i < wide; i++) {
+                uint32_t c = 0xFF101828u;
+                if (j && j < 3 && i && i <= full)
+                    c = was[n].hits * 3 <= was[n].most ? 0xFFF05040u : j == 1 ? 0xFFFFE890u : 0xFFF0B030u;
+                if (x + i >= 0 && x + i < w && y + j < 200)
+                    picture[(y + j) * w + x + i] = c;
+            }
+    }
+}
+
 void visual_draw(uint32_t *picture, int w, int side, int playing, float seconds)
 {
     float ago = 1 - visual_part, shook = (float)shaken + (float)(shaken_was - shaken) * ago;
@@ -542,6 +580,8 @@ void visual_draw(uint32_t *picture, int w, int side, int playing, float seconds)
                 picture[j * w + i] = mixed(c, add, 1);
             }
         sparks_draw(picture, w, ox, oy, seconds);
+        if (visual[VISUAL_BARS])
+            bars_draw(picture, w, ox, oy, seconds);
         if (visual[VISUAL_CALM_MOTION])
             dx = (int)(shook + 0.5f);                        /* the game's own shake, taken back */
         else if (visual[VISUAL_SHAKE] && shaking > 0.3f) {

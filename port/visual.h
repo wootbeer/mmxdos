@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 enum { VISUAL_SHAKE, VISUAL_RUMBLE, VISUAL_FLASH, VISUAL_SPARKS, VISUAL_MUZZLE, VISUAL_BLASTS, VISUAL_LIGHT,
-       VISUAL_BLOOM, VISUAL_SHADOWS, VISUAL_CALM_FLASHES, VISUAL_CALM_MOTION, VISUALS };
+       VISUAL_BLOOM, VISUAL_SHADOWS, VISUAL_BARS, VISUAL_CALM_FLASHES, VISUAL_CALM_MOTION, VISUALS };
 extern int visual[VISUALS];         /* the settings, in their order */
 int visual_on(void);                /* any of them */
 void visual_forget(void);           /* the game is somewhere else: a state was loaded */

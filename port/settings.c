@@ -13,15 +13,16 @@ static const char *const filters[] = { "none", "lcd", "crt", "crt-curved", "scan
 static const char *const amounts[] = { "off", "soft", "strong" };
 static const char *const rooms[] = { "off", "room", "hall", "cave" };
 static const char *const actions[] = { "nothing", "fire", "jump", "dash", "weapon", "status",
-                                       "settings", "save", "load", "rewind", "restart", "screenshot" };
+                                       "settings", "save", "load", "rewind", "restart", "screenshot", "fast-forward" };
 static const char *const looks[] = { "none", "vivid", "warm", "cool", "cinematic", "muted", "grey", "by-stage" };
 static const char *const ups[] = { "off", "2x", "3x", "smooth" };
 static const char *const cards[] = { "sound-blaster", "general-midi" };
 static const char *const fires[] = { "original", "rapid", "self-charging" };
+static const char *const damages[] = { "original", "half", "double", "one-hit" };
 static const char *const huds[] = { "original", "edges", "small", "off" };
 
 #define LEVEL(name, label) { name, label, 100, 0, 100, 10, 0, "%", 0, 0 }
-#define PAD(name, label, usual) { name, label, usual, 0, DO_SHOT, 1, actions, 0, 0, 0 }
+#define PAD(name, label, usual) { name, label, usual, 0, DO_FAST, 1, actions, 0, 0, 0 }
 #define SWITCH(name, label) { name, label, 0, 0, 1, 1, off_on, 0, 0, 0 }
 #define KEY(name, label) { name, label, 0, 0, SDL_NUM_SCANCODES - 1, 0, 0, 0, 0, 0 }
 
@@ -63,6 +64,7 @@ struct setting settings[SETTINGS] = {
     SWITCH("light", "Light from shots"),
     { "bloom", "Glow", 0, 0, 2, 1, amounts, 0, 0, 0 },
     SWITCH("shadows", "Shadows"),
+    SWITCH("enemybars", "Energy over enemies"),
     SWITCH("calmflashes", "Reduce flashing"),
     SWITCH("calmmotion", "Reduce motion"),
     { "deadzone", "Stick dead zone", 35, 10, 90, 5, 0, "%", 0, 0 },
@@ -80,9 +82,11 @@ struct setting settings[SETTINGS] = {
     SWITCH("statekeys", "Quick keys"),
     SWITCH("rewind", "Rewind"),
     { "speed", "Game speed", 100, 50, 150, 10, 0, "%", 0, 0 },
+    SWITCH("pauseaway", "Pause in background"),
     SWITCH("skipintro", "Skip the opening"),
     SWITCH("quick", "Shorter pauses"),
     { "firebutton", "Fire button", 0, 0, 2, 1, fires, 0, 0, 0 },
+    { "damage", "Damage X takes", 0, 0, 3, 1, damages, 0, 0, 0 },
     SWITCH("cheat_energy", "Never lose energy"),
     SWITCH("cheat_lives", "Never lose lives"),
     SWITCH("cheat_weaponenergy", "Full weapon energy"),

@@ -293,6 +293,8 @@ int main(int argc, char **argv)
     for (i = 0; looks && i < 64000 * 3; i++)
         rgb[i] = (uint8_t)(drawn[i / 3] >> (16 - 8 * (i % 3)));
     sha1_hex(rgb, sizeof rgb, sum);
+    if (extras && (k = extras_cleared(&go_to)))
+        printf("stage %d cleared, %d ticks\n", go_to, k);
     printf("%d frames in %.1f s, %d million instructions; eip %#x; screen %.12s%s\n",
            (int)(now / FRAME), (double)(clock() - t) / CLOCKS_PER_SEC, (int)(cpu_ran / 1000000),
            cpu.ip, sum, machine_in_menu() ? " (menu)" : "");

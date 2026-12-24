@@ -3,15 +3,16 @@
 #include "settings.h"
 #include "extras.h"
 #include "state.h"
+#include "times.h"
 #include <SDL.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
 
 int menu_open, menu_quit;
-char menu_corner[40];
+char menu_corner[60];
 
-enum { MAIN, GAME, DISPLAY, VIDEO, EFFECTS_PAGE, SOUND, SOUND_MORE, GAMEPAD, KEYBOARD, STATES, CHEATS, ABOUT, PAGES };
+enum { MAIN, GAME, DISPLAY, VIDEO, EFFECTS_PAGE, SOUND, SOUND_MORE, GAMEPAD, KEYBOARD, STATES, CHEATS, TIMES, ABOUT, PAGES };
 enum { RESUME = -1, QUIT = -2, USUAL = -3, SAVE = -4, LOAD = -5, AGAIN = -6, GO = -7, PAGE = -10 };   /* rows that aren't a setting */
 
 static const struct page {
@@ -19,7 +20,7 @@ static const struct page {
     int first, last;                /* its settings */
 } pages[PAGES] = {
     { "Settings", 0, -1 },
-    { "Game", SPEED, FIRE_BUTTON },
+    { "Game", SPEED, DAMAGE },
     { "Display", FULLSCREEN, SHOW_TIME },
     { "Enhanced video", UPSCALE, SAVE_ART },
     { "Effects", SHAKE, CALM_MOTION },
@@ -29,10 +30,11 @@ static const struct page {
     { "Keyboard", KEY_FIRE, KEY_RIGHT },
     { "Save states", SLOT, REWIND },
     { "Cheats", CHEAT_ENERGY, CHEAT_HADOUKEN },
+    { "Best times", 0, -1 },
     { "About", 0, -1 },
 };
 static const int main_rows[] = { RESUME, PAGE - GAME, PAGE - DISPLAY, PAGE - VIDEO, PAGE - EFFECTS_PAGE, PAGE - SOUND, PAGE - SOUND_MORE, PAGE - GAMEPAD,
-                                 PAGE - KEYBOARD, PAGE - STATES, PAGE - CHEATS, PAGE - ABOUT, QUIT };
+                                 PAGE - KEYBOARD, PAGE - STATES, PAGE - CHEATS, PAGE - TIMES, PAGE - ABOUT, QUIT };
 static const int state_rows[] = { SLOT, SAVE, LOAD, STATE_KEYS, REWIND, USUAL };
 #define MAIN_ROWS ((int)(sizeof main_rows / sizeof *main_rows))
 
@@ -44,13 +46,15 @@ static const char *const stages[] = {
 };
 #define STAGES ((int)(sizeof stages / sizeof *stages))
 
+const char *stage_name(int i) { return i >= 0 && i < STAGES ? stages[i] : "Stage"; }
+
 static int stage, page, at, main_at, waiting, sure;
 
 static int rows(void)
 {
     if (page == STATES)
         return (int)(sizeof state_rows / sizeof *state_rows);
-    return page == MAIN ? MAIN_ROWS : page == ABOUT ? 0 : pages[page].last - pages[page].first + 2 + (more[page] != 0);
+    return page == MAIN ? MAIN_ROWS : page == ABOUT || page == TIMES ? 0 : pages[page].last - pages[page].first + 2 + (more[page] != 0);
 }
 
 static int row(int i)
@@ -417,6 +421,12 @@ void menu_draw(uint32_t *out)
     y = 49;
     for (i = 0; page == ABOUT && about[i]; i++)
         centred(y + i * 14, about[i], i == 5 ? BLUE : WHITE);
+    for (i = 0; page == TIMES && i < STAGES; i++) {
+        char time[20];
+        write_at(LEFT_EDGE, y + i * 11, stages[i], GREY, 1);
+        times_text(times_best(i), time, sizeof time);
+        write_at(RIGHT_EDGE - width(time), y + i * 11, time, BLUE, 1);
+    }
     if (page == STATES) {
         draw_slot((MENU_W - SHOT_W) / 2, y);
         y += SHOT_H + 9;
@@ -427,6 +437,8 @@ void menu_draw(uint32_t *out)
         hint = waiting ? "Esc: never mind" : "Enter: add a key   Del: take it off";
     else if (page == MAIN)
         hint = "Up/Down: choose   Enter or A: pick";
+    else if (page == TIMES)
+        hint = SET(SHOW_TIME) ? "" : "Kept while Show stage time is on";
     else if (page == ABOUT)
         hint = "";
     else if (row(at) == GO)
@@ -438,6 +450,10 @@ void menu_draw(uint32_t *out)
     else if (row(at) == FIRE_BUTTON)
         hint = SET(FIRE_BUTTON) == 1 ? "Hold it to shoot on; it doesn't charge" : SET(FIRE_BUTTON) ?
                "The buster charges until you press it" : "Hold it to charge";
+    else if (row(at) == DAMAGE)
+        hint = SET(DAMAGE) == 3 ? "Any hit is the last" : "What a hit costs X";
+    else if (row(at) == AWAY)
+        hint = "While another window is in front";
     else if (row(at) == QUICK)
         hint = "Around the bosses, weapons and menus";
     else if (row(at) == ART || row(at) == SAVE_ART)

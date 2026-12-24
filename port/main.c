@@ -9,6 +9,7 @@
 #include "settings.h"
 #include "state.h"
 #include "stretch.h"
+#include "times.h"
 #include "midi.h"
 #include "music.h"
 #include "tracks.h"
@@ -45,6 +46,10 @@ static int held[CONTROLS];          /* the scan code each holds */
 static uint8_t pad_on[CONTROLS];
 static int rewinding, rewinder;     /* the gamepad control that does it */
 static int wanted;                  /* DO_SAVE or DO_LOAD to be done */
+static int fast, faster;            /* going forward fast, and the gamepad control that does it */
+static int away;                    /* another window is in front, and the game waits */
+#define FAST 400
+static int speed(void) { return fast ? FAST : SET(SPEED); }
 static int shot_wanted;             /* a screenshot */
 static int tone;                    /* samples left of the sound page's */
 
@@ -219,15 +224,20 @@ static void slot_step(int by)
     menu_say(text);
 }
 
-/* F3, F5 to F9 and Backspace, when they are on; 0: not one of them, so it's the game's */
+/* F3 to F9 and Backspace, when they are on; 0: not one of them, so it's the game's */
 static int state_key(int s, int on)
 {
     if (s == SDL_SCANCODE_BACKSPACE && SET(REWIND)) {
         rewinding = on;
         return 1;
     }
-    if (((s < SDL_SCANCODE_F5 || s > SDL_SCANCODE_F9) && s != SDL_SCANCODE_F3) || !SET(STATE_KEYS))
+    if (((s < SDL_SCANCODE_F3 || s > SDL_SCANCODE_F9)) || !SET(STATE_KEYS)) {
+        if (s == SDL_SCANCODE_F4 && !on)        /* they were switched off meanwhile */
+            fast = 0;
         return 0;
+    }
+    if (s == SDL_SCANCODE_F4)
+        fast = on;
     if (on)
         switch (s) {
         case SDL_SCANCODE_F3: extras_go(-1); break;
@@ -246,7 +256,7 @@ static void menu_toggle(void)
         menu_open = 0;
         settings_save();
     } else {
-        rewinding = 0;
+        rewinding = fast = 0;
         let_go();
         menu_show();
     }
@@ -334,6 +344,8 @@ static void pad_control(int control, int on)
     if (!on) {
         if (rewinder == control)                /* what it does may be another thing by now */
             rewinding = rewinder = 0;
+        if (faster == control)
+            fast = faster = 0;
         hold(control, 0, 0);
         return;
     }
@@ -367,6 +379,9 @@ static void pad_control(int control, int on)
     } else if (action == DO_RESTART) {
         if (pressed)
             extras_go(-1);
+    } else if (action == DO_FAST) {
+        fast = 1;
+        faster = control;
     } else if (action == DO_SHOT) {
         shot_wanted |= pressed;
     } else if (action == DO_SAVE || action == DO_LOAD) {
@@ -595,9 +610,13 @@ static void rate(void)
         ours = 0;
     }
     menu_corner[0] = 0;
-    if (time >= 0)
-        snprintf(menu_corner, sizeof menu_corner, "%d:%02d.%d%s", time / 7200, time / 120 % 60, time % 120 / 12,
+    if (time >= 0) {
+        char spent[20], best[20];
+        times_text(time ? time : 1, spent, sizeof spent);
+        times_text(times_best(extras_stage()), best, sizeof best);
+        snprintf(menu_corner, sizeof menu_corner, "%s%s%s%s", spent, best[0] == '-' ? "" : " / ", best[0] == '-' ? "" : best,
                  SET(SHOW_FPS) ? "  " : "");
+    }
     if (SET(SHOW_FPS))
         snprintf(menu_corner + strlen(menu_corner), sizeof menu_corner - strlen(menu_corner), "%s", rates);
 }
@@ -634,6 +653,24 @@ static void screenshot(int w, int h)
     menu_say(text);
 }
 
+/* a stage has been cleared: its time, when the times are shown */
+static void cleared(void)
+{
+    char text[60], spent[20];
+    int stage, time = extras_cleared(&stage), best;
+
+    if (!time || !SET(SHOW_TIME))
+        return;
+    if (time < 0) {
+        menu_say("With cheats: the time isn't kept");
+        return;
+    }
+    best = times_new(stage, time);
+    times_text(time, spent, sizeof spent);
+    snprintf(text, sizeof text, "%s: %s%s", stage_name(stage), spent, best ? " - your best" : "");
+    menu_say(text);
+}
+
 /* the seconds since the last picture that the game has run, for the effects */
 static float moving(void)
 {
@@ -641,7 +678,7 @@ static float moving(void)
     uint32_t t = SDL_GetTicks(), passed = t - last;
 
     last = t;
-    return menu_open ? 0 : (float)(passed > 100 ? 100 : passed) / 1000 * (float)SET(SPEED) / 100;
+    return menu_open || (away && SET(AWAY)) ? 0 : (float)(passed > 100 ? 100 : passed) / 1000 * (float)speed() / 100;
 }
 
 static void draw(void)
@@ -764,7 +801,7 @@ void setting_changed(int i)
         sound_tone_x = i == LEVEL_X;
         break;
     case SHAKE: case RUMBLE: case FLASH: case SPARKS: case MUZZLE: case BLASTS: case LIGHT: case BLOOM:
-    case SHADOWS: case CALM_FLASHES: case CALM_MOTION:
+    case SHADOWS: case BARS: case CALM_FLASHES: case CALM_MOTION:
         visual[i - SHAKE] = SET(i);
         break;
     case CARD:
@@ -843,12 +880,17 @@ static void queue(const int16_t *out, int n)
 static void play(void)
 {
     static int16_t out[2048][2], longer[STRETCH_ROOM][2];
+    static int before;
     int n, k;
 
+    if (before != speed())
+        stretch_forget();
+    before = speed();
+
     while ((n = sound_take(out[0], 2048)) > 0)
-        if (SET(SPEED) == 100)
+        if (speed() == 100)
             queue(out[0], n);
-        else if ((k = stretch(out, n, SET(SPEED), longer)))
+        else if ((k = stretch(out, n, speed(), longer)))
             queue(longer[0], k);
     if (menu_sound_page() && audio) {
         n = SOUND_RATE / 20 - (int)(SDL_GetQueuedAudioSize(audio) / 4);
@@ -1023,6 +1065,7 @@ int main(int argc, char **argv)
     for (i = 0; i < EXTRAS; i++)
         extra[i] = SET(SKIP_INTRO + i);
     extras_start();
+    times_load();
     if (audio && !sound_music())
         fprintf(stderr, "mmxdos: no music: SAMPLE.OPL isn't in the game's folder\n");
     last = SDL_GetPerformanceCounter();
@@ -1059,8 +1102,10 @@ int main(int argc, char **argv)
             case SDL_WINDOWEVENT:
                 if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
                     let_go();
-                    rewinding = 0;
-                }
+                    rewinding = fast = 0;
+                    away = 1;
+                } else if (e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED)
+                    away = 0;
                 break;
             case SDL_CONTROLLERDEVICEADDED:
                 if (!pad)
@@ -1071,7 +1116,7 @@ int main(int argc, char **argv)
                     SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad))) {
                     SDL_GameControllerClose(pad);
                     memset(pad_on, 0, sizeof pad_on);
-                    rewinding = 0;
+                    rewinding = fast = 0;
                     pad = SDL_NumJoysticks() ? SDL_GameControllerOpen(0) : 0;
                     let_go();
                 }
@@ -1098,8 +1143,8 @@ int main(int argc, char **argv)
             passed = second / 15;
         if (menu_quit)
             running = 0;
-        passed = passed * (uint64_t)SET(SPEED) / 100;
-        if (!menu_open) {                       /* the game waits while the settings are open */
+        passed = passed * (uint64_t)speed() / 100;
+        if (!menu_open && !(away && SET(AWAY))) {       /* the game waits while the settings are open */
             if (rewinding) {                    /* as fast back as it went forward */
                 clock = clock > passed * IPS / second ? clock - passed * IPS / second : 0;
                 if (now > clock) {
@@ -1115,6 +1160,7 @@ int main(int argc, char **argv)
             }
             if (SET(REWIND) && !rewinding)
                 rewind_keep();
+            cleared();
         }
         if (wanted) {
             state_now();

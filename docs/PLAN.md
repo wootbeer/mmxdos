@@ -128,6 +128,8 @@ mode with `portable.txt`.
 - [x] Skip the logos and the opening
 - [x] Shorter pauses on the other screens
 - [x] Fire button: rapid, or self-charging
+- [x] Damage X takes: half, double, one hit; fast forward while held (F4); pause in background
+- [x] Best time of each stage
 - [x] Stage time in the corner; screenshots (F9, any gamepad button set to it)
 - [x] Go to any stage, the Sigma stages too (on the Cheats page)
 - Fixes for the original's bugs, each listed in the changelog
@@ -151,6 +153,7 @@ mode with `portable.txt`.
 - [x] Screen shake, rumble, damage flash
 - [x] Muzzle flash on the X-Buster, sparks where something is hit, bigger explosions
 - [x] Lighting from shots and charge, bloom on bright colours, shadows
+- [x] Energy over the enemies hit
 - [x] Accessibility: Reduce flashing, Reduce motion
 
 ### Controls

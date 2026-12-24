@@ -8,7 +8,7 @@
 #define MENU_H_ 240
 enum { MENU_UP, MENU_DOWN, MENU_LEFT, MENU_RIGHT, MENU_PICK, MENU_BACK, MENU_CLEAR };
 
-extern char menu_corner[40];        /* shown in the top corner, "" for nothing */
+extern char menu_corner[60];        /* shown in the top corner, "" for nothing */
 extern int menu_open;
 extern int menu_quit;               /* "Quit the game" was picked */
 void menu_show(void);
@@ -19,6 +19,7 @@ int menu_sound_page(void);
 void menu_slot_changed(void);        /* its file is another */
 void menu_say(const char *what);     /* a line at the bottom for a while, menu or not */
 int menu_saying(void);
+const char *stage_name(int i);
 void menu_draw(uint32_t *out);
 
 /* main.c's */

@@ -75,12 +75,14 @@ F12, or Back on a gamepad. The game waits while they're open. As they come, the 
 plays as the original.
 - **Game:**
   - Speed, 50 to 150%. Music and sound go with it and keep their pitch
+  - Pause in background: the game waits while another window is in front
   - Skip the opening: straight to the title. The opening still comes if you leave the title alone
   - Shorter pauses: a quarter of those at the Mavericks' introductions, the stage select, the status screen
     and when a weapon is won. The opening's and the ending's stay, as they're for reading
   - Fire button: `rapid` shoots on while it's held, and then the buster doesn't charge; with `self-charging` the
     buster charges by itself, and a press fires what's charged. The Fire Wave stays as it is with both, since
     it needs the button held
+  - Damage X takes: half, double, or `one-hit`: any hit is the last. A fall costs a life as ever
   - Start this stage again, from its beginning, with the lives you have
 - **Display:** full screen, the window's size, and the picture: 4:3 (as on the monitors of the time),
   stretch, or integer (every pixel the same whole size, as near to 4:3 as that allows)
@@ -94,7 +96,9 @@ plays as the original.
   - Filter (none as it comes): LCD, CRT, curved CRT, scanlines, smooth
   - Brightness, and colours: vivid, warm, cool, cinematic, muted, grey, or by stage: one of those for each
   - Show frame rate: the game's own pictures a second, and the window's
-  - Show stage time: since the stage was picked, over all its lives, without the time in menus. A saved state keeps it
+  - Show stage time: since the stage was picked, over all its lives, without the time in menus. A saved state keeps it.
+    While it's on, each stage's best is kept too, in `mmxdos-times.txt` beside `mmxdos.ini`, and shown beside the time
+    and on the page Best times. Not with a cheat on in the stage, or half damage
 - **Enhanced video**, all off as it comes:
   - Upscale: 2x and 3x (Scale2x and Scale3x) or smooth, before any of the filters
   - Smooth motion: the stages move as evenly as your screen can show, not in the game's 35 pictures a second.
@@ -106,6 +110,7 @@ plays as the original.
   - Light from shots, in each weapon's colour, from the buster charging and from explosions
   - Glow (soft, strong): what's bright shines a little over what's round it
   - Shadows: X and the enemies on the ground below them
+  - Energy over enemies: a small bar over one that's hit, for a moment
   - Reduce flashing: colours go slowly from one to the next, and the effects' own flashes are fainter
   - Reduce motion: no shaking, the game's own sideways shake taken out too
 - **Sound:** volume, the music's and the effects' own, and one each for X's sounds, everyone else's
@@ -123,11 +128,11 @@ plays as the original.
   working; its Options change those
 - **Save states:** nine slots, each with its picture. They keep the whole game at any moment, and are
   apart from the game's own saves. Two extras here are off until you turn them on:
-  - Quick keys: F3 start the stage again, F5 save, F7 load, F6 and F8 the slot before and after,
+  - Quick keys: F3 start the stage again, F4 fast forward while held (four times as fast), F5 save, F7 load, F6 and F8 the slot before and after,
     F9 a screenshot: a PNG of the window, in a folder named `screenshots` beside `mmxdos.ini`
   - Rewind: hold Backspace to go back. It keeps up to 128 MB, a minute or more
 
-  Gamepad buttons can be set to save, load, rewind and start again too.
+  Gamepad buttons can be set to save, load, rewind, fast forward, start again and take a screenshot too.
 - **Cheats**, all off as they come: never lose energy (falling still costs a life), never lose lives, full
   weapon energy, all weapons, all armour parts, all Heart Tanks and Sub-Tanks, the Hadouken at any energy
   and without its capsule. What they give isn't yours: it's gone when you switch them off, and never in the

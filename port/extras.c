@@ -45,6 +45,8 @@
 
 #define DYING 8                     /* player.type */
 #define FALLEN 11
+#define LEAVES(type) ((type) == 9 || (type) == 10 || (type) == 14 || (type) == 15)     /* the stage is won */
+#define STAGES_DONE 0x29F1C8u
 #define ALL_HEARTS 0x1FEu
 #define ALL_TANKS  0x0B8u
 #define HOOK 0xF1
@@ -158,7 +160,13 @@ static int in_game(void)
     return from >= GAME_LOOP && from < GAME_LOOP_END;
 }
 
-static struct { uint32_t ticks; int32_t since; } counts;    /* the last frame's, and frames since a rapid shot */
+static struct {
+    uint32_t ticks;                 /* the last frame's */
+    int32_t since;                  /* frames since a rapid shot */
+    int32_t most;                   /* his most energy, a frame ago */
+    int32_t helped;                 /* a cheat was on in this stage */
+} counts;
+static int cleared_time, cleared_stage;
 
 /* The fire key, as X is about to see it. Rapid: held, it goes down again every fourth picture, and doesn't
  * charge. Charging: let go, it's held; pressed, it lets go, and what's charged is fired. */
@@ -188,12 +196,25 @@ static void fire_keys(int32_t type)
     }
 }
 
+/* What a hit costs, changed after it's been taken off. As they were: a fall on spikes (it takes all he has),
+ * and Vile's and the like that leave him 1 for the story. */
+static void damage_change(int32_t type)
+{
+    int32_t hits = (int16_t)get16(HITS), lost = given.hits - hits, stage = (int32_t)mem32(STAGE);
+
+    if (!extra[X_DAMAGE] || extra[X_ENERGY] || lost <= 0 || given.hits <= 0 || type == DYING || type == FALLEN ||
+        counts.most != (int32_t)mem32(ENERGY_MAX) || (!hits && lost > 8) || (hits == 1 && (!stage || stage > 8)))
+        return;
+    hits = extra[X_DAMAGE] == DAMAGE_HALF ? given.hits - (lost + 1) / 2 : extra[X_DAMAGE] == DAMAGE_DOUBLE ? hits - lost : 0;
+    set16(HITS, (uint32_t)(hits < 0 ? 0 : hits));
+}
+
 static uint64_t frame_when;
 
 /* X's routine is about to run: the enemies have had their turn, and he hasn't looked at his energy */
 static void frame(void)
 {
-    int32_t hits = (int16_t)get16(HITS), most = (int32_t)mem32(ENERGY_MAX), type = (int32_t)mem32(PLAYER);
+    int32_t hits, most, type = (int32_t)mem32(PLAYER);
     int i;
     uint32_t passed = mem32(TICKS) - counts.ticks;
 
@@ -202,8 +223,13 @@ static void frame(void)
         given.time += (int32_t)passed;
     frame_when = now;
     fire_keys(type);
+    damage_change(type);
     armour_set(1);
     tanks_set(1);
+    hits = (int16_t)get16(HITS);
+    for (i = X_ENERGY; i < EXTRAS; i++)
+        counts.helped |= extra[i];
+    counts.helped |= extra[X_DAMAGE] == DAMAGE_HALF;
     if (extra[X_ENERGY] && type != DYING && type != FALLEN) {
         most = (int32_t)mem32(ENERGY_MAX);
         hits = (int16_t)get16(HITS);
@@ -215,6 +241,7 @@ static void frame(void)
         set16(HITS, (uint32_t)hits);
     }
     given.hits = hits;
+    counts.most = (int32_t)mem32(ENERGY_MAX);
     if (extra[X_WEAPON_ENERGY])
         for (i = 0; i < 10; i++)
             set32(WEAPON_ENERGY + 4 * (uint32_t)i, 28);
@@ -264,13 +291,20 @@ static int called(uint32_t address)
         if (extra[X_QUICK] && machine_caller() < PICTURE_SHOW && mem32(cpu.r[ESP] + 4) >= 4)
             set32(cpu.r[ESP] + 4, mem32(cpu.r[ESP] + 4) / 4);
         break;
-    case PALETTE_FADE_OUT:          /* a stage is over; without `stage_leave` it costs a life */
+    case PALETTE_FADE_OUT:
+        stage = (int)mem32(STAGE);
+        if (in_game() && !given.going && given.time > 0 && ((get16(STAGE_LEAVE) && LEAVES(mem32(PLAYER))) ||
+                                                            (stage == 12 && mem32(STAGES_DONE) & 0x1000))) {
+            cleared_stage = stage;
+            cleared_time = counts.helped ? -1 : given.time;
+        }
+        /* a stage is over; without `stage_leave` it costs a life */
         if (extra[X_LIVES] && !given.going && in_game() && !get16(STAGE_LEAVE) &&
             (int32_t)mem32(LIVES) < 10)
             set32(LIVES, mem32(LIVES) + 1);
         break;
     case STAGE_SELECT:
-        given.time = 0;
+        given.time = counts.helped = 0;
         if (given.going) {
             stage = given.going - 1;
             set32(LIVES, (uint32_t)given.lives);
@@ -300,6 +334,17 @@ int extras_hook(uint32_t address)
             return (what = called(address)) == LEFT_IT ? what : first_byte[i];
     return NOT_MINE;
 }
+
+int extras_cleared(int *stage)
+{
+    int t = cleared_time;
+
+    cleared_time = 0;
+    *stage = cleared_stage;
+    return t;
+}
+
+int extras_stage(void) { return (int)mem32(STAGE); }
 
 int extras_time(void)
 {
