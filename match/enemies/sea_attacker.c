@@ -1,10 +1,37 @@
 /* Sea attacker: a sea horse.
- * Not here yet, as they don't match: object_attach, enemy_2F_sea_attacker. */
+ * Not here yet, as they don't match: enemy_2F_sea_attacker. */
 #include "enemy.h"
 
 extern int missile_set;
 extern void object_spawn_at(struct object *obj, struct object *from, int dx, int dy, struct frame *frame);
 extern void object_attach(struct object *part, struct object *to, struct frame *frame, short place);
+
+void object_attach(struct object *part, struct object *to, struct frame *frame, short place)
+{
+    switch (place) {
+    case 1:
+        part->x = to->boxes[4];
+        part->y = to->boxes[5];
+        part->facing.all = to->facing.all;
+        break;
+    case 2:
+        part->x = to->boxes[6];
+        part->y = to->boxes[7];
+        part->facing.all = to->facing.all ^ 0x80;
+        break;
+    case 3:
+        part->x = to->boxes[8];
+        part->y = to->boxes[9];
+        part->facing.all = to->facing.all;
+        break;
+    case 4:
+        part->x = to->boxes[10];
+        part->y = to->boxes[11];
+        part->facing.all = to->facing.all ^ 0x80;
+        break;
+    }
+    object_set_frame(part, frame);
+}
 
 /* three missiles */
 void octopus_missiles(long a, long b, long c)

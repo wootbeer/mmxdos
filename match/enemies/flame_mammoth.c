@@ -1,5 +1,5 @@
 /* Flame mammoth: boss of stage 4.
- * Not here yet, as they don't match: mammoth_should_turn, enemy_53_flame_mammoth. */
+ * Not here yet, as they don't match: enemy_53_flame_mammoth. */
 #include "enemy.h"
 
 extern int belt_left;                   /* the belt in the fight with type 0x41's maker runs left */
@@ -55,4 +55,22 @@ long mammoth_with_belt(struct object *obj)
     if (!belt_left)
         return 0;
     return 1;
+}
+
+/* whether he faces the wall he's nearer to */
+long mammoth_should_turn(struct object *obj)
+{
+    long n;
+    long n2;
+
+    n2 = obj->x - obj->range_left;
+    if (n2 < 0)
+        n = -n2;
+    else
+        n = n2;
+    n2 = obj->x - obj->range_right;
+    if (n2 < 0)
+        n2 = -n2;
+    n2 = (n < n2) ? (0) : (0x80);
+    return ((signed char) (obj->facing.all & 0x80)) != n2;
 }
