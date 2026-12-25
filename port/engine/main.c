@@ -203,26 +203,26 @@ uint32_t e_timer_tick(void)
 
 uint32_t e_palette_zones(void)
 {
-    int32_t i = 0;
+    int16_t set = 0;
+    int32_t at_ = 0;
+    int32_t n = 0;
     int32_t count = 0;
     int32_t count2 = 0;
-    int32_t at_ = 0;
-    int32_t from = 0;
-    int32_t to = 0;
-    int16_t set = 0;
-    int16_t one = 0;
-    int16_t other = 0;
     int16_t down = 0;
+    int32_t i = 0;
+    int16_t one = 0;
     int16_t up = 0;
+    int16_t other = 0;
+    int32_t to = 0;
+    int32_t from = 0;
     int32_t crossed = 0;
-    int32_t n = 0;
     set = 0;
     crossed = I32(0x2AFE8C);
     count = I32(0x83F63 + (uint32_t)(I32(0x29F1F4)) * 0x44);
     for (i = 0; i < count; i++) {
         at_ = I32((0x83F63 + (uint32_t)(I32(0x29F1F4)) * 0x44) + 0x4 + (uint32_t)(i) * 0x8);
-        one = I16(((0x83F63 + (uint32_t)(I32(0x29F1F4)) * 0x44) + 0x4 + (uint32_t)(i) * 0x8) + 0x4);
-        other = I16(((0x83F63 + (uint32_t)(I32(0x29F1F4)) * 0x44) + 0x4 + (uint32_t)(i) * 0x8) + 0x6);
+        one = (I16(((0x83F63 + (uint32_t)(I32(0x29F1F4)) * 0x44) + 0x4 + (uint32_t)(i) * 0x8) + 0x4) & 0xFFFF);
+        other = (I16(((0x83F63 + (uint32_t)(I32(0x29F1F4)) * 0x44) + 0x4 + (uint32_t)(i) * 0x8) + 0x6) & 0xFFFF);
         if ((at_ > I32(0x29F1F8)) && (at_ <= I32(0x2AFE8C))) {
             set = one;
             crossed = at_;
@@ -240,7 +240,7 @@ uint32_t e_palette_zones(void)
             from = I32(((0x83BEF + (uint32_t)(I32(0x29F1F4)) * 0x44) + 0x4 + (uint32_t)(i) * 0x10) + 0x4);
             to = I32(((0x83BEF + (uint32_t)(I32(0x29F1F4)) * 0x44) + 0x4 + (uint32_t)(i) * 0x10) + 0x8);
             down = I16(((0x83BEF + (uint32_t)(I32(0x29F1F4)) * 0x44) + 0x4 + (uint32_t)(i) * 0x10) + 0xC);
-            up = I16(((0x83BEF + (uint32_t)(I32(0x29F1F4)) * 0x44) + 0x4 + (uint32_t)(i) * 0x10) + 0xE);
+            up = (I16(((0x83BEF + (uint32_t)(I32(0x29F1F4)) * 0x44) + 0x4 + (uint32_t)(i) * 0x10) + 0xE) & 0xFFFF);
             if ((I32(0x2AFE8C) >= from) && (I32(0x2AFE8C) <= to)) {
                 if ((at_ > I32(0x29F1FC)) && (at_ <= I32(0x2AFE98))) {
                     set = down;

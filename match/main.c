@@ -1186,19 +1186,24 @@ extern void palette_set_band(int set, int band, int unused);
 /* the bands to change as X crosses one of the stage's lines; where he crossed it */
 int palette_zones(void)
 {
-    long i, count, count2, at;
-    long from, to;
-    short set, one, other, down, up;
-    long crossed;
+    short set;
+    long at;
     long n;
+    long count;
+    long count2;
+    short down;
+    long i;
+    short one, up, other;
+    long to, from;
+    long crossed;
 
     set = 0;
     crossed = player.x;
     count = palette_zones_x[stage].count;
     for (i = 0; i < count; i++) {
         at = palette_zones_x[stage].at[i].x;
-        one = palette_zones_x[stage].at[i].right;
-        other = palette_zones_x[stage].at[i].left;
+        one = palette_zones_x[stage].at[i].right & 0xFFFF;
+        other = palette_zones_x[stage].at[i].left & 0xFFFF;
         if (at > last_x && at <= player.x) {
             set = one;
             crossed = at;
@@ -1216,7 +1221,7 @@ int palette_zones(void)
             from = palette_zones_y[stage].at[i].from;
             to = palette_zones_y[stage].at[i].to;
             down = palette_zones_y[stage].at[i].down;
-            up = palette_zones_y[stage].at[i].up;
+            up = palette_zones_y[stage].at[i].up & 0xFFFF;
             if (player.x >= from && player.x <= to) {
                 if (at > last_y && at <= player.y) {
                     set = down;

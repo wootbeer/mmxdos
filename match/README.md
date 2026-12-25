@@ -69,6 +69,9 @@ its variables shares a stack slot with which, or the order of the slots. What de
 original's source named and reused its variables, which the machine code doesn't tell; `rt_55j.c` and
 the falling block have every instruction right but for that.
 
+A 16-bit field loaded with `& 0xFFFF` matters too: without it the last `short` loaded stays in its
+register, with it all of them go to the stack (`palette_zones`, matched by it).
+
 What did move some of them: a `short` local instead of a `long` one also changes where the
 compiler puts its temporaries (`dialog_box_open`, matched by it), and one variable used for several
 loops (`stage_select`, closer by it). The game isn't C++: `wpp386` loses many of the routines that
@@ -86,7 +89,7 @@ loops (`stage_select`, closer by it). The game isn't C++: `wpp386` loses many of
 | `objects.c` | 35: running, touching and drawing the objects, items dropped, platforms, aimed flight, X hurt, objects in and out of view, the energy and life capsules | 02154F-023025 | whole |
 | `effects.c` | 108: the objects others spawn (types 0-0x6E): explosions, debris, enemy shots, items | 023026-028CD4 | the whole file |
 | `stages.c` | 49: each stage's maps, music, sounds and sprites, its boss's; X's frames, the weapons' frames and sounds | 02C944-03365B | the whole file, and its strings |
-| `main.c` | 59 of 67: main and the game's loop, reading files, the timer, the keyboard, the camera, dialogs, animation scripts, the bosses' poses, X's new weapons | 010010-0186B6 | the whole file is written; the big screens (stage select, status, a boss's introduction) and a few small routines are off by registers and stack slots |
+| `main.c` | 60 of 67: main and the game's loop, reading files, the timer, the keyboard, the camera, dialogs, animation scripts, the bosses' poses, X's new weapons | 010010-0186B6 | the whole file is written; the big screens (stage select, status, a boss's introduction) and a few small routines are off by registers and stack slots |
 | `menus.c` | 24 of 27: the options and MMX.OPT, text, pictures, the opening, the options menu, the credits, saved games | 028CD5-02C943 | the ending and the save screen have a few locals in other places on the stack, `text_run` is one jump off |
 | `ship.c` | 1: the battleship's engine sound | 05268E | |
 | `enemies/` | 145 of 161: a file for each enemy or boss | in 045000-070FFF | all of them are written; the 16 that don't match say above them how far off they are (`NOT YET MATCHING`) |
