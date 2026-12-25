@@ -306,6 +306,7 @@ uint32_t e_sting_update(uint32_t shot)
 {
     int32_t i = 0;
     int32_t n = 0;
+    uint32_t first = 0;
     if (((!((int32_t)(U16(shot + 0x1B) >> 7 & 0x1))) && (shot == 0x2AFAAC)) && (I32(0x29EC00) > 0)) {
         U16(0x2AFAC7) = 0;
         U16(0x2AFAC7) |= 0xC8;
@@ -390,9 +391,10 @@ uint32_t e_sting_update(uint32_t shot)
     } else {
         if ((int32_t)(U16(0x2AFAC7) >> 7 & 0x1) && (int32_t)(U16(0x2AFAC7) >> 4 & 0x1)) {
             if (I16(0x2AFB29) < (int16_t)(6)) {
+                first = 0x2AFAAC;
                 U32(0x2AFAC9) = (0x288370 + (uint32_t)(((I16(0x2AFB29) >> 1) + 6)) * 0x58);
                 I16(0x2AFB29)++;
-                CALL(0x121E9 /* object_set_frame */, 0x2AFAAC, U32(0x2AFAC9));
+                CALL(0x121E9 /* object_set_frame */, first, U32(0x2AFAC9));
                 (int16_t)CALL(0x1BC11 /* sprite_list_3 */, I32(0x29F214), I32(0x29F204), 0x2AFAAC, U32(0x2AFAC9));
             } else {
                 U16(0x2AFAC7) = 0;

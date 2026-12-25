@@ -72,7 +72,7 @@ loops (`stage_select`, closer by it). The game isn't C++: `wpp386` loses many of
 | `sprite.c` | 9: the sprite lists, the energy bars | 01BA58-01BEBC | the lists the frame's sprites go in |
 | `xstates.c` | 16: X beaming in and landing, dropped in, standing, posed, talking, beaming out, gone, getting a part, shown, winning, frozen, at a boss door, stunned (types 4-7, 9-0D, 0E-11, 13, 16); `cos_deg`, `sin_deg` | 01BEBD-01D12B | X's states other than play, by `player.type` (`player_types`, 082D92): the whole file |
 | `shots.c` | 7: X firing (`shot_fire`), the shots' frame, the weapon's energy bar, the plain shot, the charges | in 01D581-01E322 | X's shots, by `shot_types` (082DEE). Written but not matching: `object_take_shots` (01D12C, only stack places differ) |
-| `weapons.c` | 17 of 18: the special weapons' shots, plain and charged | 01E323-02154E | whole but for the plain sting, which is written but has registers off |
+| `weapons.c` | 18: the special weapons' shots, plain and charged | 01E323-02154E | whole |
 | `objects.c` | 35: running, touching and drawing the objects, items dropped, platforms, aimed flight, X hurt, objects in and out of view, the energy and life capsules | 02154F-023025 | whole |
 | `effects.c` | 108: the objects others spawn (types 0-0x6E): explosions, debris, enemy shots, items | 023026-028CD4 | the whole file |
 | `stages.c` | 49: each stage's maps, music, sounds and sprites, its boss's; X's frames, the weapons' frames and sounds | 02C944-03365B | the whole file, and its strings |

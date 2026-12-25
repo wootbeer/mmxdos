@@ -245,6 +245,7 @@ extern signed char sting_half;          /* two stings to a unit of energy */
 void sting_update(struct object *shot)
 {
     long i, n;
+    struct object *first;
 
     if (!shot->flags.on_screen && shot == &player_shots[0] && weapon_energy[2] > 0) {
         FLAGS(&player_shots[0]) = 0;
@@ -324,9 +325,10 @@ void sting_update(struct object *shot)
             sprite_list_2(camera_x, camera_y, &player_shots[0], player_shots[0].frame);
     } else if (player_shots[0].flags.on_screen && player_shots[0].flags.f4) {
         if (player_shots[0].steps < (short)6) {
+            first = &player_shots[0];   /* so that the count goes up between the arguments and the call */
             player_shots[0].frame = &fx_frames[(player_shots[0].steps >> 1) + 6];
-            player_shots[0].steps++;    /* (between the arguments and the call in the original) */
-            object_set_frame(&player_shots[0], player_shots[0].frame);
+            player_shots[0].steps++;
+            object_set_frame(first, player_shots[0].frame);
             sprite_list_3(camera_x, camera_y, &player_shots[0], player_shots[0].frame);
         } else
             FLAGS(&player_shots[0]) = 0;
