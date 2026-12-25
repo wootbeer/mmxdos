@@ -1,11 +1,19 @@
-/* The crane and its crusher.
- * Not here yet, as it doesn't match: enemy_06_crusher. */
+/* The crane and its crusher. */
 #include "enemy.h"
 
+union hit {                             /* layer_render's bits, one by one */
+    unsigned short all;
+    struct { unsigned short h0:1, h1:1, h2:1, h3:1, h4:1, h5:1, h6:1, h7:1, h8:1, h9:1, h10:1, h11:1, h12:1, h13:1, h14:1, h15:1; } b;
+};
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
+extern int probe_w, probe_dx, probe_h, probe_dy;
 extern int crusher_set;                 /* the crane's and the crusher's frames */
+extern int shake;                       /* the screen shakes this many frames */
+extern struct { unsigned short from, to; } cracks_left[12]; /* a floor block, what it cracks to */
+extern struct { unsigned short from, to; } cracks_right[12];
 extern unsigned short drop_blocks[8];   /* the blocks it drops the crusher on */
 extern void drop_random_item(struct object *obj);
+extern unsigned short layer_render(struct object *obj, int layer, int flags);
 extern short object_hurt_player(struct object *obj);
 extern void palette_set_band(int band, int count, int set);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
@@ -203,5 +211,133 @@ void enemy_05_crane(struct object *obj)
             crusher->state.all = 0;
             FLAGS_LOW(crusher) |= 0x48;
         }
+    }
+}
+
+/* the crusher: falls, cracks the floor under it, and comes loose when the crane is gone */
+void enemy_06_crusher(struct object *obj)
+{
+    struct object *me, *body, *p;
+    struct object tmp;
+    struct object *pieces[8];
+    int i, n, speed;
+    unsigned short hit, block, side, crack;
+
+    me = obj;
+    body = &obj[1];
+    probe_w = 6;
+    probe_dx = -16;
+    probe_h = 3;
+    probe_dy = -3;
+    push_x = 0;
+    push_y = 0;
+    if (!body->flags.on_screen && object_despawn_off(body, 0) != 0) {
+        obj->state.all = 0;
+        FLAGS(obj) = 0;
+        return;
+    }
+    for (i = 0, p = &me[-8]; i < 8; i++, p++)
+        pieces[i] = p;
+    speed = me->speed_y;
+    if (me->hits > (short)0) {
+        if (!me->state.b.s0)
+            hit = layer_render(me, 1, 3);
+        else {
+            push_y = speed;
+            hit = layer_render(me, 1, 0);
+        }
+        me->y += push_y;
+        object_set_frame(me, &stage_frames[crusher_set + 6]);
+        if ((unsigned char)(hit & 4)) {
+            sound_play(40);
+            me->speed_y = speed;
+            shake = 15;
+            if (rand() % 2)
+                me->state.b.s0 = 1;
+            block = map_get_block(me->left, me->bottom + 1, 1);
+            crack = 0;
+            for (i = 0; i < 12; i++)
+                if (block == cracks_left[i].from)
+                    crack = cracks_left[i].to;
+            side = map_get_block(me->left - 16, me->bottom + 1, 1);
+            if (crack) {
+                if ((crack == (unsigned short)0x239 || crack == (unsigned short)0x23C || crack == (unsigned short)0x23F || crack == (unsigned short)0x242) &&
+                    (side == (unsigned short)0x23B || side == (unsigned short)0x23E || side == (unsigned short)0x241 || side == (unsigned short)0x244)) {
+                    crack++;
+                    side--;
+                    map_set_block(me->left - 16, me->bottom + 1, 1, side);
+                }
+                map_set_block(me->left, me->bottom + 1, 1, crack);
+            }
+            block = map_get_block(me->left, me->bottom - 15, 1);
+            if (block >= (unsigned short)0x239 && block <= (unsigned short)0x23B) {
+                block += 3;
+                map_set_block(me->left, me->bottom - 15, 1, block);
+            } else if (block >= (unsigned short)0x242 && block <= (unsigned short)0x244) {
+                block -= 3;
+                map_set_block(me->left, me->bottom - 15, 1, block);
+            }
+            block = map_get_block(me->right, me->bottom + 1, 1);
+            crack = 0;
+            for (i = 0; i < 12; i++)
+                if (block == cracks_right[i].from)
+                    crack = cracks_right[i].to;
+            side = map_get_block(me->right + 16, me->bottom + 1, 1);
+            if (crack) {
+                if ((crack == (unsigned short)0x23B || crack == (unsigned short)0x23E || crack == (unsigned short)0x241 || crack == (unsigned short)0x244) &&
+                    (side == (unsigned short)0x239 || side == (unsigned short)0x23C || side == (unsigned short)0x23F || side == (unsigned short)0x242)) {
+                    crack--;
+                    side++;
+                    map_set_block(me->right + 16, me->bottom + 1, 1, side);
+                }
+                map_set_block(me->right, me->bottom + 1, 1, crack);
+            }
+            side = map_get_block(me->right, me->bottom - 15, 1);
+            if (side >= (unsigned short)0x239 && side <= (unsigned short)0x23B) {
+                side += 3;
+                map_set_block(me->right, me->bottom - 15, 1, side);
+            } else if (side >= (unsigned short)0x242 && side <= (unsigned short)0x244) {
+                side -= 3;
+                map_set_block(me->right, me->bottom - 15, 1, side);
+            }
+            for (i = 0; i < 4; i++) {
+                tmp.x = me->x;
+                tmp.y = me->y;
+                tmp.facing.all = me->facing.all;
+                n = rand() % 3;
+                n += crusher_set + 8;
+                tmp.frame = &stage_frames[n];
+                tmp.aim_x = rand() % 33 - 16;
+                tmp.aim_y = -8;
+                object_spawn(&tmp, 1);
+            }
+            if (body->hits <= (short)0)
+                FLAGS_LOW(me) &= ~0x48;
+        }
+        object_hurt_player(me);
+    } else if (!me->state.b.s3) {
+        if (me->flags.drawn) {
+            object_spawn(me, 0);
+            FLAGS(me) = 0;
+            me->last_top = me->y;
+            FLAGS_LOW(obj) |= 0xC0;
+        } else {
+            for (i = 7; i >= 0; i--) {
+                if (pieces[i]->flags.drawn) {
+                    tmp.x = me->x;
+                    tmp.y = me->last_top;
+                    object_spawn(&tmp, 5);
+                    me->last_top -= 8;
+                    FLAGS(pieces[i]) = 0;
+                    break;
+                }
+            }
+            if (i < 0)
+                me->state.b.s3 = 1;
+        }
+    } else {
+        me->state.all = 0;
+        FLAGS(me) = 0;
+        body->hits = 0;
     }
 }
