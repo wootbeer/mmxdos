@@ -122,3 +122,12 @@ void enemy_3C_slide_cannon(struct object *obj)
         }
     }
 }
+
+/* turns it to X */
+void object_face_player(struct object *obj)
+{
+    if (obj->x > player.x)
+        obj->facing.b.left = 1;
+    else
+        obj->facing.b.left = 0;
+}
