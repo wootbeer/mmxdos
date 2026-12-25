@@ -45,7 +45,7 @@ native program on that C with the extras.
       file of the game: 506 so far, the sound file whole (0186B7-018F8D), most of X's files, his weapons'
       shots, what all objects share, and all but two of the object types (022B2F-028CD4), the
       stages' loaders, whole (02C944-03365B); every enemy and boss is written, 146 of 161 matching
-- [ ] More test scripts, so every converted routine is called in play
+- [ ] More test scripts, so every converted routine is called in play: 548 of 574 functions are, and 90% of the lines
 - [ ] Tag `byte-exact-asm` on 1d00adf: the assembly rebuilds `MMXRUN.EXE` exactly, before any feature
 - [ ] Tag `byte-match-final` once the C in `match/` is done, before the first feature goes in.
       Features go in a folder of their own; `decomp/` and `match/` stay the game as it was

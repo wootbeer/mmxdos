@@ -263,6 +263,11 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
   takes what's left on the stack; here it always faces right. `-w` over the same stages: not a pixel differs. In six of the boss fights: a state saved plays on to the
   same, the art accounts for every pixel, and the effects, smooth motion, moved bars and sound extras leave the game's
   memory the same (but for the marks `mmxdos` puts in the code to be called there).
+- `tests/weapons.txt` fires every weapon, plain and charged, and tries the Hadouken; with `-v`, no difference.
+- Those play-throughs and the scripts in `tests/` run 90% of the lines of the C, and all but 26 of its 574 functions. What
+  they don't reach was only tried with `-t`, below.
+- The 13 stages' first 40 seconds were run with GCC's address and bounds checks on, some with every extra on, and the program with
+  damaged settings, saves, states, music and art: no errors.
 - The music was compared with the original in DOSBox, by what its driver writes to the sound chip
   (DOSBox can record it): eight songs, the first 27 to 33 seconds of each with loops and fades. Every
   note, instrument, voice and volume is the same. Played on `opl.c`, the

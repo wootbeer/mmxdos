@@ -10,7 +10,8 @@ tools=$ANDROID_HOME/build-tools/35.0.0
 jar=$ANDROID_HOME/platforms/android-35/android.jar
 ndk=$ANDROID_HOME/ndk/27.2.12479018
 out=build
-version=${VERSION:-1}
+version=${VERSION:-$(git rev-list --count HEAD)}          # each has to be higher than the last, or it can't be installed over it
+name=$(git log -1 --format=%cd-%h --date=format:%Y.%m.%d)
 [ $# -gt 0 ] || set -- arm64-v8a armeabi-v7a x86_64
 mkdir -p $out/classes $out/dex
 
@@ -26,7 +27,7 @@ done
 
 "$tools"/aapt2 compile --dir res -o $out/res.zip
 "$tools"/aapt2 link -o $out/base.apk -I "$jar" --manifest AndroidManifest.xml --java $out/gen \
-    --min-sdk-version 21 --target-sdk-version 35 --version-code "$version" --version-name "test $version" $out/res.zip
+    --min-sdk-version 21 --target-sdk-version 35 --version-code "$version" --version-name "$name" $out/res.zip
 javac -nowarn -source 8 -target 8 -bootclasspath "$jar:$tools/core-lambda-stubs.jar" -d $out/classes \
     $(find java "$SDL/android-project/app/src/main/java" $out/gen -name '*.java')
 "$tools"/d8 --release --min-api 21 --lib "$jar" --output $out/dex $(find $out/classes -name '*.class')

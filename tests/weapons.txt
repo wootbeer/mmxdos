@@ -1,0 +1,95 @@
+# Every weapon, plain and charged, and the Hadouken, at the start of the intro highway. With the cheats for it:
+#   mmxdos-check gamefiles 7600 -i tests/weapons.txt -v -X 000001111111
+700 tap space      # skip the intro story
+1000 tap space     # title: START GAME
+1520 tap space
+1570 down space       # charge
+1780 up space
+1820 tap alt
+1840 tap space
+1920 tap tab          # the next weapon
+1960 tap space
+2010 down space       # charge
+2220 up space
+2260 tap alt
+2280 tap space
+2360 tap tab          # the next weapon
+2400 tap space
+2450 down space       # charge
+2660 up space
+2700 tap alt
+2720 tap space
+2800 tap tab          # the next weapon
+2840 tap space
+2890 down space       # charge
+3100 up space
+3140 tap alt
+3160 tap space
+3240 tap tab          # the next weapon
+3280 tap space
+3330 down space       # charge
+3540 up space
+3580 tap alt
+3600 tap space
+3680 tap tab          # the next weapon
+3720 tap space
+3770 down space       # charge
+3980 up space
+4020 tap alt
+4040 tap space
+4120 tap tab          # the next weapon
+4160 tap space
+4210 down space       # charge
+4420 up space
+4460 tap alt
+4480 tap space
+4560 tap tab          # the next weapon
+4600 tap space
+4650 down space       # charge
+4860 up space
+4900 tap alt
+4920 tap space
+5000 tap tab          # the next weapon
+5040 tap space
+5090 down space       # charge
+5300 up space
+5340 tap alt
+5360 tap space
+5440 tap tab          # the next weapon
+5480 tap space
+5530 down space       # charge
+5740 up space
+5780 tap alt
+5800 tap space
+5880 tap tab          # the next weapon
+# Hadouken
+5920 down down
+5924 down right
+5928 up down
+5932 tap space
+5940 up right
+6120 down down
+6126 down right
+6132 up down
+6138 tap space
+6148 up right
+6320 down down
+6325 down left
+6330 up down
+6335 tap space
+6344 up left
+6520 down down
+6528 down right
+6536 up down
+6544 tap space
+6556 up right
+6720 down down
+6728 down left
+6736 up down
+6744 tap space
+6756 up left
+6920 down down
+6923 down right
+6926 up down
+6929 tap space
+6936 up right
