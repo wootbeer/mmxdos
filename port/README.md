@@ -73,7 +73,7 @@ in the app's own copy, and go with it if it's removed. Android's Files app has t
 The music needs `SAMPLE.OPL` from the game's folder (its instruments); without it there are only the
 effects.
 
-Your game goes in a folder named `gamefiles` beside the program, or say where it is with
+All of your copy's files are needed; if one is missing, the program says which. Your game goes in a folder named `gamefiles` beside the program, or say where it is with
 `--game FOLDER`. `--help` lists the rest. Saves (`MMX.GMS`) and options (`MMX.OPT`) are written there,
 as the original does.
 
@@ -320,6 +320,6 @@ The game quits at the stage select unless it's in the folder its installer noted
 It writes to the game folder as the game does: give it a copy.
 
 ## Not there yet
-- Music as on a Roland MT-32, which the game could also use
-- Settings, and the extras in [docs/PLAN.md](../docs/PLAN.md)
-- Android
+- Releases to download
+- Play by a person, on a PC, a Steam Deck and a phone: only programs and an Android emulator have run it so far
+- The hand-written assembly (drawing, fades, unpacking) as C: it runs from your `MMXRUN.EXE` on the interpreter

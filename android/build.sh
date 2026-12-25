@@ -36,6 +36,8 @@ import sys, zipfile
 out, abis = sys.argv[1], sys.argv[2:]
 with zipfile.ZipFile(out + '/whole.apk', 'a', zipfile.ZIP_DEFLATED) as z:
     z.write(out + '/dex/classes.dex', 'classes.dex')
+    z.write('../port/decoders/LICENSES.txt', 'assets/LICENSES.txt')
+    z.write('../COPYING', 'assets/COPYING.txt')
     for a in abis:
         for l in 'libSDL2.so', 'libmain.so':
             z.write(f'{out}/apk/lib/{a}/{l}', f'lib/{a}/{l}')

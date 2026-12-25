@@ -12,6 +12,7 @@ to=$work/$name
 mkdir -p "$to/gamefiles" "$out"
 cp "$here/../COPYING" "$to/COPYING.txt"
 cp "$here/README.md" "$to/README.txt"
+cp "$here/decoders/LICENSES.txt" "$to/LICENSES.txt"
 echo "Put the files of your own copy of Mega Man X for DOS here: MMXRUN.EXE and the rest." > "$to/gamefiles/PUT YOUR GAME HERE.txt"
 case $what in
 linux)

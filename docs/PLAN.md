@@ -93,7 +93,8 @@ small 386 interpreter, so the whole game plays while the rest is converted.
 - [x] Play every stage through on the port (by `mmxdos-play`, `tests/play/`)
 - [ ] The same by a person, on Windows and on a phone
 - [x] Android: the app, with the folder picker (`android/`); runs in the emulator, not yet tried on a phone
-- [ ] A Windows build and an Android APK to download
+- [ ] A Windows build and an Android APK to download. They build and pack from a fresh clone; the APK needs a signing key of
+      its own first, kept safe, as updates have to be signed with the same one
 
 ## 5. Extras
 Taken from [mmdos-duo](https://github.com/wootbeer/mmdos-duo) and

@@ -25,7 +25,8 @@ runs the whole game instead.
 The Watcom C library routines the game calls (`fopen`, `fread`, `fseek`, `memset`, ...) are not
 run: Python does them at their entry points (files come from the game folder, in any letter
 case). Port reads and writes and interrupts are logged; the VGA status port alternates its
-retrace bit so waits end. Sound (AIL), the timer and the keyboard aren't emulated yet.
+retrace bit so waits end. Sound (AIL), the timer and the keyboard
+are only there in `run.py`.
 
 `verify.py` builds `game/*.c` into `build/libmmxgame.so` and, for each routine in the
 `ROUTINES` list of `game/mmx.h`: loads a stage with the game's own code, makes a state for the

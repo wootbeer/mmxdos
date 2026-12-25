@@ -252,7 +252,8 @@ int main(int argc, char **argv)
     for (i = 0; i < count; i++) \
         sprite_draw(camera_x + shake_x, &list[i])
 
-/* one stage after another, until the game's won or left; lives below 1: to the stage select first */
+/* one stage after another, until the game's won or left; lives below 1: to the stage select first.
+ * NOT YET MATCHING: 4 of 1248 instructions differ, all of them only in a local's stack slot. */
 void game_loop(void)
 {
     long n;
@@ -1897,7 +1898,8 @@ void boss_text_draw(int boss, unsigned column, int line)
     }
 }
 
-/* the stage chosen: 1-8, 9-12 the fortress; 0 before the intro's done */
+/* the stage chosen: 1-8, 9-12 the fortress; 0 before the intro's done.
+ * NOT YET MATCHING: 77 of 1005 instructions differ, 59 of them only in a local's stack slot. */
 int stage_select(void)
 {
     long page;
@@ -2316,6 +2318,7 @@ void status_bar(int x, int y, int have, int most, int off);
 
 #define HAVE_WEAPON(n) (!weapon_items[n].stages || weapon_items[n].stages & stages_done)
 
+/* NOT YET MATCHING: 49 of 616 instructions differ, 46 of them only in a local's stack slot. */
 void status_screen(void)
 {
     long column;
@@ -2680,7 +2683,8 @@ extern void anim_call(struct anim_step *script, struct object *obj, unsigned sho
 extern void anim_return(struct object *obj);
 
 /* a dialog's frame: start it (go 0), then go on; 0x8000 once it's over, 0x4000 and the
- * speaker's own */
+ * speaker's own.
+ * NOT YET MATCHING: 13 of 201 instructions differ. */
 int dialog_run(int n, short go)
 {
     struct dialog *d;
@@ -3340,7 +3344,8 @@ extern unsigned char boss_names[][30];
 
 void boss_name_draw(int x, int y);
 
-/* the screen before a Maverick's stage: a gate closes in, the boss comes down and strikes a pose */
+/* the screen before a Maverick's stage: a gate closes in, the boss comes down and strikes a pose.
+ * NOT YET MATCHING: 8 of 534 instructions differ. */
 void maverick_intro(void)
 {
     short more;

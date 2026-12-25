@@ -76,6 +76,8 @@ static FILE *file(uint32_t handle)
     return i < MANY_FILES ? files[i] : 0;
 }
 
+static char missing[64];                    /* the last file the game looked for in vain */
+
 static uint32_t c_fopen(void)
 {
     char path[1200], mode[8];
@@ -93,6 +95,8 @@ static uint32_t c_fopen(void)
     if (i == MANY_FILES)
         return 0;
     files[i] = fopen(game_path(text(arg(0)), path, sizeof path), mode);
+    if (!files[i])
+        snprintf(missing, sizeof missing, "%s", text(arg(0)));
     return files[i] ? FILES + 0x40 * (i + 1) : 0;
 }
 
@@ -222,6 +226,10 @@ static uint32_t c_puts(void)
 {
     if (!quiet)
         printf("[game] %s\n", text(arg(0)));
+    /* without a file it needs the game puts its name, on a screen of text the port hasn't, waits and ends */
+    if (*text(arg(0)) && strlen(text(arg(0))) <= strlen(missing) &&
+        !strcmp(missing + strlen(missing) - strlen(text(arg(0))), text(arg(0))))
+        cpu_stop("%s isn't in the game's folder. It needs all of your copy's files", missing);
     return 0;
 }
 static uint32_t c_exit(void) { cpu_stop("the game exited with %d", arg(0)); return 0; }

@@ -258,10 +258,7 @@ extern short word_2B037C;
     (map_set_block(x, y, 1, map_get_block(x, y, 1) + 1), rubble_throw(x, y), sound_play(0x28))
 
 /* X in the air: the frames by his speed, sliding down a wall and the dust it raises, grabbing
- * a ladder, the jump held, and kicking off a wall (breaking blocks with the helmet).
- * NOT YET MATCHING by four instructions: in the third block test on the right the original
- * keeps right + 3 in edx, this in edi (the register allocator's choice; the order the locals are
- * declared in moves it, and this order is the closest found). */
+ * a ladder, the jump held, and kicking off a wall (breaking blocks with the helmet). */
 void player_air(unsigned keys, unsigned keys2)
 {
     struct object dust;

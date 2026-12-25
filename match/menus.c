@@ -1181,7 +1181,8 @@ set:
     screen_fine_y = camera_y & 0xF; \
     back_draw(0, 0, 0)
 
-/* the ending: the fortress goes down, and X watches */
+/* the ending: the fortress goes down, and X watches.
+ * NOT YET MATCHING: 6 of 470 instructions differ. */
 void ending(void)
 {
     struct object ship;
@@ -1567,7 +1568,8 @@ extern void screen_fill(int colour);
         lit_most = load_end - lit_sprites
 
 /* saves the game: between stages, or paused (when it can also be left). line 0 is to go on, 1 to
- * leave, 2-11 the saved games; cursor is the letter of its name being written, or -1 */
+ * leave, 2-11 the saved games; cursor is the letter of its name being written, or -1.
+ * NOT YET MATCHING: 20 of 518 instructions differ, all of them only in a local's stack slot. */
 void save_screen(short paused)
 {
     int i;

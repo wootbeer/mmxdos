@@ -1,7 +1,7 @@
 # Mega Man X DOS Decomp
 
-A decomp of Mega Man X for DOS (Capcom / Rainbow Arts, 1995), and a native port of it, just started,
-for Windows, Linux and Android (later the Steam Deck), in the style of
+A decomp of Mega Man X for DOS (Capcom / Rainbow Arts, 1995), and a native port of it
+for Windows, Linux, the Steam Deck and Android, in the style of
 [mmdos-duo](https://github.com/wootbeer/mmdos-duo) and
 [opcarnagedecomp](https://github.com/wootbeer/opcarnagedecomp).
 
@@ -9,7 +9,8 @@ Unofficial fan project, not affiliated with Capcom. **No game files are included
 your own copy of the game.
 
 ## Status
-Early. See [docs/PLAN.md](docs/PLAN.md).
+The port plays the whole game, from the opening to the credits. Nothing is released yet, and no person has played it
+through yet. See [docs/PLAN.md](docs/PLAN.md).
 
 - **Done:** the whole of `MMXRUN.EXE` builds from NASM source back to the original, byte for
   byte (SHA-1 match), with every relocation made from the source.
@@ -35,12 +36,14 @@ Early. See [docs/PLAN.md](docs/PLAN.md).
   (start-up, loading, effects, music) and its strings, most of X's, his shots and weapons, and what all objects share.
 - **Done:** an app icon for the port, original art (pixel letters, no game graphics):
   `icon/`, drawn by `tools/make_icon.py` (PNGs from 16 to 1024 pixels, and a Windows `.ico`).
-- **Started:** the port ([port/](port)): a native Windows and Linux program that plays from your own
+- **Playable:** the port ([port/](port)): a native Windows, Linux and Android program that plays from your own
   copy, with music, sound effects, keyboard, gamepad, a settings menu, save states and
   rewind, and optional screen filters, widescreen, game speed, cheats, visual effects, sound extras,
   General MIDI, your own music and art, and fixes for the original's own bugs. 530 routines run as C, among them every enemy and boss, the menus, the opening, the ending and the main loop
   (`game/`, and `port/engine/`, made from `match/` and from the enemies' machine code), and the rest from your `MMXRUN.EXE`. All 13 stages have been played through to the credits, by a program that finds its own way (`tests/play/`), and the music plays note for note as its driver did.
-- **Next:** releases to download; more routines to C.
+- **Not matching yet:** 25 routines of the C in `match/`; each says at its top how many instructions are off. The port
+  has all of them as C that does the same.
+- **Next:** play by people on real devices; releases to download.
 
 ## Game Files
 Copy your installed `MMX` folder into `gamefiles/` (or just `MMXRUN.EXE` for the decomp).
