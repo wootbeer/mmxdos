@@ -66,8 +66,10 @@ there).
 
 Most of the big enemies that don't match yet are off only by where the compiler keeps a local: which of
 its variables shares a stack slot with which, or the order of the slots. What decides that is how the
-original's source named and reused its variables, which the machine code doesn't tell; `rt_55j.c` and
-the falling block have every instruction right but for that.
+original's source named and reused its variables, which the machine code doesn't tell; `rt_55j.c` has
+every instruction right but for that. One variable for all of a routine's loops isn't one slot: the
+compiler splits it, and gives each loop another place than it would give a variable of its own
+(`enemy_0B_falling_block`, matched by it).
 
 A 16-bit field loaded with `& 0xFFFF` matters too: without it the last `short` loaded stays in its
 register, with it all of them go to the stack (`palette_zones`, matched by it).
@@ -92,4 +94,4 @@ loops (`stage_select`, closer by it). The game isn't C++: `wpp386` loses many of
 | `main.c` | 60 of 67: main and the game's loop, reading files, the timer, the keyboard, the camera, dialogs, animation scripts, the bosses' poses, X's new weapons | 010010-0186B6 | the whole file is written; the big screens (stage select, status, a boss's introduction) and a few small routines are off by registers and stack slots |
 | `menus.c` | 24 of 27: the options and MMX.OPT, text, pictures, the opening, the options menu, the credits, saved games | 028CD5-02C943 | the ending and the save screen have a few locals in other places on the stack, `text_run` is one jump off |
 | `ship.c` | 1: the battleship's engine sound | 05268E | |
-| `enemies/` | 145 of 161: a file for each enemy or boss | in 045000-070FFF | all of them are written; the 16 that don't match say above them how far off they are (`NOT YET MATCHING`) |
+| `enemies/` | 146 of 161: a file for each enemy or boss | in 045000-070FFF | all of them are written; the 15 that don't match say above them how far off they are (`NOT YET MATCHING`) |

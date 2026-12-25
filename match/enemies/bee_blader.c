@@ -461,18 +461,15 @@ void effect_rider_update(struct object *obj)
     }
 }
 
-/* NOT YET MATCHING: it differs in the stack slots of its locals only (8 of 260 instructions). */
+/* a falling block of 14 parts: comes down when X has pushed it, and the map takes its rubble */
 void enemy_0B_falling_block(struct object *obj)
 {
-    int c0;
-    long c3;
-    struct object *part[14];
-    union hit hit;
-    long n;
-    int c2;
-    long y;
     long x0;
-    long c1;
+    long y;
+    long i;
+    struct object *part[14];
+    long n;
+    union hit hit;
 
     probe_w = 4;
     probe_dx = -16;
@@ -480,20 +477,20 @@ void enemy_0B_falling_block(struct object *obj)
     probe_dy = -3;
     push_x = 0;
     push_y = 0;
-    for (c0 = 0; c0 < 14; c0++)
-        part[c0] = &obj[c0];
+    for (i = 0; i < 14; i++)
+        part[i] = &obj[i];
     if (!part[0]->state.b.s0) {
-        for (c1 = 0; c1 < 14; c1++) {
-            part[c1]->last_left = part[c1]->left;
-            part[c1]->last_top = part[c1]->top;
-            part[c1]->last_right = part[c1]->right;
-            part[c1]->last_bottom = part[c1]->bottom;
-            part[c1]->aim_x = 0;
+        for (i = 0; i < 14; i++) {
+            part[i]->last_left = part[i]->left;
+            part[i]->last_top = part[i]->top;
+            part[i]->last_right = part[i]->right;
+            part[i]->last_bottom = part[i]->bottom;
+            part[i]->aim_x = 0;
         }
         hit = ((union hit (*)(struct object *, int, int)) layer_render)(part[0], 1, 3);
-        for (c2 = 0; c2 < 14; c2++) {
-            part[c2]->y += push_y;
-            object_set_frame(part[c2], part[c2]->frame);
+        for (i = 0; i < 14; i++) {
+            part[i]->y += push_y;
+            object_set_frame(part[i], part[i]->frame);
         }
         if (hit.b.h2) {
             part[0]->state.b.s0 = 1;
@@ -502,20 +499,20 @@ void enemy_0B_falling_block(struct object *obj)
             x0 = rubble_spots[rubble_spot].x;
             y = rubble_spots[rubble_spot].y;
             n = 0;
-            for (c0 = x0; c0 < x0 + 0xE0; c0 += 16)
-                map_set_block(c0, y, 1, rubble_blocks[n++]);
-            for (c2 = x0; c2 < x0 + 0xE0; c2 += 16)
-                map_set_block(c2, y + 16, 1, rubble_blocks[n++]);
-            for (c3 = x0 + 16; c3 < x0 + 0xD0; c3 += 16)
-                map_set_block(c3, y + 32, 1, rubble_blocks[n++]);
+            for (i = x0; i < x0 + 0xE0; i += 16)
+                map_set_block(i, y, 1, rubble_blocks[n++]);
+            for (i = x0; i < x0 + 0xE0; i += 16)
+                map_set_block(i, y + 16, 1, rubble_blocks[n++]);
+            for (i = x0 + 16; i < x0 + 0xD0; i += 16)
+                map_set_block(i, y + 32, 1, rubble_blocks[n++]);
             map_set_block(x0 + 16, y + 48, 1, 0x258);
             map_set_block(x0 + 0xC0, y + 48, 1, 0x236);
-            for (c2 = 0; c2 < 14; c2++)
-                FLAGS_LOW(part[c2]) &= ~9;
-            for (c3 = 0; c3 < 10; c3++) {
-                spawner.x = part[0]->x + rubble_pieces[c3].x;
-                spawner.y = part[0]->y + rubble_pieces[c3].y;
-                spawner.frame = &stage_frames[effect_set + 19 + rubble_pieces[c3].frame];
+            for (i = 0; i < 14; i++)
+                FLAGS_LOW(part[i]) &= ~9;
+            for (i = 0; i < 10; i++) {
+                spawner.x = part[0]->x + rubble_pieces[i].x;
+                spawner.y = part[0]->y + rubble_pieces[i].y;
+                spawner.frame = &stage_frames[effect_set + 19 + rubble_pieces[i].frame];
                 spawner.aim_x = rand() % 35 - 17;
                 spawner.aim_y = -10;
                 object_spawn(&spawner, 1);
@@ -533,9 +530,9 @@ void enemy_0B_falling_block(struct object *obj)
         spawner.aim_y = 0;
         object_spawn(&spawner, 4);
     } else {
-        for (c2 = 0; c2 < 14; c2++) {
-            part[c2]->state.all = 0;
-            FLAGS(part[c2]) = 0;
+        for (i = 0; i < 14; i++) {
+            part[i]->state.all = 0;
+            FLAGS(part[i]) = 0;
         }
     }
 }
