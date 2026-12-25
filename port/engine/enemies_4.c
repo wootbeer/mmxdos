@@ -1421,7 +1421,7 @@ L1:;
     }
 }
 
-/* a flock of flying machines */
+/* a flying machine, placed in rows */
 void enemy_43_metal_wing(uint32_t obj)
 {
     uint32_t part1 = obj + OBJ_SIZE;
@@ -1506,7 +1506,7 @@ void enemy_43_metal_wing(uint32_t obj)
     }
 }
 
-/* the tongue (obj) from his mouth: how far up it goes, 0-4 */
+/* his tongue (obj), hanging by it: which way it swings */
 void chameleon_tongue(uint32_t obj, uint32_t b, uint32_t c)
 {
     int32_t stngboss_set3 = 0, n = 0;
@@ -1548,8 +1548,8 @@ void chameleon_tongue(uint32_t obj, uint32_t b, uint32_t c)
     object_set_frame(obj, U32(obj + OBJ_FRAME));
 }
 
-/* his frame, by how he hangs or stands */
-void chameleon_frame(uint32_t a, uint32_t other, uint32_t c)
+/* the tongue's frame */
+void chameleon_tongue_frame(uint32_t a, uint32_t other, uint32_t c)
 {
     int32_t stngboss_set = 0;
 
@@ -1570,8 +1570,8 @@ void chameleon_frame(uint32_t a, uint32_t other, uint32_t c)
     object_set_frame(other, EFFECT_FRAMES + (stngboss_set + c) * FRAME_SIZE);
 }
 
-/* a spike from his tail, at an angle: 0, 30, 45, 60, 90, either side */
-void chameleon_spike(uint32_t a, uint32_t b)
+/* a dart from his tail, at an angle: 0, 30, 45, 60, 90, either side */
+void chameleon_dart(uint32_t a, uint32_t b)
 {
     int32_t stngboss_set = 0, new = 0;
     uint32_t n = 0;
@@ -2162,25 +2162,25 @@ L25:;
                                     if (n16 >= 32) {
                                         if (n16 < n17 + n17) {
                                             if (n16 + n16 > n17) {
-                                                chameleon_spike(45, part1);
-                                                chameleon_spike(30, part1);
+                                                chameleon_dart(45, part1);
+                                                chameleon_dart(30, part1);
                                                 n18 = 60;
                                             } else {
-                                                chameleon_spike(30, part1);
-                                                chameleon_spike(0, part1);
+                                                chameleon_dart(30, part1);
+                                                chameleon_dart(0, part1);
                                                 n18 = 45;
                                             }
                                         } else {
-                                            chameleon_spike(60, part1);
-                                            chameleon_spike(45, part1);
+                                            chameleon_dart(60, part1);
+                                            chameleon_dart(45, part1);
                                             n18 = 90;
                                         }
                                     } else {
-                                        chameleon_spike(0, part1);
-                                        chameleon_spike(-30, part1);
+                                        chameleon_dart(0, part1);
+                                        chameleon_dart(-30, part1);
                                         n18 = 30;
                                     }
-                                    chameleon_spike(n18, part1);
+                                    chameleon_dart(n18, part1);
                                     goto L31;
                                 }
                             }
@@ -2235,7 +2235,7 @@ L30:;
 L34:;
                                     n20 = 0;
 L33:;
-                                    chameleon_frame(obj, part1, n20);
+                                    chameleon_tongue_frame(obj, part1, n20);
                                     goto L37;
                                 }
                                 U8(obj + OBJ_STATE + 1) &= ~0x40;
@@ -2321,7 +2321,7 @@ L37:;
 L40:;
                                 n23 = 0;
 L39:;
-                                chameleon_frame(obj, part1, n23);
+                                chameleon_tongue_frame(obj, part1, n23);
                                 goto L38;
                             }
                             stngboss_set10 = I32(STNGBOSS_SET) + 32;
@@ -3034,8 +3034,8 @@ void belt_maybe_turn(uint32_t a)
     }
 }
 
-/* whether he faces the way the belt runs */
-uint32_t mammoth_with_belt(uint32_t obj)
+/* whether he faces against the way the belt runs */
+uint32_t mammoth_against_belt(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FACING) & 0x80)) {
         if (!I32(BELT_LEFT))
@@ -3177,7 +3177,7 @@ L1:;
                     case 4: {
                         U32(obj + OBJ_FRAME) = EFFECT_FRAMES + (I32(FLAMBOSS_SET) + 3) * FRAME_SIZE;
                         U32(part1 + OBJ_FRAME) = EFFECT_FRAMES + (flamboss_set + 15) * FRAME_SIZE;
-                        if (mammoth_with_belt(obj))
+                        if (mammoth_against_belt(obj))
                             belt_maybe_turn(obj);
                         if (I16(obj + OBJ_STEPS) <= 29) {
                             if (I32(BELT_LEFT))
@@ -3578,7 +3578,7 @@ L7:;
                     I32(ARENA_RIGHT) = I32(obj + OBJ_CHECK_RIGHT) - 24;
                     for (int32_t n13 = 0; n13 != 32; n13 += 8) {
                         I32(OIL + n13) = 0;
-                        I32(OIL + 4 + n13) = 0;
+                        I32(OIL_RIGHT + n13) = 0;
                     }
                     I32(BELT_TIME) = 0;
                     I32(BELT_LEFT) = 0;
@@ -5062,8 +5062,8 @@ L20:;
                 U8(obj + OBJ_STATE + 1) |= 0x80;
                 goto L11;
             }
-            I32(obj + OBJ_X) = I32(obj + OBJ_AIM_X) + I32(0x13BAEC + (I16(obj + OBJ_STEPS) >> 1) * 8);
-            I32(obj + OBJ_Y) = I32(obj + OBJ_AIM_Y) + I32(0x13BAF0 + (I16(obj + OBJ_STEPS) >> 1) * 8);
+            I32(obj + OBJ_X) = I32(obj + OBJ_AIM_X) + I32(BOOMER_KUWANGER_ENTRY + (I16(obj + OBJ_STEPS) >> 1) * 8);
+            I32(obj + OBJ_Y) = I32(obj + OBJ_AIM_Y) + I32(BOOMER_KUWANGER_ENTRY + 4 + (I16(obj + OBJ_STEPS) >> 1) * 8);
             if (I16(obj + OBJ_STEPS) >= 24)
                 U8(obj + OBJ_FACING) = 0x80;
             else

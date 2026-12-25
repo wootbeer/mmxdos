@@ -1,11 +1,11 @@
-/* Ray bit: a rabbit that hops and fires. */
+/* Ray Bit: a rabbit that fires a bolt or hops towards X, as chance has it, within its range. */
 #include "enemy.h"
 
-extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
-extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
+extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */
+extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */
 extern int bolt_set, scratch;
 extern char ray_bit_script[];
-extern void palette_set_band(int band, int count, short set);
+extern void palette_set_band(int set, int band, short unused);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, short hits);
 extern void drop_random_item(struct object *obj);
 extern void anim_goto(struct anim_step *script, struct object *obj, unsigned short label);
@@ -15,7 +15,12 @@ extern short object_hurt_player(struct object *obj);
 extern short spawn_in_view(struct object *spot);
 extern short object_despawn_off(struct object *obj, struct object *group);
 
-/* a rabbit that hops and fires */
+/* its state */
+#define choosing s0                     /* turns to X, or back into its range, and may skip the bolt */
+#define firing   s1                     /* a bolt the way it faces */
+#define hopping  s2                     /* crouches, then a hop till it lands */
+
+/* it waits, chooses, then fires or hops (its script: ray_bit_script) */
 void enemy_27_ray_bit(struct object *obj)
 {
     struct object *me;
@@ -27,7 +32,7 @@ void enemy_27_ray_bit(struct object *obj)
     else if (!me->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
             scratch = obj->type;
-            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
             object_reset(me, obj, 39, &stage_frames[bolt_set], 4);
             me->state.all = 0;
             FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
@@ -36,7 +41,7 @@ void enemy_27_ray_bit(struct object *obj)
             obj->anim_step = 0;
         }
     } else if (me->hits > (short)0) {
-        if (me->state.b.s0) {
+        if (me->state.b.choosing) {
             object_set_frame(me, &stage_frames[bolt_set]);
             if (me->x < obj->range_left)
                 me->facing.all = 0;
@@ -46,19 +51,19 @@ void enemy_27_ray_bit(struct object *obj)
                 me->facing.all = 0;
             else
                 me->facing.all = 0x80;
-            me->state.b.s0 = 0;
+            me->state.b.choosing = 0;
             if (((long)(rand() & 0xFF)) >= 96)
-                anim_goto(ray_bit_script, obj, 0x8001);
-        } else if (me->state.b.s1) {
+                anim_goto(ray_bit_script, obj, 0x8001); /* hop */
+        } else if (me->state.b.firing) {
             object_set_frame(me, &stage_frames[bolt_set + 4]);
             me->steps++;
             if (me->steps == (short)2)
                 object_spawn(me, OBJ_RAY_BIT_BOLT);
             if (me->steps > (short)8) {
-                me->state.b.s1 = 0;
+                me->state.b.firing = 0;
                 obj->anim_step++;
             }
-        } else if (me->state.b.s2) {
+        } else if (me->state.b.hopping) {
             if (me->steps <= (short)4) {
                 object_set_frame(me, &stage_frames[bolt_set + 1 + (me->steps >> 1)]);
                 me->steps++;
@@ -83,7 +88,7 @@ void enemy_27_ray_bit(struct object *obj)
                 me->x += push_x;
                 me->y += push_y;
                 if ((unsigned short)(hit & MET_FLOOR)) {
-                    me->state.b.s2 = 0;
+                    me->state.b.hopping = 0;
                     object_set_frame(me, &stage_frames[bolt_set]);
                     obj->anim_step++;
                 } else if (me->speed_y < 0)
@@ -94,16 +99,16 @@ void enemy_27_ray_bit(struct object *obj)
         } else {
             anim_run(ray_bit_script, obj);
             switch (anim_cmd) {
-            case 1:
-                me->state.b.s0 = 1;
+            case 1:                     /* chooses */
+                me->state.b.choosing = 1;
                 me->steps = 0;
                 break;
-            case 2:
-                me->state.b.s1 = 1;
+            case 2:                     /* fires */
+                me->state.b.firing = 1;
                 me->steps = 0;
                 break;
-            case 3:
-                me->state.b.s2 = 1;
+            case 3:                     /* hops */
+                me->state.b.hopping = 1;
                 me->steps = 0;
                 me->speed_x = 0;
                 me->speed_y = 0;

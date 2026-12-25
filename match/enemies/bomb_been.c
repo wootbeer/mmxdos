@@ -1,25 +1,38 @@
-/* Bomb Been: flies over X and drops bombs. */
+/* Bomb Been: a bee that flies level and drops three bombs as it nears X; it has no more. */
 #include "enemy.h"
 
 union hit {                             /* layer_render's bits, one by one */
     unsigned short all;
-    struct { unsigned short head:1, spikes:1, floor:1, left:1, right:1, h5:1, h6:1, h7:1, h8:1, h9:1, pit:1, h11:1, h12:1, h13:1, h14:1, h15:1; } b;
+    struct { unsigned short head:1, spikes:1, floor:1, left:1, right:1,
+            h5:1, h6:1, h7:1, h8:1, h9:1, pit:1,
+            h11:1, h12:1, h13:1, h14:1, h15:1; } b;
 };
-extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
+extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */
 extern int scratch, probe_w, probe_dx, probe_h, probe_dy, camera_y;
 extern int enemy_set, player_distance;
 extern void drop_random_item(struct object *obj);
 extern unsigned short layer_render(struct object *obj, int layer, int flags);
 extern short object_hurt_player(struct object *obj);
-extern void palette_set_band(int band, int count, int set);
+extern void palette_set_band(int set, int band, int unused);
 extern short spawn_in_view(struct object *spot);
 extern short object_despawn_off(struct object *obj, struct object *group);
+
+/* the bee's state */
+#define loaded        s0                /* has its bombs yet */
+#define opening       s1                /* its hatch */
+#define closing       s2
+#define dropping      s3                /* its bombs, each as the last has landed */
+/* a bomb's */
+#define at_rest       s0                /* no longer falls */
+#define on_floor      s1
+#define on_wall       s2
+#define lost          s3                /* fell off the screen */
 #define ABS(x) ((x) < 0 ? -(x) : (x))
 
-/* a bee that flies level with X, bobbing, and lets its two bombs go above him; hit, it comes down */
+/* the bee: its first object is the wings, the second the body, then the bombs */
 void enemy_0F_bomb_been(struct object *obj)
 {
-    struct object *me, *body;
+    struct object *me, *body;           /* the wings, the body */
     struct object *bombs[3];
     long i;
 
@@ -34,14 +47,14 @@ void enemy_0F_bomb_been(struct object *obj)
     if (!body->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
             scratch = obj->type;
-            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
             FLAGS_LOW(body) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             body->weapon = 1;
             body->hits = 4;
             body->damage = 2;
             body->count = 0;
             body->state.all = 0;
-            body->state.b.s0 = 1;
+            body->state.b.loaded = 1;
             body->facing.all = obj->spawn_x > player.x ? -0x80 : 0;
             body->x = obj->spawn_x;
             body->y = obj->spawn_y;
@@ -63,15 +76,15 @@ void enemy_0F_bomb_been(struct object *obj)
     }
     if (body->hits > (short)0) {
         player_distance = ABS(obj->x - player.x);
-        if (body->state.b.s1) {
+        if (body->state.b.opening) {
             body->frame = &stage_frames[enemy_set + (body->timer >> 1)];
             body->timer++;
             if (body->timer > (short)5) {
-                body->state.b.s1 = 0;
-                body->state.b.s3 = 1;
+                body->state.b.opening = 0;
+                body->state.b.dropping = 1;
                 body->timer = 0;
             }
-        } else if (body->state.b.s3) {
+        } else if (body->state.b.dropping) {
             i = body->timer;
             if (!bombs[i]->flags.in_use) {
                 bombs[i]->state.all = 0;
@@ -85,23 +98,23 @@ void enemy_0F_bomb_been(struct object *obj)
                 bombs[i]->timer = 0;
                 bombs[i]->steps = 0;
                 object_set_frame(bombs[i], &stage_frames[enemy_set + 6]);
-            } else if (bombs[i]->state.b.s0)
+            } else if (bombs[i]->state.b.at_rest)
                 body->timer++;
             if (body->timer > (short)2) {
-                body->state.b.s3 = 0;
-                body->state.b.s2 = 1;
+                body->state.b.dropping = 0;
+                body->state.b.closing = 1;
                 body->timer = 0;
             }
-        } else if (body->state.b.s2) {
+        } else if (body->state.b.closing) {
             body->frame = &stage_frames[enemy_set + (2 - (body->timer >> 1))];
             body->timer++;
             if (body->timer > (short)5) {
-                body->state.b.s2 = 0;
-                body->state.b.s0 = 0;
+                body->state.b.closing = 0;
+                body->state.b.loaded = 0;
                 body->timer = 0;
             }
-        } else if (body->state.b.s0 && player_distance < 64) {
-            body->state.b.s1 = 1;
+        } else if (body->state.b.loaded && player_distance < 64) { /* X is near */
+            body->state.b.opening = 1;
             body->frame = &stage_frames[enemy_set];
             body->timer = 0;
         } else {
@@ -127,7 +140,7 @@ void enemy_0F_bomb_been(struct object *obj)
     }
 }
 
-/* one of its bombs: falls, sits on a floor or a wall, blinks, blows up */
+/* one of its bombs: falls, sits on a floor or a wall, blinks, blows up after 60 frames or so */
 void bomb_update(struct object *obj)
 {
     unsigned short hit;
@@ -138,32 +151,32 @@ void bomb_update(struct object *obj)
     probe_dy = -16;
     push_x = 0;
     push_y = 0;
-    if (!obj->state.b.s0) {
+    if (!obj->state.b.at_rest) {
         hit = layer_render(obj, 1, 3);
         obj->x += push_x;
         obj->y += push_y;
         if ((unsigned char)(hit & (MET_FLOOR | MET_SIDE))) {
-            obj->state.b.s0 = 1;
+            obj->state.b.at_rest = 1;
             if ((unsigned char)(hit & MET_FLOOR))
-                obj->state.b.s1 = 1;
+                obj->state.b.on_floor = 1;
             else {
-                obj->state.b.s2 = 1;
+                obj->state.b.on_wall = 1;
                 obj->facing.all = (unsigned char)(hit & MET_LEFT) ? 0 : -0x80;
             }
         } else if (camera_y + 200 < obj->y)
-            obj->state.all |= 9;
-    } else if (obj->state.b.s1) {
+            obj->state.all |= BIT(at_rest) | BIT(lost);
+    } else if (obj->state.b.on_floor) {
         layer_render(obj, 1, 3);
         obj->x += push_x;
         obj->y += push_y;
         obj->frame = &stage_frames[enemy_set + 6 + ((obj->steps >> 1) + 2)];
         if ((unsigned char)(obj->steps & 1))
             obj->timer++;
-    } else if (obj->state.b.s2) {
+    } else if (obj->state.b.on_wall) {
         obj->frame = &stage_frames[enemy_set + 6 + ((obj->steps >> 1) + 4)];
         if ((unsigned char)(obj->steps & 1))
             obj->timer++;
-    } else if (obj->state.b.s3) {
+    } else if (obj->state.b.lost) {
         obj->state.all = 0;
         FLAGS(obj) = 0;
     } else

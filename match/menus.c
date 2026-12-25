@@ -43,7 +43,8 @@ extern char sprite_memory[];
 extern char lit_sprites[];
 extern char *load_end;
 
-extern volatile unsigned char scan_code, keys_held, keys2_held, keys_held_kbd, keys_held_joy, keys2_kbd, keys2_joy;
+extern volatile unsigned char scan_code, keys_held, keys2_held, keys_held_kbd, keys_held_joy, keys2_kbd,
+    keys2_joy;
 extern volatile int skip_key;       /* the keyboard interrupt sets it */
 extern volatile unsigned ticks;
 extern short screen_lit;                /* the picture is faded in */
@@ -254,7 +255,7 @@ void text_draw(unsigned char *s, int x, int y, short lit)
 {
     text_object.x = x;
     text_object.y = y;
-    text_object.facing.all = 0;
+    text_object.facing.all = RIGHT;
     while (*s) {
         if (*s >= (unsigned char)0x21 && *s <= (unsigned char)0x7A) {
             if (lit)
@@ -343,19 +344,19 @@ int title_menu(void)
         if (chosen) {
             text_object.x = x;
             text_object.y = y;
-            text_object.facing.all = 0;
-            object_set_frame(&text_object, &fx_frames[(x >> 3) % 3 + 16]);
+            text_object.facing.all = RIGHT;
+            object_set_frame(&text_object, &fx_frames[(x >> 3) % 3 + FX_CHARGE_1_FLIES]);
             if (sprite_setup(0, 0, &text_object, text_object.frame, sprites_2))
                 sprite_draw(0, sprites_2);
             x += 8;
         }
         text_object.x = title_items[choice].x;
         text_object.y = title_items[choice].y;
-        text_object.facing.all = 0;
+        text_object.facing.all = RIGHT;
         if (chosen)
-            object_set_frame(&text_object, &x_frames[7]);
+            object_set_frame(&text_object, &x_frames[XF_STAND_SHOOT_2]);
         else
-            object_set_frame(&text_object, &x_frames[0]);
+            object_set_frame(&text_object, &x_frames[XF_STAND]);
         sprite_setup(0, 0, &text_object, text_object.frame, sprites_2);
         sprite_draw(0, sprites_2);
         if (!chosen && screen_lit && KEY(keys_held, K_FIRE)) {
@@ -366,8 +367,8 @@ int title_menu(void)
             sound_play(SND_X_SHOT_1);
             chosen = 1;
             result = choice + 1;
-            x = text_object.boxes[4];
-            y = text_object.boxes[5];
+            x = text_object.points[4];
+            y = text_object.points[5];
         }
         for (i = 0; i < 4; i++)
             text_draw(title_items[i].text, title_items[i].text_x, title_items[i].text_y, choice == i);
@@ -523,19 +524,19 @@ short text_run(int x, int y, signed char *s, int mode)
             sound_play(SND_LETTER);
             break;
         case 2:
-            sound_play(0x38);
+            sound_play(SND_OPENING_TEXT);
             break;
         case 11:
-            sound_play(0x31);
+            sound_play(SND_OPENING_KEY_1);
             break;
         case 12:
-            sound_play(0x32);
+            sound_play(SND_OPENING_KEY_2);
             break;
         case 13:
-            sound_play(0x33);
+            sound_play(SND_OPENING_KEY_3);
             break;
         case 14:
-            sound_play(0x34);
+            sound_play(SND_OPENING_KEY_4);
             break;
         }
     }
@@ -549,16 +550,17 @@ void opening_x_draw(int x, int y, int n)
 
     obj.x = camera_x + x;
     obj.y = camera_y + y;
-    obj.facing.all = 0;
-    object_set_frame(&obj, &stage_frames[n < 5 ? n + 6 : n < 10 ? n + 1 : n < 14 ? 15 - n : n < 18 ? n & 1 : n - 16]);
+    obj.facing.all = RIGHT;
+    object_set_frame(&obj, &stage_frames[n < 5 ? n + 6 : n < 10 ? n + 1 : n < 14 ? 15 - n : n < 18
+                                         ? n & 1 : n - 16]);
     if (sprite_setup(camera_x, camera_y, &obj, obj.frame, &sprites_top[0]))
         sprite_draw(camera_x, &sprites_top[0]);
     if (n == 0)
-        sound_play(0x37);
+        sound_play(SND_OPENING_X_TURNS);
     else if (n == 13)
-        sound_play(0x39);
+        sound_play(SND_OPENING_X_STOPS);
     else if (n == 15)
-        sound_play(0x36);
+        sound_play(SND_OPENING_X_LIT);
 }
 
 #define OPENING_FRAME(mode) \
@@ -671,7 +673,7 @@ void opening(void)
     palette_set_band(114, 13, 3);
     AT(320, 0, 320, 0);
     text_run(0, 0x10, opening_model, 1);
-    sound_play(0x30);
+    sound_play(SND_OPENING_STARTS);
     do {
         BACK();
         end = text_run(0, 0, opening_model, 3);
@@ -988,14 +990,14 @@ void options_menu(void)
                 scan_code = 0;
             }
             down = pad;
-            if (!(unsigned char)(down & 0x10))
-                button = 0x10;
-            else if (!(unsigned char)(down & 0x20))
-                button = 0x20;
-            else if (AS_INT(options) & 2 && !(unsigned char)(down & 0x40))
-                button = 0x40;
-            else if (AS_INT(options) & 2 && !(unsigned char)(down & 0x80))
-                button = 0x80;
+            if (!(unsigned char)(down & PAD_1))
+                button = PAD_1;
+            else if (!(unsigned char)(down & PAD_2))
+                button = PAD_2;
+            else if (AS_INT(options) & 2 && !(unsigned char)(down & PAD_3))
+                button = PAD_3;
+            else if (AS_INT(options) & 2 && !(unsigned char)(down & PAD_4))
+                button = PAD_4;
             else
                 button = 0;
             if (button != last && button && AS_INT(options) & 1) {
@@ -1081,13 +1083,13 @@ int ending_x(void)
             player.y += push_y;
         } else
             player.y += 16;
-        object_set_frame(&player, &x_frames[138]);
+        object_set_frame(&player, &x_frames[XF_BEAM]);
     } else if (player.steps < (short)2)
-        object_set_frame(&player, &x_frames[player.steps++ + 138]);
+        object_set_frame(&player, &x_frames[player.steps++ + XF_BEAM]);
     else if (player.steps <= (short)4)
-        object_set_frame(&player, &x_frames[player.steps++ + 80]);
+        object_set_frame(&player, &x_frames[player.steps++ + (XF_BEAM_FORMS - 2)]);
     else {
-        object_set_frame(&player, &x_frames[0]);
+        object_set_frame(&player, &x_frames[XF_STAND]);
         stands = 1;
     }
     if (sprite_setup(camera_x, camera_y, &player, player.frame, sprites_top))
@@ -1112,7 +1114,7 @@ void ending_boom(int x, int y, struct object *boom, int going)
     }
     boom->x = x + boom->aim_x;
     boom->y = y + boom->aim_y;
-    boom->facing.all = 0;
+    boom->facing.all = RIGHT;
     n = boom->timer++ >> 1;
     switch (n) {
     case 0:
@@ -1232,7 +1234,7 @@ void ending(void)
     step = 0;
     ship.x = 0x60;
     ship.y = 0x40;
-    ship.facing.all = 0;
+    ship.facing.all = RIGHT;
     ship.steps = 0;
     object_set_frame(&ship, &stage_frames[0]);
     for (i = 0; i < 10; i++) {
@@ -1243,8 +1245,8 @@ void ending(void)
     beam_floor = 0x60;
     player.x = 0xF8;
     player.y = -16;
-    player.facing.all = 0x80;
-    object_set_frame(&player, &x_frames[138]);
+    player.facing.all = LEFT;
+    object_set_frame(&player, &x_frames[XF_BEAM]);
     player.steps = 0;
     light_next = 15;
     while (part < 5 || dark >= 0) {
@@ -1275,25 +1277,25 @@ void ending(void)
             wait++;
         ending_x();
         layer_draw(camera_x, camera_y, 1, 0);
-        if (ship.boxes[5] == 0xB0 && part < 1) {
+        if (ship.points[5] == 0xB0 && part < 1) {
             part = 1;
             n = 0;
-        } else if (ship.boxes[7] == 0xB0 && part < 2) {
+        } else if (ship.points[7] == 0xB0 && part < 2) {
             part = 2;
             n = 0;
-        } else if (ship.boxes[9] == 0xB0 && part < 3) {
+        } else if (ship.points[9] == 0xB0 && part < 3) {
             part = 3;
             n = 0;
-        } else if (ship.boxes[11] == 0xB0 && part < 4) {
+        } else if (ship.points[11] == 0xB0 && part < 4) {
             part = 4;
             n = 0;
         }
         if (part > 0) {
             struct object words;
 
-            words.x = ship.boxes[4];
+            words.x = ship.points[4];
             words.y = 0xB0;
-            words.facing.all = 0;
+            words.facing.all = RIGHT;
             switch (part) {
             case 1:
                 object_set_frame(&words, &stage_frames[(n >> 2) + 11]);
@@ -1322,7 +1324,7 @@ void ending(void)
                     n++;
                 else {
                     part++;
-                    sound_play(0x73);
+                    sound_play(SND_TITLE);
                 }
                 break;
             case 5:
@@ -1511,30 +1513,30 @@ void save_draw(int n, short lit, int cursor, short blink)
         s[cursor + 4] = '_';
     s[18] = '0' + abs(saves[n].lives - 1);
     has = saves[n].upgrades;
-    if (!(has & 1))
+    if (!(has & U_HELMET))
         s[19] = '-';
-    if (!(has & 2))
+    if (!(has & U_LEGS))
         s[20] = '-';
-    if (!(has & 4))
+    if (!(has & U_BODY))
         s[21] = '-';
-    if (!(has & 8))
+    if (!(has & U_ARMS))
         s[22] = '-';
     has = saves[n].stages;
-    if (!(has & 2))
+    if (!(has & DONE(STAGE_LAUNCH_OCTOPUS)))
         s[24] = '-';
-    if (!(has & 4))
+    if (!(has & DONE(STAGE_CHILL_PENGUIN)))
         s[25] = '-';
-    if (!(has & 8))
+    if (!(has & DONE(STAGE_ARMORED_ARMADILLO)))
         s[26] = '-';
-    if (!(has & 0x10))
+    if (!(has & DONE(STAGE_FLAME_MAMMOTH)))
         s[27] = '-';
-    if (!(has & 0x20))
+    if (!(has & DONE(STAGE_STORM_EAGLE)))
         s[28] = '-';
-    if (!(has & 0x40))
+    if (!(has & DONE(STAGE_BOOMER_KUWANGER)))
         s[29] = '-';
-    if (!(has & 0x80))
+    if (!(has & DONE(STAGE_SPARK_MANDRILL)))
         s[30] = '-';
-    if (!(has & 0x100))
+    if (!(has & DONE(STAGE_STING_CHAMELEON)))
         s[31] = '-';
     has = saves[n].hearts;
     count = 0;
@@ -1719,7 +1721,7 @@ void save_screen(short paused)
                 sound_play(SND_CHOSEN);
                 memcpy(&old, &saves[line - 2], sizeof old);
                 saves[line - 2].lives = lives;
-                saves[line - 2].upgrades = *(unsigned short *)&upgrades & 0xF;
+                saves[line - 2].upgrades = *(unsigned short *)&upgrades & U_ALL;
                 saves[line - 2].stages = stages_done & 0x1FF;
                 saves[line - 2].hearts = hearts_got;
                 saves[line - 2].tanks = tanks_got;

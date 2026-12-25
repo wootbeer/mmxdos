@@ -746,7 +746,7 @@ uint32_t e_fire_charged_update(uint32_t shot)
                             I16((0x2AFAAC + (uint32_t)(i) * 0xBF) + 0x7D) = 0;
                         } else {
                             if (I16((0x2AFAAC + (uint32_t)(i) * 0xBF) + 0x7D) < (int16_t)(18)) {
-                                CALL(0x121E9 /* object_set_frame */, (0x2AFAAC + (uint32_t)(i) * 0xBF), (0x288370 + (uint32_t)((I16((0x2AFAAC + (uint32_t)(i) * 0xBF) + 0x7D) + 69)) * 0x58));
+                                CALL(0x121E9 /* object_set_frame */, (0x2AFAAC + (uint32_t)(i) * 0xBF), (0x288370 + (uint32_t)((I16((0x2AFAAC + (uint32_t)(i) * 0xBF) + 0x7D) + (68 + 1))) * 0x58));
                                 (int16_t)e_object_take_shots((0x2AFAAC + (uint32_t)(i) * 0xBF), 19);
                                 if ((I16((0x2AFAAC + (uint32_t)(i) * 0xBF) + 0x7D)++) == (int16_t)(4)) {
                                     if (i < 4) {

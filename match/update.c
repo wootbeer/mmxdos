@@ -121,7 +121,8 @@ void player_update(void)
         player.steps = 0;
         sound_play(SND_LAND);
     }
-    if (!(AS_INT(player.flags) & (F_HURT | F_SHIELDED)) && (AS_INT(hit) & (MET_SPIKES | MET_PIT)) && (!(stages_done & DONE(STAGE_CHILL_PENGUIN)) || stage != STAGE_FLAME_MAMMOTH)) {
+    if (!(AS_INT(player.flags) & (F_HURT | F_SHIELDED)) && (AS_INT(hit) & (MET_SPIKES | MET_PIT))
+        && (!(stages_done & DONE(STAGE_CHILL_PENGUIN)) || stage != STAGE_FLAME_MAMMOTH)) {
         player.flags.hurt = 1;
         if (AS_INT(hit) & MET_PIT)
             player.hits = 0;
@@ -133,7 +134,7 @@ void player_update(void)
     player.x += push_x;
     player.y += push_y;
     object_set_frame(&player, player.frame);
-    if (AS_INT(hit) & MET_HEAD) {
+    if (AS_INT(hit) & MET_BREAKABLE) {
         if (!shake_time)
             shake_time = 15;
         sound_play(SND_THUD);
@@ -151,14 +152,16 @@ void player_update(void)
         }
     }
     camera_update(push_y);
-    if ((keys.b.fire_held || player.type == XT_SCENE) && (unsigned short)(status & X_CHARGE) == (unsigned short)X_CHARGING)
+    if ((keys.b.fire_held || player.type == XT_SCENE)
+        && (unsigned short)(status & X_CHARGE) == (unsigned short)X_CHARGING)
         buster_sparkles();
     if (player.type != XT_SCENE && !(AS_INT(hit) & MET_FLOOR) && !(AS_INT(player.flags) & F_LANDED)
         && !(AS_INT(player.status.all) & (X_OFF_GROUND | X_CLIMBING)) && !(AS_INT(player.state) & X_HELD)) {
         union attr a;
 
         a = map_attr_at(player.left, player.bottom + 8, 1);
-        if (!((map_attr_at(player.right, player.bottom + 8, 1).all | a.all) & 0x20F1)) {
+        if (!((map_attr_at(player.right, player.bottom + 8, 1).all | a.all) & (A_SLOPE | A_SLOPE_KIND
+                                                            | A_WALL | A_FLOOR))) {
             player.status.all &= X_CHARGE;
             player.status.all |= X_AIR;
             dash_taps &= DASH_KEY;
@@ -188,20 +191,20 @@ void player_update(void)
         && map_attr_at(player.x, player.bottom - 1, 1).b.water) {
         spawner.x = (player.x + last_x) >> 1;
         spawner.y = (player.bottom - 1) & ~0xF;
-        spawner.facing.all = 0;
+        spawner.facing.all = RIGHT;
         object_spawn(&spawner, OBJ_SPLASH);
     } else if ((AS_INT(player.status.all) & X_OFF_GROUND) && push_y < 0
         && map_attr_at(last_x, last_y, 1).b.water
         && !map_attr_at(player.x, player.y, 1).b.water) {
         spawner.x = (player.x + last_x) >> 1;
         spawner.y = last_y & ~0xF;
-        spawner.facing.all = 0;
+        spawner.facing.all = RIGHT;
         object_spawn(&spawner, OBJ_SPLASH);
     }
     if (map_attr_at(player.x, player.y - 16, 1).b.water && !(frame_count & 0x3F) && !(game_flags & G_WON)) {
         spawner.x = (player.facing.b.left ? -6 : 6) + player.x;
         spawner.y = player.y - 8;
-        spawner.facing.all = 0;
+        spawner.facing.all = RIGHT;
         object_spawn(&spawner, OBJ_BUBBLE);
     }
 }
@@ -232,11 +235,11 @@ void player_shoot(void)
 struct frame *shooting_frame(struct frame *frame)
 {
     if (shooting > 6)
-        return &x_frames[6];
+        return &x_frames[XF_STAND_SHOOT];
     if (shooting > 3)
-        return &x_frames[7];
+        return &x_frames[XF_STAND_SHOOT_2];
     if (shooting)
-        return &x_frames[6];
+        return &x_frames[XF_STAND_SHOOT];
     return frame;
 }
 
@@ -269,11 +272,11 @@ void buster_sparkles(void)
             sparkles[i].y = player.y + sparkles[i].speed_y;
             if (sparkles[i].timer < (short)4) {
                 if (charge_level > 2)
-                    object_set_frame(&sparkles[i], &fx_frames[sparkles[i].timer + 41]);
+                    object_set_frame(&sparkles[i], &fx_frames[sparkles[i].timer + FX_SPARKLE_3]);
                 else if (charge_level > 1)
-                    object_set_frame(&sparkles[i], &fx_frames[sparkles[i].timer + 37]);
+                    object_set_frame(&sparkles[i], &fx_frames[sparkles[i].timer + FX_SPARKLE_2]);
                 else if (charge_level > 0)
-                    object_set_frame(&sparkles[i], &fx_frames[(sparkles[i].timer >> 1) + 35]);
+                    object_set_frame(&sparkles[i], &fx_frames[(sparkles[i].timer >> 1) + FX_SPARKLE]);
             } else
                 sparkles[i].flags.on_screen = 0;
         }
@@ -287,14 +290,14 @@ void buster_sparkles(void)
         sparkles[sparkle_time].speed_y = sparkle_starts[n].y;
         sparkles[sparkle_time].aim_x = sparkle_starts[n].aim_x;
         sparkles[sparkle_time].aim_y = sparkle_starts[n].aim_y;
-        sparkles[sparkle_time].facing.all = 0;
+        sparkles[sparkle_time].facing.all = RIGHT;
         sparkles[sparkle_time].timer = 0;
         if (charge_level > 2)
-            object_set_frame(&sparkles[sparkle_time], &fx_frames[41]);
+            object_set_frame(&sparkles[sparkle_time], &fx_frames[FX_SPARKLE_3]);
         else if (charge_level > 1)
-            object_set_frame(&sparkles[sparkle_time], &fx_frames[37]);
+            object_set_frame(&sparkles[sparkle_time], &fx_frames[FX_SPARKLE_2]);
         else if (charge_level > 0)
-            object_set_frame(&sparkles[sparkle_time], &fx_frames[35]);
+            object_set_frame(&sparkles[sparkle_time], &fx_frames[FX_SPARKLE]);
         sparkles[sparkle_time + 1].flags.on_screen = 1;
         sparkles[sparkle_time + 1].x = player.x - sparkle_starts[n].x;
         sparkles[sparkle_time + 1].y = player.y - sparkle_starts[n].y;
@@ -302,14 +305,14 @@ void buster_sparkles(void)
         sparkles[sparkle_time + 1].speed_y = -sparkle_starts[n].y;
         sparkles[sparkle_time + 1].aim_x = -sparkle_starts[n].aim_x;
         sparkles[sparkle_time + 1].aim_y = -sparkle_starts[n].aim_y;
-        sparkles[sparkle_time + 1].facing.all = 0;
+        sparkles[sparkle_time + 1].facing.all = RIGHT;
         sparkles[sparkle_time + 1].timer = 0;
         if (charge_level > 2)
-            object_set_frame(&sparkles[sparkle_time + 1], &fx_frames[41]);
+            object_set_frame(&sparkles[sparkle_time + 1], &fx_frames[FX_SPARKLE_3]);
         else if (charge_level > 1)
-            object_set_frame(&sparkles[sparkle_time + 1], &fx_frames[37]);
+            object_set_frame(&sparkles[sparkle_time + 1], &fx_frames[FX_SPARKLE_2]);
         else if (charge_level > 0)
-            object_set_frame(&sparkles[sparkle_time + 1], &fx_frames[35]);
+            object_set_frame(&sparkles[sparkle_time + 1], &fx_frames[FX_SPARKLE]);
     }
     if (++sparkle_time > 19) {
         if (!sparkles[15].flags.on_screen)

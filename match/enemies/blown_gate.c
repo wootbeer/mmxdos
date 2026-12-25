@@ -1,9 +1,9 @@
-/* Blown gate: a gate that blows open, once it's told to. */
+/* Blown gate: a gate that blows open, once it's told to: the boss before it in the stage sets its flag
+ * spent. It waits for 96 frames, then goes a block at a time from the top. */
 #include "enemy.h"
 
 extern void map_copy_area(int x, int y, int w, int h, int to_x, int to_y, int layer);
 
-/* a gate that blows open, once it's told to */
 void enemy_58_blown_gate(struct object *obj)
 {
     struct object *me;

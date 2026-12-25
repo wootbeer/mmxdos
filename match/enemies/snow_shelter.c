@@ -1,13 +1,17 @@
-/* Snow shelter: an igloo; breaks into pieces. */
+/* Snow shelter: an igloo. It lets out Tombots on X's side, three at most at a time; shot down it breaks into
+ * pieces and is cleared from the map. */
 #include "enemy.h"
 
-extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
+extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */
 extern int shelter_set, scratch;
 extern void shelter_piece(int dx, int dy, struct frame *frame);
 extern void map_copy_area(int x, int y, int w, int h, int to_x, int to_y, int layer);
-extern void palette_set_band(int band, int count, int set);
+extern void palette_set_band(int set, int band, int unused);
 extern short spawn_in_view(struct object *spot);
 extern short object_despawn_off(struct object *obj, struct object *group);
+
+/* a Tombot's state (tombot.c) */
+#define let_out        s15              /* by the shelter */
 
 /* throws a piece: speed x, y, frame */
 void shelter_piece(int dx, int dy, struct frame *frame)
@@ -18,19 +22,19 @@ void shelter_piece(int dx, int dy, struct frame *frame)
     object_spawn(&spawner, OBJ_DEBRIS_FALLING);
 }
 
-/* an igloo; breaks into pieces */
+/* the igloo: a Tombot at 64, 128 and 192 of every 512 frames */
 void enemy_62_snow_shelter(struct object *obj)
 {
-    struct object *part_;
-    struct object *part1;
-    struct object *part11;
+    struct object *tombot;              /* one not in use */
+    struct object *tombot_1;            /* the three, of five objects each */
+    struct object *tombot_3;
     struct object *me;
-    struct object *part6;
+    struct object *tombot_2;
 
     me = obj;
-    part1 = &obj[1];
-    part6 = &obj[6];
-    part11 = &obj[11];
+    tombot_1 = &obj[1];
+    tombot_2 = &obj[6];
+    tombot_3 = &obj[11];
     if (object_despawn_off(obj, 0) != 0) {
         FLAGS(me) = 0;
         me->state.all = 0;
@@ -38,7 +42,7 @@ void enemy_62_snow_shelter(struct object *obj)
     } else if (!me->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
             scratch = obj->type;
-            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
             FLAGS_LOW(me) |= F_SHOOTABLE | F_ON_SCREEN;
             me->x = obj->spawn_x;
             me->left = me->x - 32;
@@ -52,30 +56,30 @@ void enemy_62_snow_shelter(struct object *obj)
         }
     } else if (me->hits > (short)0) {
         if (me->timer == (short)0x40 || me->timer == (short)0x80 || me->timer == (short)0xC0) {
-            if (!part1->flags.in_use)
-                part_ = part1;
-            else if (!part6->flags.in_use)
-                part_ = part6;
-            else if (!part11->flags.in_use)
-                part_ = part11;
+            if (!tombot_1->flags.in_use)
+                tombot = tombot_1;
+            else if (!tombot_2->flags.in_use)
+                tombot = tombot_2;
+            else if (!tombot_3->flags.in_use)
+                tombot = tombot_3;
             else
-                part_ = 0;
-            if (part_) {
-                part_->type = 42;
-                part_->flags.in_use = 1;
-                part_->state.b.s15 = 1;
-                part_->spawn_y = me->y;
+                tombot = 0;
+            if (tombot) {
+                tombot->type = 42;
+                tombot->flags.in_use = 1;
+                tombot->state.b.let_out = 1;
+                tombot->spawn_y = me->y;
                 if (me->x + 8 > player.x) {
-                    part_->spawn_x = me->left + 8;
-                    part_->spawn_facing = 0x80;
+                    tombot->spawn_x = me->left + 8;
+                    tombot->spawn_facing = 0x80;
                 } else {
-                    part_->spawn_x = me->right - 8;
-                    part_->spawn_facing = 0;
+                    tombot->spawn_x = me->right - 8;
+                    tombot->spawn_facing = 0;
                 }
-                part_->range_left = obj->range_left;
-                part_->range_right = obj->range_right;
-                part_->check_top = obj->check_top;
-                part_->check_bottom = obj->check_bottom;
+                tombot->range_left = obj->range_left;
+                tombot->range_right = obj->range_right;
+                tombot->check_top = obj->check_top;
+                tombot->check_bottom = obj->check_bottom;
             }
         }
         me->timer++;

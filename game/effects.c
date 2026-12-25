@@ -398,7 +398,7 @@ void object_0F_stun_field(uint32_t obj)
 /* A piece that rides on the object after it (or, flagged 0x19 bit 1, drifts up and left until
    it's above the screen), flipping between two of the stage's effect frames, with sound 0x32
    every fourth frame. Off unless flags bit 8. */
-void effect_rider_update(uint32_t obj)
+void enemy_0C_rotor(uint32_t obj)
 {
     uint32_t next = obj + OBJ_SIZE;
     if (!(U8(obj + OBJ_FLAGS) & 8))

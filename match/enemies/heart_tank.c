@@ -1,13 +1,13 @@
-/* Heart tank: a longer energy bar. */
+/* Heart Tank: a longer energy bar, one in each stage; the Boomerang Cutter can fetch it. */
 #include "enemy.h"
 
 extern int hearts_got;                  /* heart tanks, a bit each */
 extern int bit_masks[];                 /* 1, 2, 4... */
-extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
+extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */
 extern struct object player_shots[5];   /* X's three shots */
 extern int player_energy_max, heart_set, scratch;
 extern short hitbox_collide(struct object *a, struct object *b);
-extern void palette_set_band(int band, int count, int set);
+extern void palette_set_band(int set, int band, int unused);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 extern short spawn_in_view(struct object *spot);
 extern short object_despawn_off(struct object *obj, struct object *group);
@@ -15,7 +15,7 @@ extern short object_despawn_off(struct object *obj, struct object *group);
 /* a longer energy bar */
 void enemy_55_heart_tank(struct object *obj)
 {
-    long n;
+    long i;
     struct object *me;
 
     me = obj;
@@ -25,7 +25,7 @@ void enemy_55_heart_tank(struct object *obj)
     } else if (!me->flags.on_screen) {
         if ((!(hearts_got & bit_masks[stage])) && spawn_in_view(me) != 0) {
             scratch = me->type;
-            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
             object_reset(me, me, 85, &stage_frames[heart_set], 0);
             FLAGS_LOW(me) |= F_DRAWN | F_ON_SCREEN;
             *((unsigned char *)(&me->y)) &= 0xF0;
@@ -43,10 +43,10 @@ void enemy_55_heart_tank(struct object *obj)
             me->flags.drawn = 0;
             sound_play(SND_TANK_FOUND);
         } else if (weapon == BOOMERANG_CUTTER) {
-            for (n = 0; n < 3; n++) {
-                if (player_shots[n].flags.on_screen && hitbox_collide(&player_shots[n], me) != 0) {
-                    me->x = player_shots[n].x;
-                    me->y = player_shots[n].y;
+            for (i = 0; i < 3; i++) {
+                if (player_shots[i].flags.on_screen && hitbox_collide(&player_shots[i], me) != 0) {
+                    me->x = player_shots[i].x;
+                    me->y = player_shots[i].y;
                     object_set_frame(me, me->frame);
                     return;
                 }

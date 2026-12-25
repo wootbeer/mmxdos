@@ -1,4 +1,4 @@
-/* Zero shot: Zero's shot: 20 pixels a frame, hits enemies. */
+/* Zero shot: Zero's shot, in the intro: 20 pixels a frame, a pixel at a time; it stops at the first enemy. */
 #include "enemy.h"
 
 extern char fx_frame_16[];
@@ -35,8 +35,8 @@ void enemy_19_zero_shot(struct object *obj)
             obj->left += push_x;
             obj->x += push_x;
             obj->right += push_x;
-            obj->boxes[0] += push_x;
-            obj->boxes[1] += push_x;
+            obj->points[0] += push_x;
+            obj->points[1] += push_x;
             for (j = 0; j < enemy_count; j++) {
                 if (enemies[j].flags.shootable && enemies[j].hits > 0
                         && hitbox_collide(obj, &enemies[j]) != 0) {

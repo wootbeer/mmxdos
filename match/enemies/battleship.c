@@ -1,7 +1,9 @@
-/* Battleship. */
+/* Battleship: what ends the intro. It is the map's second layer, moved, and comes down over the road; its
+ * lift lets out three cars, each again if it left the screen, and once all are destroyed Vile. It goes, comes
+ * back to take him, and goes for good. What it lets out are the objects after its own three. */
 #include "enemy.h"
 
-extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
+extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */
 extern int game_flags;                  /* G_ in names.h */
 extern int ship_set;                    /* the stage's first frames for the battleship's parts */
 extern unsigned short camera_free;      /* (word) 0 while a fight holds the camera */
@@ -17,114 +19,148 @@ extern int type_slots[];                /* objects in a group, by type */
 extern short anim_args;                 /* anim_run's command's arguments (words) */
 extern struct anim_step ship_script[];  /* the battleship's animation script */
 extern int camera_x, scratch, sprites_loaded, layer2_y;
-extern char dword_245A10[];
+extern char palette_sets[][48];         /* 16-colour sets for sprites */
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern void anim_call(struct anim_step *script, struct object *obj, unsigned short label);
-extern void palette_set_band(int band, int count, int set);
+extern void palette_set_band(int set, int band, int unused);
 extern void music_play(int song, int loops), music_stop(void), music_set_volume(int volume, int ms);
 extern void music_set_volume(int volume, int ms);
 extern void object_save_box(struct object *obj);
 extern void load_stage_blocks(char *name, int n, int flags, char *colours);
 extern void load_stage_map(char *name, int n, int flags);
 extern int stage_intro_boss(void);
-extern struct { unsigned short first; unsigned short count; } type_bands[];
+extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */
 struct scroll { int width; int unknown_04[5]; int left; int right; };
 extern struct scroll *stage_scroll;
 extern void ship_engine(int sample);
 
-/* NOT YET MATCHING: 27 of 611 instructions differ, 22 of them only in a local's stack slot. */
+/* its state */
+#define waiting        s0               /* the camera slides to its place, the screen shakes */
+#define arriving       s1               /* comes down, shaking */
+#define here           s2               /* floats there, moving by its aim */
+#define leaving        s3               /* goes up out of the screen */
+#define send_car       s6               /* what the lift takes down next: a car */
+#define send_vile      s7               /* or Vile */
+#define following      s8               /* stays near X */
+/* the lift's */
+#define lowering       s0               /* comes out, with what it carries */
+#define rising         s1               /* goes back in */
+#define car_off        s2               /* the car on it may go: waits till it has */
+#define vile_off       s3               /* the same with Vile */
+#define lowering_more  s4               /* the last 16 pixels, to the road */
+#define rising_back    s5               /* up those 16 */
+/* a car's */
+#define aboard         s0               /* (Vile's too) carried by the lift */
+#define let_out        s1               /* it drives off the lift */
+#define from_ship      s2               /* not put back in its place */
+#define gone           s15              /* off the screen */
+/* Vile's */
+#define active         s5               /* cleared, his group is removed */
+/* Zero's */
+#define may_dash       s3               /* to X */
+/* Vile's status: what he and the ship tell each other */
+#define V_HOLDS_X      0x1              /* he has X: the ship sends Zero in */
+#define V_ZERO_GOES    0x4              /* Zero's shot has pushed him back: Zero may dash to X */
+#define V_BOBS         0x8              /* the ship is gone: his armor bobs, five times */
+#define V_LEAVES       0x80             /* the ship is back: he jumps up to it */
+/* Zero's status, the same with him */
+#define Z_BY_X         0x1              /* he stands by X: the ship comes back for Vile */
+#define Z_SHOOTS       0x2              /* Vile leaves: Zero stops charging and shoots */
+
+/* the battleship.
+ * NOT YET MATCHING: 27 of 611 instructions differ, 22 of them only in a local's stack slot. */
 void enemy_13_battleship(struct object *obj)
 {
     struct object *me;
-    struct object *hatch;
-    struct object *deck;
-    struct object *vile;
-    struct object *vile1;
-    struct object *ride;
-    struct object *car;
-    struct object *p0;
-    struct object *p2;
-    struct object *p1;
-    struct object *p4;
-    struct object *p3;
-    struct object *p5;
-    struct object *p6;
-    struct object *w0;
-    struct object *p8;
-    struct object *p7;
-    struct object *ride1;
+    struct object *lift;                /* the platform on two poles that carries them down */
+    struct object *sleeves;             /* what the poles slide out of */
+    struct object *vile;                /* Vile's group (vile_intro.c): its first */
+    struct object *vile_legs;           /* his armor's legs */
+    struct object *zero;                /* Zero's (zero_intro.c): its first */
+    struct object *car;                 /* the car let out next (gun_car.c) */
+    struct object *rear_dark;           /* this and those below: its nine objects */
+    struct object *front_wheel;
+    struct object *front_dark;
+    struct object *car_body;
+    struct object *rear_wheel;
+    struct object *driver;
+    struct object *cannon;
+    struct object *copy_1;              /* these two do nothing but make the compiler's code the original's */
+    struct object *exhaust;
+    struct object *shot;
+    struct object *zero_body;           /* and Zero himself */
     struct object *cars[3];
-    struct object *w1;
+    struct object *copy_2;
 
     me = obj;
-    hatch = &me[1];
-    deck = &hatch[1];
-    w0 = deck;
-    deck = w0;
-    w1 = deck;
-    deck = w1;
+    lift = &me[1];
+    sleeves = &lift[1];
+    copy_1 = sleeves;
+    sleeves = copy_1;
+    copy_2 = sleeves;
+    sleeves = copy_2;
     cars[0] = &me[3];
     cars[1] = &cars[0][type_slots[1]];
     cars[2] = &cars[0][type_slots[1] * 2];
     vile = &cars[0][type_slots[1] * 3];
-    vile1 = &vile[1];
-    ride = &vile[type_slots[23]];
-    ride1 = &ride[1];
+    vile_legs = &vile[1];
+    zero = &vile[type_slots[23]];
+    zero_body = &zero[1];
     car = cars[ship_car];
-    w0 = car;
-    car = w0;
-    w1 = car;
-    car = w1;
-    w1 = car;
-    p0 = w1;
-    p1 = &car[1];
-    w0 = p1;
-    p1 = w0;
-    w1 = p1;
-    p1 = w1;
-    p2 = car + 2;
-    w0 = p2;
-    p2 = w0;
-    w1 = p2;
-    p2 = w1;
-    p3 = &car[3];
-    p4 = &car[4];
-    p5 = &p0[5];
-    w0 = p5;
-    p5 = w0;
-    w1 = p5;
-    p5 = w1;
-    p6 = &p0[6];
-    p7 = &car[7];
-    p8 = &p0[8];
+    copy_1 = car;
+    car = copy_1;
+    copy_2 = car;
+    car = copy_2;
+    copy_2 = car;
+    rear_dark = copy_2;
+    front_dark = &car[1];
+    copy_1 = front_dark;
+    front_dark = copy_1;
+    copy_2 = front_dark;
+    front_dark = copy_2;
+    front_wheel = car + 2;
+    copy_1 = front_wheel;
+    front_wheel = copy_1;
+    copy_2 = front_wheel;
+    front_wheel = copy_2;
+    rear_wheel = &car[3];
+    car_body = &car[4];
+    driver = &rear_dark[5];
+    copy_1 = driver;
+    driver = copy_1;
+    copy_2 = driver;
+    driver = copy_2;
+    cannon = &rear_dark[6];
+    shot = &car[7];
+    exhaust = &rear_dark[8];
     if ((!me->flags.on_screen) && player.x > me->spawn_x) {
-        if (camera_x < me->spawn_x && (!me->state.b.s0)) {
+        if (camera_x < me->spawn_x && (!me->state.b.waiting)) {
             camera_free = 0;
             stage_scroll->left = me->spawn_x & (~15);
             stage_scroll->right = (me->spawn_x & (~15)) + 640;
             FLAGS(me) &= F_IN_USE;
             me->state.all = 0;
-            me->state.b.s0 = 1;
+            me->state.b.waiting = 1;
             me->timer = 0;
             ship_engine_on = 0;
             camera_sliding = 1;
             camera_target_x = me->spawn_x & (~15);
-        } else if (camera_sliding != 0 && me->state.b.s0) {
+        } else if (camera_sliding != 0 && me->state.b.waiting) {
             if ((me->steps++) == (short)0)
                 shake = 15;
             if (me->steps > (short)15)
                 me->steps = 0;
         } else if (me->timer == (short)0) {
-            load_stage_blocks("SENK.BLS", 2, 1, dword_245A10);
+            load_stage_blocks("SENK.BLS", 2, 1, palette_sets[48]);
             load_stage_map("SENK.SCS", 2, 0);
             sprites_loaded = stage_intro_boss();
             palette_set_band(0x38, 6, 3);
             palette_set_band(0x39, 4, 3);
             palette_set_band(0x3A, 1, 3);
             scratch = obj->type;
-            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
             me->flags.on_screen = 1;
-            me->state.all |= 0x102;
+            me->state.all |= BIT(following) | BIT(arriving);
             me->anim_step = 0;
             me->x = obj->spawn_x;
             me->y = 0;
@@ -133,129 +169,131 @@ void enemy_13_battleship(struct object *obj)
             me->aim_x = -4;
             game_flags |= G_LAYER2_OWN;
             camera_free = 1;
-            deck->aim_x = 0;
-            deck->aim_y = 0;
-            hatch->aim_x = 0;
-            hatch->aim_y = 0;
+            sleeves->aim_x = 0;
+            sleeves->aim_y = 0;
+            lift->aim_x = 0;
+            lift->aim_y = 0;
             ship_engine_on = 1;
         }
     } else if (me->flags.on_screen) {
-        object_save_box(hatch);
-        if (me->state.b.s1) {
+        object_save_box(lift);
+        if (me->state.b.arriving) {
             if (me->steps == (short)0 && me->timer < (short)3)
                 shake = 15;
             if (me->y < 79) {
                 me->y = me->y + 1;
                 me->y += ((short)((me->steps++) & 1)) ? (-1) : (1);
             } else {
-                me->state.all &= ~6;
-                me->state.b.s2 = 1;
-                deck->flags.drawn = 1;
-                FLAGS_LOW(hatch) |= F_SOLID | F_DRAWN;
-                hatch->type = 0x13;
+                me->state.all &= ~(BIT(arriving) | BIT(here));
+                me->state.b.here = 1;
+                sleeves->flags.drawn = 1;
+                FLAGS_LOW(lift) |= F_SOLID | F_DRAWN;
+                lift->type = 0x13;
                 me->timer = 0;
             }
             if (me->steps == (short)15) {
                 me->steps = 0;
                 me->timer += 1;
             }
-        } else if (me->state.b.s3) {
-            if (hatch->flags.drawn) {
-                deck->flags.drawn = 0;
-                FLAGS_LOW(hatch) &= ~(F_SOLID | F_DRAWN);
+        } else if (me->state.b.leaving) {
+            if (lift->flags.drawn) {
+                sleeves->flags.drawn = 0;
+                FLAGS_LOW(lift) &= ~(F_SOLID | F_DRAWN);
             }
             if (me->y > 0) {
                 me->y = me->y - 1;
                 me->y += ((short)((me->steps++) & 1)) ? (-1) : (1);
             } else {
-                me->state.all &= ~12;
+                me->state.all &= ~(BIT(here) | BIT(leaving));
                 me->y = 0;
             }
         } else {
-            if (me->state.b.s2) {
+            if (me->state.b.here) {
                 me->y += ((short)(1 & (me->steps++))) ? (-1) : (1);
                 if (me->y > 80)
                     me->y = 80;
                 me->x += me->aim_x;
             }
-            if (me->state.b.s8) {
+            if (me->state.b.following) {
                 if (me->x + 320 < player.x)
                     me->aim_x = 3;
                 else if (me->x > player.x)
                     me->aim_x = -3;
             }
-            hatch->last_speed_x = me->aim_x;
-            if (hatch->state.b.s1) {
-                if (hatch->aim_y > 0) {
-                    hatch->aim_y--;
-                    deck->aim_y--;
+            lift->last_speed_x = me->aim_x;
+            if (lift->state.b.rising) {
+                if (lift->aim_y > 0) {
+                    lift->aim_y--;
+                    sleeves->aim_y--;
                 } else {
-                    hatch->state.b.s1 = 0;
+                    lift->state.b.rising = 0;
                 }
-            } else if (hatch->state.b.s2) {
-                if (!car->state.b.s1)
-                    car->state.b.s1 = 1;
-                if (!hatch->flags.ridden)
-                    hatch->state.b.s2 = 0;
-            } else if (hatch->state.b.s3) {
-                if (vile->state.b.s0)
-                    vile->state.b.s0 = 0;
-                if (!hatch->flags.ridden)
-                    hatch->state.b.s3 = 0;
-            } else if (hatch->state.b.s4) {
-                if (hatch->aim_y < 64)
-                    hatch->aim_y++;
+            } else if (lift->state.b.car_off) {
+                if (!car->state.b.let_out)
+                    car->state.b.let_out = 1;
+                if (!lift->flags.ridden)
+                    lift->state.b.car_off = 0;
+            } else if (lift->state.b.vile_off) {
+                if (vile->state.b.aboard)
+                    vile->state.b.aboard = 0;
+                if (!lift->flags.ridden)
+                    lift->state.b.vile_off = 0;
+            } else if (lift->state.b.lowering_more) {
+                if (lift->aim_y < 64)
+                    lift->aim_y++;
                 else
-                    hatch->state.b.s4 = 0;
-            } else if (hatch->state.b.s5) {
-                if (hatch->aim_y > 48)
-                    hatch->aim_y--;
+                    lift->state.b.lowering_more = 0;
+            } else if (lift->state.b.rising_back) {
+                if (lift->aim_y > 48)
+                    lift->aim_y--;
                 else
-                    hatch->state.b.s5 = 0;
-            } else if (hatch->state.b.s0) {
-                if (me->state.b.s6) {
-                    p8->last_bottom = p7->last_bottom = (p6->last_bottom = (p5->last_bottom = (p4->last_bottom = (p3->last_bottom = (p2->last_bottom = (p1->last_bottom = (p0->last_bottom = hatch->top)))))));
+                    lift->state.b.rising_back = 0;
+            } else if (lift->state.b.lowering) {
+                if (me->state.b.send_car) {
+                    exhaust->last_bottom = shot->last_bottom = (cannon->last_bottom = (driver->last_bottom =
+                            (car_body->last_bottom = (rear_wheel->last_bottom = (front_wheel->last_bottom =
+                                    (front_dark->last_bottom = (rear_dark->last_bottom = lift->top)))))));
                     car->type = 1;
-                    car->spawn_x = hatch->x + 32;
-                    car->spawn_y = hatch->top + 4;
+                    car->spawn_x = lift->x + 32;
+                    car->spawn_y = lift->top + 4;
                     car->spawn_facing = 0x80;
                     car->flags.in_use = 1;
-                    car->state.all |= 5;
-                    me->state.b.s6 = 0;
-                } else if (me->state.b.s7) {
+                    car->state.all |= BIT(aboard) | BIT(from_ship);
+                    me->state.b.send_car = 0;
+                } else if (me->state.b.send_vile) {
                     vile->type = 0x17;
-                    vile->spawn_x = hatch->x + 32;
-                    vile->spawn_y = hatch->top;
+                    vile->spawn_x = lift->x + 32;
+                    vile->spawn_y = lift->top;
                     vile->spawn_facing = 0x80;
                     vile->flags.in_use = 1;
-                    vile->state.b.s0 = 1;
-                    me->state.b.s7 = 0;
+                    vile->state.b.aboard = 1;
+                    me->state.b.send_vile = 0;
                 }
-                if (deck->aim_y < 48) {
-                    deck->aim_y++;
-                    hatch->aim_y++;
+                if (sleeves->aim_y < 48) {
+                    sleeves->aim_y++;
+                    lift->aim_y++;
                 } else {
-                    hatch->state.b.s0 = 0;
+                    lift->state.b.lowering = 0;
                 }
             } else {
                 anim_run(ship_script, me);
                 switch (anim_cmd) {
-                case 1:
-                    me->state.b.s6 = 1;
+                case 1:                 /* the next is a car */
+                    me->state.b.send_car = 1;
                     break;
-                case 2:
-                    me->state.b.s7 = 1;
+                case 2:                 /* the next is Vile: X stands still, the camera is held on him */
+                    me->state.b.send_vile = 1;
                     player.type = XT_STAND;
                     camera_sliding = 1;
                     camera_target_x = player.x - 32 & (~15);
                     stage_scroll->left = camera_target_x;
                     stage_scroll->right = camera_target_x + 320;
                     break;
-                case 17:
-                    me->state.b.s8 = 0;
+                case 17:                /* stops following X; Vile's music */
+                    me->state.b.following = 0;
                     music_play(3, 0);
                     break;
-                case 8:
+                case 8:                 /* flies till it is over the screen */
                     if (camera_sliding == 0) {
                         if (camera_x - 8 < me->x && camera_x + 8 > me->x) {
                             me->x = camera_x;
@@ -267,83 +305,84 @@ void enemy_13_battleship(struct object *obj)
                             me->aim_x = -4;
                     }
                     break;
-                case 10:
-                    vile->status.all |= 8;
+                case 10:                /* it is gone: Vile's armor bobs */
+                    vile->status.all |= V_BOBS;
                     me->y = 0;
                     me->x &= ~15;
                     ship_engine_on = 0;
                     music_play(7, 0);
                     break;
-                case 3:
-                    hatch->state.all |= anim_args;
+                case 3:                 /* starts one of the lift's moves (its state) */
+                    lift->state.all |= anim_args;
                     break;
-                case 5:
+                case 5:                 /* starts one of its own */
                     me->state.all |= anim_args;
-                    if (anim_args == (short)8)
+                    if (anim_args == (short)BIT(leaving))
                         music_set_volume(0, 2000);
                     break;
-                case 4:
+                case 4:                 /* which car */
                     ship_car = anim_args;
                     break;
-                case 6:
-                    if ((unsigned char)(vile->status.all & 1)) {
-                        ride->flags.in_use = 1;
-                        ride->type = 0x18;
-                        ride->spawn_x = camera_x - 32;
-                        ride->spawn_y = vile1->bottom;
-                        ride->spawn_facing = 0;
+                case 6:                 /* when Vile has X: Zero comes in, left of the screen */
+                    if ((unsigned char)(vile->status.all & V_HOLDS_X)) {
+                        zero->flags.in_use = 1;
+                        zero->type = 0x18;
+                        zero->spawn_x = camera_x - 32;
+                        zero->spawn_y = vile_legs->bottom;
+                        zero->spawn_facing = 0;
                         me->anim_step++;
-                        vile->status.all &= ~1;
+                        vile->status.all &= ~V_HOLDS_X;
                     }
                     break;
-                case 7:
-                    if ((unsigned char)(4 & vile->status.all)) {
-                        vile->status.all &= ~4;
-                        ride->state.b.s3 = 1;
-                        ride1->steps = ((ride1->x - (player.x + 32) < 0) ? (-(ride1->x - (player.x + 32))) : (ride1->x - (player.x + 32))) / 8;
-                        ride1->aim_x = 8;
+                case 7:                 /* when Vile is pushed off: Zero dashes to X */
+                    if ((unsigned char)(V_ZERO_GOES & vile->status.all)) {
+                        vile->status.all &= ~V_ZERO_GOES;
+                        zero->state.b.may_dash = 1;
+                        zero_body->steps = ((zero_body->x - (player.x + 32) < 0)
+                                ? (-(zero_body->x - (player.x + 32))) : (zero_body->x - (player.x + 32))) / 8;
+                        zero_body->aim_x = 8;
                         me->anim_step++;
                     }
                     break;
-                case 9:
-                    if (cars[0]->state.b.s15) {
-                        cars[0]->state.b.s15 = 0;
+                case 9:                 /* a car that left the screen comes again; all destroyed: goes on */
+                    if (cars[0]->state.b.gone) {
+                        cars[0]->state.b.gone = 0;
                         anim_call(ship_script, me, 0x8000);
-                    } else if (cars[1]->state.b.s15) {
-                        cars[1]->state.b.s15 = 0;
+                    } else if (cars[1]->state.b.gone) {
+                        cars[1]->state.b.gone = 0;
                         anim_call(ship_script, me, 0x8001);
-                    } else if (cars[2]->state.b.s15) {
-                        cars[2]->state.b.s15 = 0;
+                    } else if (cars[2]->state.b.gone) {
+                        cars[2]->state.b.gone = 0;
                         anim_call(ship_script, me, 0x8002);
                     } else if ((!cars[0]->flags.in_use) && (!cars[1]->flags.in_use)
                             && (!cars[2]->flags.in_use))
                         me->anim_step += anim_args;
                     break;
-                case 11:
-                    if ((unsigned char)(ride->status.all & 1)) {
-                        ride->status.all &= ~1;
-                        me->state.b.s1 = 1;
+                case 11:                /* when Zero stands by X: it comes back for Vile */
+                    if ((unsigned char)(zero->status.all & Z_BY_X)) {
+                        zero->status.all &= ~Z_BY_X;
+                        me->state.b.arriving = 1;
                         me->x = camera_x;
                         ship_engine_on = 1;
                         me->anim_step++;
                     }
                     break;
-                case 12:
-                    vile->status.all |= 0x80;
-                    ride->status.all |= 2;
+                case 12:                /* he jumps up to the lift, Zero shoots */
+                    vile->status.all |= V_LEAVES;
+                    zero->status.all |= Z_SHOOTS;
                     break;
-                case 13:
-                    if (hatch->flags.ridden)
+                case 13:                /* waits till he is on it */
+                    if (lift->flags.ridden)
                         me->anim_step++;
                     break;
-                case 14:
-                    hatch->flags.solid = 0;
+                case 14:                /* the lift is no longer solid */
+                    lift->flags.solid = 0;
                     break;
-                case 15:
-                    vile->state.b.s5 = 0;
+                case 15:                /* Vile is gone */
+                    vile->state.b.active = 0;
                     break;
-                case 16:
-                    ++ride->anim_step;
+                case 16:                /* it is gone for good: Zero's script goes on, the camera is free */
+                    ++zero->anim_step;
                     stage_scroll->left = 0;
                     stage_scroll->right = stage_scroll->width << 4;
                     me->y = 0;
@@ -355,12 +394,12 @@ void enemy_13_battleship(struct object *obj)
             }
         }
     }
-    deck->x = me->x + 240;
-    (&obj[2])->y = deck->aim_y + (camera_y + 32);
-    object_set_frame(deck, &stage_frames[ship_set]);
-    hatch->x = 240 + me->x;
-    hatch->y = 32 + camera_y + hatch->aim_y;
-    object_set_frame(hatch, &stage_frames[ship_set + 1]);
+    sleeves->x = me->x + 240;
+    (&obj[2])->y = sleeves->aim_y + (camera_y + 32);
+    object_set_frame(sleeves, &stage_frames[ship_set]);
+    lift->x = 240 + me->x;
+    lift->y = 32 + camera_y + lift->aim_y;
+    object_set_frame(lift, &stage_frames[ship_set + 1]);
     layer2_x = camera_x - me->x + 640;
     layer2_y = camera_y - me->y + 80;
     if (ship_engine_on != 0 && ship_sample >= 8)

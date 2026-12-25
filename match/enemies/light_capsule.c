@@ -1,12 +1,14 @@
-/* Light capsule: a capsule: Dr. Light talks and gives an upgrade. */
+/* Dr. Light's capsule. As X walks into its glass Dr. Light appears and talks; then X may step in,
+ * and gets a part of the armor (in stage 3, once he has everything, the Hadouken). Afterwards he walks
+ * out and shows what it does. In stage 8 the capsule comes up out of the ground, once RT-55J is beaten. */
 #include "enemy.h"
 
-extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
+extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */
 extern unsigned short camera_free;      /* (word) 0 while a fight holds the camera */
 extern unsigned short camera_sliding;   /* (word) set while it slides there */
 extern int camera_target_x;             /* where the camera slides to, 4 pixels a frame */
 extern int weapon_bands[];              /* per weapon: its palette band */
-extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
+extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */
 extern unsigned char script_keys;       /* the keys while X walks by himself (types 0A, 0F, 14) */
 extern int shake_time;                  /* set to 15 when X hits his head */
 extern int charge_level;                /* 1-3 while charging: the sparkles' colour */
@@ -25,7 +27,7 @@ extern int dialog_run(int speaker, unsigned short page);
 extern void x_frames_load(int upgrades), weapon_load(int weapon);
 extern void weapon_load(int weapon);
 extern void win_sound_load(void);
-extern void palette_set_band(int band, int count, int set);
+extern void palette_set_band(int set, int band, int unused);
 extern void weapon_sounds_load(int weapon);
 extern void music_play(int song, int loops), music_stop(void), music_set_volume(int volume, int ms);
 extern int capsule_draw();
@@ -36,24 +38,27 @@ extern void object_reset(struct object *obj, struct object *spot, int type, stru
 extern unsigned char upgrade_bits;       /* `upgrades` again; under one name the registers come out otherwise */
 #define UPGRADES (*(unsigned short *)&upgrades) /* all of them at once */
 
+/* its state */
+#define rt_55j_beaten s5                /* (set by RT-55J) in stage 8: it may come up */
+
 /* a capsule: Dr. Light talks and gives an upgrade */
 void enemy_31_light_capsule(struct object *obj)
 {
-    struct object *me;
-    struct object *part1;
-    struct object *part2;
-    struct object *part3;
-    struct object *part4;
+    struct object *me;                  /* its base */
+    struct object *lid;
+    struct object *lamp;                /* blinks on the lid */
+    struct object *glass;               /* what X walks into; Dr. Light's picture while he talks */
+    struct object *edge;                /* of light, where the picture is being drawn */
     short seen;
-    unsigned short sc;
+    unsigned short phase;
     long n;
     long said;
 
     me = obj;
-    part1 = &obj[1];
-    part2 = &obj[2];
-    part3 = &obj[3];
-    part4 = &obj[4];
+    lid = &obj[1];
+    lamp = &obj[2];
+    glass = &obj[3];
+    edge = &obj[4];
     if (player.type != XT_SCRIPTED) {
         if (stage == STAGE_STORM_EAGLE || stage == STAGE_STING_CHAMELEON)
             seen = object_despawn_off_x(me, obj);
@@ -83,7 +88,7 @@ void enemy_31_light_capsule(struct object *obj)
             }
         }
         if (stage == STAGE_STING_CHAMELEON) {
-            if (obj->state.b.s5)
+            if (obj->state.b.rt_55j_beaten)
                 seen = 1;
             else
                 seen = 0;
@@ -93,7 +98,7 @@ void enemy_31_light_capsule(struct object *obj)
             seen = spawn_in_view(obj);
         if (seen) {
             scratch = obj->type;
-            palette_set_band(type_bands[scratch].first + 3, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].set + 3, type_bands[scratch].band, 3);
             object_reset(me, obj, 0x31, &stage_frames[drip_set + 17], 0);
             *((unsigned char *)(((char *)(&me->flags)) + 1)) = 0;
             FLAGS_LOW(me) &= F_IN_USE;
@@ -101,35 +106,35 @@ void enemy_31_light_capsule(struct object *obj)
             me->speed_x = 0;
             me->speed_y = 0;
             me->weapon = 5;
-            FLAGS(part1) = 0;
-            FLAGS_LOW(part1) |= F_SOLID | F_DRAWN | F_ON_SCREEN;
-            part1->type = 0x31;
-            part1->facing.all = me->facing.all;
-            part1->speed_x = 0;
-            part1->speed_y = 0;
-            FLAGS(part2) = 0;
-            FLAGS_LOW(part2) |= F_DRAWN | F_ON_SCREEN;
-            part2->facing.all = me->facing.all;
-            part2->timer = 0;
-            FLAGS(part3) = 0;
-            FLAGS_LOW(part3) |= F_SOLID | F_DRAWN | F_ON_SCREEN;
-            part3->type = 0x31;
-            part3->facing.all = me->facing.all;
-            part3->frame = &stage_frames[drip_set + 19];
-            part3->speed_x = 0;
-            part3->speed_y = 0;
-            part4->facing.all = me->facing.all;
+            FLAGS(lid) = 0;
+            FLAGS_LOW(lid) |= F_SOLID | F_DRAWN | F_ON_SCREEN;
+            lid->type = 0x31;
+            lid->facing.all = me->facing.all;
+            lid->speed_x = 0;
+            lid->speed_y = 0;
+            FLAGS(lamp) = 0;
+            FLAGS_LOW(lamp) |= F_DRAWN | F_ON_SCREEN;
+            lamp->facing.all = me->facing.all;
+            lamp->timer = 0;
+            FLAGS(glass) = 0;
+            FLAGS_LOW(glass) |= F_SOLID | F_DRAWN | F_ON_SCREEN;
+            glass->type = 0x31;
+            glass->facing.all = me->facing.all;
+            glass->frame = &stage_frames[drip_set + 19];
+            glass->speed_x = 0;
+            glass->speed_y = 0;
+            edge->facing.all = me->facing.all;
             capsule_draw(obj);
             obj->anim_step = 0;
         }
         return;
     }
     object_save_box(me);
-    object_save_box(part1);
-    object_save_box(part3);
+    object_save_box(lid);
+    object_save_box(glass);
     anim_run(light_capsule_script, obj);
     switch (anim_cmd) {
-    case 11:
+    case 11:                            /* its first frame: in stage 8 the ground shakes */
         if (stage == STAGE_CHILL_PENGUIN) {
             ;
         } else if (stage == STAGE_FLAME_MAMMOTH) {
@@ -145,7 +150,7 @@ void enemy_31_light_capsule(struct object *obj)
         me->timer = 0;
         obj->anim_step++;
         break;
-    case 12:
+    case 12:                            /* up out of the ground, with smoke (elsewhere it is up already) */
         me->speed_y = 0;
         if (obj->check_bottom + 1 >= me->bottom) {
             me->bottom = obj->check_bottom + 1;
@@ -164,9 +169,9 @@ void enemy_31_light_capsule(struct object *obj)
         }
         me->y += me->speed_y;
         break;
-    case 1:
-        if (part3->flags.pushed) {
-            FLAGS(part3) &= ~(F_SOLID | F_PUSHED);
+    case 1:                             /* X walks into the glass: he stops, the camera slides here */
+        if (glass->flags.pushed) {
+            FLAGS(glass) &= ~(F_SOLID | F_PUSHED);
             obj->anim_step++;
             me->timer = 0;
             player.type = XT_UPGRADE;
@@ -183,45 +188,46 @@ void enemy_31_light_capsule(struct object *obj)
             music_play(3, 0);
         }
         break;
-    case 2:
+    case 2:                             /* the camera is there */
         if ((!camera_sliding) && (!camera_sliding_y))
             obj->anim_step++;
-        part3->timer = 0;
+        glass->timer = 0;
         break;
-    case 3:
-        if (part3->timer < (short)8) {
-            object_set_frame(part3, &stage_frames[drip_set + 19 + (part3->timer >> 1)]);
-            part3->timer++;
-        } else if (part3->timer < (short)28) {
-            if ((unsigned char)(part3->timer & 2)) {
-                if (part3->timer > (short)11) {
-                    part3->flags.drawn = 1;
+    case 3:                             /* the glass goes down, then Dr. Light is drawn, feet first */
+        if (glass->timer < (short)8) {
+            object_set_frame(glass, &stage_frames[drip_set + 19 + (glass->timer >> 1)]);
+            glass->timer++;
+        } else if (glass->timer < (short)28) {
+            if ((unsigned char)(glass->timer & 2)) {
+                if (glass->timer > (short)11) {
+                    glass->flags.drawn = 1;
                     if (stage == STAGE_ARMORED_ARMADILLO)
-                        object_set_frame(part3, &stage_frames[drip_set + 11 + (part3->timer - 12 >> 2)]);
+                        object_set_frame(glass, &stage_frames[drip_set + 11 + (glass->timer - 12 >> 2)]);
                     else
-                        object_set_frame(part3, &stage_frames[drip_set + 5 + (part3->timer - 12 >> 2)]);
+                        object_set_frame(glass, &stage_frames[drip_set + 5 + (glass->timer - 12 >> 2)]);
                 }
-                part4->flags.drawn = 1;
+                edge->flags.drawn = 1;
                 if (stage == STAGE_ARMORED_ARMADILLO)
-                    object_set_frame(part4, &stage_frames[drip_set + 16]);
+                    object_set_frame(edge, &stage_frames[drip_set + 16]);
                 else
-                    object_set_frame(part4, &stage_frames[drip_set + 10]);
+                    object_set_frame(edge, &stage_frames[drip_set + 10]);
             } else {
-                part3->flags.drawn = 0;
-                part4->flags.drawn = 0;
+                glass->flags.drawn = 0;
+                edge->flags.drawn = 0;
             }
-            if (((unsigned short)(part3->timer & 3)) == (unsigned short)3)
-                part4->y -= 8;
-            part3->timer++;
+            if (((unsigned short)(glass->timer & 3)) == (unsigned short)3)
+                edge->y -= 8;
+            glass->timer++;
         } else {
-            part4->flags.drawn = 0;
-            part3->flags.drawn = 1;
-            object_set_frame(part3,
-                    (stage == STAGE_ARMORED_ARMADILLO) ? (&stage_frames[drip_set + 14]) : (&stage_frames[drip_set + 8]));
+            edge->flags.drawn = 0;
+            glass->flags.drawn = 1;
+            object_set_frame(glass,
+                    (stage == STAGE_ARMORED_ARMADILLO) ? (&stage_frames[drip_set + 14])
+                        : (&stage_frames[drip_set + 8]));
             obj->anim_step++;
         }
         break;
-    case 4:
+    case 4:                             /* Dr. Light talks */
         if (stage == STAGE_CHILL_PENGUIN)
             n = 3;
         else if (stage == STAGE_ARMORED_ARMADILLO)
@@ -236,62 +242,62 @@ void enemy_31_light_capsule(struct object *obj)
         if (said & 0x4000) {
             n = said & 0x3FFF;
             if (n) {
-                part3->flags.drawn = 1;
+                glass->flags.drawn = 1;
                 if (stage == STAGE_ARMORED_ARMADILLO)
-                    object_set_frame(part3, &stage_frames[n + 2 + (drip_set + 11)]);
+                    object_set_frame(glass, &stage_frames[n + 2 + (drip_set + 11)]);
                 else
-                    object_set_frame(part3, &stage_frames[n + 2 + (drip_set + 5)]);
+                    object_set_frame(glass, &stage_frames[n + 2 + (drip_set + 5)]);
             } else {
-                part3->flags.drawn = 0;
+                glass->flags.drawn = 0;
             }
         }
         if (said & 0x8000) {
-            part3->timer = 0;
+            glass->timer = 0;
             obj->anim_step++;
         }
         break;
-    case 5:
-        if (part3->timer < (short)16) {
-            if (!((unsigned char)(part3->timer & 3)))
-                part4->y += 8;
-            if ((unsigned char)(part3->timer & 2)) {
-                part3->flags.drawn = 1;
+    case 5:                             /* he goes, and X can move again */
+        if (glass->timer < (short)16) {
+            if (!((unsigned char)(glass->timer & 3)))
+                edge->y += 8;
+            if ((unsigned char)(glass->timer & 2)) {
+                glass->flags.drawn = 1;
                 if (stage == STAGE_ARMORED_ARMADILLO)
-                    object_set_frame(part3, &stage_frames[drip_set + 11 + (15 - part3->timer >> 2)]);
+                    object_set_frame(glass, &stage_frames[drip_set + 11 + (15 - glass->timer >> 2)]);
                 else
-                    object_set_frame(part3, &stage_frames[drip_set + 5 + (15 - part3->timer >> 2)]);
-                part4->flags.drawn = 1;
+                    object_set_frame(glass, &stage_frames[drip_set + 5 + (15 - glass->timer >> 2)]);
+                edge->flags.drawn = 1;
                 if (stage == STAGE_ARMORED_ARMADILLO)
-                    object_set_frame(part4, &stage_frames[drip_set + 16]);
+                    object_set_frame(edge, &stage_frames[drip_set + 16]);
                 else
-                    object_set_frame(part4, &stage_frames[drip_set + 10]);
+                    object_set_frame(edge, &stage_frames[drip_set + 10]);
             } else {
-                part3->flags.drawn = 0;
-                part4->flags.drawn = 0;
+                glass->flags.drawn = 0;
+                edge->flags.drawn = 0;
             }
-            part3->timer++;
-        } else if (part3->timer < (short)20) {
-            if (!((unsigned char)(part3->timer & 3)))
-                part4->y += 8;
-            part3->flags.drawn = 0;
-            if ((unsigned char)(part3->timer & 2)) {
-                part4->flags.drawn = 1;
-                part4->x = me->boxes[6];
-                part4->y = me->boxes[7];
+            glass->timer++;
+        } else if (glass->timer < (short)20) {
+            if (!((unsigned char)(glass->timer & 3)))
+                edge->y += 8;
+            glass->flags.drawn = 0;
+            if ((unsigned char)(glass->timer & 2)) {
+                edge->flags.drawn = 1;
+                edge->x = me->points[6];
+                edge->y = me->points[7];
                 if (stage == STAGE_ARMORED_ARMADILLO)
-                    object_set_frame(part4, &stage_frames[drip_set + 16]);
+                    object_set_frame(edge, &stage_frames[drip_set + 16]);
                 else
-                    object_set_frame(part4, &stage_frames[drip_set + 10]);
+                    object_set_frame(edge, &stage_frames[drip_set + 10]);
             } else {
-                part4->flags.drawn = 0;
+                edge->flags.drawn = 0;
             }
-            part3->timer++;
+            glass->timer++;
         } else {
-            part4->flags.drawn = 0;
-            FLAGS(part3) &= ~(F_DRAWN | F_PUSHED);
-            object_set_frame(part3, &stage_frames[drip_set + 22]);
-            object_save_box(part3);
-            part3->flags.solid = 1;
+            edge->flags.drawn = 0;
+            FLAGS(glass) &= ~(F_DRAWN | F_PUSHED);
+            object_set_frame(glass, &stage_frames[drip_set + 22]);
+            object_save_box(glass);
+            glass->flags.solid = 1;
             player.type = XT_PLAY;
             player.anim_step = 0;
             camera_free = 1;
@@ -300,9 +306,9 @@ void enemy_31_light_capsule(struct object *obj)
             music_play(0, 0);
         }
         break;
-    case 6:
-        if (part3->flags.pushed) {
-            FLAGS(part3) &= ~(F_SOLID | F_PUSHED);
+    case 6:                             /* X walks in: he stops again */
+        if (glass->flags.pushed) {
+            FLAGS(glass) &= ~(F_SOLID | F_PUSHED);
             obj->anim_step++;
             me->timer = 3;
             me->steps = 0;
@@ -317,7 +323,7 @@ void enemy_31_light_capsule(struct object *obj)
             object_set_frame(&player, player.frame);
         }
         break;
-    case 7:
+    case 7:                             /* he lands on the base, and gets the upgrade */
         if (player.flags.landed) {
             obj->anim_step++;
             if (stage == STAGE_CHILL_PENGUIN)
@@ -339,42 +345,42 @@ void enemy_31_light_capsule(struct object *obj)
             sound_play(SND_UPGRADE);
         }
         break;
-    case 8:
+    case 8:                             /* lights and drops fall on him, faster and faster, then slower */
         if (me->steps < (short)32) {
             if (me->count == (short)2 && me->steps == (short)24) {
-                spawner.x = part1->x;
-                spawner.y = part1->y - 72;
-                spawner.facing.all = part1->facing.all;
+                spawner.x = lid->x;
+                spawner.y = lid->y - 72;
+                spawner.facing.all = lid->facing.all;
                 object_spawn(&spawner, OBJ_CAPSULE_BEAM);
             }
             if (me->count == (short)3 && (!((unsigned char)(me->steps & 0xF)))) {
-                spawner.x = part1->x;
-                spawner.y = part1->y;
-                spawner.facing.all = part1->facing.all;
+                spawner.x = lid->x;
+                spawner.y = lid->y;
+                spawner.facing.all = lid->facing.all;
                 object_spawn(&spawner, OBJ_CAPSULE_DROP_2);
             }
             if (!(me->steps & me->timer)) {
-                palette_set_band(type_bands[obj->type].first + vent_frames[me->wreck_time & 3] + 3,
-                        type_bands[obj->type].count, 3);
-                palette_set_band(vent_frames[me->wreck_time & 3] + type_bands[obj->type].first, 8, 3);
+                palette_set_band(type_bands[obj->type].set + vent_frames[me->wreck_time & 3] + 3,
+                        type_bands[obj->type].band, 3);
+                palette_set_band(vent_frames[me->wreck_time & 3] + type_bands[obj->type].set, 8, 3);
                 me->wreck_time++;
-                spawner.y = part1->boxes[5];
-                spawner.facing.all = part1->facing.all;
+                spawner.y = lid->points[5];
+                spawner.facing.all = lid->facing.all;
                 switch (rand() & 3) {
                 case 0:
-                    spawner.x = part1->boxes[4];
+                    spawner.x = lid->points[4];
                     object_spawn(&spawner, OBJ_CAPSULE_DROP);
                     break;
                 case 1:
-                    spawner.x = part1->boxes[6];
+                    spawner.x = lid->points[6];
                     object_spawn(&spawner, OBJ_CAPSULE_DROP);
                     break;
                 case 2:
-                    spawner.x = part1->boxes[8];
+                    spawner.x = lid->points[8];
                     object_spawn(&spawner, OBJ_CAPSULE_DROP);
                     break;
                 case 3:
-                    spawner.x = part1->boxes[10];
+                    spawner.x = lid->points[10];
                     object_spawn(&spawner, OBJ_CAPSULE_DROP);
                     break;
                 }
@@ -382,8 +388,8 @@ void enemy_31_light_capsule(struct object *obj)
             me->steps++;
         } else {
             me->steps = 0;
-            sc = (unsigned short)(me->count++);
-            switch (sc) {
+            phase = (unsigned short)(me->count++);
+            switch (phase) {
             case 0:
                 me->timer = 1;
                 break;
@@ -401,7 +407,7 @@ void enemy_31_light_capsule(struct object *obj)
                 me->timer = 3;
                 break;
             default:
-                palette_set_band(type_bands[obj->type].first + 3, type_bands[obj->type].count, 3);
+                palette_set_band(type_bands[obj->type].set + 3, type_bands[obj->type].band, 3);
                 palette_set_band(weapon_bands[weapon], 8, 3);
                 obj->anim_step++;
                 me->timer = 0;
@@ -409,7 +415,7 @@ void enemy_31_light_capsule(struct object *obj)
             }
         }
         break;
-    case 13:
+    case 13:                            /* the last of the lights, and X's pose */
         if (me->timer == (short)8)
             object_spawn(&spawner, OBJ_CAPSULE_LIGHT_END);
         else if (me->timer == (short)24)
@@ -427,26 +433,26 @@ void enemy_31_light_capsule(struct object *obj)
             weapon_sounds_load(weapon);
         }
         break;
-    case 14:
+    case 14:                            /* X shows what he got, by the keys pressed for him */
         script_keys = 0;
         script_keys2 = 0;
         switch (stage) {
-        case 2:
+        case STAGE_CHILL_PENGUIN:        /* to the right, then a dash */
             script_keys = K_RIGHT;
             if (me->timer > (short)39 && ((unsigned short)(player.status.all & X_DASH_ENDS)))
                 obj->anim_step++;
             else if (me->timer > (short)38)
                 script_keys2 = DASH_RIGHT;
             break;
-        case 3:
+        case STAGE_ARMORED_ARMADILLO:    /* to the left, then the Hadouken */
             if (me->timer < (short)10)
                 script_keys = K_LEFT;
             else if (me->timer < (short)11)
-                keys2_held |= 8;
+                keys2_held |= K2_HADOUKEN;        /* the Hadouken, whatever the keys (player.c) */
             else if (me->timer > (short)28)
                 obj->anim_step++;
             break;
-        case 4:
+        case STAGE_FLAME_MAMMOTH:        /* to the right, then a shot charged up to the third level */
             if (me->timer < (short)32)
                 script_keys = K_RIGHT;
             else if (me->timer < (short)33)
@@ -456,7 +462,7 @@ void enemy_31_light_capsule(struct object *obj)
             else
                 obj->anim_step++;
             break;
-        case 5:
+        case STAGE_STORM_EAGLE:          /* to the left, then a jump */
             if (me->timer < (short)20)
                 script_keys = K_LEFT;
             else if (me->timer < (short)21)
@@ -466,7 +472,7 @@ void enemy_31_light_capsule(struct object *obj)
             else
                 script_keys = K_JUMP_HELD;
             break;
-        case 8:
+        case STAGE_STING_CHAMELEON:      /* to the left */
             if (me->timer < (short)20)
                 script_keys = K_LEFT;
             else
@@ -478,13 +484,13 @@ void enemy_31_light_capsule(struct object *obj)
         }
         me->timer++;
         break;
-    case 10:
+    case 10:                            /* he plays on */
         script_keys = 0;
         script_keys2 = 0;
         player.type = XT_PLAY;
         player.anim_step = 0;
         break;
-    case 9:
+    case 9:                             /* it does nothing more */
         obj->state.all = 0;
         break;
     }

@@ -1,7 +1,10 @@
-/* Rt 55j. */
+/* RT-55J: stage 8's mid-boss. Six boulders fall and shut the way, then it drops in. It jumps at X, or
+ * throws its hand on a chain: X caught by it is brought back, swung round and thrown at the wall; a hand that
+ * meets the wall sticks there and pulls the rest of it over. Once it's beaten Dr. Light's capsule comes, if X
+ * hasn't its armour yet; then the way opens. */
 #include "enemy.h"
 
-extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
+extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */
 extern short anim_args;                 /* anim_run's command's arguments (words) */
 extern int probe_w;                     /* layer_render's probe: w, then dx at 29F230, h 29F25C, dy 29F234 */
 extern int type_slots[];                /* objects in a group, by type */
@@ -9,17 +12,17 @@ extern int stage_scroll;                /* -> the stage's scroll: +0x18 its left
 extern unsigned short camera_free;      /* (word) 0 while a fight holds the camera */
 extern unsigned short camera_sliding;   /* (word) set while it slides there */
 extern int shake;                       /* the screen shakes this many frames */
-extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
+extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */
 extern int camera_target_x;             /* where the camera slides to, 4 pixels a frame */
 extern unsigned char game_flags;        /* G_ in names.h */
 extern int scratch, probe_dy, probe_h, probe_dx, room_left, room_right, boulders_set,
-        roadster_set, dword_13DDFC[], camera_target_y;
+        roadster_set, rt_55j_link_frames[], camera_target_y;
 extern short anim_arg_2, anim_arg_3;
 extern unsigned short camera_free_y, camera_sliding_y, land_hit;
 extern char rt_55j_script[], rt_55j_script2[], x_frame_81[];
-extern struct { unsigned short a, b, c, d; } data_2B2634[];
+extern struct { unsigned short a, b, c, d; } rt_55j_blocks[];
 extern void anim_run(struct anim_step *script, struct object *obj);
-extern void palette_set_band(int band, int count, int set);
+extern void palette_set_band(int set, int band, int unused);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 extern short spawn_in_view(struct object *spot);
 extern short object_despawn_off(struct object *obj, struct object *group);
@@ -29,51 +32,60 @@ extern short hitbox_collide(struct object *a, struct object *b);
 extern short object_hurt_player(struct object *obj);
 extern void object_flash(struct object *obj);
 extern int object_face_player();
-extern void rt_55j_box(struct object *a, struct object *other);
+extern void rt_55j_box(struct object *from, struct object *obj);
 
-/* an object over another's box */
-void rt_55j_box(struct object *a, struct object *other)
+/* the thrown hand's state */
+#define struck         s0               /* it hurt X: it doesn't stick in the wall */
+#define stuck          s1               /* in the wall: the rest of it is pulled there */
+#define holding_x      s2
+/* a boulder's (rt_55j_block.c) */
+#define bounced        s0
+/* Dr. Light's capsule's (light_capsule.c) */
+#define called         s5               /* it may come */
+
+/* puts an object over another's second box: its front hand's */
+void rt_55j_box(struct object *from, struct object *obj)
 {
-    other->top = a->boxes[2];
-    other->bottom = a->boxes[3];
-    other->left = a->boxes[0];
-    other->right = a->boxes[1];
-    other->x = (other->left + other->right) / 2;
-    other->y = (other->top + other->bottom) / 2;
-    other->facing.all = a->facing.all;
+    obj->top = from->points[2];
+    obj->bottom = from->points[3];
+    obj->left = from->points[0];
+    obj->right = from->points[1];
+    obj->x = (obj->left + obj->right) / 2;
+    obj->y = (obj->top + obj->bottom) / 2;
+    obj->facing.all = from->facing.all;
 }
 
-/* NOT YET MATCHING: it differs in the stack slots of its locals only (14 of 1051 instructions). */
+/* RT-55J. NOT YET MATCHING: it differs in the stack slots of its locals only (14 of 1051 instructions). */
 void enemy_49_rt_55j(struct object *obj)
 {
-    struct object *part1;
-    unsigned long x;
-    struct object *part12;
-    struct object *part13;
-    struct object *at[9];
-    unsigned x2;
-    struct object *part;
+    struct object *hand;                /* thrown, or the claw at the chain's end */
+    unsigned long wall_x;
+    struct object *boulder;             /* the next group's: the falling block (rt_55j_block.c) */
+    struct object *capsule;             /* and the one after: Dr. Light's capsule */
+    struct object *links[9];            /* of the chain */
+    unsigned column;
+    struct object *link;
     long p;
     struct object *me;
     unsigned long m;
     int i;
     long n;
     int y;
-    int m2;
+    int row;
     int k;
-    int i2;
+    int each;
     long j;
-    int n2;
-    struct object *part11;
-    long y2;
+    int which;
+    struct object *front_hand;          /* the hand it holds before it: shots bounce off */
+    long wall_y;
 
     me = obj;
-    part1 = &obj[1];
-    part11 = &obj[11];
-    part12 = &obj[12];
-    part13 = &obj[13];
-    for (part = &obj[2], i = 0; i < 9; i++, part++)
-        at[i] = part;
+    hand = &obj[1];
+    front_hand = &obj[11];
+    boulder = &obj[12];
+    capsule = &obj[13];
+    for (link = &obj[2], i = 0; i < 9; i++, link++)
+        links[i] = link;
     probe_dy = -16;
     probe_h = 16;
     probe_dx = -16;
@@ -81,7 +93,7 @@ void enemy_49_rt_55j(struct object *obj)
     if (!me->flags.on_screen) {
         if (player.x >= obj->range_left && player.x <= obj->range_right && player.y <= obj->check_bottom) {
             scratch = obj->type;
-            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
             object_reset(me, obj, 73, &stage_frames[roadster_set + 8], 64);
             FLAGS_LOW(me) |= F_SHOOTABLE | F_ON_SCREEN;
             me->weapon = 6;
@@ -91,14 +103,14 @@ void enemy_49_rt_55j(struct object *obj)
             me->steps = 0;
             me->timer = 6;
             me->wreck_time = 60;
-            part11->flags.shootable = 1;
-            part11->weapon = 0;
-            part11->hits = 1;
-            part11->damage = 2;
-            part1->weapon = 0;
-            part1->damage = 2;
-            part12->steps = 0;
-            part13->state.b.s5 = 0;
+            front_hand->flags.shootable = 1;
+            front_hand->weapon = 0;
+            front_hand->hits = 1;
+            front_hand->damage = 2;
+            hand->weapon = 0;
+            hand->damage = 2;
+            boulder->steps = 0;
+            capsule->state.b.called = 0;
             player.type = XT_SCENE;
             camera_sliding = 1;
             camera_target_x = obj->range_left - 48;
@@ -106,18 +118,18 @@ void enemy_49_rt_55j(struct object *obj)
             camera_target_y = obj->check_top;
             camera_free = 0;
             camera_free_y = 0;
-            x2 = camera_target_x;
+            column = camera_target_x;
             y = obj->check_bottom - 0xBF;
-            for (m2 = 0; m2 < 6; m2++, y += 32) {
-                data_2B2634[m2].a = map_get_block(x2, y, 1);
-                data_2B2634[m2].b = map_get_block(x2 + 16, y, 1);
-                data_2B2634[m2].c = map_get_block(x2, y + 16, 1);
-                data_2B2634[m2].d = map_get_block(x2 + 16, y + 16, 1);
+            for (row = 0; row < 6; row++, y += 32) {
+                rt_55j_blocks[row].a = map_get_block(column, y, 1);
+                rt_55j_blocks[row].b = map_get_block(column + 16, y, 1);
+                rt_55j_blocks[row].c = map_get_block(column, y + 16, 1);
+                rt_55j_blocks[row].d = map_get_block(column + 16, y + 16, 1);
             }
-            scratch = part12->type;
-            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
-            *((unsigned char *)(&part12->spawn_x)) &= 0xF0;
-            *((unsigned char *)(&part12->spawn_y)) &= 0xF0;
+            scratch = boulder->type;
+            palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
+            *((unsigned char *)(&boulder->spawn_x)) &= 0xF0;
+            *((unsigned char *)(&boulder->spawn_y)) &= 0xF0;
             game_flags |= G_SEEN;
         }
     } else if (me->hits > (short)0) {
@@ -131,20 +143,20 @@ void enemy_49_rt_55j(struct object *obj)
             me->steps = 0;
             switch (rand() % 3) {
             case 0:
-                spawner.x = me->boxes[4];
-                spawner.y = me->boxes[5];
+                spawner.x = me->points[4];
+                spawner.y = me->points[5];
                 spawner.aim_x = (me->facing.b.left) ? (2) : (-2);
                 spawner.aim_y = -4;
                 break;
             case 1:
-                spawner.x = me->boxes[6];
-                spawner.y = me->boxes[7];
+                spawner.x = me->points[6];
+                spawner.y = me->points[7];
                 spawner.aim_x = (me->facing.b.left) ? (-2) : (2);
                 spawner.aim_y = -5;
                 break;
             case 2:
-                spawner.x = me->boxes[8];
-                spawner.y = me->boxes[9];
+                spawner.x = me->points[8];
+                spawner.y = me->points[9];
                 spawner.aim_x = (me->facing.b.left) ? (1) : (-1);
                 spawner.aim_y = -4;
                 break;
@@ -154,28 +166,28 @@ void enemy_49_rt_55j(struct object *obj)
         }
         anim_run(rt_55j_script, obj);
         switch (anim_cmd) {
-        case 1:
+        case 1:                         /* when the camera is there: it is held */
             if ((!camera_sliding) && (!camera_sliding_y)) {
                 *((int *)(stage_scroll + 24)) = obj->range_left - 48;
                 *((int *)(stage_scroll + 28)) = obj->range_left + 0x110;
                 obj->anim_step++;
             }
             break;
-        case 2:
-            if ((!part12->flags.on_screen) && me->timer > (short)0) {
-                object_reset(part12, part12, 74, &stage_frames[boulders_set], 1);
-                object_set_frame(part12, part12->frame);
-                FLAGS_LOW(part12) |= F_DRAWN | F_ON_SCREEN;
-                part12->state.b.s0 = 0;
-                part12->speed_y = 0;
-                part12->speed_x = 0;
+        case 2:                         /* drops the boulders, one after another, then shows */
+            if ((!boulder->flags.on_screen) && me->timer > (short)0) {
+                object_reset(boulder, boulder, 74, &stage_frames[boulders_set], 1);
+                object_set_frame(boulder, boulder->frame);
+                FLAGS_LOW(boulder) |= F_DRAWN | F_ON_SCREEN;
+                boulder->state.b.bounced = 0;
+                boulder->speed_y = 0;
+                boulder->speed_x = 0;
                 me->timer--;
-            } else if (!part12->flags.on_screen) {
+            } else if (!boulder->flags.on_screen) {
                 me->flags.drawn = 1;
                 obj->anim_step++;
             }
             break;
-        case 3:
+        case 3:                         /* falls in; X may move */
             land_hit = layer_render(me, 1, 1);
             me->y += push_y;
             object_set_frame(me, &stage_frames[roadster_set + 8]);
@@ -186,7 +198,7 @@ void enemy_49_rt_55j(struct object *obj)
                 sound_play(SND_ROCKS);
             }
             break;
-        case 4:
+        case 4:                         /* far from X, or half the time: jumps; else throws its hand */
             object_face_player(me);
             if (((player.x - me->x < 0) ? (-(player.x - me->x)) : (player.x - me->x)) > 0x6E
                     || (rand() & 0xFF) < 0x80)
@@ -194,12 +206,12 @@ void enemy_49_rt_55j(struct object *obj)
             else
                 anim_goto(rt_55j_script, me, 0x8003);
             break;
-        case 5:
+        case 5:                         /* aims the jump at X */
             object_face_player(me);
             me->aim_x = (player.x - me->x) / 29;
             me->speed_y = -15;
             break;
-        case 6:
+        case 6:                         /* till it lands */
             push_x = me->aim_x;
             me->speed_x = 0;
             land_hit = layer_render(me, 1, 1);
@@ -216,198 +228,200 @@ void enemy_49_rt_55j(struct object *obj)
                 sound_play(SND_ROCKS);
             }
             break;
-        case 7:
-            FLAGS(part1) |= F_SHOOTABLE | F_DRAWN | F_LIST_2;
-            part1->state.all = 0;
-            part1->x = me->boxes[10];
-            part1->y = me->boxes[11];
-            part1->facing.all = me->facing.all;
-            part1->anim_step = 0;
-            for (n2 = 0; n2 < 9; n2++) {
-                at[n2]->flags.drawn = 1;
-                at[n2]->x = part1->x;
-                at[n2]->y = part1->y;
-                at[n2]->facing.all = part1->facing.all;
-                at[n2]->steps = n2 * 3 % 12;
-                at[n2]->frame = &stage_frames[roadster_set + 17 + dword_13DDFC[n2 / 3]];
+        case 7:                         /* its hand flies off */
+            FLAGS(hand) |= F_SHOOTABLE | F_DRAWN | F_LIST_2;
+            hand->state.all = 0;
+            hand->x = me->points[10];
+            hand->y = me->points[11];
+            hand->facing.all = me->facing.all;
+            hand->anim_step = 0;
+            for (which = 0; which < 9; which++) {
+                links[which]->flags.drawn = 1;
+                links[which]->x = hand->x;
+                links[which]->y = hand->y;
+                links[which]->facing.all = hand->facing.all;
+                links[which]->steps = which * 3 % 12;
+                links[which]->frame = &stage_frames[roadster_set + 17 + rt_55j_link_frames[which / 3]];
             }
             break;
-        case 8:
-            push_x = (part1->facing.b.left) ? (-9) : (9);
-            land_hit = layer_render(part1, 1, 0);
-            part1->x += push_x;
-            anim_run(rt_55j_script2, part1);
+        case 8:                         /* the hand flies: catches X on the ground, or meets the wall */
+            push_x = (hand->facing.b.left) ? (-9) : (9);
+            land_hit = layer_render(hand, 1, 0);
+            hand->x += push_x;
+            anim_run(rt_55j_script2, hand);
             for (k = 0; k < 9; k++) {
-                at[k]->x += k * push_x / 9;
-                at[k]->steps++;
-                at[k]->steps %= (short)12;
-                object_set_frame(at[k],
-                        &stage_frames[roadster_set + 17 + dword_13DDFC[at[k]->steps / 3]]);
+                links[k]->x += k * push_x / 9;
+                links[k]->steps++;
+                links[k]->steps %= (short)12;
+                object_set_frame(links[k],
+                        &stage_frames[roadster_set + 17 + rt_55j_link_frames[links[k]->steps / 3]]);
             }
-            if (hitbox_collide(&player, part1) != 0 && (!player.flags.hurt)
+            if (hitbox_collide(&player, hand) != 0 && (!player.flags.hurt)
                     && (!((unsigned short)(player.status.all & X_OFF_GROUND)))) {
-                player.x = part1->boxes[4];
-                player.y = part1->boxes[5];
-                player.facing.all = part1->facing.all;
+                player.x = hand->points[4];
+                player.y = hand->points[5];
+                player.facing.all = hand->facing.all;
                 player.type = XT_SHOW;
                 object_set_frame(&player, x_frame_81);
-                part1->state.b.s2 = 1;
-                part1->frame = &stage_frames[roadster_set + 15];
+                hand->state.b.holding_x = 1;
+                hand->frame = &stage_frames[roadster_set + 15];
                 anim_goto(rt_55j_script, me, 0x8007);
             } else if ((unsigned short)(land_hit & MET_SIDE)) {
-                if (!part1->state.b.s0) {
-                    part1->state.b.s1 = 1;
-                    object_set_frame(part1, &stage_frames[roadster_set + 13]);
+                if (!hand->state.b.struck) {
+                    hand->state.b.stuck = 1;
+                    object_set_frame(hand, &stage_frames[roadster_set + 13]);
                 }
                 anim_goto(rt_55j_script, me, 0x8004);
             }
-            if ((!part1->state.b.s2) && object_hurt_player(part1) != 0)
-                part1->state.b.s0 = 1;
+            if ((!hand->state.b.holding_x) && object_hurt_player(hand) != 0)
+                hand->state.b.struck = 1;
             break;
-        case 9:
-            if (!part1->state.b.s1) {
-                anim_run(rt_55j_script2, part1);
+        case 9:                         /* the hand stays there a while */
+            if (!hand->state.b.stuck) {
+                anim_run(rt_55j_script2, hand);
                 for (m = 0; ((int)m) < 9; m++) {
-                    at[m]->steps++;
-                    at[m]->steps %= (short)12;
-                    object_set_frame(at[m],
-                            &stage_frames[roadster_set + 17 + dword_13DDFC[at[m]->steps / 3]]);
+                    links[m]->steps++;
+                    links[m]->steps %= (short)12;
+                    object_set_frame(links[m],
+                            &stage_frames[roadster_set + 17 + rt_55j_link_frames[links[m]->steps / 3]]);
                 }
-                object_hurt_player(part1);
+                object_hurt_player(hand);
             }
             break;
-        case 10:
-            if (part1->facing.b.left) {
+        case 10:                        /* the hand comes back; stuck, it pulls the rest over */
+            if (hand->facing.b.left) {
                 push_x = 9;
-                if (me->boxes[10] - part1->x <= 9) {
-                    push_x = me->boxes[10] - part1->x;
+                if (me->points[10] - hand->x <= 9) {
+                    push_x = me->points[10] - hand->x;
                     anim_goto(rt_55j_script, me, 0x8006);
                 }
             } else {
                 push_x = -9;
-                if (me->boxes[10] - part1->x >= (-9)) {
-                    push_x = me->boxes[10] - part1->x;
+                if (me->points[10] - hand->x >= (-9)) {
+                    push_x = me->points[10] - hand->x;
                     anim_goto(rt_55j_script, me, 0x8006);
                 }
             }
             for (n = 0; n < 9; n++) {
-                if (part1->state.b.s1)
-                    at[n]->x -= (8 - n) * push_x / 9;
+                if (hand->state.b.stuck)
+                    links[n]->x -= (8 - n) * push_x / 9;
                 else
-                    at[n]->x += n * push_x / 9;
-                at[n]->steps++;
-                at[n]->steps %= (short)12;
-                object_set_frame(at[n],
-                        &stage_frames[roadster_set + 17 + dword_13DDFC[at[n]->steps / 3]]);
+                    links[n]->x += n * push_x / 9;
+                links[n]->steps++;
+                links[n]->steps %= (short)12;
+                object_set_frame(links[n],
+                        &stage_frames[roadster_set + 17 + rt_55j_link_frames[links[n]->steps / 3]]);
             }
-            if (!part1->state.b.s1) {
-                part1->x += push_x;
-                anim_run(rt_55j_script2, part1);
-                object_hurt_player(part1);
+            if (!hand->state.b.stuck) {
+                hand->x += push_x;
+                anim_run(rt_55j_script2, hand);
+                object_hurt_player(hand);
             } else {
                 me->x -= push_x;
             }
             break;
-        case 11:
-            FLAGS(part1) &= ~(F_SHOOTABLE | F_DRAWN | F_LIST_2);
-            part1->state.b.s1 = 0;
+        case 11:                        /* the hand is back */
+            FLAGS(hand) &= ~(F_SHOOTABLE | F_DRAWN | F_LIST_2);
+            hand->state.b.stuck = 0;
             for (j = 0; j < 9; j++)
-                at[j]->flags.drawn = 0;
+                links[j]->flags.drawn = 0;
             break;
-        case 12:
-            push_x = (part1->facing.b.left) ? (9) : (-9);
-            if (((part1->x - me->boxes[10] < 0) ? (-(part1->x - me->boxes[10])) : (part1->x - me->boxes[10])) <= 9) {
+        case 12:                        /* the hand comes back with X */
+            push_x = (hand->facing.b.left) ? (9) : (-9);
+            if (((hand->x - me->points[10] < 0) ? (-(hand->x - me->points[10]))
+                 : (hand->x - me->points[10])) <=
+                    9) {
                 if (push_x < 0)
-                    push_x = part1->x - me->boxes[10];
+                    push_x = hand->x - me->points[10];
                 else
-                    push_x = me->boxes[10] - part1->x;
+                    push_x = me->points[10] - hand->x;
                 anim_goto(rt_55j_script, me, 0x8008);
             }
-            part1->x += push_x;
-            object_set_frame(part1, part1->frame);
-            for (i2 = 0; i2 < 9; i2++) {
-                at[i2]->x += i2 * push_x / 9;
-                at[i2]->steps++;
-                at[i2]->steps %= (short)12;
-                object_set_frame(at[i2],
-                        &stage_frames[roadster_set + 17 + dword_13DDFC[at[i2]->steps / 3]]);
+            hand->x += push_x;
+            object_set_frame(hand, hand->frame);
+            for (each = 0; each < 9; each++) {
+                links[each]->x += each * push_x / 9;
+                links[each]->steps++;
+                links[each]->steps %= (short)12;
+                object_set_frame(links[each],
+                        &stage_frames[roadster_set + 17 + rt_55j_link_frames[links[each]->steps / 3]]);
             }
-            player.x = part1->boxes[4];
-            player.y = part1->boxes[5];
+            player.x = hand->points[4];
+            player.y = hand->points[5];
             object_set_frame(&player, player.frame);
             break;
-        case 13:
-            part1->flags.drawn = 0;
+        case 13:                        /* swings him round */
+            hand->flags.drawn = 0;
             for (j = 0; j < 9; j++)
-                at[j]->flags.drawn = 0;
-            player.x = me->boxes[10];
-            player.y = me->boxes[11];
+                links[j]->flags.drawn = 0;
+            player.x = me->points[10];
+            player.y = me->points[11];
             player.facing.all = me->facing.all ^ 0x80;
             object_set_frame(&player, player.frame);
             break;
-        case 14:
-            part1->flags.drawn = 1;
-            player.x = part1->boxes[4];
-            player.y = part1->boxes[5];
-            player.facing.all = part1->facing.all;
-            for (i2 = 0; i2 < 9; i2++)
-                at[i2]->flags.drawn = 1;
-            push_x = (part1->facing.b.left) ? (-18) : (18);
-            land_hit = layer_render(part1, 1, 0);
-            part1->x += push_x;
-            object_set_frame(part1, part1->frame);
-            for (i2 = 0; i2 < 9; i2++) {
-                at[i2]->x += i2 * push_x / 9;
-                at[i2]->steps++;
-                at[i2]->steps %= (short)12;
-                object_set_frame(at[i2],
-                        &stage_frames[roadster_set + 17 + dword_13DDFC[at[i2]->steps / 3]]);
+        case 14:                        /* throws him at the wall */
+            hand->flags.drawn = 1;
+            player.x = hand->points[4];
+            player.y = hand->points[5];
+            player.facing.all = hand->facing.all;
+            for (each = 0; each < 9; each++)
+                links[each]->flags.drawn = 1;
+            push_x = (hand->facing.b.left) ? (-18) : (18);
+            land_hit = layer_render(hand, 1, 0);
+            hand->x += push_x;
+            object_set_frame(hand, hand->frame);
+            for (each = 0; each < 9; each++) {
+                links[each]->x += each * push_x / 9;
+                links[each]->steps++;
+                links[each]->steps %= (short)12;
+                object_set_frame(links[each],
+                        &stage_frames[roadster_set + 17 + rt_55j_link_frames[links[each]->steps / 3]]);
             }
             land_hit |= layer_render(&player, 1, 0);
             player.x += push_x;
             object_set_frame(&player, player.frame);
             if ((unsigned short)(land_hit & MET_SIDE)) {
-                part1->state.b.s2 = 0;
+                hand->state.b.holding_x = 0;
                 player.type = XT_PLAY;
                 anim_goto(rt_55j_script, me, 0x8005);
-                object_hurt_player(part1);
+                object_hurt_player(hand);
             }
             break;
         }
         object_set_frame(me, me->frame);
-        object_set_frame(part1, part1->frame);
-        rt_55j_box(me, part11);
+        object_set_frame(hand, hand->frame);
+        rt_55j_box(me, front_hand);
         object_flash(me);
-        if (!part1->state.b.s2) {
+        if (!hand->state.b.holding_x) {
             object_hurt_player(me);
-            object_hurt_player(part11);
+            object_hurt_player(front_hand);
         }
     } else if (!me->flags.spent) {
-        if (part1->state.b.s2) {
-            part1->state.b.s2 = 0;
+        if (hand->state.b.holding_x) {
+            hand->state.b.holding_x = 0;
             player.type = XT_PLAY;
         }
         me->wreck_time = 0;
         me->flags.spent = 1;
-        FLAGS(part12) = 0;
-        part12->state.all = 0;
-        part12->x = obj->range_left - 48;
-        part12->y = obj->check_bottom - 0xBF;
-        part12->steps = 0;
+        FLAGS(boulder) = 0;
+        boulder->state.all = 0;
+        boulder->x = obj->range_left - 48;
+        boulder->y = obj->check_bottom - 0xBF;
+        boulder->steps = 0;
         for (i = 0; i < 9; i++) {
-            if (at[i]->flags.drawn) {
-                FLAGS(at[i]) = 0;
-                at[i]->aim_x = (rand() & 7) - 4;
-                at[i]->aim_y = (rand() & 3) - 5;
-                object_spawn(at[i], OBJ_DEBRIS_FALLING);
+            if (links[i]->flags.drawn) {
+                FLAGS(links[i]) = 0;
+                links[i]->aim_x = (rand() & 7) - 4;
+                links[i]->aim_y = (rand() & 3) - 5;
+                object_spawn(links[i], OBJ_DEBRIS_FALLING);
             }
         }
-        if (part1->flags.drawn) {
-            FLAGS(part1) = 0;
-            part1->state.all = 0;
-            part1->aim_x = (rand() & 7) - 4;
-            part1->aim_y = (rand() & 3) - 5;
-            object_spawn(part1, OBJ_DEBRIS_FALLING);
+        if (hand->flags.drawn) {
+            FLAGS(hand) = 0;
+            hand->state.all = 0;
+            hand->aim_x = (rand() & 7) - 4;
+            hand->aim_y = (rand() & 3) - 5;
+            object_spawn(hand, OBJ_DEBRIS_FALLING);
         }
     } else if (me->wreck_time < 32) {
         me->wreck_time++;
@@ -416,40 +430,40 @@ void enemy_49_rt_55j(struct object *obj)
             spawner.y = me->y + ((rand() & 0x1F) - 16);
             object_spawn(&spawner, OBJ_EXPLOSION);
         }
-    } else if ((!upgrades.body) || part13->state.b.s5) {
+    } else if ((!upgrades.body) || capsule->state.b.called) {
         me->flags.drawn = 0;
-        if ((!upgrades.body) && (!part13->state.b.s5))
-            part13->state.b.s5 = 1;
-    } else if (part12->steps < (short)6) {
+        if ((!upgrades.body) && (!capsule->state.b.called))
+            capsule->state.b.called = 1;
+    } else if (boulder->steps < (short)6) {
         me->flags.drawn = 0;
         me->wreck_time++;
         if (!((unsigned char)(me->wreck_time & 0xF))) {
-            x = part12->x;
-            y2 = part12->y;
-            map_set_block(x, y2, 1, data_2B2634[part12->steps].a);
-            map_set_block(x + 16, y2, 1, data_2B2634[part12->steps].b);
-            map_set_block(x, y2 + 16, 1, data_2B2634[part12->steps].c);
-            map_set_block(x + 16, y2 + 16, 1, data_2B2634[part12->steps].d);
-            spawner.x = part12->x + 16;
-            spawner.y = part12->y + 16;
+            wall_x = boulder->x;
+            wall_y = boulder->y;
+            map_set_block(wall_x, wall_y, 1, rt_55j_blocks[boulder->steps].a);
+            map_set_block(wall_x + 16, wall_y, 1, rt_55j_blocks[boulder->steps].b);
+            map_set_block(wall_x, wall_y + 16, 1, rt_55j_blocks[boulder->steps].c);
+            map_set_block(wall_x + 16, wall_y + 16, 1, rt_55j_blocks[boulder->steps].d);
+            spawner.x = boulder->x + 16;
+            spawner.y = boulder->y + 16;
             spawner.facing.all = 0;
-            object_spawn(part12, OBJ_EXPLOSION);
-            for (i2 = 0; i2 < 8; i2++) {
+            object_spawn(boulder, OBJ_EXPLOSION);
+            for (each = 0; each < 8; each++) {
                 spawner.aim_x = (rand() & 7) - 4;
                 spawner.aim_y = (rand() & 7) - 5;
-                spawner.frame = &stage_frames[boulders_set + 1 + (i2 & 3)];
+                spawner.frame = &stage_frames[boulders_set + 1 + (each & 3)];
                 object_spawn(&spawner, OBJ_DEBRIS_FALLING);
             }
-            part12->y += 32;
-            part12->steps++;
+            boulder->y += 32;
+            boulder->steps++;
         }
     } else {
         for (p = 0; p < type_slots[obj->type]; p++) {
             FLAGS(&obj[p]) = 0;
             obj[p].state.all = 0;
         }
-        FLAGS(part12) = 0;
-        part12->state.all = 0;
+        FLAGS(boulder) = 0;
+        boulder->state.all = 0;
         *((int *)(stage_scroll + 24)) = room_left;
         *((int *)(stage_scroll + 28)) = room_right;
         camera_free = 1;

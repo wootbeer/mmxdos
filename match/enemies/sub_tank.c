@@ -1,4 +1,5 @@
-/* Sub tank: a tank for spare energy. */
+/* Sub-Tank: a tank for spare energy, one a stage. X touches it to have it; the Boomerang Cutter
+ * brings it to him. */
 #include "enemy.h"
 
 extern int tanks_got;                   /* sub tanks, a bit each */
@@ -11,10 +12,10 @@ extern void object_reset(struct object *obj, struct object *spot, int type, stru
 extern short spawn_in_view(struct object *spot);
 extern short object_despawn_off(struct object *obj, struct object *group);
 
-/* a tank for spare energy */
+/* gone for good once X has this stage's */
 void enemy_64_sub_tank(struct object *obj)
 {
-    long n;
+    long i;
     struct object *me;
 
     me = obj;
@@ -40,10 +41,10 @@ void enemy_64_sub_tank(struct object *obj)
             stores_count++;
             sound_play(SND_TANK_FOUND);
         } else if (weapon == BOOMERANG_CUTTER) {
-            for (n = 0; n < 3; n++) {
-                if (player_shots[n].flags.on_screen && hitbox_collide(&player_shots[n], me) != 0) {
-                    me->x = player_shots[n].x;
-                    me->y = player_shots[n].y;
+            for (i = 0; i < 3; i++) {
+                if (player_shots[i].flags.on_screen && hitbox_collide(&player_shots[i], me) != 0) {
+                    me->x = player_shots[i].x;
+                    me->y = player_shots[i].y;
                     object_set_frame(me, me->frame);
                     return;
                 }

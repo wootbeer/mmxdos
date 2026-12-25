@@ -1,9 +1,12 @@
-/* What the bee transport carries and drops. */
+/* Bee Blader, the intro's mid-boss, and its missile, the pieces it drops, its rotor and the floor. It holds
+ * the camera and hovers up and down, firing and letting out two rollers' riders; beaten, it falls, breaks
+ * through the floor, and its wreck becomes part of the map. */
 #include "enemy.h"
 
 union hit {                             /* layer_render's bits, one by one */
     unsigned short all;
-    struct { unsigned short head:1, spikes:1, floor:1, left:1, right:1, h5:1, h6:1, h7:1, h8:1, h9:1, pit:1, h11:1, h12:1, h13:1, h14:1, h15:1; } b;
+    struct { unsigned short head:1, spikes:1, floor:1, left:1, right:1, h5:1, h6:1, h7:1, h8:1, h9:1,
+            pit:1, h11:1, h12:1, h13:1, h14:1, h15:1; } b;
 };
 extern int camera_x, camera_y;
 extern int effect_set;
@@ -23,61 +26,79 @@ extern int probe_dy;
 extern unsigned short rubble_spot;
 extern unsigned short arena_blocks_right[8];
 extern short hitbox_collide(struct object *a, struct object *b);
-extern void effect_rider_update();
-extern struct { unsigned short first; unsigned short count; } type_bands[];
+extern void enemy_0C_rotor();
+extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */
 struct scroll { int width; int unknown_04[5]; int left; int right; };
 extern struct scroll *stage_scroll;
-extern struct arena { int x; int camera; int left; int right; int stop_x; int wall_x; int wall_y; int hole_x; int hole_y; int side_x; int side_y; int gap_x; int gap_y; int floor_x; int floor_y; int u3c; int u40; } arenas[];
+extern struct arena { int x; int camera; int left; int right; int stop_x; int wall_x; int wall_y;
+        int hole_x; int hole_y; int side_x; int side_y;
+        int gap_x; int gap_y; int floor_x; int floor_y; int u3c; int u40; } arenas[];
 extern int shake;                       /* the screen shakes this many frames */
 extern unsigned short rubble_blocks[];
 extern struct { int x; int y; char rest[0x3C]; } rubble_spots[];
 extern struct { int x; int y; int frame; } rubble_pieces[];
 
-struct bit0 { unsigned char b0:1; };
+struct bit0 { unsigned char b0:1; };     /* the body's dir_y: 0 down, 1 up */
 
-/* NOT YET MATCHING: 25 of 785 instructions differ. */
+/* the body's state; the two lowest bits are a number: 1 or 2, by its type, the arena */
+#define coming_in s4                    /* the camera slides to the arena, then it comes down into view */
+/* the rotor's (obj) */
+#define flown_off s0                    /* the body falls: the rotor rises out of the screen */
+/* a roller's rider's */
+#define let_out s14                     /* it was let out here, by no spot in view */
+/* the missile's */
+#define turned_up   s0                  /* once: it turns no more */
+#define turned_down s1                  /* the same */
+/* the falling block's (its first part's) */
+#define landed s0                       /* the map has its rubble */
+
+/* The group: the rotor (obj), the body, the missile, a piece, 14 blocks of the floor, two riders of two
+ * objects each. Beaten, by the body's steps: 0 it falls to the floor; 1 makes the hole, the floor's blocks
+ * fall from now on by themselves (enemy_0B); 2 and 3 it lands lower and bounces; 4 the wreck goes into the
+ * map; 5 smoke, and the camera is free.
+ * NOT YET MATCHING: 25 of 785 instructions differ. */
 void enemy_07_bee_blader(struct object *obj)
 {
-    struct object *w2;
-    long left2;
+    struct object *rider_copy;
+    long gap_left;
     int i;
     long top;
-    long x2;
-    int i2;
-    struct object *shot;
+    long col;
+    int puff;
+    struct object *missile;
     unsigned short block;
     struct object *me;
-    long x3;
-    struct object *rider1;
+    long hole_col;
+    struct object *rider_1;
     struct object *walls[14];
     union hit hit;
-    struct object *v3;
-    int i3;
-    int top2;
-    long left3;
-    long left4;
-    struct object *burst;
-    int y2;
-    unsigned i4;
+    struct object *rider_copy_2;
+    int debris;
+    int hole_top;
+    long hole_left;
+    long side_left;
+    struct object *rider_2;
+    int gap_row;
+    unsigned side_i;
     struct object *body;
-    long x4;
-    long i5;
-    long y3;
-    long y4;
-    long x5;
-    int x6;
-    struct object *v2;
+    long floor_x_3;
+    long wall;
+    long hole_row;
+    long side_row;
+    long floor_x_2;
+    int floor_x_1;
+    struct object *piece;
 
     me = obj;
     body = &obj[1];
-    shot = &obj[2];
-    v2 = &obj[3];
-    rider1 = &obj[18];
-    w2 = rider1;
-    v3 = w2;
-    w2 = v3;
-    rider1 = w2;
-    burst = &me[20];
+    missile = &obj[2];
+    piece = &obj[3];
+    rider_1 = &obj[18];
+    rider_copy = rider_1;
+    rider_copy_2 = rider_copy;
+    rider_copy = rider_copy_2;
+    rider_1 = rider_copy;
+    rider_2 = &me[20];
     probe_w = 4;
     probe_dx = -16;
     probe_h = 3;
@@ -91,21 +112,21 @@ void enemy_07_bee_blader(struct object *obj)
     rubble_spot = (body->state.all & 3) - 1;
     if (!body->flags.on_screen) {
         if (!(player.x >= arenas[rubble_spot].x && player.x <= arenas[rubble_spot].x + 32
-                || body->state.b.s4))
+                || body->state.b.coming_in))
             return;
-        if (!body->state.b.s4) {
+        if (!body->state.b.coming_in) {
             stage_scroll->left = arenas[rubble_spot].left;
             stage_scroll->right = arenas[rubble_spot].right;
             camera_free = 0;
             camera_sliding = 1;
             camera_target_x = arenas[rubble_spot].camera;
-            body->state.b.s4 = 1;
+            body->state.b.coming_in = 1;
             body->timer = 0;
             body->steps = 0;
         } else if (camera_sliding == 0) {
             if (body->timer == (short)0) {
                 scratch = obj->type;
-                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+                palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
                 me->flags.drawn = 1;
                 me->facing.all = obj->spawn_facing;
                 me->timer = 0;
@@ -124,29 +145,29 @@ void enemy_07_bee_blader(struct object *obj)
                 body->dir_y = 0;
                 body->wreck_time = body->hits;
                 object_set_frame(body, &stage_frames[effect_set]);
-                scratch = 11;
-                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
-                for (i5 = 0; i5 < 13L; i5++) {
-                    walls[i5]->x = arenas[rubble_spot].wall_x + i5 * 16;
-                    walls[i5]->y = arenas[rubble_spot].wall_y;
-                    walls[i5]->facing.all = 0;
-                    walls[i5]->type = 11;
-                    if (i5 == 0)
-                        object_set_frame(walls[i5], &stage_frames[effect_set + 26]);
+                scratch = 0x0B;
+                palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
+                for (wall = 0; wall < 13L; wall++) {
+                    walls[wall]->x = arenas[rubble_spot].wall_x + wall * 16;
+                    walls[wall]->y = arenas[rubble_spot].wall_y;
+                    walls[wall]->facing.all = 0;
+                    walls[wall]->type = 0x0B;
+                    if (wall == 0)
+                        object_set_frame(walls[wall], &stage_frames[effect_set + 26]);
                     else
-                        object_set_frame(walls[i5], &stage_frames[effect_set + 27]);
+                        object_set_frame(walls[wall], &stage_frames[effect_set + 27]);
                 }
                 walls[13]->x = arenas[rubble_spot].wall_x + 224;
                 walls[13]->y = arenas[rubble_spot].wall_y;
                 walls[13]->facing.all = 0x80;
-                walls[13]->type = 11;
+                walls[13]->type = 0x0B;
                 object_set_frame(walls[13], &stage_frames[effect_set + 26]);
             } else if (body->timer == (short)1) {
                 if (body->y < obj->spawn_y) {
                     body->y += 2;
                     object_set_frame(body, &stage_frames[effect_set]);
                 } else {
-                    body->state.b.s4 = 0;
+                    body->state.b.coming_in = 0;
                     FLAGS_LOW(body) |= F_SHOOTABLE | F_ON_SCREEN;
                     body->weapon = 3;
                     body->timer = 0;
@@ -187,52 +208,52 @@ void enemy_07_bee_blader(struct object *obj)
             body->timer++;
         }
         object_set_frame(body, &stage_frames[effect_set]);
-        if ((!shot->flags.in_use) && rand() % 70 == 0) {
-            FLAGS_LOW(shot) |= F_DRAWN | F_IN_USE;
-            shot->type = 9;
-            shot->facing.all = body->facing.all;
-            shot->x = body->x;
-            shot->y = body->y;
-            shot->damage = 2;
-            shot->steps = 0;
-            shot->timer = 0;
-            object_set_frame(shot, &stage_frames[effect_set + 5]);
+        if ((!missile->flags.in_use) && rand() % 70 == 0) {
+            FLAGS_LOW(missile) |= F_DRAWN | F_IN_USE;
+            missile->type = 0x09;
+            missile->facing.all = body->facing.all;
+            missile->x = body->x;
+            missile->y = body->y;
+            missile->damage = 2;
+            missile->steps = 0;
+            missile->timer = 0;
+            object_set_frame(missile, &stage_frames[effect_set + 5]);
             sound_play(SND_ROCKET);
         }
-        if (v2->timer != (short)0) {
-            if (!v2->flags.in_use) {
-                FLAGS_LOW(v2) |= F_DRAWN | F_IN_USE;
-                v2->type = 10;
-                v2->facing.all = body->facing.all;
-                v2->x = body->x;
-                v2->y = body->y;
-                v2->damage = 1;
-                v2->steps = 0;
-                v2->timer--;
-                object_set_frame(v2, &stage_frames[effect_set + 14]);
+        if (piece->timer != (short)0) {
+            if (!piece->flags.in_use) {
+                FLAGS_LOW(piece) |= F_DRAWN | F_IN_USE;
+                piece->type = 0x0A;
+                piece->facing.all = body->facing.all;
+                piece->x = body->x;
+                piece->y = body->y;
+                piece->damage = 1;
+                piece->steps = 0;
+                piece->timer--;
+                object_set_frame(piece, &stage_frames[effect_set + 14]);
                 sound_play(SND_PIECE_FALLS);
             }
         } else if (rand() % 30 == 0)
-            v2->timer = 10;
-        if ((!rider1->flags.in_use) && (!((unsigned char)(rand() & 0xFF)))) {
-            rider1->type = 17;
-            rider1->spawn_facing = body->facing.all;
-            rider1->spawn_x = body->boxes[4];
-            rider1->spawn_y = body->boxes[5];
-            rider1->range_left = camera_x - 160;
-            rider1->range_right = 480 + camera_x;
-            rider1->flags.in_use = 1;
-            rider1->state.b.s14 = 1;
+            piece->timer = 10;             /* pieces, one after another */
+        if ((!rider_1->flags.in_use) && (!((unsigned char)(rand() & 0xFF)))) {
+            rider_1->type = 0x11;
+            rider_1->spawn_facing = body->facing.all;
+            rider_1->spawn_x = body->points[4];
+            rider_1->spawn_y = body->points[5];
+            rider_1->range_left = camera_x - 160;
+            rider_1->range_right = 480 + camera_x;
+            rider_1->flags.in_use = 1;
+            rider_1->state.b.let_out = 1;
         }
-        if ((!burst->flags.in_use) && (!(rand() & 0xFF))) {
-            burst->type = 17;
-            burst->spawn_facing = body->facing.all;
-            burst->spawn_x = body->boxes[4];
-            burst->spawn_y = body->boxes[5];
-            burst->range_left = camera_x - 160;
-            burst->range_right = camera_x + 480;
-            burst->flags.in_use = 1;
-            burst->state.b.s14 = 1;
+        if ((!rider_2->flags.in_use) && (!(rand() & 0xFF))) {
+            rider_2->type = 0x11;
+            rider_2->spawn_facing = body->facing.all;
+            rider_2->spawn_x = body->points[4];
+            rider_2->spawn_y = body->points[5];
+            rider_2->range_left = camera_x - 160;
+            rider_2->range_right = camera_x + 480;
+            rider_2->flags.in_use = 1;
+            rider_2->state.b.let_out = 1;
         }
         object_hurt_player(body);
     } else if (body->steps < (short)6) {
@@ -242,8 +263,8 @@ void enemy_07_bee_blader(struct object *obj)
         body->last_bottom = body->bottom;
         if (body->steps == ((unsigned char)0)) {
             body->flags.solid = 1;
-            if (!me->state.b.s0)
-                me->state.b.s0 = 1;
+            if (!me->state.b.flown_off)
+                me->state.b.flown_off = 1;
             hit = ((union hit (*)(struct object *, int, int)) layer_render)(body, 1, 3);
             body->y += push_y;
             if (hit.b.floor) {
@@ -255,25 +276,25 @@ void enemy_07_bee_blader(struct object *obj)
                 object_set_frame(body, &stage_frames[effect_set]);
             }
         } else if ((short)1 == body->steps) {
-            left3 = arenas[rubble_spot].hole_x;
-            top2 = arenas[rubble_spot].hole_y;
+            hole_left = arenas[rubble_spot].hole_x;
+            hole_top = arenas[rubble_spot].hole_y;
             i = 0;
-            for (y3 = top2; y3 < top2 + 64; y3 += 16) {
-                for (x3 = left3; x3 < left3 + 32; x3 += 16)
-                    map_set_block(x3, y3, 1, arena_blocks_left[i++]);
+            for (hole_row = hole_top; hole_row < hole_top + 64; hole_row += 16) {
+                for (hole_col = hole_left; hole_col < hole_left + 32; hole_col += 16)
+                    map_set_block(hole_col, hole_row, 1, arena_blocks_left[i++]);
             }
-            left4 = arenas[rubble_spot].side_x;
+            side_left = arenas[rubble_spot].side_x;
             top = arenas[rubble_spot].side_y;
-            i4 = 0;
-            for (y4 = top; y4 < top + 64; y4 += 16) {
-                for (x2 = left4; x2 < left4 + 32; x2 += 16)
-                    map_set_block(x2, y4, 1, arena_blocks_right[i4++]);
+            side_i = 0;
+            for (side_row = top; side_row < top + 64; side_row += 16) {
+                for (col = side_left; col < side_left + 32; col += 16)
+                    map_set_block(col, side_row, 1, arena_blocks_right[side_i++]);
             }
-            left2 = arenas[rubble_spot].gap_x;
+            gap_left = arenas[rubble_spot].gap_x;
             top = arenas[rubble_spot].gap_y;
-            for (y2 = top; y2 < top + 48; y2 += 16) {
-                for (x2 = left2; x2 < left2 + 192; x2 += 16)
-                    map_set_block(x2, y2, 1, 0);
+            for (gap_row = top; gap_row < top + 48; gap_row += 16) {
+                for (col = gap_left; col < gap_left + 192; col += 16)
+                    map_set_block(col, gap_row, 1, 0);
             }
             body->steps++;
             FLAGS_LOW(walls[0]) |= F_SOLID | F_DRAWN | F_IN_USE;
@@ -306,7 +327,7 @@ void enemy_07_bee_blader(struct object *obj)
             hit = ((union hit (*)(struct object *, int, int)) layer_render)(body, 1, 3);
             body->y += push_y;
             if (hit.b.floor) {
-                for (i3 = 0; i3 < 4; i3++) {
+                for (debris = 0; debris < 4; debris++) {
                     spawner.x = body->x + (rand() % 20 - 10);
                     spawner.y = rand() % 10 - 5 + body->y;
                     spawner.frame = &stage_frames[effect_set + 22 + rand() % 4];
@@ -315,15 +336,15 @@ void enemy_07_bee_blader(struct object *obj)
                     object_spawn(&spawner, OBJ_DEBRIS);
                 }
                 body->timer = 0;
-                left2 = arenas[rubble_spot].floor_x;
+                gap_left = arenas[rubble_spot].floor_x;
                 top = arenas[rubble_spot].floor_y;
                 block = 0x28A;
-                for (x6 = left2 + 16; x6 < left2 + 112; x6 += 16)
-                    map_set_block(x6, top, 1, block++);
-                for (x5 = left2; x5 < left2 + 128; x5 += 16)
-                    map_set_block(x5, top + 16, 1, block++);
-                for (x4 = left2 + 16; x4 < left2 + 128; x4 += 16)
-                    map_set_block(x4, top + 32, 1, block++);
+                for (floor_x_1 = gap_left + 16; floor_x_1 < gap_left + 112; floor_x_1 += 16)
+                    map_set_block(floor_x_1, top, 1, block++);
+                for (floor_x_2 = gap_left; floor_x_2 < gap_left + 128; floor_x_2 += 16)
+                    map_set_block(floor_x_2, top + 16, 1, block++);
+                for (floor_x_3 = gap_left + 16; floor_x_3 < gap_left + 128; floor_x_3 += 16)
+                    map_set_block(floor_x_3, top + 32, 1, block++);
                 body->steps++;
                 sound_play(SND_CRASH);
             } else {
@@ -331,7 +352,7 @@ void enemy_07_bee_blader(struct object *obj)
             }
         } else if (body->steps == (short)5) {
             if ((body->timer++) < (short)4) {
-                for (i2 = 0; i2 < 4; i2++) {
+                for (puff = 0; puff < 4; puff++) {
                     spawner.x = body->x - 64 + rand() % 128;
                     spawner.y = body->y + 16 + (rand() % 4 - 2);
                     spawner.aim_x = 0;
@@ -359,22 +380,22 @@ void enemy_07_bee_blader(struct object *obj)
         body->aim_x = push_x;
         body->aim_y = push_y;
     }
-    effect_rider_update(obj);
+    enemy_0C_rotor(obj);
 }
 
 /* its missile: once it's near X it turns up or down, one time */
 void enemy_09_missile(struct object *obj)
 {
-    if (!(unsigned char)(obj->state.all & 3)) {
+    if (!(unsigned char)(obj->state.all & (BIT(turned_up) | BIT(turned_down)))) {
         if (obj->x - player.x >= -48 && obj->x - player.x <= 48) {
             if (player.y > obj->y)
-                obj->state.b.s1 = 1;
+                obj->state.b.turned_down = 1;
             else if (player.y < obj->y)
-                obj->state.b.s0 = 1;
+                obj->state.b.turned_up = 1;
         }
     }
     obj->x += obj->facing.b.left ? -5 : 5;
-    if (obj->state.b.s0) {
+    if (obj->state.b.turned_up) {
         if (obj->timer == (short)0 || obj->timer == (short)1) {
             obj->y -= 2;
             obj->timer++;
@@ -383,7 +404,7 @@ void enemy_09_missile(struct object *obj)
             obj->y -= 5;
             object_set_frame(obj, &stage_frames[effect_set + 7]);
         }
-    } else if (obj->state.b.s1) {
+    } else if (obj->state.b.turned_down) {
         if (obj->timer == (short)0 || obj->timer == (short)1) {
             obj->y += 2;
             obj->timer++;
@@ -425,14 +446,14 @@ void enemy_0A_falling_piece(struct object *obj)
 }
 
 /* its rotor: goes with the next object, then flies off by itself; a sound every fourth frame */
-void effect_rider_update(struct object *obj)
+void enemy_0C_rotor(struct object *obj)
 {
     struct object *me, *on;
 
     me = obj;
     on = &obj[1];
     if (obj->flags.drawn) {
-        if (obj->state.b.s0) {
+        if (obj->state.b.flown_off) {
             obj->x--;
             obj->y--;
             if (obj->y < camera_y)
@@ -479,7 +500,7 @@ void enemy_0B_falling_block(struct object *obj)
     push_y = 0;
     for (i = 0; i < 14; i++)
         part[i] = &obj[i];
-    if (!part[0]->state.b.s0) {
+    if (!part[0]->state.b.landed) {
         for (i = 0; i < 14; i++) {
             part[i]->last_left = part[i]->left;
             part[i]->last_top = part[i]->top;
@@ -493,7 +514,7 @@ void enemy_0B_falling_block(struct object *obj)
             object_set_frame(part[i], part[i]->frame);
         }
         if (hit.b.floor) {
-            part[0]->state.b.s0 = 1;
+            part[0]->state.b.landed = 1;
             part[0]->steps = 0;
             shake = 15;
             x0 = rubble_spots[rubble_spot].x;

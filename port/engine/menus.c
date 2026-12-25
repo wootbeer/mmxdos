@@ -419,7 +419,7 @@ uint32_t e_ending_x(void)
             ({ uint32_t t1 = (0x290718 + (uint32_t)(((I16(0x2AFEE4)++) + 138)) * 0x58); uint32_t t2 = 0x2AFE67; CALL(0x121E9 /* object_set_frame */, t2, t1); });
         } else {
             if (I16(0x2AFEE4) <= (int16_t)(4)) {
-                ({ uint32_t t3 = (0x290718 + (uint32_t)(((I16(0x2AFEE4)++) + 80)) * 0x58); uint32_t t4 = 0x2AFE67; CALL(0x121E9 /* object_set_frame */, t4, t3); });
+                ({ uint32_t t3 = (0x290718 + (uint32_t)(((I16(0x2AFEE4)++) + (82 - 2))) * 0x58); uint32_t t4 = 0x2AFE67; CALL(0x121E9 /* object_set_frame */, t4, t3); });
             } else {
                 CALL(0x121E9 /* object_set_frame */, 0x2AFE67, 0x290718);
                 stands = 1;

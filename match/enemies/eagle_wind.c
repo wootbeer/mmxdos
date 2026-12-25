@@ -4,11 +4,11 @@
 extern int egg_set, camera_x;
 extern short sprite_list_2(int camera_x, int camera_y, struct object *obj, struct frame *frame);
 
-/* the wind from Storm Eagle's wings: pushes X */
+/* a stream that grows to 11 pieces, then moves on; harder on X when he is in it than above it */
 void enemy_6C_eagle_wind(struct object *obj)
 {
     long i;
-    long timer;
+    long first;                         /* of the three frames now: near end, middle, far end */
 
     if (!obj->flags.on_screen) {
         FLAGS_LOW(obj) |= F_DRAWN | F_IN_USE | F_ON_SCREEN;
@@ -18,18 +18,18 @@ void enemy_6C_eagle_wind(struct object *obj)
     }
     if (obj->flags.on_screen && (obj->x >= camera_x && obj->facing.b.left || obj->x <= camera_x + 0x13F
             && (!obj->facing.b.left))) {
-        timer = 3 * (obj->timer >> 1);
+        first = 3 * (obj->timer >> 1);
         obj->timer++;
         if (obj->timer > (short)7)
             obj->timer = 0;
         spawner.x = obj->x;
         spawner.y = obj->y;
         spawner.facing.all = obj->facing.all;
-        object_set_frame(&spawner, &stage_frames[egg_set + 21 + timer]);
+        object_set_frame(&spawner, &stage_frames[egg_set + 21 + first]);
         if (!(frame_parity & 1))
             sprite_list_2(camera_x, camera_y, &spawner, spawner.frame);
         for (i = 0; i < obj->steps; i++) {
-            object_set_frame(&spawner, &stage_frames[egg_set + 21 + (timer + 1)]);
+            object_set_frame(&spawner, &stage_frames[egg_set + 21 + (first + 1)]);
             if (!player.state.x.pulled) {
                 if (player.x >= spawner.left) {
                     if (player.x <= spawner.right) {
@@ -48,7 +48,7 @@ void enemy_6C_eagle_wind(struct object *obj)
             spawner.x += (obj->facing.b.left) ? (-16) : (16);
         }
         spawner.x -= (obj->facing.b.left) ? (-16) : (16);
-        object_set_frame(&spawner, &stage_frames[egg_set + 21 + (timer + 2)]);
+        object_set_frame(&spawner, &stage_frames[egg_set + 21 + (first + 2)]);
         if (!(frame_parity & 1))
             sprite_list_2(camera_x, camera_y, &spawner, spawner.frame);
         if (obj->steps > (short)10)

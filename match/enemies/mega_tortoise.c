@@ -1,130 +1,135 @@
-/* Mega tortoise: a big tortoise that throws grenades. */
+/* Mega Tortoise: a big tortoise that stands still and throws grenades from the two launchers on its shell. */
 #include "enemy.h"
 
 extern int type_slots[];                /* objects in a group, by type */
-extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
-extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
+extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */
+extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */
 extern int grenade_set, scratch;
 extern char mega_tortoise_script[];
 extern void drop_random_item(struct object *obj);
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern void object_spawn_at(struct object *obj, struct object *from, int dx, int dy, struct frame *frame);
 extern short object_hurt_player(struct object *obj);
-extern void palette_set_band(int band, int count, int set);
+extern void palette_set_band(int set, int band, int unused);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 extern short spawn_in_view(struct object *spot);
 extern short object_despawn_off(struct object *obj, struct object *group);
 
-/* a big tortoise that throws grenades */
+/* its state (the body's) */
+#define firing_1 s0                     /* the first launcher kicks back, the shell sinks */
+#define firing_2 s1                     /* the second */
+
+/* the group: a foot (obj), the second launcher, the shell, the first launcher, the body, which is
+ * what is hit, the other feet, and its head drawn over the body as it fires */
 void enemy_20_mega_tortoise(struct object *obj)
 {
-    long n;
-    struct object *part1;
-    struct object *part2;
-    struct object *part3;
-    struct object *part4;
-    struct object *part5;
-    struct object *part6;
+    long shell_down;
+    struct object *launcher_2;
+    struct object *shell;
+    struct object *launcher_1;
+    struct object *body;
+    struct object *feet;
+    struct object *head;
     long i;
 
-    part1 = &obj[1];
-    part2 = &obj[2];
-    part3 = &obj[3];
-    part4 = &obj[4];
-    part5 = &obj[5];
-    part6 = &obj[6];
-    if (object_despawn_off(part4, obj) != 0)
+    launcher_2 = &obj[1];
+    shell = &obj[2];
+    launcher_1 = &obj[3];
+    body = &obj[4];
+    feet = &obj[5];
+    head = &obj[6];
+    if (object_despawn_off(body, obj) != 0)
         obj->flags.in_use = 1;
-    else if (!part4->flags.on_screen) {
+    else if (!body->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
             scratch = obj->type;
-            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
             object_reset(obj, obj, 32, &stage_frames[grenade_set + 3], 0);
-            object_reset(part1, obj, 32, &stage_frames[grenade_set + 5], 0);
-            object_reset(part2, obj, 32, &stage_frames[grenade_set + 4], 0);
-            object_reset(part3, obj, 32, &stage_frames[grenade_set + 5], 0);
-            object_reset(part4, obj, 32, &stage_frames[grenade_set], 16);
-            object_reset(part5, obj, 32, &stage_frames[grenade_set + 2], 0);
-            object_reset(part6, obj, 32, &stage_frames[grenade_set + 1], 0);
-            part3->x = part2->boxes[4];
-            part3->y = part2->boxes[5];
-            object_set_frame(part3, &stage_frames[grenade_set + 5]);
-            part1->x = part2->boxes[6];
-            part1->y = part2->boxes[7];
-            object_set_frame(part1, &stage_frames[grenade_set + 5]);
+            object_reset(launcher_2, obj, 32, &stage_frames[grenade_set + 5], 0);
+            object_reset(shell, obj, 32, &stage_frames[grenade_set + 4], 0);
+            object_reset(launcher_1, obj, 32, &stage_frames[grenade_set + 5], 0);
+            object_reset(body, obj, 32, &stage_frames[grenade_set], 16);
+            object_reset(feet, obj, 32, &stage_frames[grenade_set + 2], 0);
+            object_reset(head, obj, 32, &stage_frames[grenade_set + 1], 0);
+            launcher_1->x = shell->points[4];
+            launcher_1->y = shell->points[5];
+            object_set_frame(launcher_1, &stage_frames[grenade_set + 5]);
+            launcher_2->x = shell->points[6];
+            launcher_2->y = shell->points[7];
+            object_set_frame(launcher_2, &stage_frames[grenade_set + 5]);
             obj->flags.drawn = 1;
-            part1->flags.drawn = 1;
-            part2->flags.drawn = 1;
-            part3->flags.drawn = 1;
-            FLAGS_LOW(part4) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
-            part5->flags.drawn = 1;
-            part4->weapon = 3;
-            part4->damage = 4;
+            launcher_2->flags.drawn = 1;
+            shell->flags.drawn = 1;
+            launcher_1->flags.drawn = 1;
+            FLAGS_LOW(body) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
+            feet->flags.drawn = 1;
+            body->weapon = 3;
+            body->damage = 4;
         }
-    } else if (part4->hits > (short)0) {
-        n = 0;
-        if (part4->state.b.s0) {
-            n = 2;
-            object_set_frame(part3, &stage_frames[grenade_set + 5 + (((part3->steps++) >> 1) + 1)]);
-            if (part3->steps > (short)3) {
-                part4->state.b.s0 = 0;
-                part6->flags.drawn = 0;
+    } else if (body->hits > (short)0) {
+        shell_down = 0;
+        if (body->state.b.firing_1) {
+            shell_down = 2;
+            object_set_frame(launcher_1, &stage_frames[grenade_set + 5 + (((launcher_1->steps++) >> 1) + 1)]);
+            if (launcher_1->steps > (short)3) {
+                body->state.b.firing_1 = 0;
+                head->flags.drawn = 0;
             }
-        } else if (part4->state.b.s1) {
-            n = 2;
-            object_set_frame(part1, &stage_frames[grenade_set + 5 + (((part1->steps++) >> 1) + 1)]);
-            if (part1->steps > (short)3) {
-                part4->state.b.s1 = 0;
-                part6->flags.drawn = 0;
+        } else if (body->state.b.firing_2) {
+            shell_down = 2;
+            object_set_frame(launcher_2, &stage_frames[grenade_set + 5 + (((launcher_2->steps++) >> 1) + 1)]);
+            if (launcher_2->steps > (short)3) {
+                body->state.b.firing_2 = 0;
+                head->flags.drawn = 0;
             }
         } else {
             anim_run(mega_tortoise_script, obj);
             switch (anim_cmd) {
-            case 1:
-                spawner.x = part3->boxes[4];
-                spawner.y = part3->boxes[5];
+            case 1:                     /* throws from the first launcher */
+                spawner.x = launcher_1->points[4];
+                spawner.y = launcher_1->points[5];
                 spawner.facing.all = 0;
                 object_spawn(&spawner, OBJ_TORTOISE_GRENADE);
                 object_spawn(&spawner, OBJ_TORTOISE_SMOKE);
-                part4->steps = 0;
-                part4->state.b.s0 = 1;
-                part3->steps = 0;
-                object_set_frame(part1, &stage_frames[grenade_set + 5]);
-                part6->flags.drawn = 1;
+                body->steps = 0;
+                body->state.b.firing_1 = 1;
+                launcher_1->steps = 0;
+                object_set_frame(launcher_2, &stage_frames[grenade_set + 5]);
+                head->flags.drawn = 1;
                 break;
-            case 2:
-                spawner.x = part1->boxes[4];
-                spawner.y = part1->boxes[5];
+            case 2:                     /* from the second */
+                spawner.x = launcher_2->points[4];
+                spawner.y = launcher_2->points[5];
                 spawner.facing.all = 0;
                 object_spawn(&spawner, OBJ_TORTOISE_GRENADE);
                 object_spawn(&spawner, OBJ_TORTOISE_SMOKE);
-                part4->steps = 0;
-                part4->state.b.s1 = 1;
-                part1->steps = 0;
-                object_set_frame(part3, &stage_frames[grenade_set + 5]);
-                part6->flags.drawn = 1;
+                body->steps = 0;
+                body->state.b.firing_2 = 1;
+                launcher_2->steps = 0;
+                object_set_frame(launcher_1, &stage_frames[grenade_set + 5]);
+                head->flags.drawn = 1;
                 break;
-            case 3:
-                part4->steps++;
+            case 3:                     /* breathes: the body goes down three pixels, again and again */
+                body->steps++;
                 break;
             }
         }
-        part4->y = part5->y + (part4->steps >> 2);
-        object_set_frame(part4, &stage_frames[grenade_set]);
-        object_spawn_at(part6, part4, 0, 0, &stage_frames[grenade_set + 1]);
-        object_spawn_at(part2, part4, 0, n, &stage_frames[grenade_set + 4]);
-        part3->x = part2->boxes[4];
-        part3->y = part2->boxes[5];
-        object_set_frame(part3, part3->frame);
-        part1->x = part2->boxes[6];
-        part1->y = part2->boxes[7];
-        object_set_frame(part1, part1->frame);
-        if (part4->steps > (short)11)
-            part4->steps = 0;
-        object_hurt_player(part4);
+        body->y = feet->y + (body->steps >> 2);
+        object_set_frame(body, &stage_frames[grenade_set]);
+        object_spawn_at(head, body, 0, 0, &stage_frames[grenade_set + 1]);
+        object_spawn_at(shell, body, 0, shell_down, &stage_frames[grenade_set + 4]);
+        launcher_1->x = shell->points[4];
+        launcher_1->y = shell->points[5];
+        object_set_frame(launcher_1, launcher_1->frame);
+        launcher_2->x = shell->points[6];
+        launcher_2->y = shell->points[7];
+        object_set_frame(launcher_2, launcher_2->frame);
+        if (body->steps > (short)11)
+            body->steps = 0;
+        object_hurt_player(body);
     } else {
-        object_spawn(part4, OBJ_EXPLOSION);
-        drop_random_item(part4);
+        object_spawn(body, OBJ_EXPLOSION);
+        drop_random_item(body);
         for (i = 0; i < type_slots[obj->type]; i++) {
             FLAGS(&obj[i]) = 0;
             obj[i].state.all = 0;

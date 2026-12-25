@@ -377,12 +377,33 @@ class Gen:
                 self.labels[va] = 'dat_%06X' % va
         for f in self.funcs:
             self.labels[f] = 'sub_%06X' % f
+        self.name_strings()
         # our names (decomp/symbols.txt)
         self.notes = {}
         for va, (name, note) in self.symbols.items():
             self.labels[va] = name
             if note:
                 self.notes[va] = note
+
+    def name_strings(self):
+        """dat_ labels with text at them: str_ and its first letters, and the address if another has them."""
+        img, seen = self.img, {}
+        for va in sorted(v for v, n in self.labels.items() if n and n.startswith('dat_')):
+            at = va - img.data_base
+            if not 0 <= at < img.data_stored:
+                continue
+            end = img.data.find(b'\0', at, at + 200)
+            text = bytes(img.data[at:end]) if end > 0 else b''
+            if len(text) < 4 or any(c not in b'\t\r\n\x1b' and not 32 <= c < 127 for c in text):
+                continue
+            word = re.sub(r'[^A-Za-z0-9]+', '_', text.decode('ascii')).strip('_').lower()[:28].strip('_')
+            if len(word) < 3:
+                continue
+            name = 'str_' + word
+            if name in seen:
+                name += '_%06X' % va
+            seen[name] = va
+            self.labels[va] = name
 
     # ---------------------------------------------------------------- text
     def ins_text(self, ins):

@@ -1,44 +1,48 @@
-/* Snowball: a snowball that grows as it rolls. */
+/* A snowball that rolls the way it faces, growing (and hurting more) as it goes. It bounces after a
+ * fall, and breaks on a wall. */
 #include "enemy.h"
 
 extern int probe_w;                     /* layer_render's probe: w, then dx at 29F230, h 29F25C, dy 29F234 */
-extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
-extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
+extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */
+extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */
 extern int probe_dy, probe_h, probe_dx, hold_set, scratch;
 extern char snowball_script[];
 extern void drop_random_item(struct object *obj);
 extern unsigned short layer_render(struct object *obj, int layer, int flags);
 extern short object_hurt_player(struct object *obj);
 extern void anim_run(struct anim_step *script, struct object *obj);
-extern void palette_set_band(int band, int count, int set);
+extern void palette_set_band(int set, int band, int unused);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 extern short spawn_in_view(struct object *spot);
 
-/* a snowball that grows as it rolls */
+/* its state */
+#define rolling  s0                     /* or falling */
+#define bouncing s1                     /* till it is down again */
+
 void enemy_2B_snowball(struct object *obj)
 {
     struct object *me;
-    long hurt;
+    long unused;
     unsigned short hit;
 
     me = obj;
-    hurt = 0;
+    unused = 0;
     if (!me->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
             scratch = obj->type;
-            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
             object_reset(me, obj, 43, &stage_frames[hold_set], 4);
             me->state.all = 0;
             FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->speed_y = 0;
-            *((unsigned char *)(((char *)me) + 174)) = 4;
+            *((unsigned char *)(((char *)me) + 174)) = MET_FLOOR;   /* its _ae: what it met last */
             me->timer = 0;
             me->weapon = 3;
             me->damage = 1;
             obj->anim_step = 0;
         }
     } else if (me->hits > (short)0) {
-        if (AS_INT(me->state) & 0x3) {
+        if (AS_INT(me->state) & (BIT(bouncing) | BIT(rolling))) {
             push_x = (me->facing.b.left) ? (-1) : (1);
             push_y = 0;
             probe_dy = -4;
@@ -61,14 +65,14 @@ void enemy_2B_snowball(struct object *obj)
                 me->damage = 3;
             else
                 me->timer = 32;
-            if ((!((*((int *)((unsigned char *)(((char *)me) + 174)))) & 0x4))
-                    && ((unsigned short)((unsigned short)hit & MET_FLOOR)) && me->state.b.s0) {
-                *((unsigned char *)(&me->state)) &= ~3;
-                me->state.b.s1 = 1;
+            if ((!((*((int *)((unsigned char *)(((char *)me) + 174)))) & MET_FLOOR))
+                    && ((unsigned short)((unsigned short)hit & MET_FLOOR)) && me->state.b.rolling) {
+                *((unsigned char *)(&me->state)) &= ~(BIT(bouncing) | BIT(rolling));
+                me->state.b.bouncing = 1;
                 me->speed_y = -6;
-            } else if (me->state.b.s1 && ((unsigned short)((unsigned short)hit & MET_FLOOR))) {
-                *((unsigned char *)(&me->state)) &= ~3;
-                me->state.b.s0 = 1;
+            } else if (me->state.b.bouncing && ((unsigned short)((unsigned short)hit & MET_FLOOR))) {
+                *((unsigned char *)(&me->state)) &= ~(BIT(bouncing) | BIT(rolling));
+                me->state.b.rolling = 1;
                 obj->anim_step++;
             }
             *((unsigned char *)(((char *)me) + 174)) = hit;
@@ -99,8 +103,8 @@ void enemy_2B_snowball(struct object *obj)
         } else {
             anim_run(snowball_script, obj);
             switch (anim_cmd) {
-            case 1:
-                me->state.b.s0 = 1;
+            case 1:                 /* rolls */
+                me->state.b.rolling = 1;
                 break;
             }
         }

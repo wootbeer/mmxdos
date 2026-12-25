@@ -1,8 +1,9 @@
-/* Gun Volt: the wall's cannon behind a hatch, and the wall it opens. */
+/* Gun Volt: a big robot on two legs. It bobs, crouches, opens its covers, fires twice, shuts
+ * them and stands up. Type 0x67 stands before a wall, which slides open once it is destroyed. */
 #include "enemy.h"
 
-extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
-extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
+extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */
+extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */
 extern int scratch;
 extern int shot_set;
 extern int type_slots[];                /* objects in a group, by type */
@@ -11,33 +12,42 @@ extern void drop_random_item(struct object *obj);
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern void anim_goto(struct anim_step *script, struct object *obj, unsigned short label);
 extern short object_hurt_player(struct object *obj);
-extern void palette_set_band(unsigned short band, unsigned short count, unsigned short set);
+extern void palette_set_band(unsigned short set, unsigned short band, unsigned short unused);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, short hits);
 extern short spawn_in_view(struct object *spot);
 extern short object_despawn_off(struct object *obj, struct object *group);
 extern void map_copy_area(int x, int y, int w, int h, int to_x, int to_y, int layer);
 extern void object_spawn_at(struct object *obj, struct object *from, int dx, int dy, struct frame *frame);
-#define FIRE(n, t) spawner.x = body->boxes[n]; spawner.y = body->boxes[n + 1]; spawner.facing.all = 0x80; object_spawn(&spawner, t)
+/* the body's state */
+#define bobbing     s0                  /* five frames, a pixel down each */
+#define crouching   s1                  /* the legs fold, the body comes down with them */
+#define opening     s2                  /* the covers fold back, the launchers come up */
+#define closing     s3                  /* the launchers go, the covers shut */
+#define standing_up s4                  /* the legs stretch again */
+
+/* a shot from the place at points[n]; a shell from any of its four */
+#define FIRE(n, t) spawner.x = body->points[n]; spawner.y = body->points[n + 1]; \
+    spawner.facing.all = 0x80; object_spawn(&spawner, t)
 #define FIRE_ANY() \
     switch (rand() & 3) { \
-    case 0: spawner.x = body->boxes[4]; spawner.y = body->boxes[5]; break; \
-    case 1: spawner.x = body->boxes[6]; spawner.y = body->boxes[7]; break; \
-    case 2: spawner.x = body->boxes[8]; spawner.y = body->boxes[9]; break; \
-    case 3: spawner.x = body->boxes[10]; spawner.y = body->boxes[11]; break; \
+    case 0: spawner.x = body->points[4]; spawner.y = body->points[5]; break; \
+    case 1: spawner.x = body->points[6]; spawner.y = body->points[7]; break; \
+    case 2: spawner.x = body->points[8]; spawner.y = body->points[9]; break; \
+    case 3: spawner.x = body->points[10]; spawner.y = body->points[11]; break; \
     } \
     spawner.facing.all = 0x80; \
     object_spawn(&spawner, OBJ_GUN_VOLT_SHELL)
 
-/* the hatch opens, the cannon rises and fires a shell or two bombs, as its script says; type 0x55's wall slides open when it's beaten */
+/* the group: its legs (obj too), its body, which is what is hit, the covers and the launchers behind them */
 void enemy_1A_gun_volt(struct object *obj)
 {
-    struct object *me, *body, *barrel, *recoil;
+    struct object *legs, *body, *covers, *launchers;
     int i;
 
-    me = obj;
+    legs = obj;
     body = &obj[1];
-    barrel = &obj[2];
-    recoil = &obj[3];
+    covers = &obj[2];
+    launchers = &obj[3];
     if (body->hits > 0 && object_despawn_off(body, obj) != 0) {
         obj->flags.in_use = 1;
         return;
@@ -45,131 +55,131 @@ void enemy_1A_gun_volt(struct object *obj)
     if (!body->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
             scratch = obj->type;
-            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
             object_reset(body, obj, scratch, &stage_frames[shot_set], 16);
-            object_reset(me, obj, scratch, &stage_frames[shot_set + 1], 0);
-            object_reset(barrel, obj, scratch, &stage_frames[shot_set + 6], 0);
-            object_reset(recoil, obj, scratch, &stage_frames[shot_set + 10], 0);
+            object_reset(legs, obj, scratch, &stage_frames[shot_set + 1], 0);
+            object_reset(covers, obj, scratch, &stage_frames[shot_set + 6], 0);
+            object_reset(launchers, obj, scratch, &stage_frames[shot_set + 10], 0);
             FLAGS_LOW(body) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
-            me->flags.drawn = 1;
-            barrel->flags.drawn = 1;
+            legs->flags.drawn = 1;
+            covers->flags.drawn = 1;
             body->weapon = 3;
             body->damage = 3;
         }
         return;
     }
     if (body->hits > 0) {
-        if (body->state.b.s0) {
-            body->x = me->boxes[1];
-            body->y = me->boxes[3] + body->steps;
+        if (body->state.b.bobbing) {
+            body->x = legs->points[1];
+            body->y = legs->points[3] + body->steps;
             object_set_frame(body, &stage_frames[shot_set]);
-            object_spawn_at(barrel, body, 0, 0, &stage_frames[shot_set + 6]);
-            object_spawn_at(recoil, body, 0, 0, recoil->frame);
+            object_spawn_at(covers, body, 0, 0, &stage_frames[shot_set + 6]);
+            object_spawn_at(launchers, body, 0, 0, launchers->frame);
             body->steps++;
             if (body->steps > (short)4)
-                body->state.b.s0 = 0;
-        } else if (body->state.b.s1) {
-            object_set_frame(me, &stage_frames[shot_set + 1 + me->steps++]);
-            body->x = me->boxes[1];
-            body->y = me->boxes[3];
+                body->state.b.bobbing = 0;
+        } else if (body->state.b.crouching) {
+            object_set_frame(legs, &stage_frames[shot_set + 1 + legs->steps++]);
+            body->x = legs->points[1];
+            body->y = legs->points[3];
             object_set_frame(body, body->frame);
-            object_spawn_at(barrel, body, 0, 0, &stage_frames[shot_set + 6]);
-            object_spawn_at(recoil, body, 0, 0, recoil->frame);
-            if (me->steps > (short)4)
-                body->state.b.s1 = 0;
-        } else if (body->state.b.s4) {
-            object_set_frame(me, &stage_frames[shot_set + 1 + me->steps--]);
-            body->x = me->boxes[1];
-            body->y = me->boxes[3];
+            object_spawn_at(covers, body, 0, 0, &stage_frames[shot_set + 6]);
+            object_spawn_at(launchers, body, 0, 0, launchers->frame);
+            if (legs->steps > (short)4)
+                body->state.b.crouching = 0;
+        } else if (body->state.b.standing_up) {
+            object_set_frame(legs, &stage_frames[shot_set + 1 + legs->steps--]);
+            body->x = legs->points[1];
+            body->y = legs->points[3];
             object_set_frame(body, body->frame);
-            object_spawn_at(barrel, body, 0, 0, &stage_frames[shot_set + 6]);
-            object_spawn_at(recoil, body, 0, 0, recoil->frame);
-            if (me->steps < (short)0)
-                body->state.b.s4 = 0;
-        } else if (body->state.b.s2) {
-            if (barrel->steps++ < (short)3)
+            object_spawn_at(covers, body, 0, 0, &stage_frames[shot_set + 6]);
+            object_spawn_at(launchers, body, 0, 0, launchers->frame);
+            if (legs->steps < (short)0)
+                body->state.b.standing_up = 0;
+        } else if (body->state.b.opening) {
+            if (covers->steps++ < (short)3)
                 body->x--;
             else
                 body->x++;
-            barrel->steps++;
+            covers->steps++;
             object_set_frame(body, body->frame);
-            object_spawn_at(barrel, body, 0, 0, &stage_frames[shot_set + 6 + (barrel->steps >> 1)]);
-            if (barrel->steps < (short)6) {
-                object_spawn_at(recoil, body, 0, 0, &stage_frames[shot_set + 10 + (barrel->steps >> 1)]);
-                recoil->flags.drawn = 1;
+            object_spawn_at(covers, body, 0, 0, &stage_frames[shot_set + 6 + (covers->steps >> 1)]);
+            if (covers->steps < (short)6) {
+                object_spawn_at(launchers, body, 0, 0, &stage_frames[shot_set + 10 + (covers->steps >> 1)]);
+                launchers->flags.drawn = 1;
             } else
-                object_spawn_at(recoil, body, 0, 0, &stage_frames[shot_set + 12]);
-            if (barrel->steps > (short)5)
-                body->state.b.s2 = 0;
-        } else if (body->state.b.s3) {
-            object_set_frame(barrel, &stage_frames[shot_set + 6 + barrel->steps--]);
-            if (barrel->steps < (short)0)
-                body->state.b.s3 = 0;
-            if (recoil->steps >= (short)0)
-                object_set_frame(recoil, &stage_frames[shot_set + 10 + recoil->steps--]);
+                object_spawn_at(launchers, body, 0, 0, &stage_frames[shot_set + 12]);
+            if (covers->steps > (short)5)
+                body->state.b.opening = 0;
+        } else if (body->state.b.closing) {
+            object_set_frame(covers, &stage_frames[shot_set + 6 + covers->steps--]);
+            if (covers->steps < (short)0)
+                body->state.b.closing = 0;
+            if (launchers->steps >= (short)0)
+                object_set_frame(launchers, &stage_frames[shot_set + 10 + launchers->steps--]);
             else
-                recoil->flags.drawn = 0;
+                launchers->flags.drawn = 0;
         } else {
             anim_run(gun_volt_script, obj);
             switch (anim_cmd) {
-            case 1:
-                if (me->timer--) {
+            case 1:                     /* bobs, timer times */
+                if (legs->timer--) {
                     body->steps = 0;
-                    body->state.b.s0 = 1;
+                    body->state.b.bobbing = 1;
                 } else
                     obj->anim_step++;
                 break;
-            case 2:
-                body->state.b.s1 = 1;
-                me->steps = 0;
+            case 2:                     /* crouches */
+                body->state.b.crouching = 1;
+                legs->steps = 0;
                 break;
-            case 5:
-                body->state.b.s4 = 1;
-                me->steps = 4;
+            case 5:                     /* stands up */
+                body->state.b.standing_up = 1;
+                legs->steps = 4;
                 break;
-            case 3:
-                body->state.b.s2 = 1;
-                barrel->steps = 0;
-                recoil->steps = 0;
+            case 3:                     /* opens the covers */
+                body->state.b.opening = 1;
+                covers->steps = 0;
+                launchers->steps = 0;
                 object_spawn(body, OBJ_GUN_VOLT_FLASH);
                 break;
-            case 4:
-                body->state.b.s3 = 1;
-                barrel->steps = 3;
-                recoil->steps = 2;
+            case 4:                     /* shuts them */
+                body->state.b.closing = 1;
+                covers->steps = 3;
+                launchers->steps = 2;
                 break;
-            case 6:
+            case 6:                     /* a shell, or two shots along the floor and no more */
                 if ((unsigned char)(rand() & 1)) {
                     FIRE_ANY();
                 } else {
-                    FIRE(6, 17);
-                    FIRE(10, 17);
-                    anim_goto(gun_volt_script, obj, 0x8001);
+                    FIRE(6, OBJ_GUN_VOLT_FLOOR_SHOT);
+                    FIRE(10, OBJ_GUN_VOLT_FLOOR_SHOT);
+                    anim_goto(gun_volt_script, obj, 0x8001); /* the end of the kick, then shuts */
                 }
                 body->timer = 0;
                 break;
-            case 7:
+            case 7:                     /* a second shell */
                 FIRE_ANY();
                 body->timer = 0;
                 break;
-            case 8:
+            case 8:                     /* kicks back from the shot */
                 if (body->timer < (short)3)
                     body->x++;
                 else
                     body->x--;
                 object_set_frame(body, body->frame);
-                object_spawn_at(barrel, body, 0, 0, barrel->frame);
+                object_spawn_at(covers, body, 0, 0, covers->frame);
                 body->timer++;
                 if (body->timer > (short)5) {
-                    object_spawn_at(recoil, body, 0, 0, &stage_frames[shot_set + 12]);
+                    object_spawn_at(launchers, body, 0, 0, &stage_frames[shot_set + 12]);
                     obj->anim_step++;
                 } else
-                    object_spawn_at(recoil, body, 0, 0, &stage_frames[shot_set + 10]);
+                    object_spawn_at(launchers, body, 0, 0, &stage_frames[shot_set + 10]);
                 break;
             }
         }
         object_hurt_player(body);
-    } else if (obj->type == 26) {
+    } else if (obj->type == 0x1A) {
         object_spawn(body, OBJ_EXPLOSION);
         drop_random_item(body);
         for (i = 0; i < type_slots[obj->type]; i++) {
@@ -177,7 +187,7 @@ void enemy_1A_gun_volt(struct object *obj)
             obj[i].state.all = 0;
         }
     } else {
-        if (body->flags.drawn) {
+        if (body->flags.drawn) {        /* the first frame: the wall starts to open at its middle */
             object_spawn(body, OBJ_EXPLOSION);
             drop_random_item(body);
             for (i = 0; i < type_slots[obj->type]; i++) {
@@ -187,8 +197,8 @@ void enemy_1A_gun_volt(struct object *obj)
             obj->flags.in_use = 1;
             obj->left = obj->spawn_x - 16;
             obj->right = obj->spawn_x;
-            obj->boxes[0] = obj->range_left + 232;
-            obj->boxes[1] = obj->range_left + 248;
+            obj->points[0] = obj->range_left + 232;
+            obj->points[1] = obj->range_left + 248;
             obj->top = obj->spawn_y - 96;
             obj->aim_x = 1;
             obj->steps = 0;
@@ -200,26 +210,26 @@ void enemy_1A_gun_volt(struct object *obj)
         }
         obj->steps++;
         if (!(unsigned char)(obj->steps & 3)) {
-            map_copy_area(obj->boxes[0], obj->check_top, obj->aim_x, 6, obj->left, obj->top, 1);
-            map_copy_area(obj->boxes[1], obj->check_top, obj->aim_x, 6, obj->right, obj->top, 1);
-            map_copy_area(obj->boxes[0], obj->check_top, obj->aim_x, 6, obj->left, obj->top, 2);
-            map_copy_area(obj->boxes[1], obj->check_top, obj->aim_x, 6, obj->right, obj->top, 2);
+            map_copy_area(obj->points[0], obj->check_top, obj->aim_x, 6, obj->left, obj->top, 1);
+            map_copy_area(obj->points[1], obj->check_top, obj->aim_x, 6, obj->right, obj->top, 1);
+            map_copy_area(obj->points[0], obj->check_top, obj->aim_x, 6, obj->left, obj->top, 2);
+            map_copy_area(obj->points[1], obj->check_top, obj->aim_x, 6, obj->right, obj->top, 2);
             if ((obj->steps >> 2) < 2) {
                 obj->left -= 32;
                 obj->right += 16;
-                obj->boxes[0] -= 32;
-                obj->boxes[1] += 16;
+                obj->points[0] -= 32;
+                obj->points[1] += 16;
                 obj->aim_x = 2;
             } else if ((obj->steps >> 2) < 7) {
                 obj->left -= 32;
                 obj->right += 32;
-                obj->boxes[0] -= 32;
-                obj->boxes[1] += 32;
+                obj->points[0] -= 32;
+                obj->points[1] += 32;
             } else if ((obj->steps >> 2) < 8) {
                 obj->left -= 48;
                 obj->right += 32;
-                obj->boxes[0] -= 48;
-                obj->boxes[1] += 32;
+                obj->points[0] -= 48;
+                obj->points[1] += 32;
                 obj->aim_x = 3;
             } else {
                 FLAGS(obj) = 0;

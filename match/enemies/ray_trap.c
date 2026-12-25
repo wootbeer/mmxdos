@@ -1,21 +1,21 @@
-/* Ray trap: fires a ray when a sensor (0x3E, 0x3F) sees X. */
+/* Ray Trap: it hovers, and fires a ray at X once a sensor (0x3E, 0x3F) sees him within 160 pixels of
+ * it, but not upward. Shots don't hurt it: its hits are never looked at. */
 #include "enemy.h"
 
-extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
+extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */
 extern unsigned char game_flags;        /* G_ in names.h */
-extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
+extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */
 extern char ray_trap_script[];
 extern int fuse_set, scratch;
 extern void object_save_box(struct object *obj);
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern void object_aim_at(struct object *obj, int x, int y, int speed);
 extern short object_hurt_player(struct object *obj);
-extern void palette_set_band(int band, int count, int set);
+extern void palette_set_band(int set, int band, int unused);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 extern short spawn_in_view(struct object *spot);
 extern short object_despawn_off(struct object *obj, struct object *group);
 
-/* fires a ray when a sensor (0x3E, 0x3F) sees X */
 void enemy_3D_ray_trap(struct object *obj)
 {
     struct object *me;
@@ -28,7 +28,7 @@ void enemy_3D_ray_trap(struct object *obj)
     else if (!me->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
             scratch = obj->type;
-            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
             object_reset(me, obj, 61, &stage_frames[fuse_set], 1);
             FLAGS_LOW(me) |= F_SOLID | F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->weapon = 0;
@@ -41,7 +41,7 @@ void enemy_3D_ray_trap(struct object *obj)
         object_save_box(me);
         anim_run(ray_trap_script, obj);
         switch (anim_cmd) {
-        case 2:
+        case 2:                     /* fires at X, in the picture nearest to the slant */
             me->steps = 4;
             object_aim_at(me, player.x, player.y, 2);
             if (AS_INT(obj->step_x) & 0x80)
@@ -70,7 +70,7 @@ void enemy_3D_ray_trap(struct object *obj)
                 sound_play(SND_RAY);
             }
             break;
-        case 3:
+        case 3:                     /* bobs, till a sensor sees X */
             if (AS_INT(me->timer) & 0x1) {
                 if (me->timer < (short)4 || me->timer > (short)11)
                     me->aim_y = 1;

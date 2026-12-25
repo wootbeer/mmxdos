@@ -14,7 +14,7 @@ through yet. See [docs/PLAN.md](docs/PLAN.md).
 
 - **Done:** the whole of `MMXRUN.EXE` builds from NASM source back to the original, byte for
   byte (SHA-1 match), with every relocation made from the source.
-- **Done:** 804 of about 1,520 routines named (`decomp/symbols.txt`), every enemy and boss among them ([ENEMIES.md](docs/ENEMIES.md): what each is, and which stages it's in). A test rig (`rig/`) runs the original
+- **Done:** every routine of the game's own has a name, and so do some 760 of its variables and tables (`decomp/symbols.txt`); the routines still numbered are the C and sound libraries'. The enemies and bosses are in [ENEMIES.md](docs/ENEMIES.md): what each is, and which stages it's in. A test rig (`rig/`) runs the original
   code on an emulated 386 and checks C routines against it: every stage loads with the game's
   own code, and the C routines (`game/`) match the original on every check.
 - **Done:** the rig plays the game from `main`: logos, intro, title, stages, with scripted

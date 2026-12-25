@@ -1040,7 +1040,7 @@ void enemy_02_car(uint32_t obj)
    a frame he climbs into). A script (anim_run) says: drop (1), walk (2, 0x20 frames, two
    pixels a frame), mount (3: the roller shows), settle (4, 5); then it's a roller (0x12).
    Off the ground, he's gone. */
-void enemy_11_roller_rider(uint32_t obj)
+void enemy_11_ball_alone(uint32_t obj)
 {
     uint32_t rider = obj + OBJ_SIZE;
     I32(PROBE_DX) = -0x10;
@@ -1942,7 +1942,7 @@ static void midboss_blocks(int32_t x0, int32_t y0, uint32_t table)
 }
 
 /* Enemies 7 and 8: the intro's mid-boss, in arena 0 or 1: a carrier (the first, which carries
-   X when he's on it, effect_rider_update), its body (+1, 32 hits, hurting), its shots (+2,
+   X when he's on it, enemy_0C_rotor), its body (+1, 32 hits, hurting), its shots (+2,
    type 9, now and then; +3, type 0xA, ten at a time), two more it sends (+0x12 and +0x14, type
    0x11, rarely) and a wall of 14 (+4 to +0x11, type 0xB). With X at the arena the camera
    slides there and holds; it drops in from 0x40 above, and bobs between its limits (+0x71,
@@ -2027,7 +2027,7 @@ void enemy_07_bee_blader(uint32_t obj)
                 U8(GAME_FLAGS) |= 0x10;
             }
         }
-        effect_rider_update(obj);
+        enemy_0C_rotor(obj);
         return;
     }
     if (I32(body + OBJ_WRECK_TIME) > 0) {               /* fighting */
@@ -2096,12 +2096,12 @@ void enemy_07_bee_blader(uint32_t obj)
             U8(s + OBJ_STATE + 1) |= 0x40;
         }
         object_hurt_player(body);
-        effect_rider_update(obj);
+        enemy_0C_rotor(obj);
         return;
     }
     int16_t step = I16(body + OBJ_STEPS);               /* beaten: crashing through the floor */
     if (step >= 6) {
-        effect_rider_update(obj);
+        enemy_0C_rotor(obj);
         return;
     }
     I32(body + OBJ_LAST_LEFT) = I32(body + OBJ_LEFT);
@@ -2193,7 +2193,7 @@ void enemy_07_bee_blader(uint32_t obj)
     }
     I32(body + OBJ_AIM_X) = I32(PUSH_X);
     I32(body + OBJ_AIM_Y) = I32(PUSH_Y);
-    effect_rider_update(obj);
+    enemy_0C_rotor(obj);
 }
 
 #define LOAD_STAGE_BLOCKS 0x011D7D  /* (name, layer, ?, dest): LVL\name.BLS into a layer */

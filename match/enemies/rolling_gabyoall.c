@@ -1,19 +1,24 @@
-/* Rolling gabyoall: rolls around pipes. */
+/* Rolling Gabyoall: rolls round a pipe as it goes along it, half the time behind it, and turns back at the
+ * ends of its range, by chance, or towards X when he is far. */
 #include "enemy.h"
 
-extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
+extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */
 extern int pipe_roller_set, scratch;
 extern short object_hurt_player(struct object *obj);
-extern void palette_set_band(int band, int count, int set);
+extern void palette_set_band(int set, int band, int unused);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 extern short spawn_in_view(struct object *spot);
 extern short object_despawn_off(struct object *obj, struct object *group);
 
-/* rolls around pipes */
+/* its state */
+#define paused   s0                     /* 30 frames, at one side of the pipe */
+#define half_way s1                     /* which side: half a turn on from the first */
+
+/* turn: the eighths of a turn it has made; 1 to 3 are behind the pipe */
 void enemy_57_rolling_gabyoall(struct object *obj)
 {
-    long n;
-    long steps2;
+    long distance;
+    long turn;
     struct object *me;
 
     me = obj;
@@ -22,7 +27,7 @@ void enemy_57_rolling_gabyoall(struct object *obj)
     else if (!me->flags.on_screen) {
         if (spawn_in_view(me) != 0) {
             scratch = me->type;
-            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
             object_reset(me, me, 87, &stage_frames[pipe_roller_set], 1);
             FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->weapon = 0;
@@ -31,7 +36,7 @@ void enemy_57_rolling_gabyoall(struct object *obj)
             me->damage = 3;
             me->speed_x = 2;
             me->y -= 8;
-            me->state.b.s0 = 0;
+            me->state.b.paused = 0;
         }
     } else {
         me->x += me->speed_x;
@@ -49,49 +54,49 @@ void enemy_57_rolling_gabyoall(struct object *obj)
             me->speed_x = -me->speed_x;
             me->timer = 0;
         }
-        n = player.x - me->x;
-        if (n < 0)
-            n = -n;
-        if (n >= 0xA0 && (!(((long)rand()) % 3)) && (player.x > me->x && me->speed_x < 0
+        distance = player.x - me->x;
+        if (distance < 0)
+            distance = -distance;
+        if (distance >= 0xA0 && (!(((long)rand()) % 3)) && (player.x > me->x && me->speed_x < 0
                 || player.x < me->x && me->speed_x > 0)) {
             me->speed_x = -me->speed_x;
             me->timer = 0;
         }
-        if (!me->state.b.s0) {
-            steps2 = me->steps / 3 % 8;
-            if (steps2 <= 3 && steps2 >= 1)
+        if (!me->state.b.paused) {
+            turn = me->steps / 3 % 8;
+            if (turn <= 3 && turn >= 1)
                 me->flags.list_0 = 1;
             else
                 me->flags.list_0 = 0;
-            switch (steps2) {
+            switch (turn) {
             case 0:
             case 1:
-                me->frame = &stage_frames[pipe_roller_set + steps2];
+                me->frame = &stage_frames[pipe_roller_set + turn];
                 break;
             case 2:
                 me->flags.drawn = 0;
                 break;
             default:
                 me->flags.drawn = 1;
-                me->frame = &stage_frames[steps2 - 1 + pipe_roller_set];
+                me->frame = &stage_frames[turn - 1 + pipe_roller_set];
                 break;
             }
             me->steps++;
             me->steps %= 24;
-            if (((!steps2) || steps2 == 4) && (!(((long)rand()) % 5))) {
-                if (steps2 == 4)
-                    me->state.b.s1 = 1;
+            if (((!turn) || turn == 4) && (!(((long)rand()) % 5))) {
+                if (turn == 4)
+                    me->state.b.half_way = 1;
                 else
-                    me->state.b.s1 = 0;
-                me->state.b.s0 = 1;
+                    me->state.b.half_way = 0;
+                me->state.b.paused = 1;
                 me->steps = 30;
             }
             me->timer++;
         } else {
             me->steps--;
             if (me->steps == (short)0) {
-                me->state.b.s0 = 0;
-                me->steps = (me->state.b.s1) ? (12) : (0);
+                me->state.b.paused = 0;
+                me->steps = (me->state.b.half_way) ? (12) : (0);
             }
         }
         object_set_frame(me, me->frame);

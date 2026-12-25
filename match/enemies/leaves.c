@@ -1,12 +1,11 @@
-/* Leaves: leaves flying up where X lands. */
+/* Leaves that fly up, 12 of them, where X comes down to this spot. */
 #include "enemy.h"
 
-extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
+extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */
 extern int scratch, leaf_set;
-extern void palette_set_band(int band, int count, int set);
+extern void palette_set_band(int set, int band, int unused);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 
-/* leaves flying up where X lands */
 void enemy_56_leaves(struct object *obj)
 {
     long i;
@@ -16,7 +15,7 @@ void enemy_56_leaves(struct object *obj)
     if (!obj->flags.on_screen) {
         if (player.y >= obj->spawn_y && player.type == XT_PLAY) {
             scratch = obj->type;
-            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
             object_reset(me, me, 86, &stage_frames[leaf_set], 0);
             me->flags.on_screen = 1;
             me->steps = 0;

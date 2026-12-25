@@ -306,7 +306,7 @@ void w_game_loop(uint32_t base)
     I16(0x2AF7A8) = 1;
     I32(0x29F1F4) = 0;
     I32(0x29F1C8) &= 0x1FF;
-    STEP(1, 0x33230 /* x_frames_load */, (U16(0x2AF790) & 15));
+    STEP(1, 0x33230 /* x_frames_load */, (U16(0x2AF790) & 0xF));
     STEP(2, 0x33276 /* weapon_load */, 0);
     while (I16(0x2AF7A8) && (I32(0x29F200) != (-1))) {
         if (I32(0x29F1F0) <= 0) {
@@ -330,7 +330,7 @@ void w_game_loop(uint32_t base)
                 }
             }
             STEP0(5, 0x165EE /* maverick_intro */);
-            STEP(6, 0x33230 /* x_frames_load */, (U16(0x2AF790) & 15));
+            STEP(6, 0x33230 /* x_frames_load */, (U16(0x2AF790) & 0xF));
             I32(0x29EFE8) = 0;
             STEP0(7, U32(0x83B86 + (uint32_t)(I32(0x29F1F4)) * 0x4));
             I32(0x29F1B4) = (int32_t)RESULT;
@@ -802,19 +802,19 @@ void w_game_loop(uint32_t base)
                             switch (v->n) {
                             case 0:
                                 U16(0x2AF790) ^= 1;
-                                STEP(79, 0x33230 /* x_frames_load */, (U16(0x2AF790) & 15));
+                                STEP(79, 0x33230 /* x_frames_load */, (U16(0x2AF790) & 0xF));
                                 break;
                             case 1:
                                 U16(0x2AF790) ^= 2;
-                                STEP(80, 0x33230 /* x_frames_load */, (U16(0x2AF790) & 15));
+                                STEP(80, 0x33230 /* x_frames_load */, (U16(0x2AF790) & 0xF));
                                 break;
                             case 2:
                                 U16(0x2AF790) ^= 4;
-                                STEP(81, 0x33230 /* x_frames_load */, (U16(0x2AF790) & 15));
+                                STEP(81, 0x33230 /* x_frames_load */, (U16(0x2AF790) & 0xF));
                                 break;
                             case 3:
                                 U16(0x2AF790) ^= 8;
-                                STEP(82, 0x33230 /* x_frames_load */, (U16(0x2AF790) & 15));
+                                STEP(82, 0x33230 /* x_frames_load */, (U16(0x2AF790) & 0xF));
                                 break;
                             case 4:
                                 if (I32(0x29F1F4) == 0) {
@@ -965,8 +965,8 @@ void w_game_loop(uint32_t base)
                                 I32(0x29EC24) = 14;
                                 I32(0x29EC28) = 14;
                                 I32(0x29EC2C) = 14;
-                                U16(0x2AF790) |= 31;
-                                STEP(87, 0x33230 /* x_frames_load */, (U16(0x2AF790) & 15));
+                                U16(0x2AF790) |= 0x1F;
+                                STEP(87, 0x33230 /* x_frames_load */, (U16(0x2AF790) & 0xF));
                                 v->n = 10;
                                 break;
                             case 11:
@@ -974,7 +974,7 @@ void w_game_loop(uint32_t base)
                                 if (I32(0x2AF790) & 0x10) {
                                     U16(0x2AF790) |= 8;
                                 }
-                                STEP(88, 0x33230 /* x_frames_load */, (U16(0x2AF790) & 15));
+                                STEP(88, 0x33230 /* x_frames_load */, (U16(0x2AF790) & 0xF));
                                 break;
                             }
                             break;
@@ -2502,7 +2502,7 @@ void w_maverick_intro(uint32_t base)
         I32((at + 0x240) + 0x25) = 288;
         I32((at + 0x240) + 0x31) = 200;
         U8((at + 0x240) + 0x7F) = 0;
-        STEP(22, 0x189C6 /* sound_play */, 49);
+        STEP(22, 0x189C6 /* sound_play */, 0x31);
         for (v->j = 0; v->j < 8; v->j++) {
             I32((at + 0xC0) + 0x25) += 32;
             I32((at + 0xC0) + 0x31) += 24;
@@ -2607,7 +2607,7 @@ void w_maverick_intro(uint32_t base)
         I32(0x1376E6) = (v->y & 15);
         STEP0(67, 0x3377B /* screen_present */);
     }
-    STEP(68, 0x189C6 /* sound_play */, 50);
+    STEP(68, 0x189C6 /* sound_play */, 0x32);
     v->i = 0;
     do {
         I32(0x1376E6) = (v->y & 15);

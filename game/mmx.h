@@ -231,7 +231,7 @@ int view_gives_way(uint32_t obj);
     X(0x023197, object_draw,        void,     (uint32_t obj, uint32_t priority)) \
     X(0x01BC6D, sprite_list_4,      uint32_t, (uint32_t x, uint32_t y, uint32_t obj, uint32_t frame)) \
     X(0x01BCC9, meter_draw,         void,     (int32_t x, int32_t y, int32_t units, int32_t max, uint32_t frame)) \
-    X(0x04FB6F, effect_rider_update, void,    (uint32_t obj)) \
+    X(0x04FB6F, enemy_0C_rotor, void,    (uint32_t obj)) \
     X(0x022BE5, energy_pickup_update, void,   (uint32_t obj)) \
     X(0x0592CB, scripted_group_update, void,  (uint32_t obj)) \
     X(0x04BD48, bomb_update,        void,     (uint32_t obj)) \
@@ -303,7 +303,7 @@ int view_gives_way(uint32_t obj);
     X(0x058E4F, enemy_06_crusher,    void,     (uint32_t obj)) \
     X(0x053AE9, enemy_0E_jamminger,    void,     (uint32_t obj)) \
     X(0x05504C, enemy_02_car,    void,     (uint32_t obj)) \
-    X(0x05310F, enemy_11_roller_rider,    void,     (uint32_t obj)) \
+    X(0x05310F, enemy_11_ball_alone,    void,     (uint32_t obj)) \
     X(0x0587D9, enemy_05_crane,    void,     (uint32_t obj)) \
     X(0x05271A, enemy_13_battleship,    void,     (uint32_t obj)) \
     X(0x04EB07, enemy_07_bee_blader,    void,     (uint32_t obj)) \

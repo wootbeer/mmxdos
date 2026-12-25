@@ -128,11 +128,11 @@ void object_00_explosion(struct object *obj)
         FLAGS(obj) |= F_IN_USE | F_ON_SCREEN;
         obj->type = 0;
         obj->steps = 0;
-        obj->facing.all = 0;
-        object_set_frame(obj, &fx_frames[29]);
+        obj->facing.all = RIGHT;
+        object_set_frame(obj, &fx_frames[FX_EXPLOSION]);
         sound_play(SND_EXPLOSION);
     } else {
-        object_set_frame(obj, &fx_frames[(obj->steps >> 1) + 29]);
+        object_set_frame(obj, &fx_frames[(obj->steps >> 1) + FX_EXPLOSION]);
         obj->steps++;
         if (obj->steps >= (short)12)
             FLAGS(obj) = 0;
@@ -221,13 +221,13 @@ void object_04_smoke(struct object *obj)
         FLAGS(obj) |= F_IN_USE | F_ON_SCREEN;
         obj->type = 4;
         obj->steps = 0;
-        object_set_frame(obj, &x_frames[85]);
+        object_set_frame(obj, &x_frames[XF_SMOKE]);
     } else {
         if (AS_INT(obj->steps) & 2) {
             obj->x += obj->aim_x;
             obj->y += obj->aim_y;
         }
-        object_set_frame(obj, &x_frames[(obj->steps >> 2) + 85]);
+        object_set_frame(obj, &x_frames[(obj->steps >> 2) + XF_SMOKE]);
         obj->steps++;
         if (obj->steps >= (short)24)
             FLAGS(obj) = 0;
@@ -243,13 +243,13 @@ void object_2E_torpedo_trail(struct object *obj)
         FLAGS(obj) |= F_IN_USE | F_ON_SCREEN;
         obj->type = 0x2E;
         obj->steps = 0;
-        object_set_frame(obj, &x_frames[91]);
+        object_set_frame(obj, &x_frames[XF_TRAIL]);
     } else {
         if (AS_INT(obj->steps) & 1) {
             obj->x += obj->aim_x;
             obj->y += obj->aim_y;
         }
-        object_set_frame(obj, &x_frames[(obj->steps >> 1) + 91]);
+        object_set_frame(obj, &x_frames[(obj->steps >> 1) + XF_TRAIL]);
         obj->steps++;
         if (obj->steps >= (short)8)
             FLAGS(obj) = 0;
@@ -269,12 +269,12 @@ void object_4C_splash(struct object *obj)
         obj->type = 0x4C;
         obj->steps = 1;
         obj->timer = 0;
-        object_set_frame(obj, &x_frames[95]);
+        object_set_frame(obj, &x_frames[XF_SPLASH]);
         sound_play(SND_SPLASH);
         return;
     }
     if (obj->steps < (short)14) {
-        object_set_frame(obj, &x_frames[(obj->steps >> 1) + 95]);
+        object_set_frame(obj, &x_frames[(obj->steps >> 1) + XF_SPLASH]);
         sprite_list_2(camera_x, camera_y, obj, obj->frame);
         obj->steps++;
     }
@@ -286,9 +286,9 @@ void object_4C_splash(struct object *obj)
                 spawner.x = player.x + ((rand() & 0xF) - 8);
                 spawner.y = player.bottom - 1;
                 if (rand() & 1)
-                    spawner.facing.all = 0x80;
+                    spawner.facing.all = LEFT;
                 else
-                    spawner.facing.all = 0;
+                    spawner.facing.all = RIGHT;
                 object_spawn(&spawner, OBJ_BUBBLE);
             }
         }
@@ -303,9 +303,9 @@ void object_4D_bubble(struct object *obj)
         FLAGS(obj) |= F_IN_USE | F_ON_SCREEN;
         obj->type = 0x4D;
         if (obj->facing.b.left)
-            object_set_frame(obj, &x_frames[102]);
+            object_set_frame(obj, &x_frames[XF_BUBBLE]);
         else
-            object_set_frame(obj, &x_frames[103]);
+            object_set_frame(obj, &x_frames[XF_BUBBLE + 1]);
         obj->steps = 0;
     } else {
         obj->steps++;
@@ -331,11 +331,11 @@ void object_52_x_sparkle(struct object *obj)
         obj->x = player.x;
         obj->y = player.y;
         obj->facing = player.facing;
-        object_set_frame(obj, &x_frames[116]);
+        object_set_frame(obj, &x_frames[XF_SPARKLE]);
         obj->steps = 0;
         sound_play(SND_CHOSEN);
     } else {
-        object_set_frame(obj, &x_frames[(obj->steps >> 1) + 116]);
+        object_set_frame(obj, &x_frames[(obj->steps >> 1) + XF_SPARKLE]);
         obj->steps++;
         if (obj->steps > (short)7)
             FLAGS(obj) = 0;
@@ -357,15 +357,15 @@ void object_2F_buster_mark(struct object *obj)
         FLAGS(obj) |= F_IN_USE | F_ON_SCREEN;
         obj->type = 0x2F;
         obj->steps = 0;
-        object_set_frame(obj, &fx_frames[82]);
+        object_set_frame(obj, &fx_frames[FX_SHOT_MARK]);
     } else {
         obj->steps++;
         if (obj->steps < (short)4)
-            object_set_frame(obj, &fx_frames[82]);
+            object_set_frame(obj, &fx_frames[FX_SHOT_MARK]);
         else if (obj->steps < (short)6)
-            object_set_frame(obj, &fx_frames[83]);
+            object_set_frame(obj, &fx_frames[FX_SHOT_MARK + 1]);
         else if (obj->steps < (short)8)
-            object_set_frame(obj, &fx_frames[84]);
+            object_set_frame(obj, &fx_frames[FX_SHOT_MARK + 2]);
         else
             FLAGS(obj) = 0;
     }
@@ -384,9 +384,9 @@ void object_45_fire_wave_end(struct object *obj)
         FLAGS(obj) |= F_IN_USE | F_ON_SCREEN;
         obj->type = 0x45;
         obj->steps = 0;
-        object_set_frame(obj, &fx_frames[64]);
+        object_set_frame(obj, &fx_frames[FX_FIRE_WAVE_END]);
     } else {
-        object_set_frame(obj, &fx_frames[obj->steps + 64]);
+        object_set_frame(obj, &fx_frames[obj->steps + FX_FIRE_WAVE_END]);
         obj->steps++;
         if (obj->steps > (short)3)
             FLAGS(obj) = 0;
@@ -407,9 +407,9 @@ void object_46_shotgun_ice_mist(struct object *obj)
         obj->type = 0x46;
         obj->speed_y = -2;
         obj->steps = 0;
-        object_set_frame(obj, &fx_frames[62]);
+        object_set_frame(obj, &fx_frames[FX_ICE_MIST]);
     } else {
-        object_set_frame(obj, &fx_frames[((obj->steps & 0xF) >> 2) + 62]);
+        object_set_frame(obj, &fx_frames[((obj->steps & 0xF) >> 2) + FX_ICE_MIST]);
         if (!(AS_INT(obj->steps) & 3)) {
             obj->y += obj->speed_y;
             obj->speed_y++;
@@ -433,9 +433,9 @@ void object_47_ice_sled_chip(struct object *obj)
         FLAGS(obj) |= F_IN_USE | F_ON_SCREEN;
         obj->steps = 0;
         if (obj->type == 0x47)
-            object_set_frame(obj, &fx_frames[77]);
+            object_set_frame(obj, &fx_frames[FX_ICE_SLED_CHIP]);
         else
-            object_set_frame(obj, &fx_frames[78]);
+            object_set_frame(obj, &fx_frames[FX_ICE_SLED_CHIP + 1]);
         obj->type = 0x47;
     } else {
         object_set_frame(obj, obj->frame);
@@ -519,9 +519,9 @@ void object_08_shot_stopped(struct object *obj)
         FLAGS(obj) |= F_IN_USE | F_ON_SCREEN;
         obj->type = 8;
         obj->steps = 0;
-        object_set_frame(obj, &fx_frames[9]);
+        object_set_frame(obj, &fx_frames[FX_SHOT_STOPPED]);
     } else {
-        object_set_frame(obj, &fx_frames[obj->steps + 9]);
+        object_set_frame(obj, &fx_frames[obj->steps + FX_SHOT_STOPPED]);
         obj->steps++;
         if (obj->steps > (short)2)
             FLAGS(obj) = 0;
@@ -537,9 +537,9 @@ void object_49_charged_shot_stopped(struct object *obj)
         FLAGS(obj) |= F_IN_USE | F_ON_SCREEN;
         obj->type = 0x49;
         obj->steps = 0;
-        object_set_frame(obj, &fx_frames[19]);
+        object_set_frame(obj, &fx_frames[FX_CHARGE_STOPPED]);
     } else {
-        object_set_frame(obj, &fx_frames[obj->steps + 19]);
+        object_set_frame(obj, &fx_frames[obj->steps + FX_CHARGE_STOPPED]);
         obj->steps++;
         if (obj->steps > (short)4)
             FLAGS(obj) = 0;
@@ -559,9 +559,9 @@ void object_4A_charge_2_mark(struct object *obj)
         FLAGS(obj) |= F_IN_USE | F_ON_SCREEN;
         obj->type = 0x4A;
         obj->steps = 0;
-        object_set_frame(obj, &fx_frames[68]);
+        object_set_frame(obj, &fx_frames[FX_CHARGE_2_MARK]);
     } else {
-        object_set_frame(obj, &fx_frames[obj->steps + 68]);
+        object_set_frame(obj, &fx_frames[obj->steps + FX_CHARGE_2_MARK]);
         obj->steps++;
         if (obj->steps > (short)4)
             FLAGS(obj) = 0;
@@ -581,9 +581,9 @@ void object_4B_charge_3_mark(struct object *obj)
         FLAGS(obj) |= F_IN_USE | F_ON_SCREEN;
         obj->type = 0x4B;
         obj->steps = 0;
-        object_set_frame(obj, &fx_frames[85]);
+        object_set_frame(obj, &fx_frames[FX_CHARGE_3_MARK]);
     } else {
-        object_set_frame(obj, &fx_frames[obj->steps + 85]);
+        object_set_frame(obj, &fx_frames[obj->steps + FX_CHARGE_3_MARK]);
         obj->steps++;
         if (obj->steps > (short)2)
             FLAGS(obj) = 0;
@@ -749,15 +749,15 @@ void object_0F_stun_field(struct object *obj)
         obj->steps = 0;
     } else if (!(AS_INT(player.state) & X_LET_GO)) {
         piece.y = player.y - 8;
-        piece.facing.all = 0;
+        piece.facing.all = RIGHT;
         for (row = 0; row < 4; row++) {
             piece.x = player.x - 12;
             for (column = 0; column < 4; column++) {
                 n = block_patterns[obj->steps][row][column];
                 if (column < 2)
-                    piece.facing.all = 0;
+                    piece.facing.all = RIGHT;
                 else
-                    piece.facing.all = 0x80;
+                    piece.facing.all = LEFT;
                 if (n) {
                     object_set_frame(&piece, &stage_frames[block_set + 9 + (n - 1)]);
                     sprite_list_2(camera_x, camera_y, &piece, piece.frame);
@@ -1188,12 +1188,12 @@ void object_1F_grenade_explosion(struct object *obj)
         FLAGS(obj) |= F_IN_USE | F_ON_SCREEN;
         obj->type = 0;
         obj->steps = 0;
-        obj->facing.all = 0;
+        obj->facing.all = RIGHT;
         obj->damage = obj->aim_x;
-        object_set_frame(obj, &fx_frames[29]);
+        object_set_frame(obj, &fx_frames[FX_EXPLOSION]);
         sound_play(SND_EXPLOSION);
     } else {
-        object_set_frame(obj, &fx_frames[(obj->steps >> 1) + 29]);
+        object_set_frame(obj, &fx_frames[(obj->steps >> 1) + FX_EXPLOSION]);
         obj->steps++;
         if (obj->steps >= (short)12)
             FLAGS(obj) = 0;
@@ -1335,13 +1335,13 @@ void object_4F_capsule_light(struct object *obj)
         obj->facing = player.facing;
         obj->steps = 0;
         switch (stage) {
-        case 5:
+        case STAGE_STORM_EAGLE:
             obj->frame = &stage_frames[capsule_set];
             break;
-        case 2:
+        case STAGE_CHILL_PENGUIN:
             obj->frame = &stage_frames[second];
             break;
-        case 8:
+        case STAGE_STING_CHAMELEON:
             obj->frame = &stage_frames[third];
             break;
         default:
@@ -1351,13 +1351,13 @@ void object_4F_capsule_light(struct object *obj)
         object_set_frame(obj, obj->frame);
     } else {
         switch (stage) {
-        case 5:
+        case STAGE_STORM_EAGLE:
             obj->frame = &stage_frames[(obj->steps >> 1) + capsule_set];
             break;
-        case 2:
+        case STAGE_CHILL_PENGUIN:
             obj->frame = &stage_frames[(obj->steps >> 1) + second];
             break;
-        case 8:
+        case STAGE_STING_CHAMELEON:
             obj->frame = &stage_frames[(obj->steps >> 1) + third];
             break;
         default:
@@ -1385,13 +1385,13 @@ void object_50_capsule_light_end(struct object *obj)
         obj->facing = player.facing;
         obj->steps = 0;
         switch (stage) {
-        case 5:
+        case STAGE_STORM_EAGLE:
             obj->frame = &stage_frames[capsule_set + 7];
             break;
-        case 2:
+        case STAGE_CHILL_PENGUIN:
             obj->frame = &stage_frames[capsule_set + 16];
             break;
-        case 8:
+        case STAGE_STING_CHAMELEON:
             obj->frame = &stage_frames[capsule_set + 34];
             break;
         default:
@@ -1401,7 +1401,7 @@ void object_50_capsule_light_end(struct object *obj)
         object_set_frame(obj, obj->frame);
     } else {
         switch (stage) {
-        case 5:
+        case STAGE_STORM_EAGLE:
             if (obj->steps < (short)2)
                 obj->frame = &stage_frames[capsule_set + 7];
             else if (obj->steps < (short)4)
@@ -1409,7 +1409,7 @@ void object_50_capsule_light_end(struct object *obj)
             else
                 obj->frame = &stage_frames[capsule_set + 8];
             break;
-        case 2:
+        case STAGE_CHILL_PENGUIN:
             if (obj->steps < (short)2)
                 obj->frame = &stage_frames[capsule_set + 16];
             else if (obj->steps < (short)4)
@@ -1417,7 +1417,7 @@ void object_50_capsule_light_end(struct object *obj)
             else
                 obj->frame = &stage_frames[capsule_set + 17];
             break;
-        case 8:
+        case STAGE_STING_CHAMELEON:
             if (obj->steps < (short)2)
                 obj->frame = &stage_frames[capsule_set + 34];
             else if (obj->steps < (short)4)
@@ -1453,7 +1453,7 @@ void object_51_capsule_beam(struct object *obj)
     } else {
         if (obj->steps < (short)6)
             obj->y += 12;
-        obj->facing.all ^= 0x80;
+        obj->facing.all ^= LEFT;
         obj->steps++;
         if (obj->steps > (short)7)
             FLAGS(obj) = 0;
@@ -1853,7 +1853,7 @@ void object_33_penguin_ice_bouncing(struct object *obj)
         obj->state = 0;
         piece.x = obj->x;
         piece.y = obj->y;
-        piece.facing.all = 0;
+        piece.facing.all = RIGHT;
         piece.frame = &stage_frames[ice_set + 28];
         piece.aim_x = -8;
         piece.aim_y = -4;
@@ -1906,7 +1906,7 @@ void object_34_penguin_ice_flying(struct object *obj)
         obj->state = 0;
         piece.x = obj->x;
         piece.y = obj->y;
-        piece.facing.all = 0;
+        piece.facing.all = RIGHT;
         piece.frame = &stage_frames[ice_set + 28];
         piece.aim_x = -8;
         piece.aim_y = -4;
@@ -2183,7 +2183,7 @@ void object_40_mammoth_flame(struct object *obj)
             hit = (unsigned short)layer_render(obj, 1, 1);
             obj->x += push_x;
             obj->speed_y--;
-            if (hit & MET_FLOOR || hit & 0x18) {
+            if (hit & MET_FLOOR || hit & MET_SIDE) {
                 obj->state = 1;
                 obj->timer = 0;
                 if (hit & MET_FLOOR) {
@@ -2394,7 +2394,8 @@ void object_44_amenhopper_mine(struct object *obj)
         obj->damage = 1;
         obj->frame = &stage_frames[ball_set + 8];
         object_set_frame(obj, obj->frame);
-        if ((unsigned short)(map_attr_at(obj->x, obj->bottom, 1).all & 0x20F1)) {
+        if ((unsigned short)(map_attr_at(obj->x, obj->bottom,
+                                         1).all & (A_SLOPE | A_SLOPE_KIND | A_WALL | A_FLOOR))) {
             obj->state &= ~1;
             obj->timer = 62;
         } else {
@@ -2640,19 +2641,19 @@ void object_57_eagle_egg(struct object *obj)
             object_spawn(&spawner, OBJ_DEBRIS_FALLING);
             spawner.x = obj->x;
             spawner.y = obj->y;
-            spawner.facing.all = 0x80;
+            spawner.facing.all = LEFT;
             spawner.aim_x = -4;
             spawner.aim_y = -3;
             object_spawn(&spawner, OBJ_EAGLE_CHICK);
-            spawner.facing.all = 0;
+            spawner.facing.all = RIGHT;
             spawner.aim_x = 4;
             spawner.aim_y = -3;
             object_spawn(&spawner, OBJ_EAGLE_CHICK);
-            spawner.facing.all = 0x80;
+            spawner.facing.all = LEFT;
             spawner.aim_x = -4;
             spawner.aim_y = 3;
             object_spawn(&spawner, OBJ_EAGLE_CHICK);
-            spawner.facing.all = 0;
+            spawner.facing.all = RIGHT;
             spawner.aim_x = 4;
             spawner.aim_y = 3;
             object_spawn(&spawner, OBJ_EAGLE_CHICK);
@@ -2682,9 +2683,9 @@ void object_58_eagle_chick(struct object *obj)
             if (obj->timer == (short)8) {
                 object_aim_at(obj, player.x, player.y, 4);
                 if (obj->x > player.x)
-                    obj->facing.all = 0x80;
+                    obj->facing.all = LEFT;
                 else
-                    obj->facing.all = 0;
+                    obj->facing.all = RIGHT;
             } else
                 obj->timer = 8;
             object_step(obj);
@@ -2880,7 +2881,7 @@ void object_5D_slimer_foam_trap(struct object *obj)
 }
 
 /* flies by its aim, two pictures */
-void object_5E_vile_net(struct object *obj)
+void object_5E_vile_field_piece(struct object *obj)
 {
     long first;
 
@@ -2967,13 +2968,13 @@ void object_61_vile_floor_fire(struct object *obj)
     if (!obj->flags.on_screen) {
         FLAGS(obj) |= F_IN_USE | F_ON_SCREEN;
         obj->damage = 4;
-        object_set_frame(obj, &fx_frames[19]);
+        object_set_frame(obj, &fx_frames[FX_CHARGE_STOPPED]);
         obj->steps = 0;
     } else {
         obj->x += obj->aim_x;
         obj->steps++;
         if (obj->steps < (short)2)
-            object_set_frame(obj, &fx_frames[19]);
+            object_set_frame(obj, &fx_frames[FX_CHARGE_STOPPED]);
         else
             object_set_frame(obj, &stage_frames[net_set + 10 + ((obj->steps >> 1) & 1)]);
         object_hurt_player(obj);
@@ -2996,7 +2997,7 @@ void object_62_bospider_crawler(struct object *obj)
         obj->hits = 2;
         obj->weapon = 3;
         obj->damage = 4;
-        obj->facing.all = 0;
+        obj->facing.all = RIGHT;
         obj->speed_y = obj->aim_y;
         obj->steps = 0;
         obj->timer = 0;
@@ -3027,11 +3028,11 @@ void object_62_bospider_crawler(struct object *obj)
             object_set_frame(obj, &stage_frames[crawler_set + 10]);
         else {
             if (player.x < obj->x) {
-                obj->facing.all = 0x80;
+                obj->facing.all = LEFT;
                 step = -ABS(obj->aim_x);
                 obj->aim_x = step;
             } else {
-                obj->facing.all = 0;
+                obj->facing.all = RIGHT;
                 step = ABS(obj->aim_x);
                 obj->aim_x = step;
             }
@@ -3078,7 +3079,7 @@ void object_63_rangda_shot(struct object *obj)
         FLAGS(obj) |= F_IN_USE | F_ON_SCREEN;
         obj->damage = 2;
         obj->steps = 0;
-        obj->facing.all = 0;
+        obj->facing.all = RIGHT;
     } else {
         obj->x += obj->aim_x;
         obj->y += obj->aim_y;

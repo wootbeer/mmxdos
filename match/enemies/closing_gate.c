@@ -3,7 +3,7 @@
 
 extern void map_copy_area(int x, int y, int w, int h, int to_x, int to_y, int layer);
 
-/* a gate that shuts behind X */
+/* shuts, a block every 4 frames, once X is past it */
 void enemy_6F_closing_gate(struct object *obj)
 {
     struct object *me;

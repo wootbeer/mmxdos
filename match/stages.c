@@ -56,7 +56,7 @@ extern int foam_set, fuse_set, grenade_set, gun_set, heart_set, hogan_set, hold_
 extern int ice_set, laser_h_set, laser_v_set, leaf_set, mineman_set, missile_set, mole_set;
 extern int net_set, pecker_set, pillar_set, pipe_roller_set, platform1_set, platform2_set;
 extern int press_set, puff_set, rider_set, ring_set, rise2_set, rise_set, roadster_set, rock_set;
-extern int rocky_set, roller_set, rubble_set, seeker_set, shelter_set, ship_set, shot_set;
+extern int rocky_set, balld_set, rubble_set, seeker_set, shelter_set, ship_set, shot_set;
 extern int skyclaw_set, spark_set, spike_set, spit_set, star_set, swooper_set, talk_icon_set;
 extern int tori_set, walker_set, wave_set, wheel_set, whirl_set, wing_set, wisp_set, worm_set;
 extern int yaddar_set, zero_set;
@@ -167,7 +167,7 @@ int stage_intro_sprites(void)
     slot_alloc(12, &walker_set);
     slot_alloc(8, &swooper_set);
     slot_alloc(12, &enemy_set);
-    slot_alloc(32, &roller_set);
+    slot_alloc(32, &balld_set);
     slot_alloc(18, &crusher_set);
     slot_alloc(25, &shot_set);
     slot_alloc(5, &democar1_set);
@@ -180,7 +180,7 @@ int stage_intro_sprites(void)
     SPRITES(walker_set, 3, "SPIKEY.FRS");
     SPRITES(swooper_set, 4, "PRO.FRS");
     SPRITES(enemy_set, 5, "BOMBEE.FRS");
-    SPRITES(roller_set, 6, "BALLD.FRS");
+    SPRITES(balld_set, 6, "BALLD.FRS");
     SPRITES(crusher_set, 8, "PRESS.FRS");
     SPRITES(shot_set, 9, "GUNBOLT.FRS");
     SPRITES(democar1_set, 10, "DEMOCAR1.FRS");
@@ -576,7 +576,7 @@ int stage_eagle_sprites(void)
     slot_alloc(2, &cannon_plate_set);
     slot_alloc(2, &etank_set);
     slot_alloc(8, &seeker_set);
-    slot_alloc(32, &roller_set);
+    slot_alloc(32, &balld_set);
     slot_alloc(4, &heart_set);
     slot_alloc(25, &shot_set);
     slot_alloc(7, &skyclaw_set);
@@ -596,7 +596,7 @@ int stage_eagle_sprites(void)
     SPRITES(cannon_plate_set, 3, "TCANPLAT.FRS");
     SPRITES(etank_set, 4, "ETANK.FRS");
     SPRITES(seeker_set, 5, "HATMAN.FRS");
-    SPRITES(roller_set, 6, "BALLD.FRS");
+    SPRITES(balld_set, 6, "BALLD.FRS");
     SPRITES(heart_set, 8, "HEART.FRS");
     SPRITES(shot_set, 9, "GUNBOLT.FRS");
     SPRITES(skyclaw_set, 10, "SKYCLAW.FRS");
@@ -748,7 +748,7 @@ int stage_mandrill_sprites(void)
     slot_alloc(11, &star_set);
     slot_alloc(2, &etank_set);
     slot_alloc(15, &grenade_set);
-    slot_alloc(32, &roller_set);
+    slot_alloc(32, &balld_set);
     slot_alloc(4, &heart_set);
     slot_alloc(25, &shot_set);
     slot_alloc(21, &tori_set);
@@ -760,7 +760,7 @@ int stage_mandrill_sprites(void)
     SPRITES(star_set, 3, "TCANNON.FRS");
     SPRITES(etank_set, 4, "ETANK.FRS");
     SPRITES(grenade_set, 5, "MEGATRTL.FRS");
-    SPRITES(roller_set, 6, "BALLD.FRS");
+    SPRITES(balld_set, 6, "BALLD.FRS");
     SPRITES(heart_set, 8, "HEART.FRS");
     SPRITES(shot_set, 9, "GUNBOLT.FRS");
     SPRITES(tori_set, 10, "TORI.FRS");
@@ -936,7 +936,7 @@ int stage_sigma1_part(void)
         slot_alloc(4, &cannon_plate2_set);
         slot_alloc(8, &swooper_set);
         slot_alloc(15, &grenade_set);
-        slot_alloc(32, &roller_set);
+        slot_alloc(32, &balld_set);
         slot_alloc(25, &shot_set);
         slot_alloc(22, &rider_set);
         slot_alloc(21, &block_set);
@@ -948,7 +948,7 @@ int stage_sigma1_part(void)
         SPRITES(cannon_plate2_set, 3, "CANPLAT.FRS");
         SPRITES(swooper_set, 4, "PRO.FRS");
         SPRITES(grenade_set, 5, "MEGATRTL.FRS");
-        SPRITES(roller_set, 6, "BALLD.FRS");
+        SPRITES(balld_set, 6, "BALLD.FRS");
         SPRITES(shot_set, 9, "GUNBOLT.FRS");
         SPRITES(rider_set, 13, "RB_BSS01.FRS");
         SPRITES(block_set, 13, "RB_BSS02.FRS");
@@ -1349,7 +1349,7 @@ void x_frames_load(int armour)
 void weapon_load(int id)
 {
     if (id >= 0 && id < 9 && weapon_files[id].name[0]) {
-        load_end = load_sprite_file(weapon_files[id].name, &fx_frames[61], common_free,
+        load_end = load_sprite_file(weapon_files[id].name, &fx_frames[FX_WEAPON], common_free,
                                     common_memory_end - common_free,
                                     palette_sets[weapon_files[id].colours]);
         if (load_end - sprite_memory_end > common_most)

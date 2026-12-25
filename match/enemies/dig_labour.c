@@ -1,12 +1,12 @@
-/* Dig labour: a miner that throws his pickaxe. */
+/* Dig Labour: a miner that throws his pickaxe at X, one at a time, and laughs when it has hit him. */
 #include "enemy.h"
 
-extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
+extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */
+extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */
 extern int scratch, mineman_set;
 extern char dig_labour_script[];
 extern short spawn_in_view(struct object *spot);
-extern void palette_set_band(int band, int count, int set);
+extern void palette_set_band(int set, int band, int unused);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern void anim_call(struct anim_step *script, struct object *obj, unsigned short label);
@@ -14,14 +14,16 @@ extern short object_hurt_player(struct object *obj);
 extern void drop_random_item(struct object *obj);
 extern short object_despawn_off(struct object *obj, struct object *group);
 
-/* a miner that throws his pickaxe */
+/* the pickaxe's state (pickaxe.c) */
+#define hit_x        s0                 /* it hit X */
+
 void enemy_41_dig_labour(struct object *obj)
 {
     struct object *me;
-    struct object *part1;
+    struct object *pickaxe;
 
     me = obj;
-    part1 = &obj[1];
+    pickaxe = &obj[1];
     if (object_despawn_off(obj, 0) != 0) {
         *((unsigned char *)(((char *)(&me->flags)) + 1)) = 0;
         FLAGS_LOW(me) &= F_IN_USE;
@@ -29,7 +31,7 @@ void enemy_41_dig_labour(struct object *obj)
         if (!me->flags.on_screen) {
             if (spawn_in_view(obj) != 0) {
                 scratch = obj->type;
-                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+                palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
                 object_reset(me, obj, 65, &stage_frames[mineman_set], 8);
                 FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
                 me->weapon = 1;
@@ -40,29 +42,29 @@ void enemy_41_dig_labour(struct object *obj)
         if (me->hits > (short)0) {
             anim_run(dig_labour_script, obj);
             switch (anim_cmd) {
-            case 1:
+            case 1:                     /* turns to X; when the pickaxe is gone, laughs or throws another */
                 if (player.x < me->x && (!me->facing.b.left)) {
                     me->facing.all ^= 0x80;
                     object_set_frame(me, me->frame);
                 } else if (player.x > me->x && me->facing.b.left) {
                     me->facing.all ^= 0x80;
                     object_set_frame(me, me->frame);
-                } else if (!part1->flags.in_use) {
-                    if (part1->state.b.s0) {
-                        part1->state.b.s0 = 0;
+                } else if (!pickaxe->flags.in_use) {
+                    if (pickaxe->state.b.hit_x) {
+                        pickaxe->state.b.hit_x = 0;
                         anim_call(dig_labour_script, obj, 0x8002);
                     } else {
                         anim_call(dig_labour_script, obj, 0x8001);
                     }
                 }
                 break;
-            case 2:
-                part1->type = 66;
-                part1->spawn_x = me->boxes[4];
-                part1->spawn_y = me->boxes[5];
-                part1->spawn_facing = me->facing.all;
-                part1->flags.in_use = 1;
-                part1->state.all = 0;
+            case 2:                     /* lets go of it */
+                pickaxe->type = 0x42;
+                pickaxe->spawn_x = me->points[4];
+                pickaxe->spawn_y = me->points[5];
+                pickaxe->spawn_facing = me->facing.all;
+                pickaxe->flags.in_use = 1;
+                pickaxe->state.all = 0;
                 break;
             }
             object_hurt_player(me);

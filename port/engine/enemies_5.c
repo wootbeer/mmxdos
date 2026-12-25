@@ -725,7 +725,7 @@ void enemy_28_axe_max(uint32_t obj)
         } else {
             if (U8(obj + OBJ_STATE) & 1) {
                 if (U8(obj + OBJ_STATE) & 4) {
-                    object_set_frame(obj, EFFECT_FRAMES + (I32(AXEMAN_SET) + I32(0x13C9FC + ((I16(obj + OBJ_TIMER) >> 1) & 3) * 4)) * FRAME_SIZE);
+                    object_set_frame(obj, EFFECT_FRAMES + (I32(AXEMAN_SET) + I32(AXE_MAX_LAUGH + ((I16(obj + OBJ_TIMER) >> 1) & 3) * 4)) * FRAME_SIZE);
                     U16(obj + OBJ_TIMER)++;
                     if (I16(obj + OBJ_TIMER) > 31)
                         U8(obj + OBJ_STATE) &= ~4;
@@ -741,7 +741,7 @@ void enemy_28_axe_max(uint32_t obj)
                     n = 1;
                     goto L1;
                 }
-                object_set_frame(obj, EFFECT_FRAMES + (I32(AXEMAN_SET) + I32(0x13C9BC + (I16(obj + OBJ_STEPS) >> 1) * 4) + 3) * FRAME_SIZE);
+                object_set_frame(obj, EFFECT_FRAMES + (I32(AXEMAN_SET) + I32(AXE_MAX_SWING + (I16(obj + OBJ_STEPS) >> 1) * 4) + 3) * FRAME_SIZE);
                 U16(obj + OBJ_STEPS)++;
                 if (I16(obj + OBJ_STEPS) < 32) {
                     if (U16(obj + OBJ_STEPS) == 12) {
@@ -1177,7 +1177,7 @@ L1:;
     }
 }
 
-/* a car without its driver: hops on its wheels, then falls apart */
+/* a car without its driver: X can stand on it; falls apart after 900 frames or three hits */
 void enemy_03_car_wreck(uint32_t obj)
 {
     uint32_t part1 = obj + OBJ_SIZE;
@@ -1294,7 +1294,7 @@ L1:;
     }
 }
 
-/* a spark along the ground; gone once its stage's power is off */
+/* stays where it is and sends sparks along the ground */
 void enemy_1D_ground_spark(uint32_t obj)
 {
     if ((uint16_t)object_despawn_off(obj, obj) != 0)
@@ -1351,13 +1351,13 @@ void enemy_17_vile_intro(uint32_t obj)
                 I32(PALETTE_TYPE) = (int16_t)steps + (int16_t)steps * 2;
                 int32_t n = ((int16_t)steps + (int16_t)steps * 2) << 2;
                 U16(obj + OBJ_STEPS) = steps + 1;
-                if (I32(0x13D16E + n) < 0) {
+                if (I32(VILE_INTRO_PUNCH + n) < 0) {
                     U8(obj + 0x80) &= ~0x40;
                     U16(obj + OBJ_STEPS) = 0;
                 } else {
-                    object_set_frame(obj, EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(0x13D16E + n)) * FRAME_SIZE);
-                    object_set_frame(part2, EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(0x13D172 + I32(PALETTE_TYPE) * 4)) * FRAME_SIZE);
-                    object_set_frame(part3, EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(0x13D176 + I32(PALETTE_TYPE) * 4)) * FRAME_SIZE);
+                    object_set_frame(obj, EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(VILE_INTRO_PUNCH + n)) * FRAME_SIZE);
+                    object_set_frame(part2, EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(VILE_INTRO_PUNCH_BODY + I32(PALETTE_TYPE) * 4)) * FRAME_SIZE);
+                    object_set_frame(part3, EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(VILE_INTRO_PUNCH_ARM + I32(PALETTE_TYPE) * 4)) * FRAME_SIZE);
                 }
                 object_hurt_player(part3);
             }
@@ -1366,14 +1366,14 @@ void enemy_17_vile_intro(uint32_t obj)
                 I32(PALETTE_TYPE) = (int16_t)steps2;
                 int32_t n2 = (int16_t)steps2 << 2;
                 U16(part1 + OBJ_STEPS) = steps2 + 1;
-                if (I32(0x13D20E + n2) < 0) {
+                if (I32(VILE_INTRO_CROUCH + n2) < 0) {
                     U8(obj + OBJ_STATE + 1) &= ~6;
                     U8(obj + OBJ_STATE + 1) |= 4;
                     U16(part1 + OBJ_STEPS) = 0;
                     e_sound_play(59);
                     goto L1;
                 }
-                n3 = I32(RB_BSS01_SET) + I32(0x13D20E + n2);
+                n3 = I32(RB_BSS01_SET) + I32(VILE_INTRO_CROUCH + n2);
             } else {
                 if (U8(obj + OBJ_STATE + 1) & 4) {
                     if (U8(obj + OBJ_FACING) & 0x80)
@@ -1410,12 +1410,12 @@ void enemy_17_vile_intro(uint32_t obj)
                 I32(PALETTE_TYPE) = (int16_t)steps3;
                 int32_t n5 = (int16_t)steps3 << 2;
                 U16(part1 + OBJ_STEPS) = steps3 + 1;
-                if (I32(0x13D25E + n5) < 0) {
+                if (I32(VILE_INTRO_RISE + n5) < 0) {
                     U8(obj + OBJ_STATE + 1) &= ~8;
                     U16(part1 + OBJ_STEPS) = 0;
                     goto L2;
                 }
-                n3 = I32(RB_BSS01_SET) + I32(0x13D25E + n5);
+                n3 = I32(RB_BSS01_SET) + I32(VILE_INTRO_RISE + n5);
             }
             object_set_frame(part1, EFFECT_FRAMES + n3 * FRAME_SIZE);
             vile_seat(obj);
@@ -1454,8 +1454,8 @@ L2:;
                         int32_t steps4 = U16(part1 + OBJ_STEPS);
                         I32(PALETTE_TYPE) = (int16_t)steps4;
                         U16(part1 + OBJ_STEPS)++;
-                        if (I32(0x13D11E + (int16_t)steps4 * 4) >= 0) {
-                            object_set_frame(part1, EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(0x13D11E + (int16_t)steps4 * 4)) * FRAME_SIZE);
+                        if (I32(VILE_INTRO_LAND + (int16_t)steps4 * 4) >= 0) {
+                            object_set_frame(part1, EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(VILE_INTRO_LAND + (int16_t)steps4 * 4)) * FRAME_SIZE);
                             goto L5;
                         }
                         U8(obj + OBJ_STATE) &= ~8;
@@ -1465,13 +1465,13 @@ L2:;
                                 int32_t steps5 = I16(obj + OBJ_STEPS) >> 2;
                                 I32(PALETTE_TYPE) = steps5 + steps5 * 2;
                                 U16(obj + OBJ_STEPS)++;
-                                if (I32(0x13D16E + (steps5 + steps5 * 2) * 4) < 0) {
+                                if (I32(VILE_INTRO_PUNCH + (steps5 + steps5 * 2) * 4) < 0) {
                                     U8(obj + OBJ_STATE) &= ~0x80;
                                     U16(obj + OBJ_STEPS) = 0;
                                 } else {
-                                    object_set_frame(obj, EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(0x13D16E + (steps5 + steps5 * 2) * 4)) * FRAME_SIZE);
-                                    object_set_frame(part2, EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(0x13D172 + I32(PALETTE_TYPE) * 4)) * FRAME_SIZE);
-                                    object_set_frame(part3, EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(0x13D176 + I32(PALETTE_TYPE) * 4)) * FRAME_SIZE);
+                                    object_set_frame(obj, EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(VILE_INTRO_PUNCH + (steps5 + steps5 * 2) * 4)) * FRAME_SIZE);
+                                    object_set_frame(part2, EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(VILE_INTRO_PUNCH_BODY + I32(PALETTE_TYPE) * 4)) * FRAME_SIZE);
+                                    object_set_frame(part3, EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(VILE_INTRO_PUNCH_ARM + I32(PALETTE_TYPE) * 4)) * FRAME_SIZE);
                                 }
                                 if ((uint16_t)object_hurt_player(part3) == 0)
                                     goto L3;
@@ -1534,10 +1534,10 @@ L2:;
                                         }
                                         break;
                                     case 2:
-                                        object_set_frame(obj, EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(0x13D2FE + I16(ANIM_PART) * 4)) * FRAME_SIZE);
-                                        object_set_frame(part2, EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(0x13D302 + I16(ANIM_PART) * 4)) * FRAME_SIZE);
+                                        object_set_frame(obj, EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(VILE_INTRO_HOLD + I16(ANIM_PART) * 4)) * FRAME_SIZE);
+                                        object_set_frame(part2, EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(VILE_INTRO_HOLD_BODY + I16(ANIM_PART) * 4)) * FRAME_SIZE);
                                         n8 = part3;
-                                        n9 = EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(0x13D306 + I16(ANIM_PART) * 4)) * FRAME_SIZE;
+                                        n9 = EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(VILE_INTRO_HOLD_ARM + I16(ANIM_PART) * 4)) * FRAME_SIZE;
                                         goto L7;
                                     case 3:
                                         I32(PLAYER) = 6;
@@ -1699,14 +1699,14 @@ L6:;
                             I32(PALETTE_TYPE) = (int16_t)steps6;
                             int32_t n11 = (int16_t)steps6 << 2;
                             U16(obj + OBJ_STEPS) = steps6 + 1;
-                            if (I32(0x13D2AE + n11) < 0) {
+                            if (I32(VILE_INTRO_FIRE + n11) < 0) {
                                 U8(obj + OBJ_STATE + 1) &= ~0x30;
                                 U8(obj + OBJ_STATE + 1) |= 0x20;
                                 U16(obj + OBJ_STEPS) = 0;
                                 goto L3;
                             }
                             n8 = obj;
-                            n9 = EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(0x13D2AE + n11)) * FRAME_SIZE;
+                            n9 = EFFECT_FRAMES + (I32(RB_BSS01_SET) + I32(VILE_INTRO_FIRE + n11)) * FRAME_SIZE;
 L7:;
                             object_set_frame(n8, n9);
 L8:;
@@ -1720,7 +1720,7 @@ L8:;
                         else
                             n12 = 2;
                         I32(part1 + OBJ_X) += n12;
-                        object_set_frame(part1, EFFECT_FRAMES + (I32(RB_BSS02_SET) + I32(0x13D1BE + I32(PALETTE_TYPE) * 4)) * FRAME_SIZE);
+                        object_set_frame(part1, EFFECT_FRAMES + (I32(RB_BSS02_SET) + I32(VILE_INTRO_WALK + I32(PALETTE_TYPE) * 4)) * FRAME_SIZE);
                         vile_seat(obj);
                         if (U16(part1 + OBJ_STEPS)) {
                             if (U16(part1 + OBJ_STEPS) != 6)
@@ -2916,11 +2916,11 @@ void enemy_49_rt_55j(uint32_t obj)
                             if (!(U8(obj + 0xF) & 0xF)) {
                                 int32_t x_ = I32(part12 + OBJ_X);
                                 int32_t y = I32(part12 + OBJ_Y);
-                                map_set_block(x_, y, 1, U16(0x2B2634 + I16(part12 + OBJ_STEPS) * 8));
-                                int32_t n3 = U16(0x2B2636 + I16(part12 + OBJ_STEPS) * 8);
+                                map_set_block(x_, y, 1, U16(RT_55J_BLOCKS + I16(part12 + OBJ_STEPS) * 8));
+                                int32_t n3 = U16(RT_55J_BLOCKS + 2 + I16(part12 + OBJ_STEPS) * 8);
                                 I32(at + 0x50) = x_ + 16;
                                 map_set_block(x_ + 16, y, 1, (uint16_t)n3);
-                                map_set_block(x_, y + 16, 1, U16(0x2B2638 + I16(part12 + OBJ_STEPS) * 8));
+                                map_set_block(x_, y + 16, 1, U16(RT_55J_BLOCKS + 4 + I16(part12 + OBJ_STEPS) * 8));
                                 map_set_block(I32(at + 0x50), y + 16, 1, U16(0x2B263A + I16(part12 + OBJ_STEPS) * 8));
                                 I32(SPAWNER + OBJ_X) = I32(part12 + OBJ_X) + 16;
                                 I32(SPAWNER + OBJ_Y) = I32(part12 + OBJ_Y) + 16;
@@ -3130,7 +3130,7 @@ L1:;
                         I32(at + 0x50) = 12;
                         U16(I32(at + n10) + OBJ_STEPS) = I32(at + 0x2C) % I32(at + 0x50);
                         I32(at + 0x50) = 3;
-                        U32(I32(at + n10) + OBJ_FRAME) = EFFECT_FRAMES + (I32(RT_55J_SET) + I32(0x13DDFC + k / I32(at + 0x50) * 4) + 17) * FRAME_SIZE;
+                        U32(I32(at + n10) + OBJ_FRAME) = EFFECT_FRAMES + (I32(RT_55J_SET) + I32(RT_55J_LINK_FRAMES + k / I32(at + 0x50) * 4) + 17) * FRAME_SIZE;
                         I32(at + 0x2C) += 3;
                         if (k + 1 >= 9)
                             goto L2;
@@ -3164,7 +3164,7 @@ L1:;
                         uint32_t part_n8 = U32(at + n12);
                         int32_t steps2 = U16(part_n8 + OBJ_STEPS);
                         I32(at + 0x50) = 3;
-                        object_set_frame(part_n8, EFFECT_FRAMES + (I32(RT_55J_SET) + I32(0x13DDFC + (int16_t)steps2 / I32(at + 0x50) * 4) + 17) * FRAME_SIZE);
+                        object_set_frame(part_n8, EFFECT_FRAMES + (I32(RT_55J_SET) + I32(RT_55J_LINK_FRAMES + (int16_t)steps2 / I32(at + 0x50) * 4) + 17) * FRAME_SIZE);
                         I32(at + 0x24)++;
                         if (I32(at + 0x24) >= 9)
                             break;
@@ -3211,7 +3211,7 @@ L5:;
                         uint32_t part_n11 = U32(at + n14);
                         int32_t steps4 = U16(part_n11 + OBJ_STEPS);
                         I32(at + 0x50) = 3;
-                        object_set_frame(part_n11, EFFECT_FRAMES + (I32(RT_55J_SET) + I32(0x13DDFC + (int16_t)steps4 / I32(at + 0x50) * 4) + 17) * FRAME_SIZE);
+                        object_set_frame(part_n11, EFFECT_FRAMES + (I32(RT_55J_SET) + I32(RT_55J_LINK_FRAMES + (int16_t)steps4 / I32(at + 0x50) * 4) + 17) * FRAME_SIZE);
                         if (n14 + 4 == 36)
                             goto L6;
                         n14 += 4;
@@ -3257,7 +3257,7 @@ L7:;
                         uint32_t part_n16 = U32(at + n16);
                         int32_t steps6 = U16(part_n16 + OBJ_STEPS);
                         I32(at + 0x50) = 3;
-                        object_set_frame(part_n16, EFFECT_FRAMES + (I32(RT_55J_SET) + I32(0x13DDFC + (int16_t)steps6 / I32(at + 0x50) * 4) + 17) * FRAME_SIZE);
+                        object_set_frame(part_n16, EFFECT_FRAMES + (I32(RT_55J_SET) + I32(RT_55J_LINK_FRAMES + (int16_t)steps6 / I32(at + 0x50) * 4) + 17) * FRAME_SIZE);
                         I32(at + 0x34)--;
                         I32(at + 0x44)++;
                         if (I32(at + 0x44) >= 9)
@@ -3320,7 +3320,7 @@ L7:;
                         uint32_t part_n21 = U32(at + n21);
                         int32_t steps8 = U16(part_n21 + OBJ_STEPS);
                         I32(at + 0x50) = 3;
-                        object_set_frame(part_n21, EFFECT_FRAMES + (I32(RT_55J_SET) + I32(0x13DDFC + (int16_t)steps8 / I32(at + 0x50) * 4) + 17) * FRAME_SIZE);
+                        object_set_frame(part_n21, EFFECT_FRAMES + (I32(RT_55J_SET) + I32(RT_55J_LINK_FRAMES + (int16_t)steps8 / I32(at + 0x50) * 4) + 17) * FRAME_SIZE);
                         I32(at + 0x40)++;
                         if (I32(at + 0x40) >= 9)
                             break;
@@ -3374,7 +3374,7 @@ L7:;
                         uint32_t part_n27 = U32(at + n25);
                         int32_t steps10 = U16(part_n27 + OBJ_STEPS);
                         I32(at + 0x50) = 3;
-                        object_set_frame(part_n27, EFFECT_FRAMES + (I32(RT_55J_SET) + I32(0x13DDFC + (int16_t)steps10 / I32(at + 0x50) * 4) + 17) * FRAME_SIZE);
+                        object_set_frame(part_n27, EFFECT_FRAMES + (I32(RT_55J_SET) + I32(RT_55J_LINK_FRAMES + (int16_t)steps10 / I32(at + 0x50) * 4) + 17) * FRAME_SIZE);
                         I32(at + 0x28)++;
                         if (I32(at + 0x28) >= 9)
                             break;
@@ -3455,9 +3455,9 @@ L2:;
             check_bottom -= 0xBF;
             int32_t n26 = 0;
             for (;;) {
-                U16(0x2B2634 + n26) = map_get_block(I32(at + 0x38), check_bottom, 1);
-                U16(0x2B2636 + n26) = map_get_block(I32(at + 0x30), check_bottom, 1);
-                U16(0x2B2638 + n26) = map_get_block(I32(at + 0x38), I32(at + 0x3C), 1);
+                U16(RT_55J_BLOCKS + n26) = map_get_block(I32(at + 0x38), check_bottom, 1);
+                U16(RT_55J_BLOCKS + 2 + n26) = map_get_block(I32(at + 0x30), check_bottom, 1);
+                U16(RT_55J_BLOCKS + 4 + n26) = map_get_block(I32(at + 0x38), I32(at + 0x3C), 1);
                 U16(0x2B263A + n26) = map_get_block(I32(at + 0x30), I32(at + 0x3C), 1);
                 I32(at + 0x3C) += 32;
                 if (n26 + 8 == 48)
@@ -3794,7 +3794,7 @@ void enemy_29_batton(uint32_t obj)
                 }
             }
             if (U8(obj + OBJ_STATE) & 7) {
-                object_set_frame(obj, EFFECT_FRAMES + (I32(MECHBAT_SET) + I32(0x13E4E8 + (I16(obj + OBJ_TIMER) >> 1) * 4) + 5) * FRAME_SIZE);
+                object_set_frame(obj, EFFECT_FRAMES + (I32(MECHBAT_SET) + I32(BATTON_WINGS + (I16(obj + OBJ_TIMER) >> 1) * 4) + 5) * FRAME_SIZE);
                 if (!U16(obj + OBJ_TIMER))
                     object_spawn(obj, 24);
                 U16(obj + OBJ_TIMER)++;
@@ -5169,9 +5169,9 @@ L9:;
             } else if (U8(n11 + 0x1A) & 0x10) {
                 int32_t steps2 = I16(n11 + 0x7D) >> 2;
                 I32(PALETTE_TYPE) = steps2;
-                object_set_frame(n11, EFFECT_FRAMES + (U16(0x13EE60 + steps2 * 12) + I32(OCTOBOSS_SET)) * FRAME_SIZE);
-                object_set_frame(obj, EFFECT_FRAMES + (U16(0x13EE62 + I32(PALETTE_TYPE) * 12) + I32(OCTOBOSS_SET)) * FRAME_SIZE);
-                object_attach(I32(at + 0x44), n11, EFFECT_FRAMES + (U16(0x13EE64 + I32(PALETTE_TYPE) * 12) + I32(OCTOBOSS_SET)) * FRAME_SIZE, 1);
+                object_set_frame(n11, EFFECT_FRAMES + (U16(OCTOPUS_POSE_FRAMES + steps2 * 12) + I32(OCTOBOSS_SET)) * FRAME_SIZE);
+                object_set_frame(obj, EFFECT_FRAMES + (U16(OCTOPUS_POSE_FRAMES + 2 + I32(PALETTE_TYPE) * 12) + I32(OCTOBOSS_SET)) * FRAME_SIZE);
+                object_attach(I32(at + 0x44), n11, EFFECT_FRAMES + (U16(OCTOPUS_POSE_FRAMES + 4 + I32(PALETTE_TYPE) * 12) + I32(OCTOBOSS_SET)) * FRAME_SIZE, 1);
                 object_attach(I32(at + 0x40), n11, EFFECT_FRAMES + (U16(0x13EE66 + I32(PALETTE_TYPE) * 12) + I32(OCTOBOSS_SET)) * FRAME_SIZE, 2);
                 object_attach(I32(at + 0x38), n11, EFFECT_FRAMES + (U16(0x13EE68 + I32(PALETTE_TYPE) * 12) + I32(OCTOBOSS_SET)) * FRAME_SIZE, 3);
                 object_attach(I32(at + 0x3C), n11, EFFECT_FRAMES + (U16(0x13EE6A + I32(PALETTE_TYPE) * 12) + I32(OCTOBOSS_SET)) * FRAME_SIZE, 4);
@@ -5195,12 +5195,12 @@ L9:;
                 switch (steps3) {
                 case 0: {
                     if (!U16(obj + OBJ_STEPS)) {
-                        I32(0x2B267A) = U32(I32(at + 0x44) + OBJ_FRAME);
-                        I32(0x2B2676) = U32(I32(at + 0x38) + OBJ_FRAME);
-                        I32(0x2B2672) = U32(I32(at + 0x40) + OBJ_FRAME);
-                        I32(0x2B266E) = U32(I32(at + 0x3C) + OBJ_FRAME);
-                        I32(0x2B266A) = U32(n11 + 0x1D);
-                        I32(OCTOPUS_STEPS_KEPT + 2) = U32(obj + OBJ_FRAME);
+                        I32(OCTOPUS_BACK_ARM_KEPT) = U32(I32(at + 0x44) + OBJ_FRAME);
+                        I32(OCTOPUS_BACK_LOW_KEPT) = U32(I32(at + 0x38) + OBJ_FRAME);
+                        I32(OCTOPUS_FRONT_ARM_KEPT) = U32(I32(at + 0x40) + OBJ_FRAME);
+                        I32(OCTOPUS_FRONT_LOW_KEPT) = U32(I32(at + 0x3C) + OBJ_FRAME);
+                        I32(OCTOPUS_BODY_KEPT) = U32(n11 + 0x1D);
+                        I32(OCTOPUS_LEGS_KEPT) = U32(obj + OBJ_FRAME);
                         if (!I32(obj + OBJ_SPEED_Y))
                             I32(obj + OBJ_Y) -= 2;
                     }
@@ -5234,12 +5234,12 @@ L9:;
                 default: {
                     if (!I32(obj + OBJ_SPEED_Y))
                         I32(obj + OBJ_Y) += 2;
-                    object_set_frame(obj, I32(OCTOPUS_STEPS_KEPT + 2));
-                    object_spawn_at(n11, obj, 0, 0, I32(0x2B266A));
-                    object_attach(I32(at + 0x44), n11, I32(0x2B267A), 1);
-                    object_attach(I32(at + 0x40), n11, I32(0x2B2672), 2);
-                    object_attach(I32(at + 0x38), n11, I32(0x2B2676), 3);
-                    object_attach(I32(at + 0x3C), n11, I32(0x2B266E), 4);
+                    object_set_frame(obj, I32(OCTOPUS_LEGS_KEPT));
+                    object_spawn_at(n11, obj, 0, 0, I32(OCTOPUS_BODY_KEPT));
+                    object_attach(I32(at + 0x44), n11, I32(OCTOPUS_BACK_ARM_KEPT), 1);
+                    object_attach(I32(at + 0x40), n11, I32(OCTOPUS_FRONT_ARM_KEPT), 2);
+                    object_attach(I32(at + 0x38), n11, I32(OCTOPUS_BACK_LOW_KEPT), 3);
+                    object_attach(I32(at + 0x3C), n11, I32(OCTOPUS_FRONT_LOW_KEPT), 4);
                     uint32_t part_n15 = U32(at + 0x2C);
                     U8(part_n15 + OBJ_FLAGS) &= ~8;
                     U16(obj + OBJ_STEPS) = U16(OCTOPUS_STEPS_KEPT);
@@ -5305,7 +5305,7 @@ L14:;
             } else {
                 if (U8(n11 + 0x1A) & 0x40) {
                     octopus_turn(part_n6);
-                    object_spawn_at(n11, obj, 0, U16(0x13EE0A + (I16(n11 + 0x7D) >> 2) * 2), EFFECT_FRAMES + I32(OCTOBOSS_SET) * FRAME_SIZE);
+                    object_spawn_at(n11, obj, 0, U16(OCTOPUS_SETTLE_BOB + (I16(n11 + 0x7D) >> 2) * 2), EFFECT_FRAMES + I32(OCTOBOSS_SET) * FRAME_SIZE);
                     object_attach(I32(at + 0x44), n11, EFFECT_FRAMES + ((I16(n11 + 0x7D) >> 2) + I32(OCTOBOSS_SET) + 26) * FRAME_SIZE, 1);
                     object_attach(I32(at + 0x40), n11, EFFECT_FRAMES + ((I16(n11 + 0x7D) >> 2) + I32(OCTOBOSS_SET) + 26) * FRAME_SIZE, 2);
                     object_attach(I32(at + 0x38), n11, EFFECT_FRAMES + ((I16(n11 + 0x7D) >> 2) + I32(OCTOBOSS_SET) + 68) * FRAME_SIZE, 3);
@@ -5352,9 +5352,9 @@ L14:;
                         I32(n11 + 0x31) += I32(n11 + 0xA6);
                         int32_t steps4 = I16(n11 + 0x7D) >> 2;
                         I32(PALETTE_TYPE) = steps4;
-                        object_set_frame(n11, EFFECT_FRAMES + (U16(0x13EE10 + steps4 * 10) + I32(OCTOBOSS_SET)) * FRAME_SIZE);
-                        object_attach(I32(at + 0x44), n11, EFFECT_FRAMES + (U16(0x13EE12 + I32(PALETTE_TYPE) * 10) + I32(OCTOBOSS_SET)) * FRAME_SIZE, 1);
-                        object_attach(I32(at + 0x40), n11, EFFECT_FRAMES + (U16(0x13EE14 + I32(PALETTE_TYPE) * 10) + I32(OCTOBOSS_SET)) * FRAME_SIZE, 2);
+                        object_set_frame(n11, EFFECT_FRAMES + (U16(OCTOPUS_SPIN_FRAMES + steps4 * 10) + I32(OCTOBOSS_SET)) * FRAME_SIZE);
+                        object_attach(I32(at + 0x44), n11, EFFECT_FRAMES + (U16(OCTOPUS_SPIN_FRAMES + 2 + I32(PALETTE_TYPE) * 10) + I32(OCTOBOSS_SET)) * FRAME_SIZE, 1);
+                        object_attach(I32(at + 0x40), n11, EFFECT_FRAMES + (U16(OCTOPUS_SPIN_FRAMES + 4 + I32(PALETTE_TYPE) * 10) + I32(OCTOBOSS_SET)) * FRAME_SIZE, 2);
                         object_attach(I32(at + 0x38), n11, EFFECT_FRAMES + (U16(0x13EE16 + I32(PALETTE_TYPE) * 10) + I32(OCTOBOSS_SET)) * FRAME_SIZE, 3);
                         object_attach(I32(at + 0x3C), n11, EFFECT_FRAMES + (U16(0x13EE18 + I32(PALETTE_TYPE) * 10) + I32(OCTOBOSS_SET)) * FRAME_SIZE, 4);
                         if (U16(n11 + 0x7D) == 8)
@@ -5391,7 +5391,7 @@ L14:;
                         U8(obj + OBJ_FLAGS) &= ~8;
                         int32_t steps5 = I16(n11 + 0x7D) >> 2;
                         I32(PALETTE_TYPE) = steps5;
-                        object_set_frame(n11, EFFECT_FRAMES + (I32(OCTOBOSS_SET) + I32(0x13EDD6 + steps5 * 4) + 9) * FRAME_SIZE);
+                        object_set_frame(n11, EFFECT_FRAMES + (I32(OCTOBOSS_SET) + I32(OCTOPUS_HOLD_FRAMES + steps5 * 4) + 9) * FRAME_SIZE);
                         I32(PLAYER + OBJ_X) = I32(n11 + 0x49);
                         I32(PLAYER + OBJ_Y) = I32(n11 + 0x4D);
                         U16(n11 + 0x7D)++;
@@ -5430,7 +5430,7 @@ L14:;
                     }
                     if (U8(n11 + 0x1A) & 2) {
                         octopus_turn(part_n6);
-                        object_spawn_at(n11, obj, 0, U16(0x13EDE6 + (I16(n11 + 0x7D) >> 2) * 2), EFFECT_FRAMES + I32(OCTOBOSS_SET) * FRAME_SIZE);
+                        object_spawn_at(n11, obj, 0, U16(OCTOPUS_LAUNCH_BOB + (I16(n11 + 0x7D) >> 2) * 2), EFFECT_FRAMES + I32(OCTOBOSS_SET) * FRAME_SIZE);
                         object_attach(I32(at + 0x44), n11, EFFECT_FRAMES + ((I16(n11 + 0x7D) >> 2) + I32(OCTOBOSS_SET) + 29) * FRAME_SIZE, 1);
                         object_attach(I32(at + 0x40), n11, EFFECT_FRAMES + ((I16(n11 + 0x7D) >> 2) + I32(OCTOBOSS_SET) + 29) * FRAME_SIZE, 2);
                         object_attach(I32(at + 0x38), n11, EFFECT_FRAMES + ((I16(n11 + 0x7D) >> 2) + I32(OCTOBOSS_SET) + 71) * FRAME_SIZE, 3);
@@ -5489,7 +5489,7 @@ L14:;
                             U8(n11 + 0x1A) |= 4;
                             U16(I32(at + 0x34) + OBJ_STEPS) = 30;
                         }
-                        object_spawn_at(n11, obj, 0, U16(0x13EE00 + (I16(obj + OBJ_STEPS) >> 2) * 2), EFFECT_FRAMES + I32(OCTOBOSS_SET) * FRAME_SIZE);
+                        object_spawn_at(n11, obj, 0, U16(OCTOPUS_PORT_BOB + (I16(obj + OBJ_STEPS) >> 2) * 2), EFFECT_FRAMES + I32(OCTOBOSS_SET) * FRAME_SIZE);
                         object_attach(I32(at + 0x44), n11, EFFECT_FRAMES + (I32(OCTOBOSS_SET) + 19) * FRAME_SIZE, 1);
                         object_attach(I32(at + 0x40), n11, EFFECT_FRAMES + (I32(OCTOBOSS_SET) + 19) * FRAME_SIZE, 2);
                         object_attach(I32(at + 0x38), n11, EFFECT_FRAMES + (I32(OCTOBOSS_SET) + 61) * FRAME_SIZE, 3);
@@ -5511,7 +5511,7 @@ L14:;
                             U8(n11 + 0x1A) |= 8;
                             U16(I32(at + 0x30) + OBJ_STEPS) = 30;
                         }
-                        object_spawn_at(n11, obj, 0, U16(0x13EE00 + (I16(obj + OBJ_STEPS) >> 2) * 2), EFFECT_FRAMES + I32(OCTOBOSS_SET) * FRAME_SIZE);
+                        object_spawn_at(n11, obj, 0, U16(OCTOPUS_PORT_BOB + (I16(obj + OBJ_STEPS) >> 2) * 2), EFFECT_FRAMES + I32(OCTOBOSS_SET) * FRAME_SIZE);
                         object_attach(I32(at + 0x44), n11, EFFECT_FRAMES + (I32(OCTOBOSS_SET) + 19) * FRAME_SIZE, 1);
                         object_attach(I32(at + 0x40), n11, EFFECT_FRAMES + (I32(OCTOBOSS_SET) + 19) * FRAME_SIZE, 2);
                         object_attach(I32(at + 0x38), n11, EFFECT_FRAMES + (I32(OCTOBOSS_SET) + 61) * FRAME_SIZE, 3);
@@ -5964,7 +5964,7 @@ L1:;
         I32(ELEVATOR_SAMPLE) = 8;
 }
 
-/* a cannon that turns at X (0x1F: its other base) */
+/* a cannon that turns a step at a time as it fires (0x1F: hanging from above) */
 void enemy_1E_turn_cannon(uint32_t obj)
 {
     int32_t n = 0, n2 = 0;
@@ -6145,8 +6145,8 @@ void enemy_2A_tombot(uint32_t obj)
             if (U8(part1 + OBJ_STATE) & 0x10) {
                 I32(part1 + OBJ_Y) -= 4;
                 U32(part1 + OBJ_FRAME) = EFFECT_FRAMES + drgnfly_set3 * FRAME_SIZE;
-                U32(obj + OBJ_FRAME) = EFFECT_FRAMES + (drgnfly_set2 + I32(0x13FED0 + ((I16(part1 + OBJ_TIMER) >> 1) & 3) * 4) + 7) * FRAME_SIZE;
-                U32(part2 + OBJ_FRAME) = EFFECT_FRAMES + (drgnfly_set + I32(0x13FED0 + ((I16(part1 + OBJ_TIMER) >> 1) & 3) * 4) + 10) * FRAME_SIZE;
+                U32(obj + OBJ_FRAME) = EFFECT_FRAMES + (drgnfly_set2 + I32(TOMBOT_WINGS + ((I16(part1 + OBJ_TIMER) >> 1) & 3) * 4) + 7) * FRAME_SIZE;
+                U32(part2 + OBJ_FRAME) = EFFECT_FRAMES + (drgnfly_set + I32(TOMBOT_WINGS + ((I16(part1 + OBJ_TIMER) >> 1) & 3) * 4) + 10) * FRAME_SIZE;
             } else {
                 if (U8(part1 + OBJ_STATE) & 1) {
                     I32(part1 + OBJ_Y) -= 3;
@@ -6193,8 +6193,8 @@ void enemy_2A_tombot(uint32_t obj)
                         I32(part1 + OBJ_Y) += I32(part1 + OBJ_AIM_Y);
                         object_step(part1);
                         U32(part1 + OBJ_FRAME) = EFFECT_FRAMES + I32(DRGNFLY_SET) * FRAME_SIZE;
-                        U32(obj + OBJ_FRAME) = EFFECT_FRAMES + (I32(0x13FED0 + ((I16(part1 + OBJ_TIMER) >> 1) & 3) * 4) + I32(DRGNFLY_SET) + 7) * FRAME_SIZE;
-                        U32(part2 + OBJ_FRAME) = EFFECT_FRAMES + (I32(0x13FED0 + ((I16(part1 + OBJ_TIMER) >> 1) & 3) * 4) + I32(DRGNFLY_SET) + 10) * FRAME_SIZE;
+                        U32(obj + OBJ_FRAME) = EFFECT_FRAMES + (I32(TOMBOT_WINGS + ((I16(part1 + OBJ_TIMER) >> 1) & 3) * 4) + I32(DRGNFLY_SET) + 7) * FRAME_SIZE;
+                        U32(part2 + OBJ_FRAME) = EFFECT_FRAMES + (I32(TOMBOT_WINGS + ((I16(part1 + OBJ_TIMER) >> 1) & 3) * 4) + I32(DRGNFLY_SET) + 10) * FRAME_SIZE;
                         U16(part1 + OBJ_TIMER)++;
                         if (I16(part1 + OBJ_TIMER) >= 32)
                             U16(part1 + OBJ_TIMER) = 0;

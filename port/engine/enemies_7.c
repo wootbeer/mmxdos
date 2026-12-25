@@ -561,7 +561,7 @@ L32:;
                     U8(obj + OBJ_STATE) &= ~4;
                     goto L34;
                 }
-                I32(obj + OBJ_Y) = I32(obj + OBJ_AIM_Y) + I32(0x1432FE + ((I16(obj + OBJ_STEPS) >> 1) << 2));
+                I32(obj + OBJ_Y) = I32(obj + OBJ_AIM_Y) + I32(SIGMA_ARRIVAL_Y + ((I16(obj + OBJ_STEPS) >> 1) << 2));
                 U8(obj + OBJ_FACING) = 0x80;
                 I32(part1 + OBJ_X) = I32(obj + OBJ_X) + 8;
                 I32(part1 + OBJ_Y) = I32(obj + OBJ_BOTTOM) - I32(0x28A2DC + I32(SIGMA_SET) * FRAME_SIZE);
@@ -1109,15 +1109,15 @@ L46:;
                                         U8(part_n6 + OBJ_FLAGS) |= 9;
                                         U8(I32(at) + OBJ_FACING) = 0;
                                         U16(I32(at) + 0xD) = 16;
-                                        I32(I32(at) + OBJ_X) = I32(obj + OBJ_CHECK_LEFT) + I32(0x14333E + U16(I32(at) + 0xD) * 8) + 44;
-                                        I32(I32(at) + OBJ_Y) = I32(obj + OBJ_CHECK_TOP) + I32(0x143342 + U16(I32(at) + 0xD) * 8) + 96;
+                                        I32(I32(at) + OBJ_X) = I32(obj + OBJ_CHECK_LEFT) + I32(SIGMA_HAND_X + U16(I32(at) + 0xD) * 8) + 44;
+                                        I32(I32(at) + OBJ_Y) = I32(obj + OBJ_CHECK_TOP) + I32(SIGMA_HAND_Y + U16(I32(at) + 0xD) * 8) + 96;
                                         object_set_frame(I32(at), EFFECT_FRAMES + I32(SIGHEAD_SET) * FRAME_SIZE);
                                         uint32_t part_n7 = U32(at + 0x4);
                                         U8(part_n7 + OBJ_FLAGS) |= 9;
                                         U8(I32(at + 0x4) + OBJ_FACING) = 0;
                                         U16(I32(at + 0x4) + 0xD) = 16;
-                                        I32(I32(at + 0x4) + OBJ_X) = I32(obj + OBJ_CHECK_RIGHT) + I32(0x14333E + U16(I32(at + 0x4) + 0xD) * 8) - 45;
-                                        I32(I32(at + 0x4) + OBJ_Y) = I32(obj + OBJ_CHECK_TOP) + I32(0x143342 + U16(I32(at + 0x4) + 0xD) * 8) + 96;
+                                        I32(I32(at + 0x4) + OBJ_X) = I32(obj + OBJ_CHECK_RIGHT) + I32(SIGMA_HAND_X + U16(I32(at + 0x4) + 0xD) * 8) - 45;
+                                        I32(I32(at + 0x4) + OBJ_Y) = I32(obj + OBJ_CHECK_TOP) + I32(SIGMA_HAND_Y + U16(I32(at + 0x4) + 0xD) * 8) + 96;
                                         spawn_x = I32(at + 0x4);
                                         n23 = EFFECT_FRAMES + I32(SIGHEAD_SET) * FRAME_SIZE;
                                         goto L54;
@@ -1297,7 +1297,7 @@ L58:;
             }
             U8(obj + OBJ_FLAGS) |= 8;
             if (I16(obj + OBJ_STEPS) < 32) {
-                I32(obj + OBJ_Y) = I32(obj + OBJ_AIM_Y) + I32(0x1432FE + (I16(obj + OBJ_STEPS) >> 1) * 4);
+                I32(obj + OBJ_Y) = I32(obj + OBJ_AIM_Y) + I32(SIGMA_ARRIVAL_Y + (I16(obj + OBJ_STEPS) >> 1) * 4);
                 U8(obj + OBJ_FACING) = 0x80;
                 spawn_x = obj;
                 n23 = EFFECT_FRAMES + I32(SIGMA_SET) * FRAME_SIZE;
@@ -1567,9 +1567,9 @@ L65:;
                             n45 = U16(n44 + 0xD);
                             check_right = I32(obj + OBJ_CHECK_LEFT) + 44;
                         }
-                        I32(n44 + 0x25) = check_right + I32(0x14333E + n45 * 8);
+                        I32(n44 + 0x25) = check_right + I32(SIGMA_HAND_X + n45 * 8);
                         int32_t n46 = I32(at + n36);
-                        I32(n46 + 0x31) = I32(obj + OBJ_CHECK_TOP) + I32(0x143342 + U16(n46 + 0xD) * 8) + 96;
+                        I32(n46 + 0x31) = I32(obj + OBJ_CHECK_TOP) + I32(SIGMA_HAND_Y + U16(n46 + 0xD) * 8) + 96;
                         object_set_frame(I32(at + n36), EFFECT_FRAMES + I32(SIGHEAD_SET) * FRAME_SIZE);
                         int32_t random18 = ASM0(0x072981 /* rand */) & 0xFF;
                         if (I32(PLAYER) != 3)

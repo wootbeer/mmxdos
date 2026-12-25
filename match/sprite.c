@@ -62,7 +62,8 @@ int sprite_list_extra(int camera_x, int camera_y, struct object *obj, struct fra
     long added;
 
     added = 0;
-    if (sprite_count_top < 15 && sprite_setup(camera_x, camera_y, obj, frame, &sprites_top[sprite_count_top + 1])) {
+    if (sprite_count_top < 15 && sprite_setup(camera_x, camera_y, obj, frame,
+                                              &sprites_top[sprite_count_top + 1])) {
         sprite_count_top++;
         if (sprite_most_top < sprite_count_top)
             sprite_most_top = sprite_count_top;
@@ -132,13 +133,13 @@ void meter_draw(int x, int y, int units, int max, struct frame *icon)
     }
     m.x = camera_x + x;
     m.y = camera_y + y - (max * 2 - 32);
-    m.facing.all = 0;
-    object_set_frame(&m, &fx_frames[3]);
+    m.facing.all = RIGHT;
+    object_set_frame(&m, &fx_frames[FX_BAR_TOP]);
     sprite_list_4(camera_x, camera_y, &m, m.frame);
     m.y = camera_y + y;
     object_set_frame(&m, icon);
     sprite_list_4(camera_x, camera_y, &m, m.frame);
-    object_set_frame(&m, &fx_frames[4]);
+    object_set_frame(&m, &fx_frames[FX_BAR_UNIT]);
     for (i = 0; i < units; i++) {
         sprite_list_4(camera_x, camera_y, &m, m.frame);
         m.y -= 2;
@@ -155,13 +156,13 @@ void meter_draw_later(void)
         meter_later = 0;
         m.x = camera_x + meter_x;
         m.y = camera_y + meter_y - 32;
-        m.facing.all = 0;
-        object_set_frame(&m, &fx_frames[3]);
+        m.facing.all = RIGHT;
+        object_set_frame(&m, &fx_frames[FX_BAR_TOP]);
         sprite_list_4(camera_x, camera_y, &m, m.frame);
         m.y = camera_y + meter_y;
-        object_set_frame(&m, &fx_frames[2]);
+        object_set_frame(&m, &fx_frames[FX_BAR_BOSS_ICON]);
         sprite_list_4(camera_x, camera_y, &m, m.frame);
-        object_set_frame(&m, &fx_frames[4]);
+        object_set_frame(&m, &fx_frames[FX_BAR_UNIT]);
         for (i = 0; i < meter_units; i++) {
             sprite_list_4(camera_x, camera_y, &m, m.frame);
             m.y -= 2;

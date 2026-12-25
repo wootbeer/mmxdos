@@ -15,23 +15,23 @@ extern int charge_level;                 /* 1-3: the sparkles' colour, the shot'
 void rubble_throw(int x, int y)
 {
     switch (stage) {
-    case 3:
+    case STAGE_ARMORED_ARMADILLO:
         palette_set_band(0x16, 0xF, 3);
         break;
-    case 5:
+    case STAGE_STORM_EAGLE:
         palette_set_band(0x15, 0xF, 3);
         break;
-    case 8:
+    case STAGE_STING_CHAMELEON:
         palette_set_band(0x13, 0xF, 3);
         break;
-    case 4:
+    case STAGE_FLAME_MAMMOTH:
     default:
         palette_set_band(0x14, 0xF, 3);
         break;
     }
     spawner.x = (x & ~0xF) + 8;
     spawner.y = (y & ~0xF) + 8;
-    spawner.facing.all = 0;
+    spawner.facing.all = RIGHT;
     spawner.aim_x = (rand() & 0xF) - 8;
     spawner.aim_y = (rand() & 7) - 8;
     spawner.frame = &stage_frames[rubble_set];
@@ -87,9 +87,9 @@ void buster_charge(struct keys keys, struct keys keys2)
         charge_flash = 0;
         if (charge_level) {
             if (keys.right)
-                player.facing.all = 0;
+                player.facing.all = RIGHT;
             else if (keys.left)
-                player.facing.all = 0x80;
+                player.facing.all = LEFT;
             shooting = 9;
         }
         player.status.all &= ~X_CHARGE;
@@ -113,7 +113,7 @@ void player_hurt(void)
         shooting = 0;
         wall_kick = 0;
         player.count = 0x40;
-        object_set_frame(&player, upgrades.body ? &x_frames[69 + 0] : &x_frames[69 + 3]);
+        object_set_frame(&player, upgrades.body ? &x_frames[XF_HURT_ARMOR] : &x_frames[XF_HURT]);
         sound_play(SND_X_HURT);
         return;
     }
@@ -126,10 +126,11 @@ void player_hurt(void)
         push_x = player.facing.b.left ? 1 : -1;
     }
     if (player.count >= (short)0x3E)
-        object_set_frame(&player, upgrades.body ? &x_frames[69 + 0] : &x_frames[69 + 3]);
+        object_set_frame(&player, upgrades.body ? &x_frames[XF_HURT_ARMOR] : &x_frames[XF_HURT]);
     else if (player.count >= (short)0x30)
-        object_set_frame(&player, upgrades.body ? (frame_parity & 1 ? &x_frames[69 + 1] : &x_frames[69 + 2])
-                                                : (frame_parity & 1 ? &x_frames[69 + 4] : &x_frames[69 + 5]));
+        object_set_frame(&player, upgrades.body
+                         ? (frame_parity & 1 ? &x_frames[XF_HURT_ARMOR + 1] : &x_frames[XF_HURT_ARMOR + 2])
+                         : (frame_parity & 1 ? &x_frames[XF_HURT + 1] : &x_frames[XF_HURT + 2]));
     else if (frame_parity & 1)
         sprite_single_set = 0;
 }
@@ -155,51 +156,51 @@ void player_climb(struct keys keys, struct keys keys2)
         if (player.status.b.getting_off) {
             player.steps++;
             if (player.steps < (short)4) {
-                frame = &x_frames[58];
+                frame = &x_frames[XF_LADDER_TOP + 1];
             } else if (player.steps < (short)8) {
-                frame = &x_frames[57];
+                frame = &x_frames[XF_LADDER_TOP];
             } else {
                 player.status.all &= ~(X_GETTING_ON | X_GETTING_OFF);
                 player.steps = 0;
                 push_y = player.bottom - player.y;
-                frame = shooting ? &x_frames[59] : climb_frames[0];
+                frame = shooting ? &x_frames[XF_LADDER_SHOOT] : climb_frames[0];
             }
         } else if (ladder_from_above) {
             player.steps++;
             if (player.steps < (short)4) {
-                frame = &x_frames[57];
+                frame = &x_frames[XF_LADDER_TOP];
             } else if (player.steps < (short)8) {
-                frame = &x_frames[58];
+                frame = &x_frames[XF_LADDER_TOP + 1];
             } else {
                 ladder_from_above = 0;
                 player.status.all &= ~(X_LADDER | X_GETTING_ON);
                 player.steps = 0;
-                frame = &x_frames[0];
+                frame = &x_frames[XF_STAND];
                 frame = shooting_frame(frame);
             }
         } else {
             player.steps++;
             if (player.steps < (short)4) {
-                frame = &x_frames[52];
+                frame = &x_frames[XF_LADDER_ON];
             } else {
                 player.status.all &= ~X_GETTING_ON;
                 player.steps = 0;
-                frame = shooting ? &x_frames[59] : climb_frames[0];
+                frame = shooting ? &x_frames[XF_LADDER_SHOOT] : climb_frames[0];
             }
         }
     } else if (at.b.ladder) {
         if (keys.fire) {
             if (keys.right)
-                player.facing.all = 0;
+                player.facing.all = RIGHT;
             else if (keys.left)
-                player.facing.all = 0x80;
+                player.facing.all = LEFT;
             player.status.all |= X_CHARGED;
             player_shoot();
-            frame = &x_frames[59];
+            frame = &x_frames[XF_LADDER_SHOOT];
         } else if (shooting) {
-            frame = &x_frames[59];
+            frame = &x_frames[XF_LADDER_SHOOT];
         } else if (keys.up) {
-            if (!(unsigned short)((int)above.all & 0x82) || above.b.ladder) {
+            if (!(unsigned short)((int)above.all & (A_WALL | A_CEILING)) || above.b.ladder) {
                 push_y = -2;
                 player.steps++;
             }
@@ -209,11 +210,11 @@ void player_climb(struct keys keys, struct keys keys2)
                 player.steps = 0;
             frame = climb_frames[player.steps >> 2];
         } else if (keys.down) {
-            if ((unsigned short)(below.b.solid & 0x81) && !below.b.ladder) {
+            if ((unsigned short)(below.b.solid & (A_WALL | A_FLOOR)) && !below.b.ladder) {
                 player.status.all &= ~(X_LADDER | X_GETTING_OFF);
                 player.steps = 0;
                 player.timer = 0;
-                frame = &x_frames[52];
+                frame = &x_frames[XF_LADDER_ON];
             } else {
                 player.steps--;
                 if (player.steps < (short)0)
@@ -233,18 +234,18 @@ void player_climb(struct keys keys, struct keys keys2)
         if (keys.jump) {
             player.status.all &= X_CHARGE;
             player.status.all |= X_AIR;
-            frame = shooting ? &x_frames[38] : &x_frames[31];
+            frame = shooting ? &x_frames[XF_TOP_SHOOT] : &x_frames[XF_TOP];
         }
     } else if (below.b.ladder) {
         ladder_from_above = 1;
         player.status.all |= X_GETTING_ON;
         player.steps = 0;
         push_y = ((player.y + 0x10) & ~0xF) - player.bottom;
-        frame = &x_frames[57];
+        frame = &x_frames[XF_LADDER_TOP];
     } else if (above.b.ladder) {
         player.status.all &= X_CHARGE;
         player.status.all |= X_AIR;
-        frame = shooting ? &x_frames[38] : &x_frames[31];
+        frame = shooting ? &x_frames[XF_TOP_SHOOT] : &x_frames[XF_TOP];
     }
     object_set_frame(&player, frame);
 }
@@ -272,20 +273,20 @@ void player_air(unsigned keys, unsigned keys2)
     }
     if (wall_kick) {
         if (wall_kick < (short)5)
-            frame = shooting ? &x_frames[50] : &x_frames[48];
+            frame = shooting ? &x_frames[XF_KICK_SHOOT] : &x_frames[XF_KICK];
         else
-            frame = shooting ? &x_frames[51] : &x_frames[49];
+            frame = shooting ? &x_frames[XF_KICK_SHOOT + 1] : &x_frames[XF_KICK + 1];
     } else if (!player.status.b.sliding) {
         if (player.speed_y < -12)
-            frame = shooting ? &x_frames[35] : &x_frames[28];
+            frame = shooting ? &x_frames[XF_JUMP_SHOOT] : &x_frames[XF_JUMP];
         else if (player.speed_y < -8)
-            frame = shooting ? &x_frames[36] : &x_frames[29];
+            frame = shooting ? &x_frames[XF_JUMP_SHOOT + 1] : &x_frames[XF_JUMP + 1];
         else if (player.speed_y <= 0)
-            frame = shooting ? &x_frames[37] : &x_frames[30];
+            frame = shooting ? &x_frames[XF_JUMP_SHOOT + 2] : &x_frames[XF_JUMP + 2];
         else if (player.speed_y <= 2)
-            frame = shooting ? &x_frames[37] : &x_frames[31];
+            frame = shooting ? &x_frames[XF_JUMP_SHOOT + 2] : &x_frames[XF_TOP];
         else
-            frame = shooting ? &x_frames[39] : &x_frames[32];
+            frame = shooting ? &x_frames[XF_FALL_SHOOT] : &x_frames[XF_FALL];
     }
     if (keys & (K_RIGHT | K_LEFT)) {
         if (keys & K_RIGHT) {
@@ -293,14 +294,14 @@ void player_air(unsigned keys, unsigned keys2)
             wall_r |= solid_at(player.right + 1, player.y);
             wall_r |= map_attr_at(player.right + 1, player.bottom - 1, 1).all;
             wall_r |= solid_at(player.right + 1, player.bottom - 1);
-            wall_r &= 0x80;
+            wall_r &= A_WALL;
             push_x = 1;
         } else {
             wall_r = map_attr_at(player.left - 1, player.y, 1).all;
             wall_r |= solid_at(player.left - 1, player.y);
             wall_r |= map_attr_at(player.left - 1, player.bottom - 1, 1).all;
             wall_r |= solid_at(player.left - 1, player.bottom - 1);
-            wall_r &= 0x80;
+            wall_r &= A_WALL;
             push_x = -1;
         }
         if (wall_r && player.status.b.air && !wall_kick) {
@@ -311,24 +312,24 @@ void player_air(unsigned keys, unsigned keys2)
                 player.timer = 0;
                 player.steps = 0;
                 player.speed_y = 0;
-                frame = shooting ? &x_frames[45] : &x_frames[42];
+                frame = shooting ? &x_frames[XF_SLIDE_SHOOT] : &x_frames[XF_SLIDE];
                 sound_play(SND_LAND);
             } else if (player.timer < (short)4) {
                 player.speed_y = 0;
                 player.timer++;
                 if (keys & K_RIGHT)
-                    player.facing.all = 0x80;
+                    player.facing.all = LEFT;
                 else
-                    player.facing.all = 0;
-                frame = shooting ? &x_frames[46] : &x_frames[43];
+                    player.facing.all = RIGHT;
+                frame = shooting ? &x_frames[XF_SLIDE_SHOOT + 1] : &x_frames[XF_SLIDE + 1];
             } else {
                 if (player.speed_y > 2)
                     player.speed_y = 2;
                 if (keys & K_RIGHT)
-                    player.facing.all = 0x80;
+                    player.facing.all = LEFT;
                 else
-                    player.facing.all = 0;
-                frame = shooting ? &x_frames[47] : &x_frames[44];
+                    player.facing.all = RIGHT;
+                frame = shooting ? &x_frames[XF_SLIDE_SHOOT + 2] : &x_frames[XF_SLIDE + 2];
                 t.all = player.steps; player.steps = t.all + 1; if (t.b.b1) {
                     dust.x = (keys & K_RIGHT) ? player.right + 8 : player.left - 8;
                     dust.y = player.bottom - 8;
@@ -342,18 +343,18 @@ void player_air(unsigned keys, unsigned keys2)
                 player.status.all &= ~X_SLIDING;
                 player.timer = 0;
                 player.steps = 0;
-                frame = shooting ? &x_frames[39] : &x_frames[32];
+                frame = shooting ? &x_frames[XF_FALL_SHOOT] : &x_frames[XF_FALL];
             }
             if (keys & K_RIGHT)
-                player.facing.all = 0;
+                player.facing.all = RIGHT;
             else
-                player.facing.all = 0x80;
+                player.facing.all = LEFT;
         }
     } else if (player.status.b.sliding) {
         player.status.all &= ~X_SLIDING;
         player.timer = 0;
         player.steps = 0;
-        frame = shooting ? &x_frames[39] : &x_frames[32];
+        frame = shooting ? &x_frames[XF_FALL_SHOOT] : &x_frames[XF_FALL];
     }
     if ((keys & K_UP) && map_attr_at(player.x, player.y, 1).b.ladder) {
         player.status.all &= X_CHARGE;
@@ -364,7 +365,7 @@ void player_air(unsigned keys, unsigned keys2)
         push_x = 0;
         push_y = 0;
         player.x = (player.x & ~0xF) + 8;
-        frame = &x_frames[52];
+        frame = &x_frames[XF_LADDER_ON];
     }
     if (keys & K_JUMP_HELD) {
         if (!player.status.b.air) {
@@ -405,7 +406,7 @@ void player_air(unsigned keys, unsigned keys2)
         wall_r |= solid_at(player.right + 3, player.y + 6);
         wall_r |= solid_at(player.right + 3, player.y + 12);
         wall_r |= solid_at(player.right + 3, player.bottom - 1);
-        wall_r &= 0x80;
+        wall_r &= A_WALL;
         wall_l = map_attr_at(player.left - 3, player.top, 1).all;
         wall_l |= map_attr_at(player.left - 3, player.y, 1).all;
         wall_l |= map_attr_at(player.left - 3, player.y + 8, 1).all;
@@ -433,7 +434,7 @@ void player_air(unsigned keys, unsigned keys2)
                     wall_kick_dx = -6;
                 else
                     wall_kick_dx = -3;
-                player.facing.all = 0;
+                player.facing.all = RIGHT;
                 if (upgrades.helmet) {
                     if (map_attr_at(player.right + 3, player.y, 1).b.breakable)
                         BREAK_BLOCK(player.right + 3, player.y);
@@ -447,7 +448,7 @@ void player_air(unsigned keys, unsigned keys2)
                     wall_kick_dx = 6;
                 else
                     wall_kick_dx = 3;
-                player.facing.all = 0x80;
+                player.facing.all = LEFT;
                 if (upgrades.helmet) {
                     if (map_attr_at(player.left - 3, player.y, 1).b.breakable)
                         BREAK_BLOCK(player.left - 3, player.y);
@@ -459,14 +460,14 @@ void player_air(unsigned keys, unsigned keys2)
             }
             player.steps = 0;
             player.speed_y = 0;
-            object_set_frame(&player, frame = shooting ? &x_frames[50] : &x_frames[48]);
+            object_set_frame(&player, frame = shooting ? &x_frames[XF_KICK_SHOOT] : &x_frames[XF_KICK]);
             if (wall_r)
                 dust.x = player.right;
             else
                 dust.x = player.left;
             dust.y = player.bottom;
-            dust.facing.all = 0;
-            object_set_frame(&dust, &fx_frames[7]);
+            dust.facing.all = RIGHT;
+            object_set_frame(&dust, &fx_frames[FX_SHOT_HITS + 1]);
             sprite_list_1(camera_x, camera_y, &dust, dust.frame);
             sound_play(SND_JUMP);
         } else if (AS_INT(player.state) & X_LIFTED) {
@@ -476,7 +477,7 @@ void player_air(unsigned keys, unsigned keys2)
             player.steps = 0;
             player.status.all &= X_CHARGE;
             player.status.all |= 1;
-            frame = shooting ? &x_frames[35] : &x_frames[28];
+            frame = shooting ? &x_frames[XF_JUMP_SHOOT] : &x_frames[XF_JUMP];
             sound_play(SND_JUMP);
         }
     }
@@ -489,11 +490,11 @@ void player_shot_pose(void)
     struct frame *frame;
 
     if (shooting > 30)
-        frame = &x_frames[140];
+        frame = &x_frames[XF_POSE];
     else if (shooting > 27)
-        frame = &x_frames[141];
+        frame = &x_frames[XF_POSE + 1];
     else
-        frame = &x_frames[142];
+        frame = &x_frames[XF_POSE + 2];
     if (shooting <= 10)
         shooting = 0;
     object_set_frame(&player, frame);
@@ -518,9 +519,9 @@ void player_ground(unsigned keys, unsigned keys2)
     unsigned short wall;
     short n;
 
-    if (((keys & K_FIRE) && special_count >= 24 || (keys2_held & 8))
+    if (((keys & K_FIRE) && special_count >= 24 || (keys2_held & K2_HADOUKEN))
         && !(AS_INT(player.status.all) & (X_LANDING | X_DASH_ENDS))) {
-        keys2_held &= ~8;
+        keys2_held &= ~K2_HADOUKEN;
         keys_held &= ~K_FIRE;
         keys_held_kbd &= ~K_FIRE;
         keys_held_joy &= ~K_FIRE;
@@ -531,7 +532,7 @@ void player_ground(unsigned keys, unsigned keys2)
         KEYS_CLEAR(keys2);
         special_count = 0;
         shooting = 33;
-        frame = &x_frames[140];
+        frame = &x_frames[XF_POSE];
     } else if (keys & K_FIRE) {
         player.status.all |= X_CHARGED;
         player_shoot();
@@ -550,27 +551,28 @@ void player_ground(unsigned keys, unsigned keys2)
         player.steps = 0;
         player.status.all &= X_CHARGE;
         player.status.all |= 1;
-        frame = FRAME2(18, 8);
+        frame = FRAME2(XF_RUN_SHOOT, XF_RUN);
         sound_play(SND_JUMP);
-    } else if ((keys & (K_RIGHT | K_LEFT)) && !(AS_INT(player.status.all) & X_DASHING) && !(upgrades.legs && (keys2 & (DASH_RIGHT | DASH_LEFT)))) {
+    } else if ((keys & (K_RIGHT | K_LEFT)) && !(AS_INT(player.status.all) & X_DASHING)
+               && !(upgrades.legs && (keys2 & (DASH_RIGHT | DASH_LEFT)))) {
         player_speed_limit[0] = -3;
         player_speed_limit[1] = 3;
         player.status.all &= X_CHARGE;
         if (keys & K_RIGHT) {
             push_x = 1;
-            player.facing.all = 0;
-            wall = map_attr_at(player.right + 1, player.y, 1).all & 0x80;
+            player.facing.all = RIGHT;
+            wall = map_attr_at(player.right + 1, player.y, 1).all & A_WALL;
         } else {
             push_x = -1;
-            player.facing.all = 0x80;
-            wall = map_attr_at(player.left - 1, player.y, 1).all & 0x80;
+            player.facing.all = LEFT;
+            wall = map_attr_at(player.left - 1, player.y, 1).all & A_WALL;
         }
         if (wall) {
             player.steps = 0;
             player.status.all |= X_STANDING;
-            frame = shooting_frame(&x_frames[0]);
+            frame = shooting_frame(&x_frames[XF_STAND]);
         } else if (player.steps++ < (short)4)
-            frame = shooting_frame(&x_frames[3]);
+            frame = shooting_frame(&x_frames[XF_STEP]);
         else {
             if (++player.timer > (short)19)
                 player.timer = 0;
@@ -579,10 +581,11 @@ void player_ground(unsigned keys, unsigned keys2)
             n = player.timer >> 1;
             if (map_attr_at(player.x, player.bottom - 4, 1).b.slope)
                 n >>= 1;
-            frame = shooting ? &x_frames[n + 18] : &x_frames[n + 8];
+            frame = shooting ? &x_frames[n + XF_RUN_SHOOT] : &x_frames[n + XF_RUN];
             player.steps = 4;
         }
-    } else if ((keys2 & (DASH_RIGHT | DASH_LEFT)) && upgrades.legs || (AS_INT(player.status.all) & X_DASHING)) {
+    } else if ((keys2 & (DASH_RIGHT | DASH_LEFT)) && upgrades.legs
+               || (AS_INT(player.status.all) & X_DASHING)) {
         player.status.all &= X_CHARGE | X_DASHING;
         if (!(AS_INT(player.status.all) & X_DASHING)) {
             player_speed_limit[0] = -7;
@@ -590,25 +593,26 @@ void player_ground(unsigned keys, unsigned keys2)
             player.status.all |= X_DASHING;
             player.steps = 0;
             player.timer = 0;
-            frame = FRAME2(62, 60);
+            frame = FRAME2(XF_DASH_SHOOT, XF_DASH);
             dash_fx.y = player.y;
             dash_fx.x = player.x;
             dash_fx.facing.all = player.facing.all;
-            object_set_frame(&dash_fx, &x_frames[104]);
+            object_set_frame(&dash_fx, &x_frames[XF_DASH_BURST]);
             sprite_list_1(camera_x, camera_y, &dash_fx, dash_fx.frame);
             sound_play(SND_DASH);
         } else if ((keys2 & (DASH_RIGHT | DASH_LEFT)) && player.steps < (short)20) {
-            if (!player.facing.b.left && (keys2 & DASH_RIGHT) || player.facing.b.left && (keys2 & DASH_LEFT)) {
+            if (!player.facing.b.left && (keys2 & DASH_RIGHT) || player.facing.b.left
+                && (keys2 & DASH_LEFT)) {
                 if (player.steps < (short)4)
-                    frame = FRAME2(62, 60);
+                    frame = FRAME2(XF_DASH_SHOOT, XF_DASH);
                 else
-                    frame = FRAME2(63, 61);
+                    frame = FRAME2(XF_DASH_SHOOT + 1, XF_DASH + 1);
                 if (player.facing.b.left)
                     push_x = -10;
                 else
                     push_x = 10;
                 if (player.steps < (short)15) {
-                    object_set_frame(&dash_fx, &x_frames[(player.steps >> 2) + 104]);
+                    object_set_frame(&dash_fx, &x_frames[(player.steps >> 2) + XF_DASH_BURST]);
                     sprite_list_1(camera_x, camera_y, &dash_fx, dash_fx.frame);
                 }
                 if (AS_INT(player.steps) & 1) {
@@ -624,17 +628,17 @@ void player_ground(unsigned keys, unsigned keys2)
                 player.status.all &= ~(X_DASHING | X_DASH_ENDS);
                 player.status.all |= X_DASH_ENDS;
                 player.steps = 0;
-                frame = FRAME2(63, 61);
+                frame = FRAME2(XF_DASH_SHOOT + 1, XF_DASH + 1);
             }
         } else {
             dash_taps &= DASH_KEY;
             player.status.all &= ~(X_DASHING | X_DASH_ENDS);
             player.status.all |= X_DASH_ENDS;
             player.steps = 0;
-            frame = FRAME2(63, 61);
+            frame = FRAME2(XF_DASH_SHOOT + 1, XF_DASH + 1);
         }
     } else if (AS_INT(player.status.all) & X_DASH_ENDS) {
-        frame = FRAME2(62, 60);
+        frame = FRAME2(XF_DASH_SHOOT, XF_DASH);
         if (player.steps++ < (short)4) {
             player_speed_limit[0] = -3;
             player_speed_limit[1] = 3;
@@ -646,12 +650,12 @@ void player_ground(unsigned keys, unsigned keys2)
         player_speed_limit[1] = 3;
         player.speed_x = 0;
         if (++player.steps <= (short)3)
-            frame = FRAME2(40, 33);
+            frame = FRAME2(XF_LAND_SHOOT, XF_LAND);
         else if (player.steps <= (short)6)
-            frame = FRAME2(41, 34);
+            frame = FRAME2(XF_LAND_SHOOT + 1, XF_LAND + 1);
         else {
             player.status.all &= ~X_LANDING;
-            frame = FRAME2(6, 0);
+            frame = FRAME2(XF_STAND_SHOOT, XF_STAND);
             player.steps = 0;
         }
     } else if (!(AS_INT(player.status.all) & X_STANDING)) {
@@ -660,60 +664,61 @@ void player_ground(unsigned keys, unsigned keys2)
         player.status.all |= X_STANDING;
         player.timer = 0;
         player.steps = 0;
-        frame = shooting_frame(&x_frames[0]);
+        frame = shooting_frame(&x_frames[XF_STAND]);
     }
     if (AS_INT(player.status.all) & X_STANDING) {
         if (shooting)
-            frame = shooting_frame(&x_frames[0]);
+            frame = shooting_frame(&x_frames[XF_STAND]);
         else if (player.hits > (short)4) {
             if (++player.timer > (short)103)
                 player.timer = 0;
             if (player.timer >= (short)60 && player.timer <= (short)63)
-                frame = &x_frames[1];
+                frame = &x_frames[XF_EYES_HALF];
             else if (player.timer >= (short)64 && player.timer <= (short)67)
-                frame = &x_frames[2];
+                frame = &x_frames[XF_EYES_SHUT];
             else if (player.timer >= (short)68 && player.timer <= (short)71)
-                frame = &x_frames[1];
+                frame = &x_frames[XF_EYES_HALF];
             else if (player.timer >= (short)90 && player.timer <= (short)91)
-                frame = &x_frames[1];
+                frame = &x_frames[XF_EYES_HALF];
             else if (player.timer >= (short)92 && player.timer <= (short)93)
-                frame = &x_frames[2];
+                frame = &x_frames[XF_EYES_SHUT];
             else if (player.timer >= (short)94 && player.timer <= (short)95)
-                frame = &x_frames[1];
+                frame = &x_frames[XF_EYES_HALF];
             else if (player.timer >= (short)98 && player.timer <= (short)99)
-                frame = &x_frames[1];
+                frame = &x_frames[XF_EYES_HALF];
             else if (player.timer >= (short)100 && player.timer <= (short)101)
-                frame = &x_frames[2];
+                frame = &x_frames[XF_EYES_SHUT];
             else if (player.timer >= (short)102 && player.timer <= (short)103)
-                frame = &x_frames[1];
+                frame = &x_frames[XF_EYES_HALF];
             else
-                frame = &x_frames[0];
+                frame = &x_frames[XF_STAND];
         } else {
             if (++player.timer > (short)95)
                 player.timer = 0;
             if (player.timer >= (short)8 && player.timer <= (short)15)
-                frame = &x_frames[5];
+                frame = &x_frames[XF_PANT_2];
             else if (player.timer >= (short)24 && player.timer <= (short)31)
-                frame = &x_frames[4];
+                frame = &x_frames[XF_PANT_1];
             else if (player.timer >= (short)40 && player.timer <= (short)47)
-                frame = &x_frames[5];
+                frame = &x_frames[XF_PANT_2];
             else if (player.timer >= (short)56 && player.timer <= (short)63)
-                frame = &x_frames[4];
+                frame = &x_frames[XF_PANT_1];
             else if (player.timer >= (short)72 && player.timer <= (short)79)
-                frame = &x_frames[5];
+                frame = &x_frames[XF_PANT_2];
             else if (player.timer >= (short)81 && player.timer <= (short)82)
-                frame = &x_frames[1];
+                frame = &x_frames[XF_EYES_HALF];
             else if (player.timer >= (short)83 && player.timer <= (short)84)
-                frame = &x_frames[2];
+                frame = &x_frames[XF_EYES_SHUT];
             else if (player.timer >= (short)85 && player.timer <= (short)86)
-                frame = &x_frames[1];
+                frame = &x_frames[XF_EYES_HALF];
             else if (player.timer >= (short)88 && player.timer <= (short)95)
-                frame = &x_frames[4];
+                frame = &x_frames[XF_PANT_1];
             else
-                frame = &x_frames[0];
-            if (stage == STAGE_CHILL_PENGUIN && (player.timer == (short)25 || player.timer == (short)57 || player.timer == (short)89)) {
-                dust.x = player.boxes[4];
-                dust.y = player.boxes[5];
+                frame = &x_frames[XF_STAND];
+            if (stage == STAGE_CHILL_PENGUIN
+                && (player.timer == (short)25 || player.timer == (short)57 || player.timer == (short)89)) {
+                dust.x = player.points[4];
+                dust.y = player.points[5];
                 dust.aim_x = 0;
                 dust.aim_y = -1;
                 object_spawn(&dust, OBJ_TORPEDO_TRAIL);
@@ -732,7 +737,7 @@ void player_ground(unsigned keys, unsigned keys2)
             player.x = (player.x & ~0xF) + 8;
             push_x = 0;
             push_y = 0;
-            frame = &x_frames[52];
+            frame = &x_frames[XF_LADDER_ON];
         }
     } else if (keys & K_DOWN) {
         if (map_attr_at(player.x, player.bottom, 1).b.ladder) {
@@ -744,7 +749,7 @@ void player_ground(unsigned keys, unsigned keys2)
             player.x = (player.x & ~0xF) + 8;
             push_x = 0;
             push_y = 0;
-            frame = &x_frames[58];
+            frame = &x_frames[XF_LADDER_TOP + 1];
         }
     }
     object_set_frame(&player, frame);

@@ -31,20 +31,20 @@ void torpedo_update(struct object *shot)
     if (!shot->flags.on_screen && shot <= &player_shots[1] && weapon_energy[HOMING_TORPEDO] > 0) {
         FLAGS(shot) |= F_DRAWN | F_IN_USE | F_ON_SCREEN;
         shot->timer = 4;
-        shot->y = player.boxes[5];
+        shot->y = player.points[5];
         shot->speed_y = 0;
         shot->facing = player.facing;
         if (shot->facing.b.left) {
-            shot->x = player.boxes[4] - 4;
+            shot->x = player.points[4] - 4;
             shot->speed_x = -2;
             shot->count = 8;
         } else {
-            shot->x = player.boxes[4] + 4;
+            shot->x = player.points[4] + 4;
             shot->speed_x = 2;
             shot->count = 0;
         }
         shot->damage = 2;
-        object_set_frame(shot, &fx_frames[(directions[shot->count].frame & 0xF) + 61]);
+        object_set_frame(shot, &fx_frames[(directions[shot->count].frame & 0xF) + FX_TORPEDO]);
         torpedo_half++;
         if (torpedo_half > (signed char)1) {
             torpedo_half = 0;
@@ -105,12 +105,12 @@ void torpedo_update(struct object *shot)
         shot->facing.all = directions[shot->count].frame & 0x80;
         shot->x += shot->speed_x;
         shot->y += shot->speed_y;
-        object_set_frame(shot, &fx_frames[(directions[shot->count].frame & 0xF) + 61]);
+        object_set_frame(shot, &fx_frames[(directions[shot->count].frame & 0xF) + FX_TORPEDO]);
         if (!sprite_list_2(camera_x, camera_y, shot, shot->frame))
             FLAGS(shot) = 0;
     } else if (shot->flags.on_screen && shot->flags.spent) {
         if (shot->steps < (short)6) {
-            shot->frame = &fx_frames[(shot->steps >> 1) + 6];
+            shot->frame = &fx_frames[(shot->steps >> 1) + FX_SHOT_HITS];
             shot->steps++;
             object_set_frame(shot, shot->frame);
             sprite_list_3(camera_x, camera_y, shot, shot->frame);
@@ -124,21 +124,21 @@ void torpedo_update(struct object *shot)
 #define TORPEDO(n, bits, vy, vxl, dirl, vxr, dirr) \
     FLAGS(&player_shots[n]) |= bits; \
     player_shots[n].timer = 6; \
-    player_shots[n].y = player.boxes[5]; \
+    player_shots[n].y = player.points[5]; \
     player_shots[n].speed_y = vy; \
     player_shots[n].facing = player.facing; \
     if (player_shots[n].facing.b.left) { \
-        player_shots[n].x = player.boxes[4] - 10; \
+        player_shots[n].x = player.points[4] - 10; \
         player_shots[n].speed_x = vxl; \
         player_shots[n].count = dirl; \
     } else { \
-        player_shots[n].x = player.boxes[4] + 10; \
+        player_shots[n].x = player.points[4] + 10; \
         player_shots[n].speed_x = vxr; \
         player_shots[n].count = dirr; \
     } \
     player_shots[n].damage = 2; \
     object_set_frame(&player_shots[n], \
-                     &fx_frames[(directions[player_shots[n].count].frame & 0xF) + 70])
+                     &fx_frames[(directions[player_shots[n].count].frame & 0xF) + FX_TORPEDO_CHARGED])
 
 /* Homing Torpedo charged: five at once, fanned out; the first shot runs them all */
 void torpedo_charged_update(struct object *shot)
@@ -215,7 +215,8 @@ void torpedo_charged_update(struct object *shot)
                 player_shots[i].x += player_shots[i].speed_x;
                 player_shots[i].y += player_shots[i].speed_y;
                 object_set_frame(&player_shots[i],
-                                 &fx_frames[(directions[player_shots[i].count].frame & 0xF) + 70]);
+                                 &fx_frames[(directions[player_shots[i].count].frame & 0xF)
+                                            + FX_TORPEDO_CHARGED]);
             }
         }
         n = 0;
@@ -250,22 +251,22 @@ void sting_update(struct object *shot)
     if (!shot->flags.on_screen && shot == &player_shots[0] && weapon_energy[CHAMELEON_STING] > 0) {
         FLAGS(&player_shots[0]) = 0;
         FLAGS(&player_shots[0]) |= F_DRAWN | F_IN_USE | F_ON_SCREEN;
-        player_shots[0].y = player.boxes[5];
-        player_shots[0].x = player.boxes[4];
+        player_shots[0].y = player.points[5];
+        player_shots[0].x = player.points[4];
         player_shots[0].facing = player.facing;
         player_shots[0].damage = 2;
         player_shots[0].timer = 0;
-        object_set_frame(&player_shots[0], &fx_frames[66]);
+        object_set_frame(&player_shots[0], &fx_frames[FX_STING_FLASH]);
         FLAGS(&player_shots[1]) = 0;
         FLAGS(&player_shots[1]) |= F_DRAWN | F_ON_SCREEN;
-        player_shots[1].x = player_shots[0].boxes[4];
-        player_shots[1].y = player_shots[0].boxes[5];
+        player_shots[1].x = player_shots[0].points[4];
+        player_shots[1].y = player_shots[0].points[5];
         player_shots[1].facing = player_shots[0].facing;
         player_shots[1].timer = 0;
-        object_set_frame(&player_shots[1], &fx_frames[61]);
+        object_set_frame(&player_shots[1], &fx_frames[FX_STING]);
         FLAGS(&player_shots[2]) = 0;
-        player_shots[2].x = player_shots[0].boxes[4];
-        player_shots[2].y = player_shots[0].boxes[5];
+        player_shots[2].x = player_shots[0].points[4];
+        player_shots[2].y = player_shots[0].points[5];
         player_shots[2].facing = player_shots[0].facing;
         if (player_shots[2].facing.b.left)
             player_shots[2].speed_x = -10;
@@ -273,10 +274,10 @@ void sting_update(struct object *shot)
             player_shots[2].speed_x = 10;
         player_shots[2].speed_y = -5;
         player_shots[2].damage = 2;
-        object_set_frame(&player_shots[2], &fx_frames[67]);
+        object_set_frame(&player_shots[2], &fx_frames[FX_STING_UP]);
         FLAGS(&player_shots[3]) = 0;
-        player_shots[3].x = player_shots[0].boxes[4];
-        player_shots[3].y = player_shots[0].boxes[5];
+        player_shots[3].x = player_shots[0].points[4];
+        player_shots[3].y = player_shots[0].points[5];
         player_shots[3].facing = player_shots[0].facing;
         if (player_shots[3].facing.b.left)
             player_shots[3].speed_x = -12;
@@ -284,10 +285,10 @@ void sting_update(struct object *shot)
             player_shots[3].speed_x = 12;
         player_shots[3].speed_y = 0;
         player_shots[3].damage = 2;
-        object_set_frame(&player_shots[3], &fx_frames[66]);
+        object_set_frame(&player_shots[3], &fx_frames[FX_STING_FLASH]);
         FLAGS(&player_shots[4]) = 0;
-        player_shots[4].x = player_shots[0].boxes[4];
-        player_shots[4].y = player_shots[0].boxes[5];
+        player_shots[4].x = player_shots[0].points[4];
+        player_shots[4].y = player_shots[0].points[5];
         player_shots[4].facing = player_shots[0].facing;
         if (player_shots[4].facing.b.left)
             player_shots[4].speed_x = -10;
@@ -295,7 +296,7 @@ void sting_update(struct object *shot)
             player_shots[4].speed_x = 10;
         player_shots[4].speed_y = 5;
         player_shots[4].damage = 2;
-        object_set_frame(&player_shots[4], &fx_frames[68]);
+        object_set_frame(&player_shots[4], &fx_frames[FX_STING_DOWN]);
         sting_half++;
         if (sting_half > (signed char)1) {
             sting_half = 0;
@@ -306,7 +307,7 @@ void sting_update(struct object *shot)
     if (player_shots[0].flags.on_screen && !player_shots[0].flags.spent
         && player_shots[0].timer < (short)8) {
         player_shots[0].x += player_shots[0].facing.b.left ? -1 : 1;
-        object_set_frame(&player_shots[0], &fx_frames[66]);
+        object_set_frame(&player_shots[0], &fx_frames[FX_STING_FLASH]);
         player_shots[0].timer++;
         if (player_shots[0].timer > (short)7) {
             player_shots[0].flags.drawn = 0;
@@ -326,7 +327,7 @@ void sting_update(struct object *shot)
     } else if (player_shots[0].flags.on_screen && player_shots[0].flags.spent) {
         if (player_shots[0].steps < (short)6) {
             first = &player_shots[0];   /* so that the count goes up between the arguments and the call */
-            player_shots[0].frame = &fx_frames[(player_shots[0].steps >> 1) + 6];
+            player_shots[0].frame = &fx_frames[(player_shots[0].steps >> 1) + FX_SHOT_HITS];
             player_shots[0].steps++;
             object_set_frame(first, player_shots[0].frame);
             sprite_list_3(camera_x, camera_y, &player_shots[0], player_shots[0].frame);
@@ -336,7 +337,7 @@ void sting_update(struct object *shot)
     if (player_shots[1].flags.on_screen) {
         object_set_frame(&player_shots[1],
                          &fx_frames[((player_shots[1].timer < (short)10 ? player_shots[1].timer
-                                      : 17 - player_shots[1].timer) >> 1) + 61]);
+                                      : 17 - player_shots[1].timer) >> 1) + FX_STING]);
         player_shots[1].timer++;
         if (player_shots[1].timer > (short)17)
             FLAGS(&player_shots[1]) = 0;
@@ -356,7 +357,7 @@ void sting_update(struct object *shot)
                 FLAGS(&player_shots[i]) = 0;
         } else if (player_shots[i].flags.on_screen && player_shots[i].flags.spent) {
             if (player_shots[i].steps < (short)6) {
-                player_shots[i].frame = &fx_frames[(player_shots[i].steps >> 1) + 6];
+                player_shots[i].frame = &fx_frames[(player_shots[i].steps >> 1) + FX_SHOT_HITS];
                 player_shots[i].steps++;
                 object_set_frame(&player_shots[i], player_shots[i].frame);
                 sprite_list_3(camera_x, camera_y, &player_shots[i], player_shots[i].frame);
@@ -404,8 +405,8 @@ void shield_update(struct object *shot)
 
     if (!shot->flags.on_screen && shot == &player_shots[0] && weapon_energy[ROLLING_SHIELD] > 0) {
         FLAGS(shot) |= F_DRAWN | F_IN_USE | F_ON_SCREEN;
-        shot->y = player.boxes[5];
-        shot->x = player.boxes[4];
+        shot->y = player.points[5];
+        shot->x = player.points[4];
         shot->facing = player.facing;
         shot->speed_y = 0;
         shot->speed_x = 0;
@@ -413,7 +414,7 @@ void shield_update(struct object *shot)
         shot->timer = 0;
         shot->damage = 2;
         shot->aim_x = 0;
-        object_set_frame(shot, &fx_frames[61]);
+        object_set_frame(shot, &fx_frames[FX_SHIELD_STARTS]);
         weapon_energy[ROLLING_SHIELD]--;
         sound_play(SND_SHIELD);
     }
@@ -421,14 +422,14 @@ void shield_update(struct object *shot)
     probe_h = 10;
     if (shot->flags.on_screen && shot->steps > (short)0) {
         if (--shot->steps == (short)0) {
-            object_set_frame(shot, &fx_frames[62]);
+            object_set_frame(shot, &fx_frames[FX_SHIELD]);
             if (!(game_flags & G_WON)) {
                 push_y = 0;
                 push_x = shot->facing.b.left ? -1 : 1;
                 layer_render(shot, 1, 1);
                 shot->x += push_x;
                 shot->y += push_y;
-                object_set_frame(shot, &fx_frames[62]);
+                object_set_frame(shot, &fx_frames[FX_SHIELD]);
             }
         }
         if (!sprite_list_2(camera_x, camera_y, shot, shot->frame))
@@ -444,14 +445,14 @@ void shield_update(struct object *shot)
         shot->y += push_y;
         if (shot->facing.b.left) {
             if ((short)(touch & MET_LEFT)) {
-                shot->facing.all = 0;
+                shot->facing.all = RIGHT;
                 shot->aim_x++;
             }
         } else if ((short)(touch & MET_RIGHT)) {
-            shot->facing.all = 0x80;
+            shot->facing.all = LEFT;
             shot->aim_x++;
         }
-        object_set_frame(shot, &fx_frames[(shot->timer >> 1) + 62]);
+        object_set_frame(shot, &fx_frames[(shot->timer >> 1) + FX_SHIELD]);
         shot->timer++;
         if (shot->timer > (short)7)
             shot->timer = 0;
@@ -494,11 +495,11 @@ void shield_charged_update(struct object *shot)
         FLAGS(shot) |= F_DRAWN | F_IN_USE | F_ON_SCREEN;
         shot->x = player.x;
         shot->y = player.y;
-        shot->facing.all = 0;
+        shot->facing.all = RIGHT;
         shot->steps = 0;
         shot->timer = 0;
         shot->damage = 12;
-        object_set_frame(shot, &fx_frames[66]);
+        object_set_frame(shot, &fx_frames[FX_SHIELD_CHARGED]);
         weapon_energy[ROLLING_SHIELD] -= 2;
         if (weapon_energy[ROLLING_SHIELD] < 0)
             weapon_energy[ROLLING_SHIELD] = 0;
@@ -507,13 +508,13 @@ void shield_charged_update(struct object *shot)
     if (shot->flags.on_screen && shot->steps < (short)30) {
         shot->x = player.x;
         shot->y = player.y;
-        object_set_frame(shot, &fx_frames[shield_frames[shot->steps++ >> 1] + 66]);
+        object_set_frame(shot, &fx_frames[shield_frames[shot->steps++ >> 1] + FX_SHIELD_CHARGED]);
         if (!sprite_list_2(camera_x, camera_y, shot, shot->frame))
             FLAGS(shot) = 0;
     } else if (shot->flags.on_screen && !shot->flags.spent) {
         shot->x = player.x;
         shot->y = player.y;
-        object_set_frame(shot, &fx_frames[(shot->timer >> 1) + 76]);
+        object_set_frame(shot, &fx_frames[(shot->timer >> 1) + FX_SHIELD_ENDS]);
         shot->timer++;
         if (shot->timer > (short)9)
             shot->timer = 0;
@@ -534,7 +535,7 @@ void shield_charged_update(struct object *shot)
         }
     } else if (shot->flags.on_screen && shot->flags.spent) {
         shield_playing = 0;
-        object_set_frame(shot, &fx_frames[shield_frames[shot->timer >> 1] + 66]);
+        object_set_frame(shot, &fx_frames[shield_frames[shot->timer >> 1] + FX_SHIELD_CHARGED]);
         if (shot->timer > (short)0)
             shot->timer--;
         else
@@ -551,12 +552,12 @@ void fire_update(struct object *shot)
 {
     if (!shot->flags.on_screen && weapon_energy[FIRE_WAVE] > 0) {
         FLAGS(shot) |= F_DRAWN | F_IN_USE | F_ON_SCREEN;
-        shot->y = player.boxes[5];
-        shot->x = player.boxes[4];
+        shot->y = player.points[5];
+        shot->x = player.points[4];
         shot->facing = player.facing;
         shot->timer = 0;
         shot->damage = 2;
-        object_set_frame(shot, &fx_frames[61]);
+        object_set_frame(shot, &fx_frames[FX_FIRE]);
         fire_count++;
         if (fire_count > (signed char)11) {
             fire_count = 0;
@@ -574,9 +575,9 @@ void fire_update(struct object *shot)
             object_spawn(shot, OBJ_FIRE_WAVE_END);
         }
         if (shot->timer < (short)4)
-            object_set_frame(shot, &fx_frames[(shot->timer & 1) + 61]);
+            object_set_frame(shot, &fx_frames[(shot->timer & 1) + FX_FIRE]);
         else
-            object_set_frame(shot, &fx_frames[63]);
+            object_set_frame(shot, &fx_frames[FX_FIRE_ENDS]);
         sprite_list_2(camera_x, camera_y, shot, shot->frame);
         shot->x += shot->facing.b.left ? -10 : 10;
         shot->timer++;
@@ -598,15 +599,15 @@ void fire_charged_update(struct object *shot)
     if (!shot->flags.on_screen && shot == &player_shots[0] && weapon_energy[FIRE_WAVE] > 0) {
         FLAGS(shot) |= F_DRAWN | F_IN_USE | F_ON_SCREEN;
         shot->state = 0;
-        shot->y = player.boxes[5];
-        shot->x = player.boxes[4];
+        shot->y = player.points[5];
+        shot->x = player.points[4];
         shot->facing = player.facing;
         shot->speed_y = 0;
         shot->speed_x = 0;
         shot->aim_x = shot->facing.b.left ? -2 : 2;
         shot->timer = 0;
         shot->damage = 8;
-        object_set_frame(shot, &fx_frames[69]);
+        object_set_frame(shot, &fx_frames[FX_FIRE_PILLAR + 1]);
         FLAGS(&player_shots[1]) = F_ON_SCREEN;
         FLAGS(&player_shots[2]) = F_ON_SCREEN;
         FLAGS(&player_shots[3]) = F_ON_SCREEN;
@@ -630,10 +631,10 @@ void fire_charged_update(struct object *shot)
                     if (player_shots[i].aim_x < -2 || player_shots[i].aim_x > 2)
                         player_shots[i].aim_x = 0;
                     if (player_shots[i].timer < (short)2) {
-                        object_set_frame(&player_shots[i], &fx_frames[69]);
+                        object_set_frame(&player_shots[i], &fx_frames[FX_FIRE_PILLAR + 1]);
                         player_shots[i].timer++;
                     } else
-                        object_set_frame(&player_shots[i], &fx_frames[70]);
+                        object_set_frame(&player_shots[i], &fx_frames[FX_FIRE_PILLAR + 2]);
                     if (map_attr_at(player_shots[i].x, player_shots[i].y, 1).b.water) {
                         player_shots[i].flags.drawn = 0;
                         player_shots[i].aim_x = 0;
@@ -644,8 +645,8 @@ void fire_charged_update(struct object *shot)
                         player_shots[i].flags.drawn = 0;
                         sound_play(SND_FIRE_WAVE);
                     } else if (map_attr_at(player_shots[i].x, player_shots[i].bottom, 1).all
-                               & 0x20F1) {
-                        object_set_frame(&player_shots[i], &fx_frames[68]);
+                               & (A_SLOPE | A_SLOPE_KIND | A_WALL | A_FLOOR)) {
+                        object_set_frame(&player_shots[i], &fx_frames[FX_FIRE_PILLAR]);
                         player_shots[i].timer = 4;
                         sound_play(SND_FIRE_WAVE);
                     } else if (player_shots[i].timer == (short)3)
@@ -654,7 +655,8 @@ void fire_charged_update(struct object *shot)
                     player_shots[i].timer++;
                     player_shots[i].steps = 0;
                 } else if (player_shots[i].steps < (short)18) {
-                    object_set_frame(&player_shots[i], &fx_frames[player_shots[i].steps + 69]);
+                    object_set_frame(&player_shots[i],
+                                     &fx_frames[player_shots[i].steps + (FX_FIRE_PILLAR + 1)]);
                     object_take_shots(&player_shots[i], 19);
                     if (player_shots[i].steps++ == (short)4) {
                         if (i < 4)
@@ -671,7 +673,7 @@ void fire_charged_update(struct object *shot)
                         next->aim_x = next->facing.b.left ? -15 : 15;
                         next->timer = 3;
                         next->damage = 8;
-                        object_set_frame(next, &fx_frames[69]);
+                        object_set_frame(next, &fx_frames[FX_FIRE_PILLAR + 1]);
                     }
                 } else
                     player_shots[i].flags.drawn = 0;
@@ -708,8 +710,8 @@ void tornado_update(struct object *shot)
 
     if (!shot->flags.on_screen && shot == &player_shots[0] && weapon_energy[STORM_TORNADO] > 0) {
         FLAGS(shot) |= F_DRAWN | F_IN_USE | F_ON_SCREEN;
-        shot->y = player.boxes[5];
-        shot->x = player.boxes[4];
+        shot->y = player.points[5];
+        shot->x = player.points[4];
         shot->facing = player.facing;
         shot->timer = 0;
         shot->steps = 0;
@@ -725,18 +727,18 @@ void tornado_update(struct object *shot)
         spawner.x = shot->x;
         spawner.y = shot->y;
         spawner.facing = shot->facing;
-        object_set_frame(&spawner, &fx_frames[n + 61]);
+        object_set_frame(&spawner, &fx_frames[n + FX_TORNADO]);
         if (!(frame_parity & 1))
             sprite_list_2(camera_x, camera_y, &spawner, spawner.frame);
         for (i = 0; i < 10 && i < shot->steps; i++) {
-            object_set_frame(&spawner, &fx_frames[n + 62]);
+            object_set_frame(&spawner, &fx_frames[n + (FX_TORNADO + 1)]);
             if (!(frame_parity & 1)
                 && sprite_list_2(camera_x, camera_y, &spawner, spawner.frame))
                 object_take_shots(&spawner, 11);
             spawner.x += shot->facing.b.left ? -16 : 16;
         }
         spawner.x -= shot->facing.b.left ? -16 : 16;
-        object_set_frame(&spawner, &fx_frames[n + 63]);
+        object_set_frame(&spawner, &fx_frames[n + (FX_TORNADO + 2)]);
         if (!(frame_parity & 1))
             sprite_list_2(camera_x, camera_y, &spawner, spawner.frame);
         if (shot->steps > (short)14)
@@ -755,8 +757,8 @@ void tornado_charged_update(struct object *shot)
 
     if (!shot->flags.on_screen && shot == &player_shots[0] && weapon_energy[STORM_TORNADO] > 0) {
         FLAGS(shot) |= F_DRAWN | F_IN_USE | F_ON_SCREEN;
-        shot->y = player.boxes[5];
-        shot->x = player.boxes[4];
+        shot->y = player.points[5];
+        shot->x = player.points[4];
         shot->facing = player.facing;
         shot->timer = 0;
         shot->steps = 0;
@@ -767,13 +769,13 @@ void tornado_charged_update(struct object *shot)
         sound_play(SND_X_SHOT_1);
     }
     if (shot->flags.on_screen) {
-        shot->y = player.boxes[5];
+        shot->y = player.points[5];
         spawner.x = shot->x;
         spawner.y = shot->y - shot->steps * 32;
         spawner.facing = shot->facing;
         n = shot->steps * 2;
         for (i = 0; i <= n; i++) {
-            object_set_frame(&spawner, &fx_frames[((shot->timer & 7) >> 1) + 73]);
+            object_set_frame(&spawner, &fx_frames[((shot->timer & 7) >> 1) + FX_TORNADO_CHARGED]);
             if (!(frame_parity & 1)
                 && sprite_list_2(camera_x, camera_y, &spawner, spawner.frame))
                 object_take_shots(&spawner, 20);
@@ -796,12 +798,12 @@ void spark_update(struct object *shot)
 {
     if (!shot->flags.on_screen && shot <= &player_shots[2] && weapon_energy[ELECTRIC_SPARK] > 0) {
         FLAGS(shot) |= F_DRAWN | F_IN_USE | F_ON_SCREEN;
-        shot->x = player.boxes[4];
-        shot->y = player.boxes[5];
+        shot->x = player.points[4];
+        shot->y = player.points[5];
         shot->facing = player.facing;
         shot->timer = 0;
         shot->damage = 2;
-        object_set_frame(shot, &fx_frames[61]);
+        object_set_frame(shot, &fx_frames[FX_SPARK]);
         weapon_energy[ELECTRIC_SPARK]--;
         sound_play(SND_SPARK);
     }
@@ -811,7 +813,7 @@ void spark_update(struct object *shot)
             shot->steps = 0;
         }
         shot->x += shot->facing.b.left ? -6 : 6;
-        object_set_frame(shot, &fx_frames[(shot->timer >> 1) + 61]);
+        object_set_frame(shot, &fx_frames[(shot->timer >> 1) + FX_SPARK]);
         shot->timer++;
         if (shot->timer > (short)7)
             shot->timer = 0;
@@ -821,11 +823,11 @@ void spark_update(struct object *shot)
         if (shot->steps > (short)9)
             FLAGS(shot) = 0;
         else if (shot->steps < (short)2 || shot->steps > (short)7)
-            object_set_frame(shot, &fx_frames[64]);
+            object_set_frame(shot, &fx_frames[FX_SPARK_SPLITS]);
         else if (shot->steps < (short)4 || shot->steps > (short)5)
-            object_set_frame(shot, &fx_frames[65]);
+            object_set_frame(shot, &fx_frames[FX_SPARK_SPLITS + 1]);
         else
-            object_set_frame(shot, &fx_frames[66]);
+            object_set_frame(shot, &fx_frames[FX_SPARK_SPLITS + 2]);
         shot->steps++;
         sprite_list_3(camera_x, camera_y, shot, shot->frame);
     }
@@ -838,13 +840,13 @@ void spark_charged_update(struct object *shot)
     if (!shot->flags.on_screen && shot == &player_shots[0] && weapon_energy[ELECTRIC_SPARK] > 0) {
         FLAGS(&player_shots[0]) = 0;
         FLAGS(&player_shots[0]) |= F_DRAWN | F_IN_USE | F_ON_SCREEN;
-        player_shots[0].y = player.boxes[5];
-        player_shots[0].x = player.boxes[4];
+        player_shots[0].y = player.points[5];
+        player_shots[0].x = player.points[4];
         player_shots[0].facing = player.facing;
         player_shots[0].timer = 0;
         player_shots[0].steps = 0;
         player_shots[0].damage = 16;
-        object_set_frame(&player_shots[0], &fx_frames[66]);
+        object_set_frame(&player_shots[0], &fx_frames[FX_SPARK_SPLITS + 2]);
         FLAGS(&player_shots[3]) = 0;
         FLAGS(&player_shots[3]) |= F_ON_SCREEN;
         weapon_energy[ELECTRIC_SPARK] -= 2;
@@ -854,17 +856,19 @@ void spark_charged_update(struct object *shot)
     }
     if (player_shots[0].flags.on_screen) {
         if (player_shots[0].timer < (short)6) {
-            object_set_frame(&player_shots[0], &fx_frames[2 - (player_shots[0].timer >> 1) + 64]);
+            object_set_frame(&player_shots[0],
+                             &fx_frames[2 - (player_shots[0].timer >> 1) + FX_SPARK_SPLITS]);
             /* the count goes up between the arguments and the call in the original */
-            sprite_list_2((player_shots[0].timer++, camera_x), camera_y, &player_shots[0], player_shots[0].frame);
+            sprite_list_2((player_shots[0].timer++, camera_x), camera_y, &player_shots[0],
+                          player_shots[0].frame);
         } else if (player_shots[0].timer < (short)10) {
             spawner.x = player_shots[0].x;
             spawner.y = player_shots[0].y - (player_shots[0].timer - 6) * 8;
             spawner.facing = player_shots[0].facing;
-            object_set_frame(&spawner, &fx_frames[64]);
+            object_set_frame(&spawner, &fx_frames[FX_SPARK_SPLITS]);
             sprite_list_2(camera_x, camera_y, &spawner, spawner.frame);
             spawner.y = player_shots[0].y + (player_shots[0].timer - 6) * 8;
-            object_set_frame(&spawner, &fx_frames[64]);
+            object_set_frame(&spawner, &fx_frames[FX_SPARK_SPLITS]);
             sprite_list_2(camera_x, camera_y, &spawner, spawner.frame);
             player_shots[0].timer++;
         } else if (player_shots[0].flags.drawn) {
@@ -875,10 +879,10 @@ void spark_charged_update(struct object *shot)
                 player_shots[3].facing = player_shots[0].facing;
                 player_shots[3].steps = 0;
                 player_shots[3].damage = 16;
-                object_set_frame(&player_shots[3], &fx_frames[67]);
+                object_set_frame(&player_shots[3], &fx_frames[FX_SPARK_WAVE]);
                 player_shots[0].timer++;
             }
-            object_set_frame(&player_shots[0], &fx_frames[(player_shots[0].steps >> 1) + 67]);
+            object_set_frame(&player_shots[0], &fx_frames[(player_shots[0].steps >> 1) + FX_SPARK_WAVE]);
             player_shots[0].steps++;
             if (player_shots[0].steps > (short)7)
                 player_shots[0].steps = 0;
@@ -889,7 +893,7 @@ void spark_charged_update(struct object *shot)
         }
     }
     if (player_shots[3].flags.drawn) {
-        object_set_frame(&player_shots[3], &fx_frames[(player_shots[3].steps >> 1) + 67]);
+        object_set_frame(&player_shots[3], &fx_frames[(player_shots[3].steps >> 1) + FX_SPARK_WAVE]);
         player_shots[3].steps++;
         if (player_shots[3].steps > (short)7)
             player_shots[3].steps = 0;
@@ -914,8 +918,8 @@ void cutter_update(struct object *shot)
 
     if (!shot->flags.on_screen && shot <= &player_shots[2] && weapon_energy[BOOMERANG_CUTTER] > 0) {
         FLAGS(shot) |= F_DRAWN | F_IN_USE | F_ON_SCREEN;
-        shot->x = player.boxes[4];
-        shot->y = player.boxes[5];
+        shot->x = player.points[4];
+        shot->y = player.points[5];
         shot->facing = player.facing;
         if (shot->facing.b.left)
             shot->count = 8;
@@ -925,12 +929,12 @@ void cutter_update(struct object *shot)
         shot->status.all = 1;
         shot->timer = 0;
         shot->damage = 2;
-        object_set_frame(shot, &fx_frames[61]);
+        object_set_frame(shot, &fx_frames[FX_CUTTER]);
         weapon_energy[BOOMERANG_CUTTER]--;
         sound_play(SND_CUTTER);
     }
     if (shot->flags.on_screen) {
-        object_set_frame(shot, &fx_frames[(shot->timer >> 1) + 61]);
+        object_set_frame(shot, &fx_frames[(shot->timer >> 1) + FX_CUTTER]);
         shot->timer++;
         if (shot->timer > (short)15)
             shot->timer = 0;
@@ -1017,10 +1021,11 @@ void cutter_charged_update(struct object *shot)
                 spawner.x = player_shots[i].last_left;
                 spawner.y = player_shots[i].last_top;
                 spawner.facing = player_shots[i].facing;
-                object_set_frame(&spawner, &fx_frames[(player_shots[0].wreck_time >> 1) + 77]);
+                object_set_frame(&spawner,
+                                 &fx_frames[(player_shots[0].wreck_time >> 1) + FX_CUTTER_CHARGED_TRAIL]);
                 sprite_list_2(camera_x, camera_y, &spawner, spawner.frame);
                 object_set_frame(&player_shots[i],
-                                 &fx_frames[(player_shots[0].wreck_time >> 1) + 69]);
+                                 &fx_frames[(player_shots[0].wreck_time >> 1) + FX_CUTTER_CHARGED]);
                 if (!sprite_list_2(camera_x, camera_y, &player_shots[i], player_shots[i].frame)
                     && player_shots[0].steps == (short)0)
                     player_shots[i].flags.drawn = 0;
@@ -1084,8 +1089,8 @@ void ice_update(struct object *shot)
     if (!shot->flags.on_screen && shot == &player_shots[0] && weapon_energy[SHOTGUN_ICE] > 0) {
         FLAGS(shot) = 0;
         FLAGS(shot) |= F_DRAWN | F_IN_USE | F_ON_SCREEN;
-        shot->x = player.boxes[4];
-        shot->y = player.boxes[5];
+        shot->x = player.points[4];
+        shot->y = player.points[5];
         shot->facing = player.facing;
         shot->speed_x = shot->facing.b.left ? -14 : 14;
         shot->speed_y = 0;
@@ -1101,9 +1106,9 @@ void ice_update(struct object *shot)
     if (shot->flags.on_screen) {
         if (shot->flags.drawn) {
             if (shot->flags.spent)
-                object_set_frame(shot, &fx_frames[66]);
+                object_set_frame(shot, &fx_frames[FX_ICE_PIECE]);
             else
-                object_set_frame(shot, &fx_frames[61]);
+                object_set_frame(shot, &fx_frames[FX_ICE]);
             if (object_take_shots(shot, 14)) {
                 if (!shot->flags.spent)
                     shot->flags.hurt = 1;
@@ -1116,7 +1121,7 @@ void ice_update(struct object *shot)
                 shot->timer ^= 1;
                 if (shot->timer != (short)0)
                     object_spawn(shot, OBJ_SHOTGUN_ICE_MIST);
-                if (map_attr_at(shot->x, shot->y, 1).all & 0x80)
+                if (map_attr_at(shot->x, shot->y, 1).all & A_WALL)
                     shot->flags.hurt = 1;
             }
             shot->x += shot->speed_x;
@@ -1166,8 +1171,8 @@ void ice_charged_update(struct object *shot)
 
     if (!shot->flags.on_screen && shot == &player_shots[0] && weapon_energy[SHOTGUN_ICE] > 0) {
         FLAGS(shot) |= F_DRAWN | F_IN_USE | F_ON_SCREEN;
-        shot->x = player.boxes[4];
-        shot->y = player.boxes[5];
+        shot->x = player.points[4];
+        shot->y = player.points[5];
         shot->facing = player.facing;
         shot->speed_x = 0;
         shot->speed_y = 0;
@@ -1180,10 +1185,10 @@ void ice_charged_update(struct object *shot)
     }
     if (shot->flags.on_screen) {
         if (shot->timer < (short)12) {
-            object_set_frame(shot, &fx_frames[(shot->timer >> 1) + 67]);
+            object_set_frame(shot, &fx_frames[(shot->timer >> 1) + FX_ICE_SLED_FORMS]);
             shot->timer++;
         } else {
-            object_set_frame(shot, &fx_frames[72]);
+            object_set_frame(shot, &fx_frames[FX_ICE_SLED]);
             probe_dy = -7;
             probe_h = 7;
             push_y = 0;
@@ -1195,7 +1200,7 @@ void ice_charged_update(struct object *shot)
             touch = hit;
             shot->x += push_x;
             shot->y += push_y;
-            object_set_frame(shot, &fx_frames[72]);
+            object_set_frame(shot, &fx_frames[FX_ICE_SLED]);
             if ((short)(hit & MET_FLOOR))
                 shot->timer++;
             if ((shot->facing.b.left && (short)(touch & MET_LEFT))
@@ -1225,7 +1230,7 @@ void ice_charged_update(struct object *shot)
             spawner.x = shot->x;
             spawner.y = shot->y;
             spawner.facing = shot->facing;
-            object_set_frame(&spawner, &fx_frames[(shot->timer & 3) + 73]);
+            object_set_frame(&spawner, &fx_frames[(shot->timer & 3) + FX_ICE_SLED_TRAIL]);
             sprite_list_2(camera_x, camera_y, &spawner, spawner.frame);
         }
     }
@@ -1239,20 +1244,20 @@ void hadouken_update(struct object *shot)
 
     if (!shot->flags.on_screen) {
         FLAGS(shot) |= F_IN_USE | F_ON_SCREEN;
-        shot->x = player.boxes[4];
-        shot->y = player.boxes[5];
+        shot->x = player.points[4];
+        shot->y = player.points[5];
         shot->facing = player.facing;
         shot->timer = 0;
-        object_set_frame(shot, &fx_frames[24]);
+        object_set_frame(shot, &fx_frames[FX_HADOUKEN]);
         sprite_list_2(camera_x, camera_y, shot, shot->frame);
         sound_play(SND_HADOUKEN);
     } else if (!shot->flags.spent) {
         for (hit = 0, i = 0; i < 4; i++) {
             shot->x += shot->facing.b.left ? -2 : 2;
             if (shot->timer < (short)2)
-                object_set_frame(shot, &fx_frames[24]);
+                object_set_frame(shot, &fx_frames[FX_HADOUKEN]);
             else
-                object_set_frame(shot, &fx_frames[25]);
+                object_set_frame(shot, &fx_frames[FX_HADOUKEN + 1]);
             hit = object_take_shots(shot, 4);
             if (hit) {
                 shot->flags.spent = 1;
@@ -1267,7 +1272,7 @@ void hadouken_update(struct object *shot)
                  && !sprite_list_2(camera_x, camera_y, shot, shot->frame))
             FLAGS(shot) = 0;
     } else if (shot->steps < (short)6) {
-        object_set_frame(shot, &fx_frames[(shot->steps >> 1) + 26]);
+        object_set_frame(shot, &fx_frames[(shot->steps >> 1) + FX_HADOUKEN_HITS]);
         shot->steps++;
         sprite_list_3(camera_x, camera_y, shot, shot->frame);
     } else

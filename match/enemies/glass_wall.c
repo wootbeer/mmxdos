@@ -1,15 +1,16 @@
-/* Glass wall: a glass wall, one hit. */
+/* Glass wall: any shot of X's breaks it, all at once: the map gets what
+ * is kept for it at range_left, check_top. */
 #include "enemy.h"
 
 extern int scratch;
 extern void map_copy_area(int x, int y, int w, int h, int to_x, int to_y, int layer);
 extern short spawn_in_view(struct object *spot);
 
-/* a glass wall, one hit */
+/* a column of blocks from spawn_y up; gone too if its blocks have gone from the map */
 void enemy_66_glass_wall(struct object *obj)
 {
-    long v2;
-    long v3;
+    long top;
+    long rows;
 
     if (!obj->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
@@ -24,13 +25,13 @@ void enemy_66_glass_wall(struct object *obj)
             FLAGS_LOW(obj) |= F_SHOOTABLE | F_ON_SCREEN;
         }
     } else if (obj->hits <= 0) {
-        v2 = obj->spawn_y - 1;
-        v2 -= obj->check_bottom - obj->check_top;
-        v3 = (obj->check_bottom - obj->check_top >> 4) + 1;
-        map_copy_area(obj->range_left, obj->check_top, 1, v3, obj->spawn_x, v2, 1);
-        map_copy_area(obj->range_left, obj->check_top, 1, v3, obj->spawn_x, v2, 2);
+        top = obj->spawn_y - 1;
+        top -= obj->check_bottom - obj->check_top;
+        rows = (obj->check_bottom - obj->check_top >> 4) + 1;
+        map_copy_area(obj->range_left, obj->check_top, 1, rows, obj->spawn_x, top, 1);
+        map_copy_area(obj->range_left, obj->check_top, 1, rows, obj->spawn_x, top, 2);
         spawner.x = obj->spawn_x;
-        spawner.y = v2;
+        spawner.y = top;
         spawner.facing.all = 0;
         object_spawn(&spawner, OBJ_GLASS_BREAKING);
         FLAGS(obj) = 0;

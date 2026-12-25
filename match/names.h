@@ -19,6 +19,7 @@
 #define K_FIRE                     0x80
 
 /* the second set, keys2_held */
+#define K2_HADOUKEN                0x8  /* the light capsule has him fire it */
 #define K2_WEAPON_HELD             0x10
 #define K2_STATUS_HELD             0x20
 #define K2_WEAPON                  0x40
@@ -98,13 +99,20 @@
 #define XT_STUNNED                 22
 
 /* layer_render's answer: what of the map an object met */
-#define MET_HEAD                   0x1
+#define MET_BREAKABLE              0x1  /* going up: only blocks that break, by X with the helmet */
 #define MET_SPIKES                 0x2
 #define MET_FLOOR                  0x4
 #define MET_LEFT                   0x8
 #define MET_RIGHT                  0x10
 #define MET_SIDE                   0x18
+#define MET_CEILING                0x20
+#define MET_SLOPE_LEFT             0x40 /* its slope goes the other way: the block is mirrored */
+#define MET_SLOPE_KIND             0x380 /* which of the seven slopes it stands on */
 #define MET_PIT                    0x400
+
+/* hitbox_collide's answer */
+#define TOUCH                      0x2
+#define TOUCH_LEFT                 0x80 /* from the left */
 
 /* game_flags */
 #define G_LAYER2_OWN               0x1  /* the second layer has a place of its own (the battleship) */
@@ -356,7 +364,7 @@
 #define OBJ_SLIMER_SPLASH          0x5B
 #define OBJ_SLIMER_DROP            0x5C
 #define OBJ_SLIMER_FOAM_TRAP       0x5D /* holds X */
-#define OBJ_VILE_NET               0x5E
+#define OBJ_VILE_FIELD_PIECE               0x5E
 #define OBJ_VILE_STUN_SHOT         0x5F
 #define OBJ_VILE_BOMB              0x60
 #define OBJ_VILE_FLOOR_FIRE        0x61
@@ -373,6 +381,169 @@
 #define OBJ_WOLF_HAND_BEAM_DOWN    0x6C
 #define OBJ_WOLF_SIGMA_FLAME       0x6D /* from his mouth */
 #define OBJ_WOLF_SIGMA_SHOT        0x6E
+/* The screens have sounds of their own, loaded in the places of a stage's. */
+#define SND_SELECT_PAGE            0x30 /* the stage select's */
+#define SND_SELECT_CHOSEN          0x31
+#define SND_SELECT_BOSS            0x32
+#define SND_OPENING_STARTS         0x30 /* the opening's */
+#define SND_OPENING_KEY_1          0x31 /* a letter typed */
+#define SND_OPENING_KEY_2          0x32
+#define SND_OPENING_KEY_3          0x33
+#define SND_OPENING_KEY_4          0x34
+#define SND_OPENING_X_LIT          0x36
+#define SND_OPENING_X_TURNS        0x37
+#define SND_OPENING_TEXT           0x38
+#define SND_OPENING_X_STOPS        0x39
+#define SND_TITLE                  0x73
+
+/* Dr. Light's upgrades (upgrades, a bit each) */
+#define U_HELMET                   0x1
+#define U_LEGS                     0x2
+#define U_BODY                     0x4
+#define U_ARMS                     0x8
+#define U_ALL                      0xF
+#define U_HADOUKEN                 0x10
+
+/* facing: the way a thing looks */
+#define RIGHT                      0
+#define LEFT                       0x80
+
+/* a joystick port's buttons, 0 while down */
+#define PAD_1                      0x10
+#define PAD_2                      0x20
+#define PAD_3                      0x40
+#define PAD_4                      0x80
+
+/* X's sprite frames (x_frames[]): how many there are, where it is not one. The other numbers are
+ * these and so many on. */
+#define XF_STAND                   0
+#define XF_EYES_HALF               1
+#define XF_EYES_SHUT               2
+#define XF_STEP                    3    /* starting to walk */
+#define XF_PANT_1                  4    /* his energy low */
+#define XF_PANT_2                  5
+#define XF_STAND_SHOOT             6
+#define XF_STAND_SHOOT_2           7
+#define XF_RUN                     8    /* 10 frames */
+#define XF_RUN_SHOOT               18   /* 10 */
+#define XF_JUMP                    28   /* 3, by his speed */
+#define XF_TOP                     31   /* of a jump */
+#define XF_FALL                    32
+#define XF_LAND                    33   /* 2 */
+#define XF_JUMP_SHOOT              35   /* 3 */
+#define XF_TOP_SHOOT               38
+#define XF_FALL_SHOOT              39
+#define XF_LAND_SHOOT              40   /* 2 */
+#define XF_SLIDE                   42   /* 3, down a wall */
+#define XF_SLIDE_SHOOT             45   /* 3 */
+#define XF_KICK                    48   /* 2, off a wall */
+#define XF_KICK_SHOOT              50   /* 2 */
+#define XF_LADDER_ON               52
+#define XF_CLIMB                   53   /* 4 */
+#define XF_LADDER_TOP              57   /* 2 */
+#define XF_LADDER_SHOOT            59
+#define XF_DASH                    60   /* 2 */
+#define XF_DASH_SHOOT              62   /* 2 */
+#define XF_GETS_LEGS               64   /* 5, in the light capsules */
+#define XF_HURT_ARMOR              69   /* 3, with Light's armor */
+#define XF_HURT                    72   /* 3 */
+#define XF_BEAM_FORMS              82   /* 3, from the beam to X */
+#define XF_SMOKE                   85
+#define XF_TRAIL                   91   /* a torpedo's, his breath */
+#define XF_SPLASH                  95
+#define XF_BUBBLE                  102  /* 2 */
+#define XF_DASH_BURST              104  /* 4 */
+#define XF_SPARKLE                 116
+#define XF_BEAM                    138  /* 2 */
+#define XF_POSE                    140  /* 3, the special shot */
+
+/* the effects' (fx_frames[]) */
+#define FX_BAR_BOSS_ICON           2
+#define FX_BAR_TOP                 3
+#define FX_BAR_UNIT                4
+#define FX_SHOT                    5
+#define FX_SHOT_HITS               6    /* 3 */
+#define FX_SHOT_STOPPED            9    /* 3 */
+#define FX_CHARGE_1                12   /* 4 */
+#define FX_CHARGE_1_FLIES          16   /* 3; the title menu's cursor too */
+#define FX_CHARGE_STOPPED          19
+#define FX_HADOUKEN                24   /* 2 */
+#define FX_HADOUKEN_HITS           26
+#define FX_EXPLOSION               29
+#define FX_SPARKLE                 35   /* 2, charging: the first level */
+#define FX_SPARKLE_2               37   /* 4 */
+#define FX_SPARKLE_3               41   /* 4 */
+#define FX_ENERGY                  49
+#define FX_WEAPON_ENERGY           56
+#define FX_LIFE                    59   /* 2 */
+
+/* and the weapons', each in its own file loaded over the same places; the buster's charges come
+ * from the file loaded with no weapon */
+#define FX_WEAPON                  61   /* the weapon's own file from here on */
+
+#define FX_CHARGE_2                61
+#define FX_CHARGE_2_FLIES          63   /* 3 */
+#define FX_CHARGE_2_HITS           66   /* 2 */
+#define FX_CHARGE_2_MARK           68
+#define FX_CHARGE_3_BURST          73
+#define FX_CHARGE_3_RING           80
+#define FX_CHARGE_3_BALL           81
+#define FX_CHARGE_3_BALL_FLIES     83
+#define FX_CHARGE_3_MARK           85
+#define FX_SHOT_MARK               82   /* 3 */
+
+#define FX_TORPEDO                 61   /* 9 turns */
+#define FX_TORPEDO_CHARGED         70   /* 9 turns */
+#define FX_TORPEDO_ICON            79
+
+#define FX_STING                   61   /* 5 */
+#define FX_STING_FLASH             66
+#define FX_STING_UP                67
+#define FX_STING_DOWN              68
+#define FX_STING_ICON              69
+
+#define FX_SHIELD_STARTS           61
+#define FX_SHIELD                  62
+#define FX_SHIELD_CHARGED          66
+#define FX_SHIELD_ENDS             76
+#define FX_SHIELD_ICON             81
+
+#define FX_FIRE                    61   /* 2 */
+#define FX_FIRE_ENDS               63
+#define FX_FIRE_WAVE_END           64
+#define FX_FIRE_PILLAR             68
+#define FX_FIRE_ICON               87
+
+#define FX_TORNADO                 61
+#define FX_TORNADO_CHARGED         73   /* 4 */
+#define FX_TORNADO_ICON            77
+
+#define FX_SPARK                   61   /* 3 */
+#define FX_SPARK_SPLITS            64   /* 3 */
+#define FX_SPARK_WAVE              67
+#define FX_SPARK_ICON              71
+
+#define FX_CUTTER                  61
+#define FX_CUTTER_CHARGED          69
+#define FX_CUTTER_CHARGED_TRAIL    77
+#define FX_CUTTER_ICON             85
+
+#define FX_ICE                     61
+#define FX_ICE_MIST                62   /* 4 */
+#define FX_ICE_PIECE               66
+#define FX_ICE_SLED_FORMS          67
+#define FX_ICE_SLED                72
+#define FX_ICE_SLED_TRAIL          73   /* 4 */
+#define FX_ICE_SLED_CHIP           77   /* 2 */
+#define FX_ICE_ICON                79
+
+/* the block attributes, in a mask (union attr in mmx.h has them by name) */
+#define A_FLOOR                    0x01
+#define A_CEILING                  0x02
+#define A_SLOPE_KIND               0x70 /* which of seven slopes */
+#define A_WALL                     0x80
+#define A_WATER                    0x1000
+#define A_SLOPE                    0x2000
 
 #endif
 #endif

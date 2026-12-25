@@ -1220,7 +1220,7 @@ uint32_t e_object_5D_slimer_foam_trap(uint32_t obj)
     return 0;
 }
 
-uint32_t e_object_5E_vile_net(uint32_t obj)
+uint32_t e_object_5E_vile_field_piece(uint32_t obj)
 {
     int32_t first = 0;
     first = (I32(0x29F03C) + 12);

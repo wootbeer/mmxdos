@@ -13,37 +13,37 @@ called `enemy_` + the type + a name:
 
 | Type | Routine | Known as | Sprites | Stages | |
 | --- | --- | --- | --- | --- | --- |
-| 00 | `enemy_00_spiky` | Spiky | SPIKEY | intro, 2, 3, Sigma 1, Sigma 2 | a walker, turning at ledges |
-| 01 | `enemy_01_gun_car` | Road Attacker |  | intro | an armoured car: turns when X gets behind; its gunner fires |
+| 00 | `enemy_00_spiky` | Spiky | SPIKEY | intro, 2, 3, Sigma 1, Sigma 2 | a spiked wheel: turns at walls, falls off ledges |
+| 01 | `enemy_01_gun_car` | Road Attacker |  | intro | an armoured car: turns when X gets behind; its cannon fires |
 | 02 | `enemy_02_car` | Road Attacker |  |  | a car of nine objects |
-| 03 | `enemy_03_car_wreck` |  |  |  | a car without its driver: hops on its wheels, then falls apart |
+| 03 | `enemy_03_car_wreck` |  |  |  | a car without its driver: X can stand on it; falls apart after 900 frames or three hits |
 | 04 | `enemy_04_shot` |  |  |  | a straight shot |
-| 05 | `enemy_05_crane` |  | PRESS | intro | a crane on a beam; drops the crusher where it lines up |
+| 05 | `enemy_05_crane` |  | PRESS | intro | a crane that flies; drops the crusher where it lines up |
 | 06 | `enemy_06_crusher` | Crusher | PRESS |  | a crusher on a column; cracks the floor it lands on |
 | 07, 08 | `enemy_07_bee_blader` | Bee Blader | BBLADE01 | intro | the intro's mid-boss (7 and 8, by arena): holds the camera, crashes through the floor |
 | 09 | `enemy_09_missile` |  | BBLADE01 |  | a missile turning once at X |
 | 0A | `enemy_0A_falling_piece` |  | BBLADE01 |  | a piece sliding down-left, bursting on landing |
 | 0B | `enemy_0B_falling_block` |  | BBLADE01 |  | a falling block of 14 parts; the map takes its rubble |
-| 0C | `effect_rider_update` |  | BBLADE01 |  | a piece riding the next object, sound 0x32 |
+| 0C | `enemy_0C_rotor` |  | BBLADE01 |  | the Bee Blader's rotor |
 | 0D | `enemy_0D_breaking_floor` |  | BBLADE01 | intro | a floor that breaks under X and falls |
 | 0E | `enemy_0E_jamminger` | Jamminger | PRO | intro, 2, 6, 8, Sigma 1 | a swooper diving at X |
 | 0F | `enemy_0F_bomb_been` | Bomb Been | BOMBEE | intro, 2 | a bomber dropping three bombs |
 | 10 | `bomb_update` |  | BOMBEE |  | falls, lands or meets a wall, goes off after 30 frames |
-| 11 | `enemy_11_roller_rider` |  | BALLD |  | the roller's rider on foot; mounts it (becomes 0x12) |
-| 12 | `enemy_12_ball_de_voux` | Ball De Voux | BALLD | intro, 5, 7, Sigma 1 | a roller and its rider, on a script |
+| 11 | `enemy_11_ball_alone` |  | BALLD |  | Ball De Voux as the ball alone; grows its legs (becomes 0x12) |
+| 12 | `enemy_12_ball_de_voux` | Ball De Voux | BALLD | intro, 5, 7, Sigma 1 | a ball on long legs |
 | 13 | `enemy_13_battleship` |  | CARDOOR | intro | the battleship that ends the intro: the map's second layer; lets out cars and Vile |
-| 14, 15, 16 | `scripted_group_update` |  |  | intro | parts moved by an animation script's commands |
+| 14, 15, 16 | `scripted_group_update` |  |  | intro | the three cars on the highway: parts moved by a script |
 | 17 | `enemy_17_vile_intro` | Vile | RB_BSS01 RB_BSS02 |  | Vile in his ride armor, at the end of the intro |
 | 18 | `enemy_18_zero_intro` | Zero | ZERO |  | Zero saves X, at the end of the intro |
 | 19 | `enemy_19_zero_shot` |  |  |  | Zero's shot: 20 pixels a frame, hits enemies |
-| 1A, 67 | `enemy_1A_gun_volt` | Gun Volt | GUNBOLT | intro, 5, 7, Sigma 1 | a wall cannon (also 0x67, in a wall that opens when it's destroyed) |
+| 1A, 67 | `enemy_1A_gun_volt` | Gun Volt | GUNBOLT | intro, 5, 7, Sigma 1 | a robot on two legs: crouches, opens its covers and fires (0x67: behind a wall that opens when it's destroyed) |
 | 1B | `enemy_1B_flammingle` | Flammingle | TORI | 2, 3, 7, Sigma 2 | a bird on one leg |
 | 1C | `enemy_1C_molebore` | (not sure) | MOLEBORE | 7, Sigma 3 | a small driller |
-| 1D | `enemy_1D_ground_spark` |  | SPARK | 7 | a spark along the ground; gone once its stage's power is off |
-| 1E, 1F | `enemy_1E_turn_cannon` | Turn Cannon | TCANNON | 6, 7, Sigma 1, Sigma 2, Sigma 3 | a cannon that turns at X (0x1F: its other base) |
+| 1D | `enemy_1D_ground_spark` |  | SPARK | 7 | stays where it is and sends sparks along the ground; gone once its stage's power is off |
+| 1E, 1F | `enemy_1E_turn_cannon` | Turn Cannon | TCANNON | 6, 7, Sigma 1, Sigma 2, Sigma 3 | a cannon that turns a step at a time as it fires (0x1F: hanging from above) |
 | 20 | `enemy_20_mega_tortoise` | Mega Tortoise | MEGATRTL | 1, 6, 7, Sigma 1, Sigma 3 | a big tortoise that throws grenades |
 | 21 | `enemy_21_hotarion` | Hotarion | LIGHTBUG | 7 | a firefly that lights the dark |
-| 22 | `enemy_22_sky_claw` | Sky Claw | SKYCLAW | 4, 5 | a flying claw that grabs X |
+| 22 | `enemy_22_sky_claw` | Sky Claw | SKYCLAW | 4, 5 | a flying claw that grabs X; the Cruiziler lets one out too |
 | 23 | `enemy_23_moving_platform` |  | PLATFRM2 | 5, Sigma 2 | a platform on a route |
 | 24 | `enemy_24_burner_platform` |  | PLATFRM1 BURNER | 5 | a flying platform with a Flamer on it |
 | 25 | `enemy_25_flamer` | Flamer | BURNER |  | a fire jet on a platform (0x24) |
@@ -76,7 +76,7 @@ called `enemy_` + the type + a name:
 | 40 | `enemy_40_mine_cart` |  | HANDCAR | 3 | a cart X rides; it runs enemies over |
 | 41 | `enemy_41_dig_labour` | Dig Labour | MINEMAN | 3, 4, Sigma 2, Sigma 3 | a miner that throws his pickaxe |
 | 42 | `enemy_42_pickaxe` |  | MINEMAN |  | the Dig Labour's pickaxe |
-| 43 | `enemy_43_metal_wing` | Metal Wing | MTLWING | 3 | a flock of flying machines |
+| 43 | `enemy_43_metal_wing` | Metal Wing | MTLWING | 3 | a flying machine, placed in rows |
 | 44 | `enemy_44_boss_door` |  | BOSSDOOR | 1, 2, 3, 4, 6, 7, 8, Sigma 1, Sigma 2, Sigma 3 | the doors before a boss |
 | 45 | `enemy_45_launch_octopus` | Launch Octopus | OCTOBOSS | 1, Sigma 3 | boss of stage 1 |
 | 46 | `enemy_46_chill_penguin` | Chill Penguin | PENGBOSS | 2, Sigma 2 | boss of stage 2 |
@@ -88,7 +88,7 @@ called `enemy_` + the type + a name:
 | 4C | `enemy_4C_boomer_kuwanger` | Boomer Kuwanger | BOOMER | 6, Sigma 1 | boss of stage 6 |
 | 4D | `enemy_4D_press` |  | PRESMACH | 4 | the scrap press: crushes the robots on the belt |
 | 4E | `enemy_4E_scrap_robo` | Scrap Robo | PRESMACH |  | a robot from the scrap (0x50 lets them out) |
-| 4F | `enemy_4F_scrap_robo_half` | Scrap Robo | PRESMACH |  | a broken one, crawling |
+| 4F | `enemy_4F_scrap_robo_half` | Scrap Robo | PRESMACH |  | a broken one: falls, is carried by the belt, sinks |
 | 50 | `enemy_50_scrap_chute` |  |  | 4 | lets out scrap robots, up to five |
 | 51 | `enemy_51_factory_fire` |  | FACTFIRE | 4 | fire from the floor |
 | 52 | `enemy_52_lava_drips` |  | DRIPS | 4 | drops of lava |
@@ -108,7 +108,7 @@ called `enemy_` + the type + a name:
 | 60 | `weapon_pickup_update` |  |  | Sigma 3 |  |
 | 61 | `life_pickup_update` |  |  | 4, 5, 8, Sigma 3 |  |
 | 62 | `enemy_62_snow_shelter` |  | SHELTER | 2 | an igloo; breaks into pieces |
-| 63 | `enemy_63_boss_bat` | (not sure) | BOSBAT | 3 | stage 3's bat, with a bomb |
+| 63 | `enemy_63_boss_bat` | (not sure) | BOSBAT | 3 | stage 3's bat, hanging rolled up at first |
 | 64 | `enemy_64_sub_tank` | Sub-Tank | ETANK | 3, 4, 5, 7 | a tank for spare energy |
 | 65 | `enemy_65_breaking_wall` |  |  | 5 | a wall that falls column by column, 32 hits |
 | 66 | `enemy_66_glass_wall` |  |  | 5 | a glass wall, one hit |
@@ -122,7 +122,7 @@ called `enemy_` + the type + a name:
 | 6F | `enemy_6F_closing_gate` |  |  | 7 | a gate that shuts behind X |
 | 70 | `enemy_70_thunder_slimer` | Thunder Slimer | SLIMER | 7 | stage 7's mid-boss |
 | 71 | `enemy_71_spark_mandrill` | Spark Mandrill | SPRKBOSS | 7, Sigma 3 | boss of stage 7 |
-| 72 | `enemy_72_falling_rocks` |  | EXPBLOCK | 8 | rocks that fall from the ceiling |
+| 72 | `enemy_72_falling_rocks` |  | EXPBLOCK | 8 | a rock from the ceiling; what isn't broken becomes the map's |
 | 73 | `enemy_73_sigma_door` |  | BOSSDOOR | Sigma 1, Sigma 2, Sigma 3 | the doors in Sigma's stages; some wait for the boss |
 | 74 | `enemy_74_zero_leaves` | Zero | ZERO | Sigma 1 | the first talk with Zero in Sigma's fortress |
 | 75 | `enemy_75_vile_runs` | Zero | VILE ZERO | Sigma 1 | Vile talks and runs off, Zero goes after him |

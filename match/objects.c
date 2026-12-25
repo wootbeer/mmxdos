@@ -30,7 +30,7 @@ extern int stores_count, stores[];      /* X's energy stores (14 units each) */
 
 extern int weapon_energy[9];
 extern int lives;
-extern struct { unsigned short first, count; } type_bands[];   /* each type's palette bands */
+extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */
 extern int scratch;                  /* the type object_flash last flashed */
 
 /* a flags word written whole */
@@ -521,7 +521,7 @@ short object_hurt_player(struct object *obj)
     if ((player.type == XT_PLAY || player.type == XT_FROZEN_2 || player.type == XT_TRAPPED)
         && !(AS_INT(player.flags) & (F_HURT | F_SHIELDED))) {
         hit = hitbox_collide(&player, obj);
-        if ((short)(hit & MET_SPIKES)) {
+        if ((short)(hit & TOUCH)) {
             player.state = hit & X_HURT_LEFT;
             player.flags.hurt = 1;
             if (upgrades.body)
@@ -534,7 +534,7 @@ short object_hurt_player(struct object *obj)
     return 0;
 }
 
-/* the same with the object's own box (boxes[0]-[3]) in place of its hitbox */
+/* the same with the object's own box (points[0]-[3]) in place of its hitbox */
 short object_hurt_player_box(struct object *obj)
 {
     long left, right, top, bottom;
@@ -546,16 +546,16 @@ short object_hurt_player_box(struct object *obj)
         right = obj->right;
         top = obj->top;
         bottom = obj->bottom;
-        obj->left = obj->boxes[0];
-        obj->right = obj->boxes[1];
-        obj->top = obj->boxes[2];
-        obj->bottom = obj->boxes[3];
+        obj->left = obj->points[0];
+        obj->right = obj->points[1];
+        obj->top = obj->points[2];
+        obj->bottom = obj->points[3];
         hit = hitbox_collide(&player, obj);
         obj->left = left;
         obj->right = right;
         obj->top = top;
         obj->bottom = bottom;
-        if ((short)(hit & MET_SPIKES)) {
+        if ((short)(hit & TOUCH)) {
             player.state = hit & X_HURT_LEFT;
             player.flags.hurt = 1;
             if (upgrades.body)
@@ -674,9 +674,9 @@ void object_flash(struct object *obj)
     if (obj->flags.hurt && obj->count != (short)0) {
         if (!(AS_INT(obj->count) & 2)) {
             scratch = obj->type;
-            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
         } else {
-            first = type_bands[obj->type].count * 16;
+            first = type_bands[obj->type].band * 16;
             for (i = 0; i < 16; i++)
                 palette_set_color(first + i, 63, 63, 63);
         }
@@ -705,13 +705,13 @@ void energy_pickup_update(struct object *obj)
     if (!obj->flags.on_screen) {
         FLAGS(obj) |= F_DRAWN | F_ON_SCREEN;
         obj->state &= ~0x20;
-        object_reset(obj, obj, obj->type, &fx_frames[49], 0);
+        object_reset(obj, obj, obj->type, &fx_frames[FX_ENERGY], 0);
         obj->timer = 0;
         obj->steps = 0;
         obj->count = 6;
     } else if (obj->steps == (short)0) {
         object_set_frame(obj, &fx_frames[((obj->timer < (short)8 ? obj->timer
-                                           : 14 - obj->timer) >> 1) + 49]);
+                                           : 14 - obj->timer) >> 1) + FX_ENERGY]);
         obj->timer++;
         if (obj->timer > (short)11)
             obj->timer = 2;
@@ -762,13 +762,13 @@ void weapon_pickup_update(struct object *obj)
     if (!obj->flags.on_screen) {
         FLAGS(obj) |= F_DRAWN | F_ON_SCREEN;
         obj->state &= ~0x20;
-        object_reset(obj, obj, obj->type, &fx_frames[56], 0);
+        object_reset(obj, obj, obj->type, &fx_frames[FX_WEAPON_ENERGY], 0);
         obj->timer = 0;
         obj->steps = 0;
         obj->count = 6;
     } else if (obj->steps == (short)0) {
         object_set_frame(obj, &fx_frames[((obj->timer < (short)6 ? obj->timer
-                                           : 10 - obj->timer) >> 1) + 56]);
+                                           : 10 - obj->timer) >> 1) + FX_WEAPON_ENERGY]);
         obj->timer++;
         if (obj->timer > (short)9)
             obj->timer = 0;
@@ -811,11 +811,11 @@ void life_pickup_update(struct object *obj)
     if (!obj->flags.on_screen) {
         FLAGS(obj) |= F_DRAWN | F_ON_SCREEN;
         obj->state &= ~0x20;
-        object_reset(obj, obj, obj->type, &fx_frames[59], 0);
+        object_reset(obj, obj, obj->type, &fx_frames[FX_LIFE], 0);
         obj->timer = 0;
         obj->steps = 0;
     } else if (obj->steps == (short)0) {
-        object_set_frame(obj, &fx_frames[(obj->timer >> 1) + 59]);
+        object_set_frame(obj, &fx_frames[(obj->timer >> 1) + FX_LIFE]);
         obj->timer++;
         if (obj->timer > (short)3)
             obj->timer = 0;

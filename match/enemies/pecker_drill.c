@@ -1,8 +1,9 @@
-/* Pecker drill: what the Mad Pecker sends out: along the ground, turning at walls. */
+/* Pecker drill: what the Mad Pecker sends out: rolls or falls till it is on the floor, stands up, then
+ * goes along the ground, turning at walls. */
 #include "enemy.h"
 
 extern int probe_w;                     /* layer_render's probe: w, then dx at 29F230, h 29F25C, dy 29F234 */
-extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
+extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */
 extern int pecker_set;
 extern char pecker_drill_script[];
 extern unsigned short land_hit;
@@ -14,7 +15,10 @@ extern short object_hurt_player(struct object *obj);
 extern void drop_random_item(struct object *obj);
 extern short object_despawn_off(struct object *obj, struct object *group);
 
-/* what the Mad Pecker sends out: along the ground, turning at walls */
+/* its state */
+#define carried       s0                /* by the Mad Pecker, that puts it down */
+
+/* one of the two that a Mad Pecker can have out */
 void enemy_33_pecker_drill(struct object *obj)
 {
     struct object *me;
@@ -34,27 +38,27 @@ void enemy_33_pecker_drill(struct object *obj)
             probe_w = 16;
             anim_run(pecker_drill_script, obj);
             switch (anim_cmd) {
-            case 3:
-                if (!me->state.b.s0)
+            case 3:                     /* waits till the Mad Pecker lets it go */
+                if (!me->state.b.carried)
                     obj->anim_step++;
                 break;
-            case 4:
+            case 4:                     /* falls, rolled up */
                 push_x = (me->facing.b.left) ? (-2) : (2);
                 me->speed_x = 0;
                 land_hit = layer_render(me, 1, 1);
                 me->x += push_x;
                 me->y += push_y;
                 if ((unsigned short)(land_hit & MET_SIDE))
-                    me->facing.all ^= 0x80;
-                if (AS_INT((*(unsigned char *)&land_hit)) & 0x4) {
+                    me->facing.all ^= LEFT;
+                if (AS_INT((*(unsigned char *)&land_hit)) & MET_FLOOR) {
                     if (player.x < me->x)
-                        me->facing.all = 0x80;
+                        me->facing.all = LEFT;
                     else
-                        me->facing.all = 0;
-                    anim_goto(pecker_drill_script, obj, 0x8001);
+                        me->facing.all = RIGHT;
+                    anim_goto(pecker_drill_script, obj, 0x8001); /* unrolls */
                 }
                 break;
-            case 5:
+            case 5:                     /* goes along the ground */
                 push_x = (me->facing.b.left) ? (-1) : (1);
                 push_y = 1;
                 me->speed_x = 0;
@@ -62,9 +66,9 @@ void enemy_33_pecker_drill(struct object *obj)
                 me->x += push_x;
                 me->y += push_y;
                 if ((unsigned short)(land_hit & MET_SIDE))
-                    me->facing.all ^= 0x80;
-                if (!(AS_INT((*(unsigned char *)&land_hit)) & 0x4))
-                    anim_goto(pecker_drill_script, obj, 0x8000);
+                    me->facing.all ^= LEFT;
+                if (!(AS_INT((*(unsigned char *)&land_hit)) & MET_FLOOR))
+                    anim_goto(pecker_drill_script, obj, 0x8000); /* falls */
                 break;
             }
             object_set_frame(me, me->frame);

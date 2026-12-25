@@ -79,7 +79,8 @@ extern void game_exit(int code);
 /* objects: 0xBF bytes each, packed */
 struct frame {                          /* a sprite frame's record */
     int left, right, top, bottom;       /* the hitbox, from the object's place, facing right */
-    int boxes[12];
+    int points[12];                     /* six places of its own, x and y, from the object's: see
+                                           struct object */
     char _40[0x18];
 };
 extern struct frame stage_frames[];     /* the stage's frames, by set */
@@ -118,7 +119,7 @@ struct object {
     struct object_flags flags;
     struct frame *frame;
     int left, x, right, top, y, bottom; /* the hitbox, in the stage's pixels */
-    int boxes[12];
+    int points[12];
     int range_right, range_left, check_bottom, check_top;
     short count;                        /* a pickup's units left to give; X's hurt time */
     short timer;
@@ -188,7 +189,7 @@ extern void object_spawn(struct object *from, int type);
 extern void object_set_frame(struct object *obj, struct frame *frame);
 extern int sprite_single_set;
 #ifndef ENEMY                           /* the enemies' files each have their own */
-extern void palette_set_band(int band, int count, int set);
+extern void palette_set_band(int set, int band, int unused);
 #endif
 
 /* X */

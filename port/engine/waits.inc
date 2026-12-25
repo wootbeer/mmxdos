@@ -1,5 +1,5 @@
 /* Made by tools/port_c.py: the routines that wait, by address; their arguments */
-#define WAITS_MADE 0xCDA1611Bu     /* another number when a frame may be another */
+#define WAITS_MADE 0x97661950u     /* another number when a frame may be another */
 X(0x010010, main, (uint32_t, uint32_t))
 X(0x0104BD, game_loop, (void))
 X(0x011C3B, open_game_file, (uint32_t))

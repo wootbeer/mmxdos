@@ -1,92 +1,96 @@
-/* Snow shooter: throws snow at X. */
+/* Snow Shooter: stands on its post and throws snow at X. The post is the first object. */
 #include "enemy.h"
 
-extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
-extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
+extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */
+extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */
 extern char snow_shooter_script[];
 extern int aimed_set, scratch;
 extern void drop_random_item(struct object *obj);
 extern void anim_goto(struct anim_step *script, struct object *obj, unsigned short label);
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern short object_hurt_player(struct object *obj);
-extern void palette_set_band(int band, int count, int set);
+extern void palette_set_band(int set, int band, int unused);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 extern short spawn_in_view(struct object *spot);
 extern short object_despawn_off(struct object *obj, struct object *group);
+
+/* its state */
+#define looking         s0              /* at X; more above or below than beside: starts again */
+#define throwing        s1
 
 /* throws snow at X */
 void enemy_2C_snow_shooter(struct object *obj)
 {
     short cmd;
     short cmd2;
-    struct object *v0;
-    long n;
-    long n2;
-    long n3;
-    struct object *part1;
-    struct object *part2;
+    struct object *me;
+    long gap_x;
+    long gap_y;
+    long gap;
+    struct object *head;
+    struct object *arm;
 
-    v0 = obj;
-    part1 = &obj[1];
-    part2 = &obj[2];
+    me = obj;
+    head = &obj[1];
+    arm = &obj[2];
     if (object_despawn_off(obj, obj) != 0)
-        v0->flags.in_use = 1;
-    else if (!v0->flags.on_screen) {
+        me->flags.in_use = 1;
+    else if (!me->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
             scratch = obj->type;
-            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
-            object_reset(v0, obj, 44, &stage_frames[aimed_set], 8);
-            v0->state.all = 0;
-            FLAGS_LOW(v0) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
-            v0->weapon = 1;
-            v0->damage = 3;
-            object_reset(part1, obj, 44, &stage_frames[aimed_set + 1], 0);
-            part1->state.all = 0;
-            FLAGS_LOW(part1) |= F_DRAWN | F_ON_SCREEN;
-            object_reset(part2, obj, 44, &stage_frames[aimed_set + 4], 0);
-            part2->state.all = 0;
-            FLAGS_LOW(part2) |= F_DRAWN | F_ON_SCREEN;
+            palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
+            object_reset(me, obj, 44, &stage_frames[aimed_set], 8);
+            me->state.all = 0;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
+            me->weapon = 1;
+            me->damage = 3;
+            object_reset(head, obj, 44, &stage_frames[aimed_set + 1], 0);
+            head->state.all = 0;
+            FLAGS_LOW(head) |= F_DRAWN | F_ON_SCREEN;
+            object_reset(arm, obj, 44, &stage_frames[aimed_set + 4], 0);
+            arm->state.all = 0;
+            FLAGS_LOW(arm) |= F_DRAWN | F_ON_SCREEN;
             obj->anim_step = 0;
         }
-    } else if (v0->hits > (short)0) {
-        if (v0->state.b.s0) {
-            if (v0->x <= player.x)
-                v0->facing.all = 0;
+    } else if (me->hits > (short)0) {
+        if (me->state.b.looking) {
+            if (me->x <= player.x)
+                me->facing.all = 0;
             else
-                v0->facing.all = 0x80;
-            part1->facing.all = v0->facing.all;
-            part2->facing.all = part1->facing.all;
-            n3 = v0->x - player.x;
-            if (n3 < 0)
-                n3 = -n3;
-            n = n3;
-            n2 = v0->y - player.y;
-            if (n2 < 0)
-                n2 = -n2;
-            if (n < n2)
+                me->facing.all = 0x80;
+            head->facing.all = me->facing.all;
+            arm->facing.all = head->facing.all;
+            gap = me->x - player.x;
+            if (gap < 0)
+                gap = -gap;
+            gap_x = gap;
+            gap_y = me->y - player.y;
+            if (gap_y < 0)
+                gap_y = -gap_y;
+            if (gap_x < gap_y)
                 anim_goto(snow_shooter_script, obj, 0x8000);
-            v0->state.b.s0 = 0;
+            me->state.b.looking = 0;
         }
-        if (v0->state.b.s1) {
-            object_set_frame(part2, &stage_frames[aimed_set + 4 + (v0->timer >> 2)]);
-            if (v0->timer < (short)6) {
-                part1->y++;
-                part2->y++;
-                object_set_frame(part1, &stage_frames[aimed_set + 1 + (v0->timer >> 1)]);
-                if (v0->timer == (short)2)
-                    object_spawn(part1, OBJ_SNOW_SHOOTER_PUFF);
-            } else if (v0->timer < (short)12) {
-                part1->y--;
-                part2->y--;
-                object_set_frame(part1, &stage_frames[aimed_set + 1 + (11 - v0->timer >> 1)]);
-            } else if (v0->timer == (short)24 && (player.x < v0->x && v0->facing.b.left
-                    || player.x >= v0->x && (!v0->facing.b.left)))
-                object_spawn(part2, OBJ_SNOW_SHOOTER_SHOT);
-            v0->timer++;
-            if (v0->timer >= (short)32) {
-                object_set_frame(part2, &stage_frames[aimed_set + 4]);
-                v0->state.b.s1 = 0;
-                v0->timer = 0;
+        if (me->state.b.throwing) {
+            object_set_frame(arm, &stage_frames[aimed_set + 4 + (me->timer >> 2)]);
+            if (me->timer < (short)6) {
+                head->y++;
+                arm->y++;
+                object_set_frame(head, &stage_frames[aimed_set + 1 + (me->timer >> 1)]);
+                if (me->timer == (short)2)
+                    object_spawn(head, OBJ_SNOW_SHOOTER_PUFF);
+            } else if (me->timer < (short)12) {
+                head->y--;
+                arm->y--;
+                object_set_frame(head, &stage_frames[aimed_set + 1 + (11 - me->timer >> 1)]);
+            } else if (me->timer == (short)24 && (player.x < me->x && me->facing.b.left
+                    || player.x >= me->x && (!me->facing.b.left)))
+                object_spawn(arm, OBJ_SNOW_SHOOTER_SHOT);
+            me->timer++;
+            if (me->timer >= (short)32) {
+                object_set_frame(arm, &stage_frames[aimed_set + 4]);
+                me->state.b.throwing = 0;
+                me->timer = 0;
                 obj->anim_step++;
             }
         } else {
@@ -95,21 +99,21 @@ void enemy_2C_snow_shooter(struct object *obj)
             cmd2 = cmd;
             cmd = cmd2;
             switch (cmd) {
-            case 1:
-                v0->state.b.s0 = 1;
+            case 1:                     /* turns to X */
+                me->state.b.looking = 1;
                 break;
-            case 2:
-                v0->state.b.s1 = 1;
-                v0->timer = 0;
+            case 2:                     /* throws a snowball */
+                me->state.b.throwing = 1;
+                me->timer = 0;
                 break;
             }
         }
-        object_hurt_player(v0);
+        object_hurt_player(me);
     } else {
-        object_spawn(v0, OBJ_EXPLOSION);
+        object_spawn(me, OBJ_EXPLOSION);
         drop_random_item(obj);
-        FLAGS_LOW(v0) &= ~(F_SHOOTABLE | F_DRAWN | F_ON_SCREEN);
-        FLAGS_LOW(part1) &= ~(F_DRAWN | F_ON_SCREEN);
-        FLAGS_LOW(part2) &= ~(F_DRAWN | F_ON_SCREEN);
+        FLAGS_LOW(me) &= ~(F_SHOOTABLE | F_DRAWN | F_ON_SCREEN);
+        FLAGS_LOW(head) &= ~(F_DRAWN | F_ON_SCREEN);
+        FLAGS_LOW(arm) &= ~(F_DRAWN | F_ON_SCREEN);
     }
 }

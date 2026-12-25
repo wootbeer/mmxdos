@@ -15,11 +15,11 @@ native program on that C with the extras.
 - [ ] Find the Watcom C library routines and Miles AIL 3.02 and name them. They don't get
       converted: the port has its own. AIL done (its routines print their own names); the C
       library routines the game calls are named, the rest of the library not yet
-- [ ] Name the game's routines and variables in `decomp/symbols.txt` (the generator reads it, so
-      the source reads as names, not addresses). 804 of about 1,520 routines so far: start-up, files,
+- [x] Name the game's routines and variables in `decomp/symbols.txt` (the generator reads it, so
+      the source reads as names, not addresses). All of the game's own routines, 841 with the libraries' that it calls: start-up, files,
       the unpacker, sound and music, the screens and menus, every stage's loaders, the object
-      system (spawning, hitboxes, damage, drawing, animation scripts), the map, the enemies and bosses. `tools/analyze.py`
-      lists the most-called routines still unnamed
+      system (spawning, hitboxes, damage, drawing, animation scripts), the map, the enemies and bosses. Texts are
+      named by the generator, after what they say. Some tables only the assembly reads are still `dat_`
 - [x] The unpacker for the packed files (`tools/unpack.py`), full screens to PNG (`tools/show.py`)
 - [x] Sprites (FRS) and stages (BLS, SCS) in `tools/show.py` ([FORMATS.md](FORMATS.md))
 - [ ] The objects list in layer 1's map, the block attributes (collision), the extra BLS tables
@@ -54,7 +54,9 @@ native program on that C with the extras.
 - [x] All 120 enemy and boss types as C in the port: the 96 that were not C yet read back from the machine code by
       `tools/port_asm.py` (140 routines with their helpers, `port/engine/enemies_*.c`), each tried against the original
 - [x] Names for the enemies, their helpers and most of their variables ([ENEMIES.md](ENEMIES.md)); a few are marked not sure
-- [ ] Names for what's still a number or `n2` in them: their animation tables and the plain working variables
+- [x] Names in the C that matches (`match/`): each enemy's state bits, parts and tables, and the numbers they all
+      share (`match/names.h`: keys, flags, stages, weapons, sounds, objects, X's and the effects' frames)
+- [ ] The same names in the port's enemies, which `tools/port_asm.py` writes: their tables and working variables
 - [x] The routines that wait as C (menus, opening, ending, loaders, the main loop): 62, written by `tools/port_c.py` so
       that they can stop at any call or wait and go on later, save states and rewind too
 - [ ] Convert the game's routines to C (`game/`), the way mmdos-duo did. 125 routines so far:

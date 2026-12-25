@@ -1,13 +1,18 @@
-/* Armored armadillo: boss of stage 3. */
+/* Armored Armadillo: boss of stage 3.
+ *
+ * He crashes in through the ceiling, rolled up. Then he goes round: he jumps, curls up and rolls, bouncing off
+ * the walls, the floor and the ceiling; stands on guard; fires from his head; stands on guard again. On guard,
+ * a shot that comes near makes him hide behind his arms. A hit he wasn't guarded from knocks him back, and he
+ * goes on with the roll or the shots. The Electric Spark takes his armor, and with it his guard. */
 #include "enemy.h"
 
 extern unsigned short armadillo_armor;  /* Armored Armadillo has his armor (Electric Spark takes it) */
 extern struct object player_shots[5];   /* X's three shots */
-extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
+extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */
 extern unsigned short x_posed;          /* X has his talking pose, set once a scene */
 extern int shake;                       /* the screen shakes this many frames */
 extern short armadillo_guard;           /* frames left of his guard, when a shot is near */
-extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
+extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */
 extern int type_slots[];                /* objects in a group, by type */
 extern int stage_scroll;                /* -> the stage's scroll: +0x18 its left, +0x1C its right */
 extern unsigned short camera_free;      /* (word) 0 while a fight holds the camera */
@@ -26,22 +31,37 @@ extern void anim_goto(struct anim_step *script, struct object *obj, unsigned sho
 extern void meter_draw(int x, int y, int units, int max, struct frame *icon);
 extern void object_flash(struct object *obj);
 extern short object_hurt_player(struct object *obj);
-extern void palette_set_band(int band, int count, int set);
+extern void palette_set_band(int set, int band, int unused);
 extern void music_set_volume(int volume, int ms);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
-extern short armadillo_shot_near(struct object *obj, long b);
+extern short armadillo_shot_near(struct object *obj, long mask);
 
-/* whether one of X's shots is close, to guard against */
-short armadillo_shot_near(struct object *obj, long b)
+/* his state */
+#define ready        s0                 /* this step is over, the script may go on */
+#define arriving     s1                 /* rolled up, through the ceiling, to the floor */
+#define taunting     s2                 /* raises an arm as his energy fills */
+#define landing      s3                 /* uncurls in the air, down to the floor */
+#define short_roll   s4                 /* the roll ends at the first wall or floor he meets */
+#define hopping      s5                 /* leaves the floor, for a frame */
+#define rising       s6                 /* till he comes down again */
+#define curling      s7                 /* rolls up, down to the floor */
+#define rolling      s8                 /* bounces about the room */
+#define firing       s9                 /* a shot from his head */
+#define struck       s10                /* knocked back by a hit */
+#define shocked      s11                /* by the Electric Spark: his armor breaks off */
+#define guarding     s15                /* stands, and guards against shots */
+
+/* whether one of X's shots is close, to guard against; not always: rand() must have a bit of the mask */
+short armadillo_shot_near(struct object *obj, long mask)
 {
-    long n;
+    long i;
 
-    if ((!armadillo_armor) || weapon == ELECTRIC_SPARK || (!(b & rand())))
+    if ((!armadillo_armor) || weapon == ELECTRIC_SPARK || (!(mask & rand())))
         return 0;
-    for (n = 0; n < 3; n++) {
-        if (player_shots[n].flags.on_screen && obj->left - 20 <= player_shots[n].right
-                && obj->right + 20 >= player_shots[n].left && player_shots[n].bottom >= obj->top
-                && player_shots[n].top <= obj->bottom)
+    for (i = 0; i < 3; i++) {
+        if (player_shots[i].flags.on_screen && obj->left - 20 <= player_shots[i].right
+                && obj->right + 20 >= player_shots[i].left && player_shots[i].bottom >= obj->top
+                && player_shots[i].top <= obj->bottom)
             return 1;
     }
     return 0;
@@ -50,25 +70,26 @@ short armadillo_shot_near(struct object *obj, long b)
 /* boss of stage 3. NOT YET MATCHING: 10 of 1226 instructions differ. */
 void enemy_48_armored_armadillo(struct object *obj)
 {
-    struct object *part1;
+    struct object *gate;                /* what comes after him in the Sigma stages: the way out */
     struct object *me;
-    long m;
+    long i;
 
     me = obj;
-    part1 = &obj[1];
+    gate = &obj[1];
     probe_dy = -32;
     probe_h = 32;
     if (!me->flags.on_screen) {
         if (player.x >= obj->range_left && player.x <= obj->range_right && player.y >= obj->check_top
                 && player.y <= obj->check_bottom && (!camera_sliding)) {
-            if ((!((unsigned char)(stages_done & DONE(STAGE_ARMORED_ARMADILLO)))) || stage > 8) {
+            if ((!((unsigned char)(stages_done & DONE(STAGE_ARMORED_ARMADILLO))))
+                || stage > STAGE_STING_CHAMELEON) {
                 scratch = obj->type;
-                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
-                palette_set_band(type_bands[scratch].first + 1, type_bands[scratch].count + 1, 3);
+                palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
+                palette_set_band(type_bands[scratch].set + 1, type_bands[scratch].band + 1, 3);
                 object_reset(me, obj, 72, &stage_frames[wheel_set + 21], 33);
                 FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
                 me->state.all = 0;
-                me->state.b.s0 = 1;
+                me->state.b.ready = 1;
                 me->weapon = 0;
                 me->damage = 6;
                 camera_free = 0;
@@ -82,10 +103,10 @@ void enemy_48_armored_armadillo(struct object *obj)
             }
         }
     } else if (me->hits > (short)0) {
-        if (me->state.b.s0) {
+        if (me->state.b.ready) {
             anim_run(armored_armadillo_script, obj);
             switch (anim_cmd) {
-            case 1:
+            case 1:                     /* X stops, and the music starts */
                 if (player.type == XT_PLAY) {
                     player.type = XT_SCENE;
                     player.anim_step = 0;
@@ -94,88 +115,91 @@ void enemy_48_armored_armadillo(struct object *obj)
                     music_play(1, 0);
                 }
                 break;
-            case 2:
-                me->state.all &= ~0x3;
-                me->state.b.s1 = 1;
+            case 2:                     /* crashes in through the ceiling */
+                me->state.all &= ~(BIT(ready) | BIT(arriving));
+                me->state.b.arriving = 1;
                 me->steps = 0;
                 break;
-            case 3:
-                me->state.all &= ~0x5;
-                me->state.b.s2 = 1;
+            case 3:                     /* taunts X as his energy fills */
+                me->state.all &= ~(BIT(ready) | BIT(taunting));
+                me->state.b.taunting = 1;
                 me->steps = 0;
                 break;
-            case 4:
-                me->state.b.s4 = 1;
+            case 4:                     /* the fight starts; the first roll is a short one */
+                me->state.b.short_roll = 1;
                 player.type = XT_PLAY;
                 music_play(2, 0);
                 break;
-            case 5:
-                me->state.all &= ~0x9;
-                me->state.b.s3 = 1;
+            case 5:                     /* comes down to the floor */
+                me->state.all &= ~(BIT(ready) | BIT(landing));
+                me->state.b.landing = 1;
                 me->steps = 0;
                 break;
-            case 13:
-                me->state.all &= ~0x8001;
-                me->state.b.s15 = 1;
+            case 13:                    /* stands on guard */
+                me->state.all &= ~(BIT(ready) | BIT(guarding));
+                me->state.b.guarding = 1;
                 me->weapon = 11;
                 me->steps = ((unsigned short)(rand() & 7)) + 8;
                 break;
-            case 6:
-                me->state.all &= ~0x21;
-                me->state.b.s5 = 1;
+            case 6:                     /* leaves the floor */
+                me->state.all &= ~(BIT(ready) | BIT(hopping));
+                me->state.b.hopping = 1;
                 me->weapon = 11;
                 me->aim_y = -4;
                 break;
-            case 7:
-                me->state.all &= ~0x41;
-                me->state.b.s6 = 1;
+            case 7:                     /* goes on up */
+                me->state.all &= ~(BIT(ready) | BIT(rising));
+                me->state.b.rising = 1;
                 break;
-            case 8:
-                me->state.all &= ~0x81;
-                me->state.b.s7 = 1;
+            case 8:                     /* curls up and falls */
+                me->state.all &= ~(BIT(ready) | BIT(curling));
+                me->state.b.curling = 1;
                 me->steps = 0;
                 if (armadillo_armor)
                     me->weapon = 0;
                 else
                     me->weapon = 11;
                 break;
-            case 9:
-                me->state.all &= ~0x101;
-                me->state.b.s8 = 1;
+            case 9:                     /* rolls; if X is off to a side, half the time a short roll */
+                me->state.all &= ~(BIT(ready) | BIT(rolling));
+                me->state.b.rolling = 1;
                 me->aim_y = 0;
                 me->steps = 0;
-                if (((player.x - camera_x - 0xA0 < 0) ? (-(player.x - camera_x - 0xA0)) : (player.x - camera_x - 0xA0)) >= 100 && ((unsigned char)(rand() & 1)))
-                    me->state.b.s4 = 1;
+                if (((player.x - camera_x - 0xA0 < 0) ? (-(player.x - camera_x - 0xA0))
+                     : (player.x - camera_x - 0xA0)) >= 100 && ((unsigned char)(rand() & 1)))
+                    me->state.b.short_roll = 1;
                 break;
-            case 10:
-                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 5]) : (&stage_frames[wheel_set + 13]));
+            case 10:                    /* opens his helmet, for 2 to 5 shots */
+                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 5])
+                                 : (&stage_frames[wheel_set + 13]));
                 me->weapon = 11;
                 me->timer = ((unsigned short)(rand() & 3)) + 3;
                 break;
-            case 11:
+            case 11:                    /* the next shot, or on if there are no more */
                 me->timer--;
                 if (me->timer > (short)0) {
-                    me->state.all &= ~0x201;
-                    me->state.b.s9 = 1;
+                    me->state.all &= ~(BIT(ready) | BIT(firing));
+                    me->state.b.firing = 1;
                     me->steps = 0;
                 } else {
                     obj->anim_step++;
                 }
                 break;
-            case 12:
-                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set]) : (&stage_frames[wheel_set + 12]));
+            case 12:                    /* shuts it */
+                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set])
+                                 : (&stage_frames[wheel_set + 12]));
                 break;
             }
         }
-        if (me->flags.hurt && (me->state.b.s15 || weapon == ELECTRIC_SPARK) && me->count == (short)22) {
+        if (me->flags.hurt && (me->state.b.guarding || weapon == ELECTRIC_SPARK) && me->count == (short)22) {
             if (armadillo_armor && weapon == ELECTRIC_SPARK) {
-                me->state.all &= ~0x801;
-                me->state.b.s11 = 1;
+                me->state.all &= ~(BIT(ready) | BIT(shocked));
+                me->state.b.shocked = 1;
                 me->weapon = 11;
                 me->steps = 32;
-            } else if (!me->state.b.s8) {
-                me->state.all &= ~0x401;
-                me->state.b.s10 = 1;
+            } else if (!me->state.b.rolling) {
+                me->state.all &= ~(BIT(ready) | BIT(struck));
+                me->state.b.struck = 1;
                 if (armadillo_armor && weapon != ELECTRIC_SPARK)
                     me->weapon = 0;
                 else
@@ -186,14 +210,14 @@ void enemy_48_armored_armadillo(struct object *obj)
         }
         push_x = 0;
         push_y = 0;
-        if (me->state.b.s1) {
+        if (me->state.b.arriving) {
             if (me->y < obj->check_top) {
                 me->speed_y++;
                 push_y = me->speed_y;
                 if (me->bottom < obj->check_top && me->bottom + push_y >= obj->check_top) {
                     map_copy_area(obj->spawn_x - 16, obj->spawn_y - 16, 3, 2, obj->spawn_x - 16,
                             obj->spawn_y + 16, 1);
-                    for (m = 0; m < 6; m++) {
+                    for (i = 0; i < 6; i++) {
                         spawner.x = (rand() & 0x1F) + obj->spawn_x - 8;
                         spawner.y = (rand() & 0xF) + obj->check_top - 8;
                         spawner.facing.all = 0;
@@ -215,11 +239,11 @@ void enemy_48_armored_armadillo(struct object *obj)
             if (me->steps > (short)7)
                 me->steps = 0;
             if ((unsigned short)(land_hit & MET_FLOOR)) {
-                me->state.all &= ~0x3;
-                me->state.b.s0 = 1;
+                me->state.all &= ~(BIT(ready) | BIT(arriving));
+                me->state.b.ready = 1;
                 me->speed_y = -8;
             }
-        } else if (me->state.b.s2) {
+        } else if (me->state.b.taunting) {
             if (me->steps < (short)8)
                 object_set_frame(me, &stage_frames[wheel_set]);
             else if (me->steps < (short)12)
@@ -232,8 +256,8 @@ void enemy_48_armored_armadillo(struct object *obj)
                 object_set_frame(me, &stage_frames[wheel_set]);
             me->steps++;
             if (me->steps > (short)63) {
-                me->state.all &= ~0x5;
-                me->state.b.s0 = 1;
+                me->state.all &= ~(BIT(ready) | BIT(taunting));
+                me->state.b.ready = 1;
                 me->weapon = 11;
                 player.type = XT_PLAY;
             }
@@ -244,40 +268,45 @@ void enemy_48_armored_armadillo(struct object *obj)
                 me->hits++;
                 sound_play(SND_ENERGY);
             }
-        } else if (me->state.b.s3) {
+        } else if (me->state.b.landing) {
             land_hit = layer_render(me, 1, 3);
             me->x += push_x;
             me->y += push_y;
             if (me->speed_y < (-1))
-                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 9]) : (&stage_frames[wheel_set + 17]));
+                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 9])
+                                 : (&stage_frames[wheel_set + 17]));
             else if (me->speed_y < 2)
-                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 8]) : (&stage_frames[wheel_set + 16]));
+                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 8])
+                                 : (&stage_frames[wheel_set + 16]));
             else
-                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 10]) : (&stage_frames[wheel_set + 18]));
+                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 10])
+                                 : (&stage_frames[wheel_set + 18]));
             if ((unsigned short)(land_hit & MET_FLOOR)) {
                 if (armadillo_armor)
                     object_set_frame(me, &stage_frames[wheel_set]);
                 else
                     object_set_frame(me, &stage_frames[wheel_set + 12]);
-                me->state.all &= ~0x9;
-                me->state.b.s0 = 1;
+                me->state.all &= ~(BIT(ready) | BIT(landing));
+                me->state.b.ready = 1;
             }
-        } else if (me->state.b.s10) {
+        } else if (me->state.b.struck) {
             land_hit = layer_render(me, 1, 1);
             me->x += push_x;
             me->y += push_y;
-            object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 11]) : (&stage_frames[wheel_set + 19]));
+            object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 11])
+                             : (&stage_frames[wheel_set + 19]));
             if ((unsigned short)(land_hit & MET_FLOOR)) {
-                me->state.b.s0 = 1;
-                me->state.b.s10 = 0;
+                me->state.b.ready = 1;
+                me->state.b.struck = 0;
                 me->weapon = 11;
-                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set]) : (&stage_frames[wheel_set + 12]));
+                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set])
+                                 : (&stage_frames[wheel_set + 12]));
                 if ((unsigned char)(rand() & 1))
                     anim_goto(armored_armadillo_script, obj, 0x8000);
                 else
                     anim_goto(armored_armadillo_script, obj, 0x8001);
             }
-        } else if (me->state.b.s11) {
+        } else if (me->state.b.shocked) {
             if ((unsigned char)(me->steps & 2))
                 object_set_frame(me, &stage_frames[wheel_set + 25]);
             else
@@ -285,8 +314,8 @@ void enemy_48_armored_armadillo(struct object *obj)
             if (!((unsigned char)(me->steps & 7)))
                 sound_play(SND_ROLLING);
             if (!(me->steps--)) {
-                me->state.all &= ~0x801;
-                me->state.b.s0 = 1;
+                me->state.all &= ~(BIT(ready) | BIT(shocked));
+                me->state.b.ready = 1;
                 me->weapon = 11;
                 armadillo_armor = 0;
                 object_set_frame(me, &stage_frames[wheel_set + 12]);
@@ -310,7 +339,7 @@ void enemy_48_armored_armadillo(struct object *obj)
                 spawner.aim_y = -4;
                 object_spawn(&spawner, OBJ_DEBRIS_FALLING);
             }
-        } else if (me->state.b.s5) {
+        } else if (me->state.b.hopping) {
             if (player.x < me->x)
                 me->facing.all = 0x80;
             else
@@ -321,10 +350,11 @@ void enemy_48_armored_armadillo(struct object *obj)
             land_hit = layer_render(me, 1, 3);
             me->x += push_x;
             me->y += push_y;
-            object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 7]) : (&stage_frames[wheel_set + 20]));
-            me->state.all &= ~0x21;
-            me->state.b.s0 = 1;
-        } else if (me->state.b.s6) {
+            object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 7])
+                             : (&stage_frames[wheel_set + 20]));
+            me->state.all &= ~(BIT(ready) | BIT(hopping));
+            me->state.b.ready = 1;
+        } else if (me->state.b.rising) {
             land_hit = layer_render(me, 1, 3);
             me->x += push_x;
             me->y += push_y;
@@ -333,33 +363,37 @@ void enemy_48_armored_armadillo(struct object *obj)
             else
                 object_set_frame(me, &stage_frames[wheel_set + 20]);
             if (me->speed_y >= 0) {
-                me->state.all &= ~0x41;
-                me->state.b.s0 = 1;
+                me->state.all &= ~(BIT(ready) | BIT(rising));
+                me->state.b.ready = 1;
             }
-        } else if (me->state.b.s7) {
+        } else if (me->state.b.curling) {
             land_hit = layer_render(me, 1, 3);
             me->x += push_x;
             me->y += push_y;
             scratch = (me->steps++) >> 1;
             switch (scratch) {
             case 0:
-                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 11]) : (&stage_frames[wheel_set + 19]));
+                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 11])
+                                 : (&stage_frames[wheel_set + 19]));
                 break;
             case 1:
-                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 7]) : (&stage_frames[wheel_set + 20]));
+                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 7])
+                                 : (&stage_frames[wheel_set + 20]));
                 break;
             case 2:
-                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 8]) : (&stage_frames[wheel_set + 16]));
+                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 8])
+                                 : (&stage_frames[wheel_set + 16]));
                 break;
             default:
-                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 9]) : (&stage_frames[wheel_set + 17]));
+                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 9])
+                                 : (&stage_frames[wheel_set + 17]));
                 if ((unsigned short)(land_hit & MET_FLOOR)) {
-                    me->state.all &= ~0x81;
-                    me->state.b.s0 = 1;
+                    me->state.all &= ~(BIT(ready) | BIT(curling));
+                    me->state.b.ready = 1;
                 }
                 break;
             }
-        } else if (me->state.b.s8) {
+        } else if (me->state.b.rolling) {
             push_x = (me->facing.b.left) ? (-8) : (8);
             push_y = me->aim_y;
             land_hit = layer_render(me, 1, 0);
@@ -368,14 +402,14 @@ void enemy_48_armored_armadillo(struct object *obj)
             object_set_frame(me, &stage_frames[wheel_set + 21 + ((me->steps++) >> 1)]);
             if (me->steps > (short)7)
                 me->steps = 0;
-            if ((unsigned short)(land_hit & 0x3C)) {
-                if ((unsigned short)(land_hit & 0x20)) {
+            if ((unsigned short)(land_hit & (MET_FLOOR | MET_SIDE | MET_CEILING))) {
+                if ((unsigned short)(land_hit & MET_CEILING)) {    /* the ceiling */
                     spawner.x = me->x;
                     spawner.y = me->top;
                     me->aim_y = 7;
-                } else if (me->state.b.s4 || (!((unsigned char)(rand() & 3)))
+                } else if (me->state.b.short_roll || (!((unsigned char)(rand() & 3)))
                         && ((unsigned short)(land_hit & MET_FLOOR))) {
-                    me->state.b.s4 = 0;
+                    me->state.b.short_roll = 0;
                     if ((unsigned short)(land_hit & MET_SIDE))
                         me->speed_x = (me->facing.b.left) ? (8) : (-8);
                     if ((unsigned short)(land_hit & MET_LEFT)) {
@@ -388,8 +422,8 @@ void enemy_48_armored_armadillo(struct object *obj)
                         spawner.x = me->x;
                         spawner.y = me->bottom;
                     }
-                    me->state.b.s0 = 1;
-                    me->state.b.s8 = 0;
+                    me->state.b.ready = 1;
+                    me->state.b.rolling = 0;
                     me->weapon = 11;
                     me->speed_y -= 8;
                 } else if ((unsigned short)(land_hit & MET_FLOOR)) {
@@ -408,7 +442,7 @@ void enemy_48_armored_armadillo(struct object *obj)
                 spawner.aim_y = 0;
                 object_spawn(&spawner, OBJ_SMOKE);
                 scratch = (rand() & 3) + 2;
-                for (m = 0; m < scratch; m++) {
+                for (i = 0; i < scratch; i++) {
                     spawner.aim_x = (rand() & 0x1F) - 16;
                     spawner.aim_y = -8;
                     spawner.frame = &stage_frames[wheel_set + 33 + rand() % 3];
@@ -417,7 +451,7 @@ void enemy_48_armored_armadillo(struct object *obj)
                 shake = 15;
                 sound_play(SND_HEAVY_LANDING);
             }
-        } else if (me->state.b.s9) {
+        } else if (me->state.b.firing) {
             if (player.x < me->x)
                 me->facing.all = 0x80;
             else
@@ -428,19 +462,20 @@ void enemy_48_armored_armadillo(struct object *obj)
                 else
                     object_set_frame(me, &stage_frames[wheel_set + 13]);
             } else {
-                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 6]) : (&stage_frames[wheel_set + 14]));
+                object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 6])
+                                 : (&stage_frames[wheel_set + 14]));
             }
             me->steps++;
             if (me->steps == (short)2) {
-                spawner.x = me->boxes[4];
-                spawner.y = me->boxes[5];
+                spawner.x = me->points[4];
+                spawner.y = me->points[5];
                 spawner.facing.all = me->facing.all;
                 spawner.aim_x = 4;
                 object_spawn(&spawner, OBJ_ARMADILLO_SHOT);
                 sound_play(SND_ARMADILLO_SHOT);
             } else if (me->steps > (short)23) {
-                me->state.b.s0 = 1;
-                me->state.b.s9 = 0;
+                me->state.b.ready = 1;
+                me->state.b.firing = 0;
                 if (armadillo_armor)
                     object_set_frame(me, &stage_frames[wheel_set + 5]);
                 else
@@ -448,14 +483,14 @@ void enemy_48_armored_armadillo(struct object *obj)
             }
             if (me->count > (short)0 && armadillo_shot_near(me, 3) != 0 || me->count <= (short)0
                     && armadillo_shot_near(me, 3) != 0) {
-                me->state.b.s0 = 1;
-                me->state.b.s9 = 0;
+                me->state.b.ready = 1;
+                me->state.b.firing = 0;
                 me->weapon = 0;
                 me->speed_x = (me->facing.b.left) ? (4) : (-4);
                 armadillo_guard = 4;
                 anim_goto(armored_armadillo_script, obj, 0x8005);
             }
-        } else if (me->state.b.s15) {
+        } else if (me->state.b.guarding) {
             land_hit = layer_render(me, 1, 3);
             me->x += push_x;
             me->y += push_y;
@@ -488,8 +523,8 @@ void enemy_48_armored_armadillo(struct object *obj)
             }
             me->steps--;
             if (me->steps <= (short)0) {
-                me->state.b.s0 = 1;
-                me->state.b.s15 = 0;
+                me->state.b.ready = 1;
+                me->state.b.guarding = 0;
             }
         }
         if (me->hits <= (short)32)
@@ -499,13 +534,14 @@ void enemy_48_armored_armadillo(struct object *obj)
     } else if (!me->flags.spent) {
         me->wreck_time = 0;
         me->flags.spent = 1;
-        object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 11]) : (&stage_frames[wheel_set + 19]));
+        object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 11])
+                         : (&stage_frames[wheel_set + 19]));
         player.type = XT_SCENE;
         player.anim_step = 0;
         x_posed = 0;
         scratch = obj->type;
-        palette_set_band(-1, type_bands[scratch].count, 3);
-        palette_set_band(-1, type_bands[scratch].count + 1, 3);
+        palette_set_band(-1, type_bands[scratch].band, 3);
+        palette_set_band(-1, type_bands[scratch].band + 1, 3);
         music_set_volume(0, 0x3E8);
     } else if (me->wreck_time < 96) {
         spawner.x = me->x + ((rand() & 0x7F) - 64);
@@ -520,15 +556,15 @@ void enemy_48_armored_armadillo(struct object *obj)
         me->wreck_time++;
     } else {
         light_next = 15;
-        for (m = 0; m < type_slots[obj->type]; m++) {
-            FLAGS(&obj[m]) = 0;
-            obj[m].state.all = 0;
+        for (i = 0; i < type_slots[obj->type]; i++) {
+            FLAGS(&obj[i]) = 0;
+            obj[i].state.all = 0;
         }
-        if (stage > 8) {
+        if (stage > STAGE_STING_CHAMELEON) {
             *((int *)(stage_scroll + 28)) = room_right;
             camera_free = 1;
             camera_free_y = 1;
-            part1->flags.spent = 1;
+            gate->flags.spent = 1;
             sprites_loaded = ((int (*)()) stage_load_boss[stage])();
             player.type = XT_PLAY;
             player.anim_step = 0;

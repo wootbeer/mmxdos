@@ -1,124 +1,129 @@
-/* Slide cannon: a cannon that slides on the floor, pushing X. */
+/* Slide Cannon: a cannon on a block that slides out along the floor, pushing X, fires at the end and slides
+ * back. The block can't be destroyed and goes on without the cannon. */
 #include "enemy.h"
 
-extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
-extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
+extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */
+extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */
 extern char slide_cannon_script2[], slide_cannon_script[];
 extern int scratch, gun_set;
 extern void object_save_box(struct object *obj);
 extern void anim_run(struct anim_step *script, struct object *obj);
-extern long slide_cannon_move(struct object *obj, struct object *other, long c);
+extern long slide_cannon_move(struct object *obj, struct object *cannon, long dx);
 extern void anim_goto(struct anim_step *script, struct object *obj, unsigned short label);
 extern short object_hurt_player(struct object *obj);
-extern void palette_set_band(int band, int count, int set);
+extern void palette_set_band(int set, int band, int unused);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 extern short spawn_in_view(struct object *spot);
 extern short object_despawn_off(struct object *obj, struct object *group);
 
-/* moves both parts; returns 1 at the end of its rail */
-long slide_cannon_move(struct object *obj, struct object *other, long c)
-{
-    long n;
-    long n2;
-    long n3;
+/* the cannon's state */
+#define alive          s0
+#define firing         s1               /* by its own script; the block waits */
 
-    n = 0;
-    obj->x += c;
-    obj->speed_x = c;
-    obj->last_speed_x = c;
+/* moves both parts by dx; returns 1 at an end: its range's right, for one side of the block or the other */
+long slide_cannon_move(struct object *obj, struct object *cannon, long dx)
+{
+    long at_end;
+    long past;
+    long short_by;
+
+    at_end = 0;
+    obj->x += dx;
+    obj->speed_x = dx;
+    obj->last_speed_x = dx;
     object_set_frame(obj, obj->frame);
     if (obj->left <= obj->range_right) {
         ;
     } else {
-        n2 = obj->range_right - obj->left;
-        obj->x += n2;
-        obj->speed_x += n2;
-        obj->last_speed_x += n2;
-        n = 1;
+        past = obj->range_right - obj->left;
+        obj->x += past;
+        obj->speed_x += past;
+        obj->last_speed_x += past;
+        at_end = 1;
     }
     if (obj->right < obj->range_right) {
-        n3 = obj->range_right - obj->right;
-        obj->x += n3;
-        obj->speed_x += n3;
-        obj->last_speed_x += n3;
-        n = 1;
+        short_by = obj->range_right - obj->right;
+        obj->x += short_by;
+        obj->speed_x += short_by;
+        obj->last_speed_x += short_by;
+        at_end = 1;
     }
     object_set_frame(obj, obj->frame);
-    other->x = obj->left + (other->x - other->left);
-    object_set_frame(other, other->frame);
-    return n;
+    cannon->x = obj->left + (cannon->x - cannon->left);
+    object_set_frame(cannon, cannon->frame);
+    return at_end;
 }
 
 /* a cannon that slides on the floor, pushing X */
 void enemy_3C_slide_cannon(struct object *obj)
 {
     struct object *me;
-    struct object *part1;
+    struct object *cannon;
 
     me = obj;
-    part1 = &obj[1];
+    cannon = &obj[1];
     if (object_despawn_off(me, me) != 0) {
         me->flags.in_use = 1;
     } else {
         if (!me->flags.on_screen) {
             if (spawn_in_view(me) != 0) {
                 scratch = me->type;
-                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+                palette_set_band(type_bands[scratch].set, type_bands[scratch].band, 3);
                 object_reset(me, me, 60, &stage_frames[gun_set], 1);
-                object_reset(part1, me, 60, &stage_frames[gun_set + 1], 3);
+                object_reset(cannon, me, 60, &stage_frames[gun_set + 1], 3);
                 me->x = me->spawn_x - (me->right - me->x);
                 object_set_frame(me, me->frame);
                 FLAGS_LOW(me) |= F_SOLID | F_DRAWN | F_ON_SCREEN;
                 me->weapon = 5;
-                FLAGS_LOW(part1) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
-                part1->state.b.s0 = 1;
-                part1->weapon = 3;
-                part1->damage = 2;
-                part1->x = me->left + (part1->x - part1->left);
-                part1->y = me->top - (part1->bottom - part1->y);
+                FLAGS_LOW(cannon) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
+                cannon->state.b.alive = 1;
+                cannon->weapon = 3;
+                cannon->damage = 2;
+                cannon->x = me->left + (cannon->x - cannon->left);
+                cannon->y = me->top - (cannon->bottom - cannon->y);
             }
         } else {
             object_save_box(me);
-            if (part1->state.b.s1) {
-                anim_run(slide_cannon_script2, part1);
+            if (cannon->state.b.firing) {
+                anim_run(slide_cannon_script2, cannon);
                 switch (anim_cmd) {
-                case 4:
-                    part1->state.b.s1 = 0;
-                    if (part1->hits > 0)
-                        object_spawn(part1, OBJ_SLIDE_CANNON_SHOT);
+                case 4:                 /* fires */
+                    cannon->state.b.firing = 0;
+                    if (cannon->hits > 0)
+                        object_spawn(cannon, OBJ_SLIDE_CANNON_SHOT);
                     break;
                 }
             } else {
                 anim_run(slide_cannon_script, me);
                 switch (anim_cmd) {
-                case 1:
-                    if (slide_cannon_move(me, part1, 2)) {
-                        part1->state.b.s1 = 1;
+                case 1:                 /* slides right; at the end the cannon fires */
+                    if (slide_cannon_move(me, cannon, 2)) {
+                        cannon->state.b.firing = 1;
                         anim_goto(slide_cannon_script, me, 0x8002);
                     }
                     break;
-                case 2:
-                    if (slide_cannon_move(me, part1, -2))
+                case 2:                 /* slides back */
+                    if (slide_cannon_move(me, cannon, -2))
                         anim_goto(slide_cannon_script, me, 0x8000);
                     break;
-                case 3:
-                    slide_cannon_move(me, part1, 0);
+                case 3:                 /* stands (one more look at the range) */
+                    slide_cannon_move(me, cannon, 0);
                     break;
                 }
             }
-            if (part1->hits > 0)
-                object_hurt_player(part1);
-            else if (part1->state.b.s0) {
-                object_spawn(part1, OBJ_EXPLOSION);
-                FLAGS(part1) = 0;
-                part1->state.all = 0;
+            if (cannon->hits > 0)
+                object_hurt_player(cannon);
+            else if (cannon->state.b.alive) {
+                object_spawn(cannon, OBJ_EXPLOSION);
+                FLAGS(cannon) = 0;
+                cannon->state.all = 0;
             }
         }
-        if (part1->flags.on_screen) {
-            if (part1->right < me->spawn_x)
-                part1->flags.shootable = 0;
+        if (cannon->flags.on_screen) {
+            if (cannon->right < me->spawn_x)
+                cannon->flags.shootable = 0;
             else
-                part1->flags.shootable = 1;
+                cannon->flags.shootable = 1;
         }
     }
 }

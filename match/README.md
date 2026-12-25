@@ -8,7 +8,10 @@ python3 tools/wmatch.py match/*.c match/enemies/*.c
 ```
 
 See [BUILDING.md](../BUILDING.md) for what it needs. `mmx.h` declares what they use, by the
-names in `decomp/symbols.txt`; how the game was compiled is in its first comment.
+names in `decomp/symbols.txt`; how the game was compiled is in its first comment. `names.h` has the
+numbers they share: keys, flags, X's states, stages, weapons, sounds, the objects that are let out, frames.
+The names are from the manual and the game's texts where those have one, or else say what the thing does. An
+enemy's file names its own state bits at the top (`#define walking s1`, used as `me->state.b.walking`).
 
 The game's structures use bitfields, and the code shows it: a one-bit test compiles to a byte
 `test`, which neither a `char` nor a `short` does (`mmx.h` has `struct object_flags`,

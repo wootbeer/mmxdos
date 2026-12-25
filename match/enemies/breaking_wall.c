@@ -1,21 +1,22 @@
-/* Breaking wall: a wall that falls column by column, 32 hits. */
+/* A wall of stage 5 that takes 32 hits, then blows up column by column. */
 #include "enemy.h"
 
 extern int scratch;
 extern void map_copy_area();
 extern short spawn_in_view(struct object *spot);
 
-/* a wall that falls column by column, 32 hits. NOT YET MATCHING: 3 of 108 instructions differ. */
+/* NOT YET MATCHING: 3 of 108 instructions differ. */
 void enemy_65_breaking_wall(struct object *obj)
 {
-    long y;
-    int h;
+    long to_y;
+    int height;
 
     if (!obj->flags.on_screen) {
         if (0 != spawn_in_view(obj)) {
             scratch = obj->type;
             obj->right = (obj->left = (obj->x = obj->spawn_x) & (~15)) + 15;
-            obj->y = (obj->top = (obj->bottom = obj->spawn_y) - 1 + obj->check_top - obj->check_bottom) + obj->bottom >> 1;
+            obj->y = (obj->top = (obj->bottom = obj->spawn_y) - 1 + obj->check_top - obj->check_bottom)
+                    + obj->bottom >> 1;
             obj->weapon = 3;
             obj->hits = 32;
             obj->steps = 0;
@@ -23,8 +24,8 @@ void enemy_65_breaking_wall(struct object *obj)
         }
     } else if ((short)0 >= obj->hits) {
         if (obj->flags.shootable) {
-            h = (obj->check_bottom - obj->check_top >> 4) + 1;
-            map_copy_area(32 + obj->spawn_x, obj->top, 1, h, obj->spawn_x, obj->top, (short)1);
+            height = (obj->check_bottom - obj->check_top >> 4) + 1;
+            map_copy_area(32 + obj->spawn_x, obj->top, 1, height, obj->spawn_x, obj->top, (short)1);
             obj->flags.shootable = 0;
         }
         if (obj->range_left <= obj->range_right) {
@@ -33,11 +34,12 @@ void enemy_65_breaking_wall(struct object *obj)
                 spawner.y = obj->y + ((rand() & 0x1F) - 16);
                 object_spawn(&spawner, OBJ_EXPLOSION);
             } else {
-                y = obj->spawn_y - 1;
-                h = obj->check_bottom - obj->check_top;
-                y -= h;
-                h = (h >> 4) + 1;
-                map_copy_area(obj->range_left, obj->check_top, (short)1, h, obj->spawn_x, y, (short)2);
+                to_y = obj->spawn_y - 1;
+                height = obj->check_bottom - obj->check_top;
+                to_y -= height;
+                height = (height >> 4) + 1;
+                map_copy_area(obj->range_left, obj->check_top, (short)1, height, obj->spawn_x, to_y,
+                        (short)2);
                 obj->spawn_x += 16;
                 obj->range_left += 16;
             }

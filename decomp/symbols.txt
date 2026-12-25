@@ -2,68 +2,468 @@
 #   ADDRESS name  ; what it is
 # The address is where the program has it (code from 0x10000, data from 0x80000). Names are ours:
 # the EXE has none. A name with a ? in the comment is a guess to check.
-
-# start-up and exit
-073290 cstart_            ; Watcom start-up, the program's entry point
-011B65 game_exit          ; puts the keyboard handler back and exits with the code given
-033772 set_text_mode      ; int 10h mode 3
-03365C set_mode_13h       ; int 10h mode 13h, 320x200 256 colours
-
-# files
-011C3B open_game_file     ; fopen(name, "rb") into game_file; on failure text mode, the name, exit(-1)
-011CA2 load_stage_map     ; LVL\name.SCS into a layer (scs_unpack); flag 0x80 starts the stage's memory again
-011D7D load_stage_blocks  ; LVL\name.BLS into a layer (bls_unpack)
-011E89 copy_layer         ; a layer's record to another layer (shares its blocks)
-011D3A load_sprite_file   ; FRS\name, unpacked by frs_unpack
-29EFEC game_file          ; FILE * of the file being read
-29EFC0 packed_left        ; packed bytes still to read
-143988 packed_buffer      ; the file as read: a type byte (03), then the LZSS data
-
-# LZSS unpacker (tools/unpack.py does the same)
-033E4B lzss_init          ; window cleared, written from 0xFEE, input from packed_buffer + 1
-033E81 lzss_byte          ; next unpacked byte in eax
-033F59 lzss_word          ; next unpacked word in ax, low byte first
-033F6E lzss_copy          ; unpacks to edi until edx
-033F7C lzss_packed_byte   ; next packed byte; past the end, error 4
-150788 lzss_window        ; 4096 bytes
-034AD3 frs_unpack         ; a sprite file (FRS): its frames' headers and pixels
-033B3C frs_expand_frame   ; a frame's 9 bytes per 8 pixels (mask + colours) to the form it's drawn from
-033BC1 palette_unpack     ; a palette chunk (first byte, bytes, 6-bit values) to edi
-033FA0 bls_unpack         ; a stage layer's blocks (BLS): 16x16 blocks, attribute tables, palette
-03491F scs_unpack         ; a stage layer's map (SCS): width, height, a row of block numbers at a time
-034A0F scs_objects        ; the enemies and objects listed after layer 1's map
-033B24 scs_copy_row       ; a map row from the unpack buffer to the layer
-092A38 unpack_buffer      ; a block, a map row
-1376AF layer_table        ; pointers to the stage layers' records (by layer number)
-
-# VGA
-033BD3 wait_vretrace      ; waits for the start of the vertical retrace (port 3DAh)
-
-# Watcom C library (from how the game calls them)
-072CEA fopen
-073222 strcat
-0731C7 puts
-072AA2 exit
-072D99 fread
-072F4A fclose
-0735C5 fseek
-073718 ftell
-07374C printf
-0741C1 fprintf
-072981 rand               ; seed * 0x41C64E6D + 0x3039, bits 16-30
-072AE0 memset
-074742 __set_errno
-
-# The stages (the routine that starts each one loads its BLS, music and boss; still to find
-# their starts). STGn and BOSn are the files in LVL\.
+# In order of address. C library, sound library (Miles AIL 3.02: its routines name themselves in their
+# trace strings, AIL_API_ are what they wrap) and the game's own are all here. `ADDRESS name also` is a
+# second name for an address the C reaches in two ways.
+#
+# The stages: STGn and BOSn are the files in LVL\.
 #   STG0 intro highway (OPENING.XMI; Vile)   STG5 Storm Eagle (SKY.XMI)
 #   STG1 Launch Octopus (OCEAN.XMI)          STG6 Boomer Kuwanger (TOWER.XMI)
 #   STG2 Chill Penguin (SNOW.XMI)            STG7 Spark Mandrill (POWER.XMI)
 #   STG3 Armored Armadillo (ROAD.XMI)        STG8 Sting Chameleon (FOREST.XMI)
 #   STG4 Flame Mammoth (FACTORY.XMI)         BOS0-BOS3 Sigma's fortress 1-4
+#
+# Objects: X, enemies, shots and items are all 0xBF-byte objects
+#   +00 type  +15 energy  +17 damage it does  +1B flags (0x80 on screen, 0x40 used, 0x20 ...)
+#   +1D frame  +21/+29 hitbox left/right  +2D/+35 top/bottom  +25 x  +31 y
+#   +7F 0x80 facing left  +AA/+AB speed fractions  +AF/+B0 x/y direction  +B1 animation step
+# Animation scripts: 18-byte steps; the first word an opcode (11 of them, table at 0x15BD8)
 
-# Miles Audio Interface Library 3.02 (the API routines name themselves in their trace strings;
-# AIL_API_ are the routines they wrap)
+010010 main                ; logos, options, title; called from the start-up
+0104BD game_loop           ; ?
+011B65 game_exit           ; puts the keyboard handler back and exits with the code given
+011B92 object_clear        ; (obj): all 0xBF bytes zero
+011BA9 install_check       ; the game runs only from where it was installed
+011C3B open_game_file      ; fopen(name, "rb") into game_file; on failure text mode, the name, exit(-1)
+011CA2 load_stage_map      ; LVL\name.SCS into a layer (scs_unpack); flag 0x80 starts the stage's memory again
+011D3A load_sprite_file    ; FRS\name, unpacked by frs_unpack
+011D7D load_stage_blocks   ; LVL\name.BLS into a layer (bls_unpack)
+011E89 copy_layer          ; a layer's record to another layer (shares its blocks)
+011EE0 timer_start         ; AIL timer at 240 Hz calling timer_tick
+011F11 timer_tick          ; every other call: ticks +1 (120 a second); every 4 ticks read_controls
+012181 keyboard_install    ; int 9 -> keyboard_isr, the old vector kept
+0121A8 keyboard_isr
+0121C4 wait_key_or_time    ; until a key or 200 ticks
+0121E9 object_set_frame    ; (obj, frame): the hitboxes from the frame, flipped when facing left
+0122E0 palette_zone_steps  ; data: the numbers palette_zones counts through
+0123B1 palette_zones       ; the bands that change as X crosses one of the stage's lines
+012B5B palette_get_color   ; (colour, &r, &g, &b)
+012B87 palette_set_color   ; (colour, r, g, b)
+012BB4 palette_set_band    ; (set, band): 16 colours of a palette set into a 16-colour band; -1 black
+012C2D camera_follow_x
+012C62 camera_follow_y
+012D4C camera_slide_x
+012DBA camera_slide_y
+012E0A camera_area_x       ; where a stage's camera area depends on more than X's height
+01311C camera_area_y
+013152 camera_update       ; (push_y) the camera after X, within the stage's camera areas
+01341F boss_text_draw      ; a letter of what's said of a boss
+0134F0 stage_select        ; the Maverick select screen (WBOSSHED.STS)
+013C5A boss_text_case_1
+013C67 boss_text_case_2
+013C74 boss_text_case_3
+0145D1 weapon_next         ; the next weapon X has
+01466B status_screen       ; the system status screen: weapons, energy, sub-tanks, lives (WPNSEL.STS)
+01507F status_bar          ; an energy bar on its side
+015248 dialog_run          ; (speaker, page): a frame of the dialog box; 0x4000 a mouth, 0x8000 over
+0155D2 dialog_text_start
+01560D dialog_text_line
+015631 dialog_text
+0157AC dialog_speaker_draw
+01588D dialog_wait
+0158F4 dialog_box_start
+015967 dialog_box_open
+015A1A dialog_box_close
+015AF2 dialog_box_set
+015B64 dialog_box_clear
+015BC4 anim_run_commands   ; data: the commands anim_run has cases for
+015C04 anim_run            ; (script, obj)
+015D92 anim_call           ; to the step with a label, keeping where it was
+015DD1 anim_goto           ; to the step with a label
+015DFB anim_return
+015E1E palette_set_colors
+015F04 stage_colours
+0165EE maverick_intro      ; ? the screen before a Maverick's stage (BLANK.STS and the boss's sprites)
+016E56 wait_ticks          ; (n, no_skip): n ticks, or until a key skips (when no_skip is 0)
+016E85 octopus_pose
+0172A7 penguin_pose
+01734D armadillo_pose
+0173C6 mammoth_pose
+01750B eagle_pose
+0175A5 kuwanger_pose
+01764C mandrill_pose
+017783 chameleon_pose
+0179C6 boss_name_draw
+017A6F palette_keep_band
+017AAC weapon_get
+01822D weapon_x_lands
+0182FF weapon_x_leaves
+018388 weapon_x_tries
+0185F1 text_type
+01862C glyph_draw
+0186B7 sound_tables_clear  ; nothing loaded, no drivers
+01871C sound_init          ; AIL started, the drivers installed again (INI files): samples, a sequence
+018881 sound_shutdown      ; the song stopped, AIL shut down
+0188BD sound_load          ; RAW\name into the effects buffer as sound number n; too big: error, exit
+0189C6 sound_play          ; (n) on a free digital sample: 11025 Hz, volume 100; returns the sample used
+018AB5 sound_play_then     ; (sound, routine): plays a sound, the routine called when it ends; returns the sample
+018AE7 sound_replay        ; (sample, sound, routine): the sound on that sample, the routine called when it ends
+018B66 sound_stop          ; (sample) stops it
+018B90 sound_effects_toggle ; sound effects off (stopping what plays) or on again
+018C14 music_load          ; XMI\name into the song buffer
+018D32 music_play          ; (song, loops)
+018DD4 music_set_volume
+018E14 music_fade          ; (volume, ms) the song's volume to another, the old one kept
+018E67 music_unfade        ; (ms) the song's volume back to the one kept
+018EAA music_stop
+018EE0 music_ended         ; 1 if no song is playing
+018F11 music_toggle        ; music off (paused) or on again
+018F8E rubble_throw        ; (x, y) four pieces of rubble at that block, the stage's colours
+01910B charge_sound        ; the buster's charging sound (0x15) again at each end, while X charges
+019175 buster_charge       ; (keys) the buster's charge: starts with fire held, fires on letting go
+0192D1 player_hurt         ; X hurt: knocked back, flashing, for HURT_TIME frames
+01940A player_climb        ; (keys) X on a ladder: on, up and down, shooting, off
+019798 player_air          ; (keys) X in the air: wall slide, wall kick, grabbing a ladder
+01A3A9 player_shot_pose    ; X's frame while a big shot's pose lasts
+01A3EA player_ground       ; (keys, keys2) X on the ground
+01AE0F player_update       ; X each frame: keys, his state's routine, the push, hits, splashes
+01B55A solid_at            ; (x, y): 0x80 if a solid enemy is at a pixel
+01B5B0 player_shoot        ; X shoots: the fire keys taken, the pose for 9 frames
+01B5DA shooting_frame      ; (frame): its shooting form while X shoots
+01B60B buster_sparkles     ; the charge sparkles round X, and his colours flashing
+01B9C8 player_grabbed      ; (keys, keys2) X held by an enemy: slow, losing energy
+01BA58 sprite_list_0
+01BAB4 sprite_list_1
+01BB10 sprite_single       ; (x, y, obj, frame): the one sprite outside the lists (248490)
+01BB57 sprite_list_extra   ; (x, y, obj, frame): up to 15 sprites after the single one
+01BBB5 sprite_list_2
+01BC11 sprite_list_3
+01BC6D sprite_list_4       ; the status display's list (meters)
+01BCC9 meter_draw          ; (x, y, units, max, icon frame): an energy bar
+01BDD2 meter_draw_later    ; the bar meter_draw put off (x > 160)
+01BEBD player_beam_in      ; X types 0, 1: beaming in at a stage's start
+01C002 player_beam_land    ; X type 2: down from the beam, landing; 1 when done
+01C1C2 player_drop         ; X type 5: dropped in, out of control until he lands
+01C27C player_stand        ; X type 4: standing, facing right
+01C28A player_pose         ; X type 6: held in frame 81
+01C2A5 player_talk         ; X type 7: a scene, dropping in and talking
+01C405 player_beam_out     ; X types 9, 0A: to the middle of the screen, then up and out
+01C52F player_gone         ; X type 0B: the wait, then the fade
+01C551 player_upgrade      ; X type 0C: getting a part of the armour
+01C651 cos_deg             ; cos(degrees) * 256
+01C6BC sin_deg
+01C738 player_die          ; X type 8: the burst
+01CABE player_show         ; X type 0D: only drawn
+01CB11 player_door         ; X type 13: through a boss door
+01CC18 player_win          ; X types 0E, 0F: the fanfare and the pose, then out
+01CDD7 player_frozen       ; X types 10, 11: in ice
+01D039 player_stunned      ; X type 16: knocked down
+01D12C object_take_shots   ; X's shots against an enemy: damage from weapon_damage
+01D581 shot_fire           ; (weapon, charge): X fires, if a shot is free
+01D5EF shots_update        ; X's shots' frame
+01D760 weapon_meter        ; the weapon's energy bar
+01D7C5 buster_shot_update  ; a shot from X's buster
+01D95D charge_1_update     ; the first charge's shot
+01DB5A charge_2_update
+01DD57 charge_3_update     ; the third's: a burst and three balls in a wave
+01E323 torpedo_update      ; Homing Torpedo
+01E6CE torpedo_charged_update
+01EE19 sting_update        ; Chameleon Sting
+01F3DB sting_charged_update
+01F427 shield_update       ; Rolling Shield
+01F679 shield_sound_end
+01F6CA shield_charged_update
+01F918 fire_update         ; Fire Wave
+01FA72 fire_charged_update
+01FEC2 tornado_update      ; Storm Tornado
+0200E9 tornado_charged_update
+020239 spark_update        ; Electric Spark
+0203A6 spark_charged_update
+02074A cutter_update       ; Boomerang Cutter
+02096E cutter_charged_update
+020D2C ice_update          ; Shotgun Ice
+0210D6 ice_charged_update  ; the sled
+0213F3 hadouken_update
+02154F enemies_update      ; runs every object in use
+02164D enemies_touch       ; the platforms against X, after he has moved
+0216B3 enemies_draw
+021781 drop_item           ; one of items 9-0xD, always
+0217CB drop_random_item    ; one of items 9-0xD, or none
+021811 sled_carry          ; X on (or pushed by) the sled
+021A37 platform_carry      ; the enemy_touch routines: X on a platform or against its side
+021C49 platform_carry_state
+021E3F block_carry
+0220F9 ledge_carry
+02221B platform_carry_objects
+022262 object_ride         ; (platform, rider): a rider landing on a platform moves with it
+0222CF object_place        ; (obj, spot, frame): at the spot's x, y (less the frame's bottom), facing
+0222FE object_reset        ; (obj, parent, type, animation, energy)
+022388 object_spawn_at     ; (obj, parent, dx, dy, ...): placed relative to the parent
+0223B2 object_aim_at       ; (obj, x, y, ...): the directions toward a point
+02254A object_step         ; moves by the speed fractions
+02259E object_step_back    ; undoes object_step
+0225F0 object_next_x       ; the pixels of the next aimed move in x (object_aim_at)
+02262D object_next_y
+02266A object_hurt_player  ; when X can be hurt: his energy less the object's damage (halved with the armour)
+0226F5 object_hurt_player_box ; object_hurt_player with the object's second box
+0227CA object_save_box     ; keeps the hitbox and speed of the last frame
+02280E spawn_in_view       ; a map object's position against the camera
+0228A4 spawn_in_view_x     ; (spot, again): spawn_in_view by x only
+022903 object_despawn_off  ; frees an object (and its group) once it's off the screen
+022992 object_despawn_off_x ; object_despawn_off by x only
+0229FE object_near_view    ; 1 if within 0x40 of the screen and the camera isn't held
+022A56 map_copy_area       ; (sx, sy, w, h, dx, dy, layer): copies an area of map blocks
+022ADF object_aim_dir      ; aims at speed 2; which of the 16 directions in 082B1A (1-16), or 0
+022B2F object_flash        ; a hurt object's palette band, white and back
+022B9B checkpoint_touch    ; X in its box: sets the restart point (29F1E8/EC)
+022BE5 energy_pickup_update ; gives 6 units: X's energy, then the stores
+022DA7 weapon_pickup_update
+022F12 life_pickup_update
+023026 objects_restart     ; every object in use started again by its type
+0230B0 object_spawn        ; (parent, type): a free object, placed at its parent, started by type
+023197 object_draw         ; (obj, priority 0-3) into one of the sprite lists
+023226 object_00_explosion ; an explosion, sound 0x26
+0232A1 object_01_debris    ; thrown debris: falls, x speed runs down
+023337 object_02_debris_turning ; a thrown piece, five frames
+023401 object_03_debris_flickering ; a thrown piece, two frames
+0234C2 object_04_smoke     ; 0x18 frames, moving by its aim
+023548 object_2E_torpedo_trail
+0235CD object_4C_splash    ; the splash where X meets water
+023703 object_4D_bubble    ; a bubble
+02378A object_52_x_sparkle ; eight frames at X's place, sound 0xF
+023819 object_2F_buster_mark ; shown while X has his buster
+023899 object_45_fire_wave_end ; a flame going out
+023916 object_46_shotgun_ice_mist ; mist off the shotgun ice
+0239BA object_47_ice_sled_chip ; (and 0x48) a chip of the ice sled
+023A47 object_05_crusher_dust
+023ABF object_06_missile_trail ; the stage's effect frames 0xA on, 8 frames
+023B37 object_07_piece_landing ; the stage's effect frames 0xF on, 4 frames
+023BAD object_08_shot_stopped
+023C18 object_49_charged_shot_stopped ; a charged shot stopped
+023C83 object_4A_charge_2_mark ; the second charge's mark
+023D00 object_4B_charge_3_mark ; the third charge's mark
+023D7D item_update         ; types 9-0xD: the items enemies drop
+024101 object_0E_ride_armor_dust
+024166 object_0F_stun_field ; a 4 by 4 block of sprites around X until he's hit
+024263 object_10_gun_volt_shell ; an enemy shot flying left, with a trail
+024307 object_1D_gun_volt_flash
+024379 object_1E_gun_volt_trail ; the trail of type 0x10
+0243EB object_11_gun_volt_floor_shot ; an enemy shot rolling down, then along the floor
+0244F8 object_12_ground_spark_shot ; an enemy shot flying left
+024597 object_13_turn_cannon_shot ; an enemy shot by its aim, bursting on X
+024653 object_14_tortoise_grenade ; a grenade: arcs, bounces, bursts
+0248EF object_15_tortoise_smoke
+024966 object_16_hotarion_trail
+0249DB object_17_ray_bit_bolt ; an enemy shot flying the way it faces
+024A86 object_18_batton_ring
+024AF9 object_19_snowball_mark
+024B51 object_1A_snowball_piece ; thrown, falling up to 8 a frame
+024BC3 object_1B_snow_shooter_shot ; an enemy shot aimed at X
+024CB6 object_1C_snow_shooter_puff
+024D28 object_1F_grenade_explosion ; an explosion that hurts X
+024DB7 object_20_metall_shot ; an enemy shot homing on X
+024EC8 object_21_gulpfer_burst_1
+024F3E object_22_gulpfer_burst_2 ; a burst, sound 0x26
+024FBE object_23_capsule_drop ; falls 8 a frame
+025026 object_24_capsule_drop_2
+0250AB object_4F_capsule_light ; at X's place, by stage, 14 frames
+0251E9 object_50_capsule_light_end ; the same, 6 frames
+0253BC object_51_capsule_beam ; two pictures that fall
+025454 object_25_planty_seedling ; hops along the ground
+02558C object_26_crag_man_rock ; falls from a place
+02563B object_27_crag_man_rock_thrown ; an enemy shot aimed at X, 9 a move
+0256D7 object_28_debris_falling ; thrown, falling
+025722 object_29_wall_cannon_wave ; an enemy shot along the ground
+0257C9 object_2A_slide_cannon_shot ; an enemy shot, waits, then flies right
+025858 object_2B_ray_trap_ray ; an enemy shot, until it meets the map; then type 0x2C
+025912 object_2C_ray_trap_ray_end
+0259EE object_2D_cart_landing
+025A65 object_30_octopus_missile ; a homing missile (its trail, type 0x31)
+025C68 object_31_octopus_missile_puff
+025CCD object_32_sea_attacker_missile ; an enemy shot by its aim
+025D5C object_33_penguin_ice_bouncing ; a bouncing shot that breaks on blocks
+025FFA object_34_penguin_ice_flying ; an enemy shot that breaks into four pieces
+0261D0 object_35_penguin_breath ; freezes X (his state 0x10)
+0262A7 object_36_nothing   ; nothing
+0262AC object_37_chameleon_ceiling_spike ; a falling piece that hurts X
+02630C object_38_chameleon_dart
+02636C object_39_scrap_robo_shot
+0263CC object_3A_factory_fire_spark
+026429 object_3B_factory_fire_piece
+0264AE object_3C_lava_steam ; rises, sound 0x5C
+026536 object_3D_armadillo_shot
+0265EE object_3E_leaf      ; drifts in a zigzag
+026706 object_3F_oil_flame
+0267B6 object_40_mammoth_flame
+026A9E object_41_mammoth_oil
+026CCC object_42_cruiziler_bomb
+026ED4 object_43_anglerge_suction
+026F5A object_44_amenhopper_mine
+027089 object_65_gulpfer_suction
+02710F object_64_gulpfer_bubble
+0271F8 object_4E_sea_attacker_bubble
+0272E1 object_53_cannon_disc
+02737A object_54_airship_blast
+0273ED object_55_gun_volt_wall
+027498 object_56_glass_breaking
+027548 object_57_eagle_egg
+0277BD object_58_eagle_chick
+0278CC object_59_slimer_flash
+027944 object_5A_slimer_foam
+027A97 object_5B_slimer_splash
+027B18 object_5C_slimer_drop
+027BA0 object_5D_slimer_foam_trap
+027E34 object_5E_vile_field_piece
+027EAE object_5F_vile_stun_shot
+027F7E object_60_vile_bomb
+02809B object_61_vile_floor_fire
+028126 object_62_bospider_crawler
+028430 object_63_rangda_shot
+0284AB object_66_d_rex_vent
+028524 object_67_d_rex_vent_2
+02859D object_68_velguarder_flame
+028676 object_69_velguarder_flame_2
+028715 object_6A_sigma_shot
+028801 object_6B_wolf_hand_beam_up
+028994 object_6C_wolf_hand_beam_down
+028B1B object_6D_wolf_sigma_flame
+028BDF object_6E_wolf_sigma_shot
+028CD5 options_check
+028ED1 options_defaults
+028EED options_apply
+028FC2 options_save        ; MMX.OPT
+029080 options_load        ; MMX.OPT
+029179 text_draw
+029215 picture_show
+0292DB title_menu          ; TITLE.STS: start, load, options, exit
+029679 text_run
+029A23 opening_x_draw
+029AF5 opening_x
+029D4F opening_sound_1
+029D85 opening_sound_2
+029DBB opening             ; what X is
+02A738 options_buttons_draw
+02A830 options_other_draw
+02A88D options_menu        ; OPTION.STS: controls, music and sound, speed
+02AE94 ending_x            ; X beams down
+02AFCF ending_boom
+02B126 ending
+02B838 credits             ; STAFF.XMI
+02BCBE saves_read          ; MMX.GMS
+02BD3F saves_write         ; MMX.GMS
+02BD7E save_draw
+02BEAC save_screen         ; SAVEGAME.STS: the save slots, continue or exit
+02C6BC load_screen         ; LOADGAME.STS
+02C944 too_many_sprites    ; "Maximum Sprites Exceeded", exit
+02C96C slot_alloc          ; (count, &first): reserves sprite-frame slots, keeping the most used
+02C99B stage_intro_maps
+02CA81 stage_intro_sprites
+02CF3C stage_intro_boss
+02D1B3 stage_octopus_maps
+02D2A5 stage_octopus_sprites
+02D719 stage_octopus_boss
+02D82C stage_penguin_maps
+02D91E stage_penguin_sprites
+02DE2B stage_penguin_boss
+02DF5B stage_armadillo_maps
+02E04D stage_armadillo_sprites
+02E55A stage_armadillo_boss
+02E68A stage_mammoth_maps
+02E7B2 stage_mammoth_sprites
+02ECBD stage_mammoth_boss
+02EE0A stage_eagle_maps
+02EEFC stage_eagle_sprites
+02F518 stage_eagle_boss
+02F60C stage_kuwanger_maps
+02F6F2 stage_kuwanger_sprites
+02FBFF stage_kuwanger_boss
+02FD4C stage_mandrill_maps
+02FE74 stage_mandrill_sprites
+0302EA stage_mandrill_boss
+03041A stage_chameleon_maps
+030621 stage_chameleon_sprites
+030B4B stage_chameleon_boss
+030C41 stage_sigma1_maps
+030D33 stage_sigma1_sprites
+030E4A stage_sigma1_part
+031797 stage_sigma2_maps
+031889 stage_sigma2_sprites
+031955 stage_sigma2_part
+031F77 stage_sigma3_maps
+032069 stage_sigma3_sprites
+03214F stage_sigma3_part
+032B0E stage_sigma4_maps
+032C00 stage_sigma4_sprites
+032EED stage_no_boss
+032EFC load_common_assets  ; X, his shots and the common sounds, once at start-up; sets effects_end
+033230 x_frames_load
+033276 weapon_load
+03330D weapon_sounds_load
+033479 talk_sounds_load
+0334EA win_sound_load      ; MMX39.RAW, in place of the stage's sounds
+03353E save_sounds_load
+0335CC status_sounds_load
+03365C set_mode_13h        ; int 10h mode 13h, 320x200 256 colours
+033772 set_text_mode       ; int 10h mode 3
+03377B screen_present      ; the frame to VGA memory, a plane at a time (mode X)
+0338C9 picture_unpack_fine ; picture_unpack by screen_fine_y: the status screen, where the camera stopped
+033907 picture_unpack
+033948 picture_read
+033986 picture_draw
+033A14 screen_fill
+033A5A picture_row_out     ; 320 unpacked pixels into the picture's four planes
+033A93 bls_block_out       ; one unpacked block, by planes
+033ABF bls_block_out_masked ; and with a mask before each plane's dword
+033B24 scs_copy_row        ; a map row from the unpack buffer to the layer
+033B3C frs_expand_frame    ; a frame's 9 bytes per 8 pixels (mask + colours) to the form it's drawn from
+033BC1 palette_unpack      ; a palette chunk (first byte, bytes, 6-bit values) to edi
+033BD3 wait_vretrace       ; waits for the start of the vertical retrace (port 3DAh)
+033BE2 palette_fade_in     ; ? through the 16 brightness levels
+033C55 palette_fade_out    ; ?
+033CDA palette_dim
+033D55 palette_glow
+033DDC palette_set_dim
+033E4B lzss_init           ; window cleared, written from 0xFEE, input from packed_buffer + 1
+033E81 lzss_byte           ; next unpacked byte in eax
+033F59 lzss_word           ; next unpacked word in ax, low byte first
+033F6E lzss_copy           ; unpacks to edi until edx
+033F7C lzss_packed_byte    ; next packed byte; past the end, error 4
+033FA0 bls_unpack          ; a stage layer's blocks (BLS): 16x16 blocks, attribute tables, palette
+0340C8 back_draw
+034278 back_edge_block_draw ; one block of the back layer from the column a fine x starts at
+034320 back_block_draw     ; a whole one
+0343D2 layer_draw
+03455C layer_block_draw    ; one block without holes
+0345FD layer_block_draw_masked ; one with holes: and its mask, or its picture
+0346BD layer_right_block_draw ; the columns a fine x leaves of it at the screen's right
+034811 layer_left_block_draw ; and at the left
+03491F scs_unpack          ; a stage layer's map (SCS): width, height, a row of block numbers at a time
+034A0F scs_objects         ; the enemies and objects listed after layer 1's map
+034AD3 frs_unpack          ; a sprite file (FRS): its frames' headers and pixels
+034C48 sprite_setup        ; an object's frame clipped to the screen; 0 when it's off
+034D1A sprite_draw
+034E90 sprite_plane_draw   ; one plane of a sprite, flipped or not
+0350E5 block_picture_copy  ; (from, to, layer) one block's 0x200 bytes of picture over another's
+035110 keyboard_read       ; the scan code from port 0x60 into the key states
+035388 joystick_position   ; di, si: where the stick is, by the time port 0x201's bits take to go
+0353FC joystick_setup
+035469 read_controls       ; ?
+03572C map_block_number    ; ebx x, ecx y: the block there, 0 outside the map
+035760 object_move_x       ; its speed sideways: push_x added, limits, slowing down, and a conveyor's push
+03580D object_move_x_free  ; the same with neither slowing down nor conveyor
+03585A map_attrs_down      ; dx: the attributes of the blocks along an upright edge
+0358DC map_meet_sides      ; walls at the side it moves to
+0359BC object_fall         ; its speed down: push_y and gravity added, less in water
+035A16 map_attrs_across    ; dx: the attributes of the blocks along a level edge
+035A75 map_meet_floor      ; the floor going down, the ceiling and what the helmet breaks going up
+035D0B map_meet_slope      ; a slope under it
+035DDD map_meet_slope_above ; a slope over it
+035E59 line_start          ; the move cut in steps of one pixel (Bresenham's)
+035EB4 line_step
+035EE9 line_direction      ; what to swap and turn round so the line goes right and mostly level
+035F21 line_turn           ; push_x, push_y into that direction
+035F54 line_turn_back
+035F87 layer_render        ; (dest, layer, flags)
+036098 objects_in_way      ; (obj, others, count): its move as far as the first solid one; never called
+03610A object_in_way
+03617B hitbox_collide      ; (a, b): 2 if they touch (0x80: from the left); the overlap in 0x928FD/0x92901
+03622E map_attr_at         ; (x, y, layer): the block's attribute bytes at a pixel
+0362A4 map_block_flags     ; (x, y, layer): 0x10 a block shots break
+036312 map_set_block       ; (x, y, layer, block)
+03636E map_get_block       ; (x, y, layer)
+0363D8 fatal_error         ; text mode, the message for error number [0x138CA4], a key, exit
+03653A text_out            ; esi: a string, by the BIOS
+0366D1 dpmi_lock_region    ; DPMI 0600h, lock a linear range
 0370E6 AIL_startup
 037280 AIL_shutdown
 037318 AIL_set_preference
@@ -270,909 +670,266 @@
 044FA4 AIL_API_set_timer_period
 045004 AIL_API_set_timer_divisor
 045046 AIL_API_interrupt_divisor
-
-# Memory
-02C96C slot_alloc         ; (count, &first): reserves sprite-frame slots, keeping the most used
-0366D1 dpmi_lock_region   ; DPMI 0600h, lock a linear range
-0121C4 wait_key_or_time   ; until a key or 200 ticks
-29F23C ticks              ; timer ticks
-09291C keys_held           ; the keys held now, keyboard and joystick (K_ in match/names.h); fire's and jump's 0x80 and 0x40 only until they're acted on
-
-# Screen and palette
-03377B screen_present     ; the frame to VGA memory, a plane at a time (mode X)
-1D80E8 palette            ; 768 bytes, 6-bit
-245110 palette_sets       ; 16-colour sets for sprites
-012BB4 palette_set_band   ; (set, band): 16 colours of a palette set into a 16-colour band; -1 black
-033BE2 palette_fade_in    ; ? through the 16 brightness levels
-033C55 palette_fade_out   ; ?
-
-# Sound and music (AIL)
-0186B7 sound_tables_clear ; nothing loaded, no drivers
-01871C sound_init         ; AIL started, the drivers installed again (INI files): samples, a sequence
-018881 sound_shutdown     ; the song stopped, AIL shut down
-2B0370 sound_started      ; (word) AIL started
-29EFE4 digital_driver     ; the digital (effects) driver, 0 if none
-29EFD8 midi_driver        ; the MIDI (music) driver, 0 if none
-082ABC sound_effects_on   ; (word) effects wanted
-2B0360 sound_file         ; FILE * of the sound or song being loaded
-295F18 song_buffer        ; the songs, loaded one after another
-082A74 song_buffer_peak   ; the most of song_buffer used
-0188BD sound_load         ; RAW\name into the effects buffer as sound number n; too big: error, exit
-0189C6 sound_play         ; (n) on a free digital sample: 11025 Hz, volume 100; returns the sample used
-018C14 music_load         ; XMI\name into the song buffer
-018D32 music_play         ; (song, loops)
-018E14 music_fade         ; (volume, ms) the song's volume to another, the old one kept
-018E67 music_unfade       ; (ms) the song's volume back to the one kept
-018EE0 music_ended        ; 1 if no song is playing
-018F11 music_toggle       ; music off (paused) or on again
-2B0368 music_saved_volume ; the song's volume before music_fade
-018DD4 music_set_volume
-018EAA music_stop
-092918 sound_flags        ; 4: no music, 0x10: no sound effects
-283EB0 sound_table        ; per sound: address, size (0x90 of them)
-288330 song_table         ; per song: address, size
-2B0364 music_sequence     ; the AIL sequence handle
-
-# Stage maps
-03622E map_attr_at        ; (x, y, layer): the block's attribute bytes at a pixel
-03636E map_get_block      ; (x, y, layer)
-036312 map_set_block      ; (x, y, layer, block)
-035F87 layer_render       ; (dest, layer, flags)
-29F214 camera_x
-29F204 camera_y
-
-# Objects: X, enemies, shots and items are all 0xBF-byte objects
-#   +00 type  +15 energy  +17 damage it does  +1B flags (0x80 on screen, 0x40 used, 0x20 ...)
-#   +1D frame  +21/+29 hitbox left/right  +2D/+35 top/bottom  +25 x  +31 y
-#   +7F 0x80 facing left  +AA/+AB speed fractions  +AF/+B0 x/y direction  +B1 animation step
-29D418 objects            ; 32 objects
-2AFE67 player             ; X, an object too (energy +15 = 2AFE7C, x +25 = 2AFE8C)
-2AF790 upgrades           ; bit 4: body armour, half damage
-08346A object_init_table  ; each object type's routine (types 0-0x3F): it starts the object, then runs it each frame
-083626 weapon_damage      ; per enemy, a word per weapon (0x3C bytes an enemy)
-0222FE object_reset       ; (obj, parent, type, animation, energy)
-0230B0 object_spawn       ; (parent, type): a free object, placed at its parent, started by type
-022388 object_spawn_at    ; (obj, parent, dx, dy, ...): placed relative to the parent
-0121E9 object_set_frame   ; (obj, frame): the hitboxes from the frame, flipped when facing left
-0227CA object_save_box    ; keeps the hitbox and speed of the last frame
-02254A object_step        ; moves by the speed fractions
-0223B2 object_aim_at      ; (obj, x, y, ...): the directions toward a point
+04508B enemy_26_hoganmer   ; a guard with a shield and a ball on a chain
+04597A enemy_27_ray_bit    ; a rabbit that hops and fires
+045C9E scrap_robo_burst    ; throws the robot's three pieces
+045D72 scrap_robo_half_burst ; throws the broken robot's three pieces
+045E0C enemy_4E_scrap_robo ; a robot from the scrap (0x50 lets them out)
+04637F enemy_4F_scrap_robo_half ; a broken one, crawling
+04665A enemy_4D_press      ; the scrap press: crushes the robots on the belt
+046D8A enemy_50_scrap_chute ; lets out scrap robots, up to five
+046F1E enemy_41_dig_labour ; a miner that throws his pickaxe
+0470B7 enemy_42_pickaxe    ; the Dig Labour's pickaxe
+04729C enemy_3E_sensor_h   ; a sensor's level beam
+047370 enemy_3F_sensor_v   ; a sensor's upright beam
+047430 enemy_3D_ray_trap   ; fires a ray when a sensor (0x3E, 0x3F) sees X
+0476E6 enemy_43_metal_wing ; a flying machine, placed in rows
+0479AF chameleon_tongue    ; his tongue (obj), hanging by it: which way it swings
+047AA6 chameleon_tongue_frame ; the tongue's frame
+047AF8 chameleon_dart      ; a dart from his tail, at an angle: 0, 30, 45, 60, 90, either side
+047C69 enemy_4B_sting_chameleon ; boss of stage 8
+049080 enemy_52_lava_drips ; drops of lava
+0492C9 enemy_2D_metall     ; hides under its helmet
+0496CB cart_sound_next     ; the mine cart's sound, on and on while it rolls
+049713 enemy_40_mine_cart  ; a cart X rides; it runs enemies over
+049C20 enemy_22_sky_claw   ; a flying claw that grabs X
+04A0EE belt_draw           ; the belt's blocks in the map, for the way it runs
+04A12B belt_turn           ; the belt runs the other way
+04A14C belt_maybe_turn     ; every 100 frames, half the time
+04A17E mammoth_against_belt ; whether he faces against the way the belt runs
+04A1A7 mammoth_should_turn ; whether he faces the wall he's nearer to
+04A218 enemy_53_flame_mammoth ; boss of stage 4
+04B1D4 enemy_24_burner_platform ; a flying platform with a Flamer on it
+04B69A enemy_25_flamer     ; a fire jet on a platform (0x24)
+04B99A enemy_0F_bomb_been  ; a bomber dropping three bombs
+04BD48 bomb_update         ; falls, lands or meets a wall, goes off after 30 frames
+04BF13 enemy_1A_gun_volt   ; a robot on two legs: crouches, opens its covers and fires (also 0x67, behind a wall that opens)
+04C7F9 enemy_32_mad_pecker ; a digging bird
+04CA32 enemy_33_pecker_drill ; what the Mad Pecker sends out: along the ground, turning at walls
+04CC57 enemy_23_moving_platform ; a platform on a route
+04CF01 enemy_2E_cannon_lift ; a column of plates that carries a Turn Cannon up and down
+04D2C6 slide_cannon_move   ; moves both parts; returns 1 at the end of its rail
+04D361 enemy_3C_slide_cannon ; a cannon that slides on the floor, pushing X
 04D568 object_face_player
-03617B hitbox_collide     ; (a, b): 2 if they touch (0x80: from the left); the overlap in 0x928FD/0x92901
-02266A object_hurt_player ; when X can be hurt: his energy less the object's damage (halved with the armour)
-01D12C object_take_shots  ; X's shots against an enemy: damage from weapon_damage
-0217CB drop_random_item   ; one of items 9-0xD, or none
-02280E spawn_in_view      ; a map object's position against the camera
-022903 object_despawn_off ; frees an object (and its group) once it's off the screen
-023197 object_draw        ; (obj, priority 0-3) into one of the sprite lists
-01BA58 sprite_list_0
-01BAB4 sprite_list_1
-01BBB5 sprite_list_2
-01BC11 sprite_list_3
-034C48 sprite_setup       ; an object's frame clipped to the screen; 0 when it's off
-034D1A sprite_draw
-02C944 too_many_sprites   ; "Maximum Sprites Exceeded", exit
-
-# Animation scripts: 18-byte steps; the first word an opcode (11 of them, table at 0x15BD8)
-015C04 anim_run           ; (script, obj)
-015DD1 anim_goto          ; to the step with a label
-015D92 anim_call          ; to the step with a label, keeping where it was
-
-# Screens and the game's flow
-010010 main               ; logos, options, title; called from the start-up
-0104BD game_loop          ; ?
-0292DB title_menu         ; TITLE.STS: start, load, options, exit
-02A88D options_menu       ; OPTION.STS: controls, music and sound, speed
-029080 options_load       ; MMX.OPT
-028FC2 options_save       ; MMX.OPT
-0134F0 stage_select       ; the Maverick select screen (WBOSSHED.STS)
-0165EE maverick_intro     ; ? the screen before a Maverick's stage (BLANK.STS and the boss's sprites)
-01466B status_screen      ; the system status screen: weapons, energy, sub-tanks, lives (WPNSEL.STS)
-02BEAC save_screen        ; SAVEGAME.STS: the save slots, continue or exit
-02C6BC load_screen        ; LOADGAME.STS
-02BCBE saves_read         ; MMX.GMS
-02BD3F saves_write        ; MMX.GMS
-02B126 ending
-02B838 credits            ; STAFF.XMI
-0737C8 fwrite
-
-# Stages: for each, a routine that loads the maps and blocks and one that loads the sprites, sounds
-# and music (the tables stage_load_maps and stage_load_sprites, by stage number)
-083B52 stage_load_maps    ; 13 routines
-083B86 stage_load_sprites ; 13 routines
-02C99B stage_intro_maps
-02CA81 stage_intro_sprites
-02D1B3 stage_octopus_maps
-02D2A5 stage_octopus_sprites
-02D82C stage_penguin_maps
-02D91E stage_penguin_sprites
-02DF5B stage_armadillo_maps
-02E04D stage_armadillo_sprites
-02E68A stage_mammoth_maps
-02E7B2 stage_mammoth_sprites
-02EE0A stage_eagle_maps
-02EEFC stage_eagle_sprites
-02F60C stage_kuwanger_maps
-02F6F2 stage_kuwanger_sprites
-02FD4C stage_mandrill_maps
-02FE74 stage_mandrill_sprites
-03041A stage_chameleon_maps
-030621 stage_chameleon_sprites
-030C41 stage_sigma1_maps
-030D33 stage_sigma1_sprites
-031797 stage_sigma2_maps
-031889 stage_sigma2_sprites
-031F77 stage_sigma3_maps
-032069 stage_sigma3_sprites
-032B0E stage_sigma4_maps
-032C00 stage_sigma4_sprites
-032EFC load_common_assets ; X, his shots and the common sounds, once at start-up; sets effects_end
-29EFD0 effects_end        ; where the stage's own sound effects start loading
-0363D8 fatal_error        ; text mode, the message for error number [0x138CA4], a key, exit
-
-# Timer and keyboard
-011EE0 timer_start        ; AIL timer at 240 Hz calling timer_tick
-011F11 timer_tick         ; every other call: ticks +1 (120 a second); every 4 ticks read_controls
-035469 read_controls     ; ?
-012181 keyboard_install   ; int 9 -> keyboard_isr, the old vector kept
-0121A8 keyboard_isr
-035110 keyboard_read      ; the scan code from port 0x60 into the key states
-07325B _dos_getvect
-072A6C _dos_setvect
-09291B scan_code          ; the last scan code read
-07355C __restore_ds       ; DS from the start-up's saved selector, for interrupt handlers
-2B0340 sample_handles     ; 8 AIL sample handles
-2B036C sample_count
-0222CF object_place       ; (obj, spot, frame): at the spot's x, y (less the frame's bottom), facing
-0228A4 spawn_in_view_x    ; (spot, again): spawn_in_view by x only
-022992 object_despawn_off_x ; object_despawn_off by x only
-012B5B palette_get_color  ; (colour, &r, &g, &b)
-012B87 palette_set_color  ; (colour, r, g, b)
-016E56 wait_ticks         ; (n, no_skip): n ticks, or until a key skips (when no_skip is 0)
-023026 objects_restart    ; every object in use started again by its type
-29F1B8 game_flags         ; 8: the camera is held (objects aren't spawned or removed)
-29F20C camera_last_x      ; the camera before this frame
-29F208 camera_last_y
-083082 type_slots         ; objects in a group, by type
-2AFE7C player_energy
-2AFE80 player_hit_side    ; 0x80: hit from behind
-2AFE82 player_status      ; 0x20 hurt; 0x120 can't be hurt
-0739CE sprintf
-02259E object_step_back   ; undoes object_step
-0225F0 object_next_x      ; the pixels of the next aimed move in x (object_aim_at)
-02262D object_next_y
-0229FE object_near_view   ; 1 if within 0x40 of the screen and the camera isn't held
-022B9B checkpoint_touch   ; X in its box: sets the restart point (29F1E8/EC)
-022262 object_ride        ; (platform, rider): a rider landing on a platform moves with it
-0226F5 object_hurt_player_box ; object_hurt_player with the object's second box
-022ADF object_aim_dir     ; aims at speed 2; which of the 16 directions in 082B1A (1-16), or 0
-022A56 map_copy_area      ; (sx, sy, w, h, dx, dy, layer): copies an area of map blocks
-29F1E8 restart_x          ; where X comes back after losing a life
-29F1EC restart_y
-082B1A aim_directions     ; 16 moves at speed 2, x and y dwords
-01BB57 sprite_list_extra  ; (x, y, obj, frame): up to 15 sprites after the single one
-01BB10 sprite_single      ; (x, y, obj, frame): the one sprite outside the lists (248490)
-29F010 sprite_single_set
-143540 rand_seed
-01BC6D sprite_list_4      ; the status display's list (meters)
-01BCC9 meter_draw         ; (x, y, units, max, icon frame): an energy bar
-0232A1 object_01_debris     ; thrown debris: falls, x speed runs down
-0234C2 object_04_smoke     ; 0x18 frames, moving by its aim
-023ABF object_06_missile_trail     ; the stage's effect frames 0xA on, 8 frames
-023B37 object_07_piece_landing     ; the stage's effect frames 0xF on, 4 frames
-04FB6F effect_rider_update ; a piece riding the next object, sound 0x32
-022BE5 energy_pickup_update ; gives 6 units: X's energy, then the stores
-29F168 effect_set         ; the stage's first effect frame
-29F19C weapon             ; X's weapon
-29EC20 stores             ; energy stores, up to 0xE each
-29F1CC stores_count
-082AD8 player_energy_max
-2AFAAC player_shots       ; X's three shots
-018F8E rubble_throw       ; (x, y) four pieces of rubble at that block, the stage's colours
-01910B charge_sound       ; the buster's charging sound (0x15) again at each end, while X charges
-019175 buster_charge      ; (keys) the buster's charge: starts with fire held, fires on letting go
-29F1F4 stage              ; the stage being played (stage_select's choice)
-28A1C8 stage_frames       ; the stage's sprite frames' records, 0x58 bytes each, in sets
-29F0C4 rubble_set         ; the stage's first rubble frame (in stage_frames)
-08FFE4 charge_sample      ; the sample the charging sound is on; 8 or more: none
-29F250 charge_time        ; frames since the charge was full
-0192D1 player_hurt        ; X hurt: knocked back, flashing, for HURT_TIME frames
-01D7C5 buster_shot_update ; a shot from X's buster
-04BD48 bomb_update        ; falls, lands or meets a wall, goes off after 30 frames
+04D585 slide_cannon_in_box ; whether its middle is in a box (never called)
+04D5DE enemy_4C_boomer_kuwanger ; boss of stage 6
+04E6D7 enemy_34_amenhopper ; a water strider
+04EB07 enemy_07_bee_blader ; the intro's mid-boss (7 and 8, by arena): holds the camera, crashes through the floor
+04F62E enemy_09_missile    ; a missile turning once at X
+04F742 enemy_0A_falling_piece ; a piece sliding down-left, bursting on landing
+04F7CE enemy_0B_falling_block ; a falling block of 14 parts; the map takes its rubble
+04FB6F enemy_0C_rotor      ; the Bee Blader's rotor, sound 0x32
+04FC31 wall_cannon_down
+04FC62 wall_cannon_up
+04FCA3 enemy_3A_wall_cannon ; a cannon that slides on a wall
+04FF46 enemy_31_light_capsule ; a capsule: Dr. Light talks and gives an upgrade
+050C68 capsule_draw        ; the capsule's four parts
+050DAD enemy_46_chill_penguin ; boss of stage 2
+051D3E enemy_47_ice_statue ; Chill Penguin's statue of ice
+051FBA enemy_28_axe_max    ; a woodcutter that knocks logs at X
+05268E ship_engine         ; its engine sound, again each time it ends while X is there
+05271A enemy_13_battleship ; the battleship that ends the intro: the map's second layer; lets out cars and Vile
+05310F enemy_11_ball_alone ; Ball De Voux as the ball alone; grows its legs (becomes 0x12)
+0536D3 enemy_12_ball_de_voux ; a ball on long legs, on a script
+053AE9 enemy_0E_jamminger  ; a swooper diving at X
+053F90 enemy_20_mega_tortoise ; a big tortoise that throws grenades
+054450 enemy_2C_snow_shooter ; throws snow at X
+054748 enemy_01_gun_car    ; an armoured car: turns when X gets behind; its gunner fires
+05504C enemy_02_car        ; a car of nine objects
+05551B enemy_03_car_wreck  ; a car without its driver: X can stand on it; falls apart after 900 frames or three hits
+05591D enemy_04_shot       ; a straight shot
+055995 enemy_1D_ground_spark ; stays where it is and sends sparks along the ground
+055A99 enemy_17_vile_intro ; Vile in his ride armor, at the end of the intro
+056957 vile_seat           ; Vile and his arm on the ride armor, where it is now
+0569C7 vile_catch_shot     ; the shot that holds X; returns 1 when it has him
+056ACE armadillo_shot_near ; whether one of X's shots is close, to guard against
+056B86 enemy_48_armored_armadillo ; boss of stage 3
+057EC0 enemy_00_spiky      ; a spiked wheel: turns at walls, falls off ledges
+0581D0 enemy_1B_flammingle ; a bird on one leg
+0587D9 enemy_05_crane      ; a crane that flies; drops the crusher where it lines up
+058E4F enemy_06_crusher    ; a crusher on a column; cracks the floor it lands on
 0592CB scripted_group_update ; parts moved by an animation script's commands
-023226 object_00_explosion     ; an explosion, sound 0x26
-023337 object_02_debris_turning     ; a thrown piece, five frames
-023401 object_03_debris_flickering     ; a thrown piece, two frames
-023A47 object_05_crusher_dust
-023BAD object_08_shot_stopped
-024101 object_0E_ride_armor_dust
-024166 object_0F_stun_field     ; a 4 by 4 block of sprites around X until he's hit
-024263 object_10_gun_volt_shell     ; an enemy shot flying left, with a trail
-024307 object_1D_gun_volt_flash
-024379 object_1E_gun_volt_trail     ; the trail of type 0x10
-0243EB object_11_gun_volt_floor_shot     ; an enemy shot rolling down, then along the floor
-0244F8 object_12_ground_spark_shot     ; an enemy shot flying left
-024597 object_13_turn_cannon_shot     ; an enemy shot by its aim, bursting on X
-023548 object_2E_torpedo_trail
-023819 object_2F_buster_mark     ; shown while X has his buster
-023D7D item_update        ; types 9-0xD: the items enemies drop
-0910C0 block_patterns     ; type 0xF's 4 by 4 frames
-090D28 item_kinds         ; per kind (0xB8): gives, units, frames (0x12 each: frame, flags)
-29EBF8 weapon_energy      ; by weapon, up to 0x1C
-29F1F0 lives
-29F188 shot_set           ; the stage's first frames for enemy shots
-29F164 enemy_set
-2AF792 anim_cmd           ; anim_run's command: 0x8000 more; then part, frame, dx
-13D8B4 anim_scripts       ; the scripted groups' (0x1C2 each, from type 0x14)
-082B9E type_bands         ; per type: palette_set_band's arguments
-29F258 probe_w            ; layer_render's probe: w, then dx at 29F230, h 29F25C, dy 29F234
-082ADC player_speed_limit ; (2 dwords) X's speed: the least, the most
-082ACB frame_parity       ; bit 1 flips every frame
-29F244 push_y             ; how far up or down X is moved this frame
-290718 x_frames           ; X's frames' records, 0x58 bytes each
-28A1B0 climb_frames       ; (6 pointers) X on a ladder, by step / 4
-01A3A9 player_shot_pose   ; X's frame while a big shot's pose lasts
-01B55A solid_at           ; (x, y): 0x80 if a solid enemy is at a pixel
-01B5B0 player_shoot       ; X shoots: the fire keys taken, the pose for 9 frames
-01B60B buster_sparkles    ; the charge sparkles round X, and his colours flashing
-01B5DA shooting_frame     ; (frame): its shooting form while X shoots
-019798 player_air         ; (keys) X in the air: wall slide, wall kick, grabbing a ladder
-01940A player_climb       ; (keys) X on a ladder: on, up and down, shooting, off
-29F1A0 shooting           ; X holds the shooting pose (his frames + 7)
-29F240 push_x             ; how far a platform moved its rider
-2AFEE0 hurt_time
-2AFEB0 buster_x           ; where X's shots start; y at 2AFEB4
-0248EF object_15_tortoise_smoke
-024966 object_16_hotarion_trail
-0249DB object_17_ray_bit_bolt     ; an enemy shot flying the way it faces
-024A86 object_18_batton_ring
-024AF9 object_19_snowball_mark
-024B51 object_1A_snowball_piece     ; thrown, falling up to 8 a frame
-024BC3 object_1B_snow_shooter_shot     ; an enemy shot aimed at X
-024CB6 object_1C_snow_shooter_puff
-024D28 object_1F_grenade_explosion     ; an explosion that hurts X
-024DB7 object_20_metall_shot     ; an enemy shot homing on X
-024EC8 object_21_gulpfer_burst_1
-024F3E object_22_gulpfer_burst_2     ; a burst, sound 0x26
-024FBE object_23_capsule_drop     ; falls 8 a frame
-025454 object_25_planty_seedling     ; hops along the ground
-02558C object_26_crag_man_rock     ; falls from a place
-02563B object_27_crag_man_rock_thrown     ; an enemy shot aimed at X, 9 a move
-0256D7 object_28_debris_falling     ; thrown, falling
-025722 object_29_wall_cannon_wave     ; an enemy shot along the ground
-0257C9 object_2A_slide_cannon_shot     ; an enemy shot, waits, then flies right
-025858 object_2B_ray_trap_ray     ; an enemy shot, until it meets the map; then type 0x2C
-025912 object_2C_ray_trap_ray_end
-0259EE object_2D_cart_landing
-025C68 object_31_octopus_missile_puff
-025CCD object_32_sea_attacker_missile     ; an enemy shot by its aim
-025FFA object_34_penguin_ice_flying     ; an enemy shot that breaks into four pieces
-0261D0 object_35_penguin_breath     ; freezes X (his state 0x10)
-0262A7 object_36_nothing     ; nothing
-0262AC object_37_chameleon_ceiling_spike     ; a falling piece that hurts X
-02630C object_38_chameleon_dart
-02636C object_39_scrap_robo_shot
-0263CC object_3A_factory_fire_spark
-026429 object_3B_factory_fire_piece
-0264AE object_3C_lava_steam     ; rises, sound 0x5C
-026536 object_3D_armadillo_shot
-0265EE object_3E_leaf     ; drifts in a zigzag
-026706 object_3F_oil_flame
-024653 object_14_tortoise_grenade     ; a grenade: arcs, bounces, bursts
-025026 object_24_capsule_drop_2
-025A65 object_30_octopus_missile     ; a homing missile (its trail, type 0x31)
-025D5C object_33_penguin_ice_bouncing     ; a bouncing shot that breaks on blocks
-05591D enemy_04_shot              ; a straight shot
-04F742 enemy_0A_falling_piece     ; a piece sliding down-left, bursting on landing
-04F62E enemy_09_missile           ; a missile turning once at X
-057EC0 enemy_00_spiky             ; a walker, turning at ledges
-04F7CE enemy_0B_falling_block     ; a falling block of 14 parts; the map takes its rubble
-04B99A enemy_0F_bomb_been         ; a bomber dropping three bombs
-0536D3 enemy_12_ball_de_voux      ; a roller and its rider, on a script
-29F14C walker_set
-29F140 roller_set
-29EFDC player_distance
-2AF92E spawner            ; an object enemies spawn others from
-2B261C rubble_spot
-13BCFC rubble_spots
-13BD68 rubble_blocks
-13BDB8 rubble_pieces
-13CF22 roller_script
-058E4F enemy_06_crusher           ; a crusher on a column; cracks the floor it lands on
-053AE9 enemy_0E_jamminger         ; a swooper diving at X
-05504C enemy_02_car               ; a car of nine objects
-05310F enemy_11_roller_rider      ; the roller's rider on foot; mounts it (becomes 0x12)
-0587D9 enemy_05_crane             ; a crane on a beam; drops the crusher where it lines up
-05271A enemy_13_battleship        ; the battleship that ends the intro: the map's second layer; lets out cars and Vile
-04EB07 enemy_07_bee_blader        ; the intro's mid-boss (7 and 8, by arena): holds the camera, crashes through the floor
-04BF13 enemy_1A_gun_volt          ; a wall cannon (also 0x67, in a wall that opens when it's destroyed)
-054748 enemy_01_gun_car           ; an armoured car: turns when X gets behind; its gunner fires
-05AEF8 enemy_0D_breaking_floor    ; a floor that breaks under X and falls
-13CEA4 rider_script
-011B92 object_clear       ; (obj): all 0xBF bytes zero
-29F134 crusher_set
-29F15C swooper_set
-13AFB8 gun_volt_script    ; the Gun Volt's animation script
-13BCC0 arenas             ; 0x44 each: the mid-boss's arena (rubble_spots is +0x3C of it)
-13BD48 arena_blocks_left  ; 8 words: the hole it crashes through
-13BD58 arena_blocks_right
-13D048 gunner_steps       ; 6: the armoured car's gunner's frames
-13D844 cracks_left        ; 12 pairs: a floor block, the block it cracks to
-13D874 cracks_right
-13D8A4 drop_blocks        ; the blocks the crane drops on
-13E6E8 break_blocks       ; 12: the blocks a breaking floor puffs and crumbles at
-13E700 break_edges_left   ; 14 triples: a block, what it and its neighbour become
-13E754 break_edges_right  ; 16 triples
-0911C0 zigzag_frames
-29F266 enemies            ; the enemies' table (objects); count at 29F00C
-29F00C enemy_count
-2B2610 belt_left          ; the belt in the fight with type 0x41's maker runs left
-082AE6 shake              ; the screen shakes this many frames
-143540 rand_seed          ; the C library's rand seed
-29F1D8 camera_target_x    ; where the camera slides to, 4 pixels a frame
-082AD4 camera_sliding     ; (word) set while it slides there
-082AD0 camera_free        ; (word) 0 while a fight holds the camera
-1D98D4 stage_scroll       ; -> the stage's scroll: +0x18 its left, +0x1C its right
-13CA9C ship_script        ; the battleship's animation script
-2B262C ship_car           ; which of its three cars it lets out next
-13CE9E ship_engine_on    ; (word) its engine sound wanted
-13CEA0 ship_sample        ; the sample its engine sound is on; 8 or more: none
-05268E ship_engine        ; its engine sound, again each time it ends while X is there
-018AB5 sound_play_then    ; (sound, routine): plays a sound, the routine called when it ends; returns the sample
-018B66 sound_stop         ; (sample) stops it
-018B90 sound_effects_toggle ; sound effects off (stopping what plays) or on again
-018AE7 sound_replay       ; (sample, sound, routine): the sound on that sample, the routine called when it ends
-29F1A8 layer2_x           ; where the second layer is drawn from
-29F1A4 layer2_y
-29F154 ship_set           ; the stage's first frames for the battleship's parts
-29F1C8 stages_done        ; a bit per stage beaten (0: the intro)
-288370 fx_frames          ; effects' frames: dust (7), sparkles (35-44)
-28FB28 sparkles           ; 16 objects: the buster's charge sparkles
-29F228 sparkle_time       ; counts the sparkles out
-29F1BC charge_level       ; 1-3 while charging: the sparkles' colour
-08FFE8 sparkle_starts     ; 8 of x, y, move x, move y
-082AF2 weapon_bands       ; per weapon: its palette band
-2B037E charge_flash
-01AE0F player_update      ; X each frame: keys, his state's routine, the push, hits, splashes
-01B9C8 player_grabbed     ; (keys, keys2) X held by an enemy: slow, losing energy
-01A3EA player_ground      ; (keys, keys2) X on the ground
-013152 camera_update      ; (push_y) the camera after X, within the stage's camera areas
-29F248 frame_count
-29F1F8 last_x             ; X's place the frame before
-29F1FC last_y
-29F224 last_bottom
-29F230 probe_dx
-29F25C probe_h
-29F234 probe_dy
-2AFFE7 script_keys        ; the keys while X walks by himself (types 0A, 0F, 14)
-2AFFE5 script_keys2
-082AEA shake_time         ; set to 15 when X hits his head
-082AEE x_posed            ; X has his talking pose, set once a scene
-29F1AC shot_level         ; the shot's strength: the charge level, 4 the biggest
-29F238 special_count      ; counts towards the special shot's pose (frames 140-142)
-2AFF26 dash_fx            ; object: the dash's burst behind X
-09291D keys2_held          ; the second set: the weapon and status keys (K2_)
-247390 sprites_0          ; sprite lists: 0x22 bytes an entry
-2475B0 sprites_1
-248490 sprites_top        ; the single sprite (X), then up to 15 more
-247D20 sprites_2
-1D83E8 sprites_3
-2466D0 sprites_4
-29F004 sprite_count_0
-29F000 sprite_count_1
-29EFF4 sprite_count_top
-29EFF8 sprite_count_2
-29EFFC sprite_count_3
-29F008 sprite_count_4
-082AA4 sprite_most_0      ; the most each list has held
+059520 rt_55j_box          ; an object over another's box
+05959F enemy_49_rt_55j     ; stage 8's mid-boss
+05A552 enemy_4A_rt_55j_block ; the blocks that fall with RT-55J: bounce once, then are the map's
+05A5E9 zero_sound_next     ; Zero's charging sound, on and on
+05A65F enemy_18_zero_intro ; Zero saves X, at the end of the intro
+05AACF enemy_19_zero_shot  ; Zero's shot: 20 pixels a frame, hits enemies
+05AC6F enemy_29_batton     ; a bat that hangs until X is near
+05AEF8 enemy_0D_breaking_floor ; a floor that breaks under X and falls
+05B605 enemy_38_ladder_yadder ; goes up and down a ladder
+05B76E enemy_2B_snowball   ; a snowball that grows as it rolls
+05BB08 enemy_51_factory_fire ; fire from the floor
+05C14D enemy_30_gulpfer    ; a fish that swallows X
+05C7B2 enemy_21_hotarion   ; a firefly that lights the dark
+05C8DD sign_unused         ; -1, 0 or 1 (never called)
+05C8F4 enemy_39_sine_faller ; falls in waves
+05CB35 enemy_1C_molebore   ; a small driller
+05D0DF enemy_45_launch_octopus ; boss of stage 1
+05F006 object_attach
+05F079 octopus_missiles    ; three missiles
+05F109 octopus_turn        ; turns to X, with his arms
+05F22D enemy_2F_sea_attacker ; a sea horse
+05F43F enemy_44_boss_door  ; the doors before a boss
+05F7CD elevator_sound_next ; the elevator's sound, on and on
+05F81F enemy_3B_elevator   ; the tower's elevator
+05F9E4 turn_cannon_steps   ; data: the numbers its script's cases have
+05FA1E enemy_1E_turn_cannon ; a cannon that turns a step at a time as it fires (0x1F: hanging from above)
+05FD32 enemy_2A_tombot     ; a dragonfly, of five objects
+06027A tombot_draw         ; its five parts
+060356 crag_man_piece      ; throws a piece: speed x, y, frame
+060392 enemy_35_crag_man   ; a stone man: falls as a rock, then stands up
+0607F8 planty_throw        ; its seed, from an offset
+06084A enemy_36_planty     ; a plant that throws its seed
+060B34 enemy_37_planty_seed ; the Planty's seed: thrown, then along the ground
+060D33 enemy_54_lift_cannon ; a flying platform with a Turn Cannon on it
+060F58 enemy_55_heart_tank ; a longer energy bar
+061125 enemy_56_leaves     ; leaves flying up where X lands
+061209 enemy_57_rolling_gabyoall ; rolls around pipes
+06145B enemy_58_blown_gate ; a gate that blows open, once it's told to
+061525 cruiziler_burst     ; an explosion at x, y
+061550 enemy_59_cruiziler  ; a submarine, stage 1's first mid-boss
+061EE2 utuboros_trail_start ; fills the trail its body follows
+061F41 enemy_5A_utuboros   ; a sea serpent X can stand on; its body follows where its head was
+062EC0 enemy_5B_anglerge   ; a big fish that sucks X in
+06419A rocky_can_dig       ; whether the block at x, y is one it digs
+0641E5 rocky_digs_out      ; whether a block goes as it digs: those it digs, and a few more
+06423E rocky_dig           ; the block at x, y, dug, by what's around it
+0643BC enemy_5C_rocky      ; digs its tunnel as it goes, in the map; its spikes kill at once
+06475A enemy_5E_whirlpool  ; a whirlpool that lifts X
+0649F7 shelter_piece       ; throws a piece: speed x, y, frame
+064A23 enemy_62_snow_shelter ; an igloo; breaks into pieces
+064E01 enemy_63_boss_bat   ; stage 3's bat, hanging rolled up at first
+0650B1 enemy_64_sub_tank   ; a tank for spare energy
+065215 enemy_65_breaking_wall ; a wall that falls column by column, 32 hits
+065355 enemy_66_glass_wall ; a glass wall, one hit
+06545F enemy_68_sinking_platform ; a flying platform that falls once X is on it
+0656D4 enemy_69_cannon     ; a standing cannon (stage 5)
+065A59 enemy_6A_airship    ; Storm Eagle's airship: carries X up to it, then breaks off the stage's map
+066177 enemy_6B_storm_eagle ; boss of stage 5
+066ECC enemy_6C_eagle_wind ; the wind from Storm Eagle's wings: pushes X
+067126 enemy_6E_eagle_arena ; brings the camera to Storm Eagle's arena, holding X
+0672DB enemy_6D_airship_door ; the boss door of stage 5
+06753F enemy_6F_closing_gate ; a gate that shuts behind X
+0675D0 slimer_draw         ; its five parts
+06773A enemy_70_thunder_slimer ; stage 7's mid-boss
+0682C4 enemy_71_spark_mandrill ; boss of stage 7
+069569 enemy_72_falling_rocks ; a rock from the ceiling; what isn't broken becomes the map's
+0699E7 enemy_73_sigma_door ; the doors in Sigma's stages; some wait for the boss
+069D4B enemy_74_zero_leaves ; the first talk with Zero in Sigma's fortress
+06A037 enemy_75_vile_runs  ; Vile talks and runs off, Zero goes after him
+06A64B vile_sound_next     ; the charging sound, on and on
+06A681 vile_piece          ; throws a piece: speed x, y, frame
+06A6AD vile_field_bursts   ; the field that held X flies off in pieces
+06A778 enemy_76_vile       ; the fight with Vile: first in his ride armor, then on foot
+06CA00 vile_seat2          ; as vile_seat, in the fight
+06CA70 enemy_77_zero_dies  ; the last talk with Zero
+06CD08 enemy_78_bospider   ; boss of Sigma 1
+06D6C6 rangda_flash        ; the part's colours, white while it's hit
+06D738 rangda_pieces       ; eight pieces
+06D7DF enemy_79_rangda_bangda ; boss of Sigma 2
+06EB16 enemy_7A_d_rex      ; boss of Sigma 3
+06FDD6 enemy_7B_shaft_worm ; goes up and down in the last shaft
+06FFAC sigma_flash         ; the part's colours, white while it's hit
+07000E sigma_piece         ; throws a piece: speed x, y, frame
+0700CE enemy_7C_sigma      ; the last fight: Velguarder, Sigma, Wolf Sigma
+072944 _bios_timeofday
+072981 rand                ; seed * 0x41C64E6D + 0x3039, bits 16-30
+0729A3 srand
+0729C0 strcmp
+072A6C _dos_setvect
+072AA2 exit
+072AE0 memset
+072CEA fopen
+072D99 fread
+072F4A fclose
+0730CD getcwd
+073186 stricmp
+0731C7 puts
+073222 strcat
+07325B _dos_getvect
+073290 cstart_             ; Watcom start-up, the program's entry point
+07355C __restore_ds        ; DS from the start-up's saved selector, for interrupt handlers
+073565 strlen
+0735C5 fseek
+073718 ftell
+07374C printf
+07376F abs_                ; the C library's (abs alone is an assembler keyword)
+07377A strcpy
+07379F memcpy
+0737C8 fwrite
+0739CE sprintf
+0741C1 fprintf
+074742 __set_errno
+082A6C sounds_most
+082A70 weapon_sounds_most
+082A74 song_buffer_peak    ; the most of song_buffer used
+082A78 blocks_most
+082A7C attributes_most
+082A80 block_flags_most
+082A88 maps_most
+082A8C enemies_most
+082A90 slots_most
+082A94 x_sprites_size
+082A98 common_most
+082A9C sprites_most
+082AA0 lit_most
+082AA4 sprite_most_0       ; the most each list has held
 082AA8 sprite_most_1
 082AAC sprite_most_top
 082AB0 sprite_most_2
 082AB4 sprite_most_3
 082AB8 sprite_most_4
-01BDD2 meter_draw_later   ; the bar meter_draw put off (x > 160)
-2B0390 meter_later
-2B0388 meter_x
-2B038C meter_y
-2B0384 meter_units
-01BEBD player_beam_in     ; X types 0, 1: beaming in at a stage's start
-082D92 player_types       ; X's routine by player.type
-2B0394 beam               ; the beam-in's script's object
-2B0453 beam_parts         ; 5 objects: the beam's parts
-090068 beam_script
-09036E beam_part_scripts  ; 0xB4 bytes each
-2AF796 anim_args          ; anim_run's command's arguments (words)
-29F1B0 anim_frame         ; the frame anim_run chose
-2B080E beam_count          ; cleared as X beams in, never read
-01C002 player_beam_land   ; X type 2: down from the beam, landing; 1 when done
-01C1C2 player_drop        ; X type 5: dropped in, out of control until he lands
-01C27C player_stand       ; X type 4: standing, facing right
-01C28A player_pose        ; X type 6: held in frame 81
-137706 beam_floor
-2AF794 land_hit
-01C2A5 player_talk        ; X type 7: a scene, dropping in and talking
-01C405 player_beam_out    ; X types 9, 0A: to the middle of the screen, then up and out
-01C52F player_gone        ; X type 0B: the wait, then the fade
-01C551 player_upgrade     ; X type 0C: getting a part of the armour
-01C651 cos_deg            ; cos(degrees) * 256
-01C6BC sin_deg
-01C738 player_die         ; X type 8: the burst
-01CABE player_show        ; X type 0D: only drawn
-01CB11 player_door        ; X type 13: through a boss door
-01CC18 player_win         ; X types 0E, 0F: the fanfare and the pose, then out
-01CDD7 player_frozen      ; X types 10, 11: in ice
-01D039 player_stunned     ; X type 16: knocked down
-015248 dialog_run         ; (speaker, page): a frame of the dialog box; 0x4000 a mouth, 0x8000 over
-0334EA win_sound_load     ; MMX39.RAW, in place of the stage's sounds
-0906F2 talk_script
-0907B8 leave_script
-0908D8 upgrade_script
-090A90 win_script
-090920 sine               ; sin(0-90 degrees) * 256
-090A8C rings
-2B0814 ring_2
-2B0812 ring_3
-2B0816 burst              ; 10 by 3 objects
-2AF7AC dying
-2AF7A0 stage_leave
-2AF7A2 fading
-29F210 fade_time
-2B1E78 ice
-29F0F4 ice_set
-07376F abs_               ; the C library's (abs alone is an assembler keyword)
-01D581 shot_fire          ; (weapon, charge): X fires, if a shot is free
-01D5EF shots_update       ; X's shots' frame
-01D760 weapon_meter       ; the weapon's energy bar
-01D95D charge_1_update    ; the first charge's shot
-01DB5A charge_2_update
-01DD57 charge_3_update    ; the third's: a burst and three balls in a wave
-082DEE shot_types         ; a shot's routine, by weapon * 4 + charge
-0362A4 map_block_flags    ; (x, y, layer): 0x10 a block shots break
-2B1F38 nearest_enemy
-2B1F3C nearest_distance
-2B1F40 bounce_sound       ; (word) played already this frame
-2B1F42 hit_sound
-2B1F44 hit_big_sound
-090BD4 shield_playing      ; (word) weapon 3's sound is on
-090BD6 shield_sample       ; its sample; 8 none
-01E323 torpedo_update     ; Homing Torpedo
-01E6CE torpedo_charged_update
-01EE19 sting_update       ; Chameleon Sting
-01F3DB sting_charged_update
-01F427 shield_update      ; Rolling Shield
-01F679 shield_sound_end
-01F6CA shield_charged_update
-090BDA directions         ; 16: dx, dy, frame (0x80 facing left)
-090C9A torpedo_half       ; (byte) two torpedoes to a unit of energy
-090C9B sting_half
-090C9C shield_frames
-01F918 fire_update        ; Fire Wave
-01FA72 fire_charged_update
-01FEC2 tornado_update     ; Storm Tornado
-0200E9 tornado_charged_update
-020239 spark_update       ; Electric Spark
-0203A6 spark_charged_update
-090CD8 fire_count         ; (byte) twelve flames to a unit of energy
-02074A cutter_update      ; Boomerang Cutter
-02096E cutter_charged_update
-020D2C ice_update         ; Shotgun Ice
-0210D6 ice_charged_update ; the sled
-0213F3 hadouken_update
-021811 sled_carry         ; X on (or pushed by) the sled
-02154F enemies_update     ; runs every object in use
-02164D enemies_touch      ; the platforms against X, after he has moved
-0216B3 enemies_draw
-021781 drop_item          ; one of items 9-0xD, always
-021A37 platform_carry     ; the enemy_touch routines: X on a platform or against its side
-021C49 platform_carry_state
-021E3F block_carry
-0220F9 ledge_carry
-02221B platform_carry_objects
-082AF0 touching           ; (word) enemies_touch is running
-082E8E enemy_types        ; each object type's routine
-083276 enemy_touch        ; each object type's routine against X
-090CDC hurt_times         ; (words) type, frames it flashes; 0, 0 ends
-0928FD overlap_x          ; how far hitbox_collide's boxes are into each other
-092901 overlap_y
-29F218 last_left          ; X's box last frame
-29F21C last_right
-29F220 last_top
-022B2F object_flash       ; a hurt object's palette band, white and back
-022DA7 weapon_pickup_update
-022F12 life_pickup_update
-0235CD object_4C_splash     ; the splash where X meets water
-023703 object_4D_bubble     ; a bubble
-02378A object_52_x_sparkle     ; eight frames at X's place, sound 0xF
-023899 object_45_fire_wave_end     ; a flame going out
-023916 object_46_shotgun_ice_mist     ; mist off the shotgun ice
-0239BA object_47_ice_sled_chip     ; (and 0x48) a chip of the ice sled
-023C18 object_49_charged_shot_stopped     ; a charged shot stopped
-023C83 object_4A_charge_2_mark     ; the second charge's mark
-023D00 object_4B_charge_3_mark     ; the third charge's mark
-29F198 debris_set         ; (where the debris starts in stage_frames)
-29EFD4 scratch             ; one number every enemy's routine uses for its own ends: a type, a step, an index
-29F160 block_set          ; these: where a kind's frames start in stage_frames
-29F090 arrow_set
-29F088 star_set
-29F034 grenade_set
-29F01C puff_set
-29F114 bolt_set
-29F110 ring_set
-29F0EC hold_set
-29F0E8 aimed_set
-29F080 seeker_set
-29F17C burst_set
-29F10C drip_set
-0250AB object_4F_capsule_light     ; at X's place, by stage, 14 frames
-0251E9 object_50_capsule_light_end     ; the same, 6 frames
-0253BC object_51_capsule_beam     ; two pictures that fall
-29F0E0 capsule_set
-29F02C hop_set
-29F014 rock_set
-29F06C wave_set
-29F0A8 gun_set
-29F0AC fuse_set
-29F0E4 wisp_set
-29F144 missile_set
-29F020 drop_set
-29F0F0 rise_set
-29F0F8 wheel_set
-29F0C8 leaf_set
-29F0D4 flare_set
-091180 missile_frames     ; [2][16] words: by facing, by direction
-0267B6 object_40_mammoth_flame
-026A9E object_41_mammoth_oil
-026CCC object_42_cruiziler_bomb
-026ED4 object_43_anglerge_suction
-026F5A object_44_amenhopper_mine
-027089 object_65_gulpfer_suction
-02710F object_64_gulpfer_bubble
-0271F8 object_4E_sea_attacker_bubble
-0272E1 object_53_cannon_disc
-02737A object_54_airship_blast
-0273ED object_55_gun_volt_wall
-027498 object_56_glass_breaking
-027548 object_57_eagle_egg
-0277BD object_58_eagle_chick
-0278CC object_59_slimer_flash
-027944 object_5A_slimer_foam
-027A97 object_5B_slimer_splash
-027B18 object_5C_slimer_drop
-027BA0 object_5D_slimer_foam_trap
-027E34 object_5E_vile_net
-027EAE object_5F_vile_stun_shot
-027F7E object_60_vile_bomb
-02809B object_61_vile_floor_fire
-028126 object_62_bospider_crawler
-028430 object_63_rangda_shot
-0284AB object_66_d_rex_vent
-028524 object_67_d_rex_vent_2
-02859D object_68_velguarder_flame
-028676 object_69_velguarder_flame_2
-028715 object_6A_sigma_shot
-028801 object_6B_wolf_hand_beam_up
-028994 object_6C_wolf_hand_beam_down
-028B1B object_6D_wolf_sigma_flame
-028BDF object_6E_wolf_sigma_shot
-29F150 blob_set
-29F13C ember_set
-29F054 ball_set
-29F184 rise2_set
-29F078 disc_set
-29F09C dust_set
-29F0A0 pillar_set
-29F064 egg_set
-29F044 foam_set
-29F03C net_set
-29F040 crawler_set
-29F048 spit_set
-29F058 flash_set
-29F05C flame_set
-29F04C beam_set
-29F018 spike_set
-2B25E8 oil                ; [4]: left and right of each type 0x41
-2B2608 arena_left
-2B2614 arena_right
-2B260C oil_count
-0911E0 blob_frames
-0911F0 ball_frames
-091204 bubble_frames
-
-# the stages' loaders (match/stages.c)
-083BBA stage_load_boss    ; 13 routines
-2B218C slot_next          ; the next free frame in stage_frames
-082A90 slots_most
-082A8C enemies_most
-082A6C sounds_most
-082A9C sprites_most
-137702 start_x            ; where X starts
-2B2188 start_x_kept
-2B2190 beam_floor_kept
-29EFF0 load_end           ; where the next file goes
-29EFE8 stage_part         ; the part of a fortress stage being loaded
-15DBE8 sprite_memory      ; the stage's sprites
-19BAE8 sprite_memory_end  ; (X's and the common ones follow)
-2486B0 effects_buffer     ; the sound effects
-29F024 worm_set
-29F028 spark_set
-29F030 roadster_set
-29F038 boulders_set
-29F050 pecker_set
-29F060 platform1_set
-29F068 tori_set
-29F070 boomer_set
-29F074 cannon_plate_set
-29F07C cannon_plate2_set
-29F084 faller_set
-29F08C skyclaw_set
-29F094 platform2_set
-29F098 yaddar_set
-29F0A4 laser_h_set
-29F0B0 laser_v_set
-29F0B4 burner_set
-29F0B8 mole_set
-29F0BC hogan_set
-29F0C0 elevator_set
-29F0CC rocky_set
-29F0D0 wing_set
-29F0D8 press_set
-29F0DC mineman_set
-29F0FC pipe_roller_set
-29F100 shelter_set
-29F104 factory_fire_set
-29F108 boss_bat_set
-29F118 axeman_set
-29F11C dragonfly_set
-29F120 etank_set
-29F124 heart_set
-29F128 democar1_set
-29F12C eel_set
-29F130 talk_icon_set
-29F138 whirl_set
-29F148 boss_door_set
-29F158 zero_set
-29F16C blade2_set
-29F170 blade3_set
-29F174 rider_set
-29F178 democar3_set
-29F180 democar2_set
-02CF3C stage_intro_boss
-02D719 stage_octopus_boss
-02DE2B stage_penguin_boss
-02E55A stage_armadillo_boss
-02ECBD stage_mammoth_boss
-02F518 stage_eagle_boss
-02FBFF stage_kuwanger_boss
-0302EA stage_mandrill_boss
-030B4B stage_chameleon_boss
-030E4A stage_sigma1_part
-031955 stage_sigma2_part
-03214F stage_sigma3_part
-032EED stage_no_boss
-1BAEE8 common_memory_end
-292450 extra_frames       ; MEGAXTRA.FRS
-293E18 vram_frames        ; VRAM.FRS
-29EFCC common_free        ; after the common sprites: the weapon's go there
-284330 weapon_sounds      ; 0x4000 bytes: the weapon's sounds
-082A70 weapon_sounds_most
-082A94 x_sprites_size
-082A98 common_most
-09258C x_files            ; X's frames' files, by his armour (33 bytes each)
-09279C weapon_files       ; per weapon: its frames' file, 33 bytes, and its colours' set
-033230 x_frames_load
-033276 weapon_load
-03330D weapon_sounds_load
-033479 talk_sounds_load
-03353E save_sounds_load
-0335CC status_sounds_load
-
-# the menus (match/menus.c)
-028CD5 options_check
-028ED1 options_defaults
-028EED options_apply
-029179 text_draw
-029215 picture_show
-029679 text_run
-029A23 opening_x_draw
-029AF5 opening_x
-029D4F opening_sound_1
-029D85 opening_sound_2
-02A738 options_buttons_draw
-02A830 options_other_draw
-02BD7E save_draw
-01862C glyph_draw
-07377A strcpy
-07379F memcpy
-2B2096 options            ; as MMX.OPT keeps them, with the names filled in
-091520 options_default
-09146C speeds
-091214 key_names          ; per scan code of the options
-09142C joystick_names
-091444 gamepad_names
-09292B key_codes          ; the keys: 5 buttons, then up, down, left, right
-092926 joystick_codes
-0917D1 title_items
-0923BF control_names
-09241C button_names
-2B1F60 saves              ; 10 of 31 bytes: MMX.GMS
-083AD6 bit_masks          ; 1, 2, 4...
-2B1F5C file
-2AF9ED text_object        ; what text is drawn with
-29B318 lit_frames         ; VRAMG.FRS
-151BE8 lit_sprites
-2B2181 text_x
-2B217D text_y
-2B2179 text_top
-2B2175 text_pos
-2B2171 text_scan
-2B213F text
-2B2143 text_open
-2B2145 text_line
-2B2149 text_lines
-091D5F opening_text
-2AF7A4 screen_lit         ; the picture is faded in
-029DBB opening            ; what X is
-02AE94 ending_x           ; X beams down
-02AFCF ending_boom
-091895 opening_model
-091E8B opening_arms
-091F80 opening_inside
-092000 opening_warning
-09243F ending_text_1
-0924AF ending_text_2
-2B1F58 layer0_x
-2B1F4C layer0_y
-2B1F54 layer1_x
-2B1F50 layer1_y
-2B1F48 opening_step
-1376E6 screen_fine_y      ; the rows the picture is moved up by, 0-15
-29F200 skip_key
-29F1C4 light              ; the screen's: 15 as it is, 0 dark
-29F1C0 light_next
-0340C8 back_draw
-0343D2 layer_draw
-033CDA palette_dim
-033D55 palette_glow
-033DDC palette_set_dim
-033948 picture_read
-033986 picture_draw
-033907 picture_unpack
-0353FC joystick_setup
-16DBE8 picture
-082AA0 lit_most
-09291E pad                ; the joystick's buttons, 0 when down
-29EC30 palette_kept
-092529 letters            ; 48 scan codes and their letters, for a saved game's name
-033A14 screen_fill
-29F1D4 hearts_got         ; heart tanks, a bit each
-29F1D0 tanks_got          ; sub tanks, a bit each
-
-# reading files, the timer (match/main.c)
-011BA9 install_check      ; the game runs only from where it was installed
-0730CD getcwd
-073186 stricmp
-073565 strlen
-1D98A0 layer              ; 0x28 bytes each (struct layer in match/main.c)
-151B88 scrolls            ; a layer's: 0x20 bytes each
-093261 maps
-1D9918 map_rows
-1D90A8 attributes
-1DAE18 block_pixels
-244918 block_flags
-29EFC8 maps_end
-29EFC4 blocks_end
-082B9A common_blocks_end
-29EF98 attributes_end
-29EF94 block_flags_end
-29EF90 attribute_count
-082A88 maps_most
-082A78 blocks_most
-082A7C attributes_most
-082A80 block_flags_most
-29F22C ticks_240          ; the timer's: 240 a second
-29F24C ticks_2
-29F254 ticks_3
-083BEE timer_half
-29EFE0 timer
-2AF78A charged
-29F260 keyboard_old
-0123B1 palette_zones      ; the bands that change as X crosses one of the stage's lines
-083BEF palette_zones_y    ; 0x44 bytes a stage: a count, up to 4 lines
-083F63 palette_zones_x    ; 0x44 bytes a stage: a count, up to 8 lines
-2AF78C palette_changed
-012C2D camera_follow_x
-012C62 camera_follow_y
-012D4C camera_slide_x
-012DBA camera_slide_y
-012E0A camera_area_x      ; where a stage's camera area depends on more than X's height
-01311C camera_area_y
-0842D7 camera_areas_x     ; 0xD4 bytes a stage: a count, up to 13 of (X's height from, to; the camera's least x, most)
-084D9B camera_areas_y
-29F1E4 camera_target_y
+082ABC sound_effects_on    ; (word) effects wanted
+082ABE gravity
+082AC2 frame_least
+082AC6 frame_most
+082ACA skip_now
+082ACB frame_parity        ; bit 1 flips every frame
+082ACD skip_even
+082ACE skip_odd
+082ACF skip_spare          ; cleared each stage, never read
+082AD0 camera_free         ; (word) 0 while a fight holds the camera
 082AD2 camera_free_y
+082AD4 camera_sliding      ; (word) set while it slides there
 082AD6 camera_sliding_y
-0145D1 weapon_next        ; the next weapon X has
-085ABF weapon_items       ; 16 bytes each: its place on the status screen, the stage it's won in (a bit), its colours
-0155D2 dialog_text_start
-01560D dialog_text_line
-015631 dialog_text
-0157AC dialog_speaker_draw
-01588D dialog_wait
-0158F4 dialog_box_start
-015967 dialog_box_open
-015A1A dialog_box_close
-015AF2 dialog_box_set
-015B64 dialog_box_clear
-015DFB anim_return
-015E1E palette_set_colors
-0185F1 text_type
-086A93 dialogs            ; 0x763 bytes each (struct dialog in match/main.c)
-085B5F speaker_scripts
-2B0306 dialog_palette     ; the 16 colours a dialog replaces; the game indexes it by the palette's numbers, 0x270 past its end
-2B0336 dialog_page
-2B033A dialog_line
-2B033E dialog_step
-29EF7C dialog_state
-29EF74 dialog_speaker
-29EF68 cursor_x
-29EF64 cursor_y
-2AF7B0 speaker
-143960 talk_lines
-29EF78 talk_x
-29EF70 talk_y
-29EF60 talk_line
-29EF6C talk_chars
-086A8F talk_speed
-2AF788 box_block
-29EF54 box_left
-29EF50 box_top
-29EF48 box_x
-29EF4C box_y
-29EF58 box_w
-29EF5C box_h
-2AF78E anim_label
-092921 keys2_kbd           ; the keyboard's part of keys2_held
-092922 keys2_joy           ; the joystick's
-1DAB18 palette_now
-01341F boss_text_draw     ; a letter of what's said of a boss
-01507F status_bar         ; an energy bar on its side
-08585F select_cells       ; the stage select's 4 by 4: x, y, what it is (1-8 a stage, below 0 a button)
-08591F select_dots        ; the stages on the map
-08595F boss_texts         ; 10 lines each
-2AFFE8 select_dot
-2B00A7 select_button
-2B0166 select_portrait
-2B0225 select_corner
-2B0302 select_column
-2B02FE select_row
-2B02E8 select_x
-2B02E4 select_y
-2B02F2 select_item
-2B02EE select_stage
-2B02F6 select_glow
-2B02FA select_frames
-2B02EC select_portrait_new
-2AF86F status_object
+082AD8 player_energy_max
+082ADC player_speed_limit  ; (2 dwords) X's speed: the least, the most
+082AE4 layer2_shown
+082AE6 shake               ; the screen shakes this many frames
+082AEA shake_time          ; how many frames more the screen shakes
+082AEE x_posed             ; X has his talking pose, set once a scene
+082AF0 touching            ; (word) enemies_touch is running
+082AF2 weapon_bands        ; per weapon: its palette band
+082B1A aim_directions      ; 16 moves at speed 2, x and y dwords
+082B1E aim_directions_y
+082B9A common_blocks_end
+082B9E type_bands          ; per type: palette_set_band's arguments
+082D92 player_types        ; X's routine by player.type
+082DEE shot_types          ; a shot's routine, by weapon * 4 + charge
+082E8E enemy_types         ; each object type's routine
+083082 type_slots          ; objects in a group, by type
+083276 enemy_touch         ; each object type's routine against X
+08346A object_init_table   ; each object type's routine (types 0-0x3F): it starts the object, then runs it each frame
+083626 weapon_damage       ; per enemy, a word per weapon (0x3C bytes an enemy)
+083AD6 bit_masks           ; 1, 2, 4...
+083B0A cheats
+083B52 stage_load_maps     ; 13 routines
+083B86 stage_load_sprites  ; 13 routines
+083BBA stage_load_boss     ; 13 routines
+083BEE timer_half
+083BEF palette_zones_y     ; 0x44 bytes a stage: a count, up to 4 lines
+083F63 palette_zones_x     ; 0x44 bytes a stage: a count, up to 8 lines
+0842D7 camera_areas_x      ; 0xD4 bytes a stage: a count, up to 13 of (X's height from, to; the camera's least x, most)
+084D9B camera_areas_y
+08585F select_cells        ; the stage select's 4 by 4: x, y, what it is (1-8 a stage, below 0 a button)
+08591F select_dots         ; the stages on the map
+08595F boss_texts          ; 10 lines each
 085A9F store_places
-29B688 bar_frames         ; the status screen's (WPNSEL.FRS): 2 kinds of bar, 10 pieces each
-29BD68 store_frames       ; the stores, chosen or not, by units
-29C7B8 weapon_frames      ; each weapon's name, chosen or not
-015F04 stage_colours
-016E85 octopus_pose
-0172A7 penguin_pose
-01734D armadillo_pose
-0173C6 mammoth_pose
-01750B eagle_pose
-0175A5 kuwanger_pose
-01764C mandrill_pose
-017783 chameleon_pose
-0179C6 boss_name_draw
-017A6F palette_keep_band
-017AAC weapon_get
-01822D weapon_x_lands
-0182FF weapon_x_leaves
-018388 weapon_x_tries
-05F006 object_attach
+085ABF weapon_items        ; 16 bytes each: its place on the status screen, the stage it's won in (a bit), its colours
+085B5F speaker_scripts
+086A8F talk_speed
+086A93 dialogs             ; 0x763 bytes each (struct dialog in match/main.c)
 08FE4F colours_time_3
 08FE53 colours_time_4
 08FE57 colours_time_5
@@ -1183,228 +940,127 @@
 08FF95 trying
 08FF99 weapons_given
 08FFA1 weapon_titles
-29EF30 gun_x
-29EF34 gun_y
-29EF38 capsule_x
-29EF3C capsule_y
-29EF40 sky_x
-29EF44 sky_y
-29EF80 shake_x
-29F18C leap_frames
-2AF7AA start_mode          ; set to 2 once, never read
-2AF7A8 game_on
-29EF9C clock_now
-072944 _bios_timeofday
-0729A3 srand
-0729C0 strcmp
-29EFB0 frames_timed
-29EFB4 time_taken
-29EFB8 back_drift_y
-29EFBC back_drift_x
-29EF8C frames_run
-29EF84 shake_y
-082AC2 frame_least
-082AC6 frame_most
-082ACA skip_now
-082ACD skip_even
-082ACE skip_odd
-082ACF skip_spare          ; cleared each stage, never read
-082AE4 layer2_shown
-2AF7A6 last_flags
-29F1E0 room_left
-29F1DC room_right
-29F1B4 sprites_loaded
-29EFAC frame_average
-29EFA0 rate_drawn
-29EFA4 rate_run
-083B0A cheats
-
-# the enemies, bosses and what else is placed in the stages, by type (enemy_XX): called what they
-# are commonly called, or by the name of their sprites' file, or for what they do (docs/ENEMIES.md)
-04508B enemy_26_hoganmer          ; a guard with a shield and a ball on a chain
-04597A enemy_27_ray_bit           ; a rabbit that hops and fires
-045E0C enemy_4E_scrap_robo        ; a robot from the scrap (0x50 lets them out)
-04637F enemy_4F_scrap_robo_half   ; a broken one, crawling
-04665A enemy_4D_press             ; the scrap press: crushes the robots on the belt
-046D8A enemy_50_scrap_chute       ; lets out scrap robots, up to five
-046F1E enemy_41_dig_labour        ; a miner that throws his pickaxe
-0470B7 enemy_42_pickaxe           ; the Dig Labour's pickaxe
-04729C enemy_3E_sensor_h          ; a sensor's level beam
-047370 enemy_3F_sensor_v          ; a sensor's upright beam
-047430 enemy_3D_ray_trap          ; fires a ray when a sensor (0x3E, 0x3F) sees X
-0476E6 enemy_43_metal_wing        ; a flock of flying machines
-047C69 enemy_4B_sting_chameleon   ; boss of stage 8
-049080 enemy_52_lava_drips        ; drops of lava
-0492C9 enemy_2D_metall            ; hides under its helmet
-049713 enemy_40_mine_cart         ; a cart X rides; it runs enemies over
-049C20 enemy_22_sky_claw          ; a flying claw that grabs X
-04A218 enemy_53_flame_mammoth     ; boss of stage 4
-04B1D4 enemy_24_burner_platform   ; a flying platform with a Flamer on it
-04B69A enemy_25_flamer            ; a fire jet on a platform (0x24)
-04C7F9 enemy_32_mad_pecker        ; a digging bird
-04CA32 enemy_33_pecker_drill      ; what the Mad Pecker sends out: along the ground, turning at walls
-04CC57 enemy_23_moving_platform   ; a platform on a route
-04CF01 enemy_2E_cannon_lift       ; a column of plates that carries a Turn Cannon up and down
-04D361 enemy_3C_slide_cannon      ; a cannon that slides on the floor, pushing X
-04D5DE enemy_4C_boomer_kuwanger   ; boss of stage 6
-04E6D7 enemy_34_amenhopper        ; a water strider
-04FCA3 enemy_3A_wall_cannon       ; a cannon that slides on a wall
-04FF46 enemy_31_light_capsule     ; a capsule: Dr. Light talks and gives an upgrade
-050DAD enemy_46_chill_penguin     ; boss of stage 2
-051D3E enemy_47_ice_statue        ; Chill Penguin's statue of ice
-051FBA enemy_28_axe_max           ; a woodcutter that knocks logs at X
-053F90 enemy_20_mega_tortoise     ; a big tortoise that throws grenades
-054450 enemy_2C_snow_shooter      ; throws snow at X
-05551B enemy_03_car_wreck         ; a car without its driver: hops on its wheels, then falls apart
-055995 enemy_1D_ground_spark      ; a spark along the ground; gone once its stage's power is off
-055A99 enemy_17_vile_intro        ; Vile in his ride armor, at the end of the intro
-056B86 enemy_48_armored_armadillo ; boss of stage 3
-0581D0 enemy_1B_flammingle        ; a bird on one leg
-05959F enemy_49_rt_55j            ; stage 8's mid-boss
-05A552 enemy_4A_rt_55j_block      ; the blocks that fall with RT-55J: bounce once, then are the map's
-05A65F enemy_18_zero_intro        ; Zero saves X, at the end of the intro
-05AACF enemy_19_zero_shot         ; Zero's shot: 20 pixels a frame, hits enemies
-05AC6F enemy_29_batton            ; a bat that hangs until X is near
-05B605 enemy_38_ladder_yadder     ; goes up and down a ladder
-05B76E enemy_2B_snowball          ; a snowball that grows as it rolls
-05BB08 enemy_51_factory_fire      ; fire from the floor
-05C14D enemy_30_gulpfer           ; a fish that swallows X
-05C7B2 enemy_21_hotarion          ; a firefly that lights the dark
-05C8F4 enemy_39_sine_faller       ; falls in waves
-05CB35 enemy_1C_molebore          ; a small driller
-05D0DF enemy_45_launch_octopus    ; boss of stage 1
-05F22D enemy_2F_sea_attacker      ; a sea horse
-05F43F enemy_44_boss_door         ; the doors before a boss
-05F81F enemy_3B_elevator          ; the tower's elevator
-05FA1E enemy_1E_turn_cannon       ; a cannon that turns at X (0x1F: its other base)
-05FD32 enemy_2A_tombot            ; a dragonfly, of five objects
-060392 enemy_35_crag_man          ; a stone man: falls as a rock, then stands up
-06084A enemy_36_planty            ; a plant that throws its seed
-060B34 enemy_37_planty_seed       ; the Planty's seed: thrown, then along the ground
-060D33 enemy_54_lift_cannon       ; a flying platform with a Turn Cannon on it
-060F58 enemy_55_heart_tank        ; a longer energy bar
-061125 enemy_56_leaves            ; leaves flying up where X lands
-061209 enemy_57_rolling_gabyoall  ; rolls around pipes
-06145B enemy_58_blown_gate        ; a gate that blows open, once it's told to
-061550 enemy_59_cruiziler         ; a submarine, stage 1's first mid-boss
-061F41 enemy_5A_utuboros          ; a sea serpent X can stand on; its body follows where its head was
-062EC0 enemy_5B_anglerge          ; a big fish that sucks X in
-0643BC enemy_5C_rocky             ; digs its tunnel as it goes, in the map; its spikes kill at once
-06475A enemy_5E_whirlpool         ; a whirlpool that lifts X
-064A23 enemy_62_snow_shelter      ; an igloo; breaks into pieces
-064E01 enemy_63_boss_bat          ; stage 3's bat, with a bomb
-0650B1 enemy_64_sub_tank          ; a tank for spare energy
-065215 enemy_65_breaking_wall     ; a wall that falls column by column, 32 hits
-065355 enemy_66_glass_wall        ; a glass wall, one hit
-06545F enemy_68_sinking_platform  ; a flying platform that falls once X is on it
-0656D4 enemy_69_cannon            ; a standing cannon (stage 5)
-065A59 enemy_6A_airship           ; Storm Eagle's airship: carries X up to it, then breaks off the stage's map
-066177 enemy_6B_storm_eagle       ; boss of stage 5
-066ECC enemy_6C_eagle_wind        ; the wind from Storm Eagle's wings: pushes X
-067126 enemy_6E_eagle_arena       ; brings the camera to Storm Eagle's arena, holding X
-0672DB enemy_6D_airship_door      ; the boss door of stage 5
-06753F enemy_6F_closing_gate      ; a gate that shuts behind X
-06773A enemy_70_thunder_slimer    ; stage 7's mid-boss
-0682C4 enemy_71_spark_mandrill    ; boss of stage 7
-069569 enemy_72_falling_rocks     ; rocks that fall from the ceiling
-0699E7 enemy_73_sigma_door        ; the doors in Sigma's stages; some wait for the boss
-069D4B enemy_74_zero_leaves       ; the first talk with Zero in Sigma's fortress
-06A037 enemy_75_vile_runs         ; Vile talks and runs off, Zero goes after him
-06A778 enemy_76_vile              ; the fight with Vile: first in his ride armor, then on foot
-06CA70 enemy_77_zero_dies         ; the last talk with Zero
-06CD08 enemy_78_bospider          ; boss of Sigma 1
-06D7DF enemy_79_rangda_bangda     ; boss of Sigma 2
-06EB16 enemy_7A_d_rex             ; boss of Sigma 3
-06FDD6 enemy_7B_shaft_worm        ; goes up and down in the last shaft
-0700CE enemy_7C_sigma             ; the last fight: Velguarder, Sigma, Wolf Sigma
-
-# what they call
-045C9E scrap_robo_burst       ; throws the robot's three pieces
-045D72 scrap_robo_half_burst  ; throws the broken robot's three pieces
-0479AF chameleon_tongue       ; the tongue (obj) from his mouth: how far up it goes, 0-4
-047AA6 chameleon_frame        ; his frame, by how he hangs or stands
-047AF8 chameleon_spike        ; a spike from his tail, at an angle: 0, 30, 45, 60, 90, either side
-0496CB cart_sound_next        ; the mine cart's sound, on and on while it rolls
-04A0EE belt_draw              ; the belt's blocks in the map, for the way it runs
-04A12B belt_turn              ; the belt runs the other way
-04A14C belt_maybe_turn        ; every 100 frames, half the time
-04A17E mammoth_with_belt      ; whether he faces the way the belt runs
-04A1A7 mammoth_should_turn    ; whether he faces the wall he's nearer to
-04D2C6 slide_cannon_move      ; moves both parts; returns 1 at the end of its rail
-04D585 slide_cannon_in_box    ; whether its middle is in a box (never called)
-04FC31 wall_cannon_down
-04FC62 wall_cannon_up
-050C68 capsule_draw           ; the capsule's four parts
-056957 vile_seat              ; Vile and his arm on the ride armor, where it is now
-0569C7 vile_catch_shot        ; the shot that holds X; returns 1 when it has him
-056ACE armadillo_shot_near    ; whether one of X's shots is close, to guard against
-059520 rt_55j_box             ; an object over another's box
-05A5E9 zero_sound_next        ; Zero's charging sound, on and on
-05C8DD sign_unused            ; -1, 0 or 1 (never called)
-05F079 octopus_missiles       ; three missiles
-05F109 octopus_turn           ; turns to X, with his arms
-05F7CD elevator_sound_next    ; the elevator's sound, on and on
-06027A tombot_draw            ; its five parts
-060356 crag_man_piece         ; throws a piece: speed x, y, frame
-0607F8 planty_throw           ; its seed, from an offset
-061525 cruiziler_burst        ; an explosion at x, y
-061EE2 utuboros_trail_start   ; fills the trail its body follows
-06419A rocky_can_dig          ; whether the block at x, y is one it digs
-0641E5 rocky_dug              ; whether it's dug already
-06423E rocky_dig              ; the block at x, y, dug, by what's around it
-0649F7 shelter_piece          ; throws a piece: speed x, y, frame
-0675D0 slimer_draw            ; its five parts
-06A64B vile_sound_next        ; the charging sound, on and on
-06A681 vile_piece             ; throws a piece: speed x, y, frame
-06A6AD vile_net               ; what holds X, from where he is
-06CA00 vile_seat2             ; as vile_seat, in the fight
-06D6C6 rangda_flash           ; the part's colours, white while it's hit
-06D738 rangda_pieces          ; eight pieces
-06FFAC sigma_flash            ; the part's colours, white while it's hit
-07000E sigma_piece            ; throws a piece: speed x, y, frame
-
-# their variables
-13ACB8 cart_rolling
-13ACBA cart_sample            ; the sample its sound is on, 8 for none
-13D60E armadillo_armor        ; Armored Armadillo has his armor (Electric Spark takes it)
-13D610 armadillo_guard        ; frames left of his guard, when a shot is near
-13E4E0 zero_charging
-13E4E2 zero_sample
-13F630 elevator_moving
-13F632 elevator_sample
-13F636 elevator_started
-140644 cruiziler_away         ; out of sight: its colours are to be set again
-142580 vile_charging
-142582 vile_sample
-14353F sigma_progress         ; 0x20 Velguarder beaten, 0x40 Sigma beaten, 0x80 Wolf Sigma's here
-2B25E4 press_wait
-2B2618 belt_time
-2B2620 penguin_wind           ; Chill Penguin's blizzard: how hard it pushes X
-2B2624 penguin_wind_way
-2B2628 penguin_wind_time
-2B2664 octopus_steps_kept
-2B2680 utuboros_trail_y       ; where the head was, 56 frames back
-2B2760 utuboros_trail_x
-2B2840 utuboros_trail_dir
-2B2878 utuboros_trail_facing
-2B28BC utuboros_old_right     ; the camera's limits before the fight
-2B28C0 utuboros_old_left
-2B28CC utuboros_flash
-2B28D0 utuboros_burst_y
-2B28D4 utuboros_burst_x
-2B28DC anglerge_old_right
-2B28E0 anglerge_old_left
-2B28E4 zero_talk_frame
-2B28E8 rangda_colors          ; which of its palettes
-13D060 spark_script           ; anim_run scripts
-13F63C turn_cannon_script      ; the turning cannon's, by where it stands
-13F87C turn_cannon_hung_script ; hung from above
-13FABC turn_cannon_lift_script ; on the cannon lift
-13E7B4 yadder_script
-142B54 worm_script
-13C060 vent_frames
-1416FC slimer_bob             ; how far down it hangs, 8 steps
-14171C slimer_arm_frames
+08FFE4 charge_sample       ; the sample the charging sound is on; 8 or more: none
+08FFE8 sparkle_starts      ; 8 of x, y, move x, move y
+090068 beam_script
+09036E beam_part_scripts   ; 0xB4 bytes each
+0906F2 talk_script
+0907B8 leave_script
+0908D8 upgrade_script
+090920 sine                ; sin(0-90 degrees) * 256
+090A8C rings
+090A90 win_script
+090BD4 shield_playing      ; (word) weapon 3's sound is on
+090BD6 shield_sample       ; its sample; 8 none
+090BDA directions          ; 16: dx, dy, frame (0x80 facing left)
+090C9A torpedo_half        ; (byte) two torpedoes to a unit of energy
+090C9B sting_half
+090C9C shield_frames
+090CD8 fire_count          ; (byte) twelve flames to a unit of energy
+090CDC hurt_times          ; (words) type, frames it flashes; 0, 0 ends
+090D28 item_kinds          ; per kind (0xB8): gives, units, frames (0x12 each: frame, flags)
+0910C0 block_patterns      ; type 0xF's 4 by 4 frames
+091180 missile_frames      ; [2][16] words: by facing, by direction
+0911C0 zigzag_frames
+0911E0 blob_frames
+0911F0 ball_frames
+091204 bubble_frames
+091214 key_names           ; per scan code of the options
+09142C joystick_names
+091444 gamepad_names
+09146C speeds
+091520 options_default
+0917D1 title_items
+091895 opening_model
+091D5F opening_text
+091E8B opening_arms
+091F80 opening_inside
+092000 opening_warning
+0923B7 opening_sample_1    ; the opening's sound playing (its sample, 8: none)
+0923BB opening_sample_2    ; and its second
+0923BF control_names
+09241C button_names
+09243F ending_text_1
+0924AF ending_text_2
+092529 letters             ; 48 scan codes and their letters, for a saved game's name
+09258C x_files             ; X's frames' files, by his armour (33 bytes each)
+09279C weapon_files        ; per weapon: its frames' file, 33 bytes, and its colours' set
+0928F0 joystick_x
+0928F2 joystick_y
+0928F4 joystick_left       ; the stick is left of here: left
+0928F6 joystick_right
+0928F8 joystick_up
+0928FA joystick_down
+0928FD overlap_x           ; how far hitbox_collide's boxes are into each other
+092901 overlap_y
+092905 push_x_kept
+092909 push_y_kept
+092915 hitbox_met          ; hitbox_collide's answer
+092916 map_met             ; layer_render's answer (MET_ in match/names.h)
+092917 map_met_high        ; its high byte
+092918 sound_flags         ; 4: no music, 0x10: no sound effects
+09291B scan_code           ; the last scan code read
+09291C keys_held           ; the keys held now, keyboard and joystick (K_ in match/names.h); fire's and jump's 0x80 and 0x40 only until they're acted on
+09291D keys2_held          ; the second set: the weapon and status keys (K2_)
+09291E pad                 ; the joystick's buttons, 0 when down
+09291F keys_held_kbd       ; the keyboard's part of keys_held
+092920 keys_held_joy       ; the joystick's
+092921 keys2_kbd           ; the keyboard's part of keys2_held
+092922 keys2_joy           ; the joystick's
+092924 joystick_was_left
+092925 joystick_was_right
+092926 joystick_codes
+092927 joystick_jump_code
+092928 joystick_dash_code
+092929 joystick_weapon_code
+09292A joystick_status_code
+09292B key_codes           ; the keys: 5 buttons, then up, down, left, right
+09292C key_code_jump
+09292D key_code_dash
+09292E key_code_weapon
+09292F key_code_status
+092930 key_code_up
+092931 key_code_down
+092932 key_code_left
+092933 key_code_right
+092A38 unpack_buffer       ; a block, a map row
+093261 maps
+123B81 back_page           ; the page being drawn: four planes of 0x5000 bytes, this and the next three
+128B81 back_page_1
+12DB81 back_page_2
+132B81 back_page_3
+1376AF layer_table         ; pointers to the stage layers' records (by layer number)
+1376BB layer_now           ; the layer being worked on: its description
+1376C0 picture_at          ; where in a plane the next row goes
+1376DE page_shown          ; the video page on the screen
+1376E2 page_next           ; and the one being filled
+1376E6 screen_fine_y       ; the rows the picture is moved up by, 0-15
+137702 start_x             ; where X starts
+137706 beam_floor
+13819A row_offsets         ; 0x50 times a row
+13851E gravity_in_water    ; 1 every other frame
+13898D map_row_blocks      ; how many blocks a row of the map has
+1389D0 move_x_left
+1389D4 line_steps
+1389D8 line_dx
+1389DC line_dy
+1389E0 line_error
+1389E4 line_level_add
+1389E8 line_slant_add
+1389EC line_turns          ; 1: x and y swapped, 2: x turned round, 4: y
+1389ED move_x_now
+1389F1 move_y_now
+1389F5 map_blocks_now
+1389F9 map_rows_now
+1389FD map_attrs_now       ; the first attribute byte, by block
+138A01 map_attrs_2_now     ; and the second
+138A05 map_width_now       ; in pixels
+138A09 map_height_now
+138A0D scroll_left_now
+138A11 scroll_right_now
+138A15 slope_heights       ; seven slopes: 16 heights each, by x
+138CA4 error_number
+138CA7 stack_kept          ; the stack pointer to go out with
 1399B8 hoganmer_script
 139A48 ray_bit_script
 139AD8 scrap_robo_script
@@ -1419,10 +1075,13 @@
 13A9C0 sting_chameleon_script
 13AB70 lava_drips_script
 13ABCC metall_script
+13ACB8 cart_rolling
+13ACBA cart_sample         ; the sample its sound is on, 8 for none
 13ACC0 sky_claw_script
 13AD50 flame_mammoth_script
 13AECC burner_platform_script
 13AF6E flamer_script
+13AFB8 gun_volt_script     ; the Gun Volt's animation script
 13B0EC mad_pecker_script
 13B2C0 pecker_drill_script
 13B428 moving_platform_script
@@ -1431,32 +1090,98 @@
 13B886 slide_cannon_script2
 13B918 boomer_kuwanger_script
 13BAB6 boomer_kuwanger_script2
+13BAEC boomer_kuwanger_entry ; 36 pairs (x, y): where he is seen as he comes in, from his place, two frames each
 13BC0C amenhopper_script
+13BCC0 arenas              ; 0x44 each: the mid-boss's arena (rubble_spots is +0x3C of it)
+13BCFC rubble_spots
+13BD48 arena_blocks_left   ; 8 words: the hole it crashes through
+13BD58 arena_blocks_right
+13BD68 rubble_blocks
+13BDB8 rubble_pieces
 13BE30 wall_cannon_script
+13C060 vent_frames
 13C070 light_capsule_script
 13C180 chill_penguin_script
+13C9BC axe_max_swing       ; the frames of a swing, by steps / 2
+13C9FC axe_max_laugh       ; its frames after a log has hit X, by timer / 2
 13CA0C axe_max_script
+13CA9C ship_script         ; the battleship's animation script
+13CE9E ship_engine_on      ; (word) its engine sound wanted
+13CEA0 ship_sample         ; the sample its engine sound is on; 8 or more: none
+13CEA4 ball_alone_script
+13CF22 ball_de_voux_script
 13CF6C mega_tortoise_script
 13CFEC snow_shooter_script
+13D048 gun_car_cannon_steps ; 6: the armoured car's cannon's frames as it fires
+13D060 spark_script        ; anim_run scripts
+13D11E vile_intro_land     ; the legs' frames as Vile's armor lands, to a -1
+13D16E vile_intro_punch    ; a punch, in threes to a -1: Vile's frame, the armor's body's, its arm's
+13D172 vile_intro_punch_body ; inside vile_intro_punch: from its second number
+13D176 vile_intro_punch_arm ; and from its third
+13D1BE vile_intro_walk     ; the legs' frames of a step, in RB_BSS02
+13D20E vile_intro_crouch   ; the legs' as a dash starts, to a -1
+13D25E vile_intro_rise     ; and as it ends
+13D2AE vile_intro_fire     ; Vile's frames as he fires the shot that holds X, to a -1
+13D2FE vile_intro_hold     ; reaching for X, in threes as vile_intro_punch
+13D302 vile_intro_hold_body ; inside it: from its second number
+13D306 vile_intro_hold_arm ; and from its third
 13D34E vile_intro_script
 13D494 armored_armadillo_script
+13D60E armadillo_armor     ; Armored Armadillo has his armor (Electric Spark takes it)
+13D610 armadillo_guard     ; frames left of his guard, when a shot is near
 13D614 flammingle_script
+13D844 cracks_left         ; 12 pairs: a floor block, the block it cracks to
+13D874 cracks_right
+13D8A4 drop_blocks         ; the blocks the crane drops on
+13D8B4 anim_scripts        ; the scripted groups' (0x1C2 each, from type 0x14)
+13DDFC rt_55j_link_frames  ; a link of its chain turning: frames, by steps / 3
 13DE0C rt_55j_script
 13E256 rt_55j_script2
 13E30C zero_intro_script
+13E4E0 zero_charging
+13E4E2 zero_sample
+13E4E8 batton_wings        ; its frames in flight, by timer / 2
 13E500 batton_script
+13E6E8 break_blocks        ; 12: the blocks a breaking floor puffs and crumbles at
+13E700 break_edges_left    ; 14 triples: a block, what it and its neighbour become
+13E754 break_edges_right   ; 16 triples
+13E7B4 yadder_script
 13E8B0 snowball_script
 13E8E8 factory_fire_script
 13E954 gulpfer_script
 13EAF4 sine_faller_script
 13EB84 launch_octopus_script
+13EDD6 octopus_hold_frames ; his frames holding X (9 more), by steps / 4
+13EDE6 octopus_launch_bob  ; how far down his legs let him, by steps / 4: firing the homing missiles
+13EE00 octopus_port_bob    ; firing from a port
+13EE0A octopus_settle_bob  ; landed
+13EE10 octopus_spin_frames ; [8][5]: the body's frame and the arms', by steps / 4
+13EE60 octopus_pose_frames ; [18][6]: the body's, the legs' and the arms', as his energy fills
 13EF38 sea_attacker_script
 13F288 boss_door_script
+13F630 elevator_moving
+13F632 elevator_sample
+13F636 elevator_started
+13F63C turn_cannon_script  ; the turning cannon's, by where it stands
+13F87C turn_cannon_hung_script ; hung from above
+13FABC turn_cannon_lift_script ; on the cannon lift
+13FED0 tombot_wings        ; the wings' frames, by timer / 2
 13FEE0 tombot_script
 13FF60 crag_man_script
 14017C planty_script
 1405C8 lift_cannon_script
+140634 cruiziler_fin_frames ; by steps / 4
+140644 cruiziler_away      ; out of sight: its colours are to be set again
+140648 utuboros_moves_x    ; how far its head swims a frame, x then y, by its 32 directions
+14064C utuboros_moves_y    ; the y of the first
+140748 anglerge_propeller_frames ; by steps / 8
+140758 anglerge_front_script_1 ; the way of a chain from its front hatch, over or under it
+14089C anglerge_back_script_1 ; from its back hatch
+140950 anglerge_front_script_2 ; the other two ways
+140A28 anglerge_back_script_2
+140B24 rocky_frames        ; by steps / 2
 140B3C whirlpool_script
+140C28 boss_bat_wings      ; 12: the frames of its wings, by timer / 2
 140C58 boss_bat_script
 140DE4 cannon_script
 140F3C airship_script
@@ -1464,48 +1189,436 @@
 14116C eagle_arena_script
 1411A4 airship_door_script
 141528 thunder_slimer_script
+1416FC slimer_bob          ; how far up or down it hangs, by steps
+14171C slimer_blink_frames ; the eyes' frames as they blink
+141734 slimer_land_frames  ; the slime squashed by landing, 4 steps of two words
 141744 spark_mandrill_script
 141A04 sigma_door_script
 141DAC zero_leaves_script
 141E08 vile_runs_script
+141ED0 vile_land           ; the fight's copy of vile_intro_land
+141F20 vile_punch          ; of vile_intro_punch
+141F24 vile_punch_body     ; inside it: from its second number
+141F28 vile_punch_arm      ; and from its third
+141F70 vile_walk           ; of vile_intro_walk
+141FC0 vile_crouch         ; of vile_intro_crouch
+142004 vile_bob_up         ; vile_rise but read by indexes 3 to 5: it starts three before it
+142010 vile_rise           ; of vile_intro_rise
+142060 vile_fire           ; of vile_intro_fire
+1420B0 vile_hold           ; reaching for X, holding him up, in threes as vile_punch
+1420B4 vile_hold_body      ; inside it: from its second number
+1420B8 vile_hold_arm       ; and from its third
 142100 vile_script
 1423BE vile_script2
+142580 vile_charging
+142582 vile_sample
 142588 zero_dies_script
 1425E4 bospider_script
 1426D0 rangda_bangda_script
 14296C d_rex_script
+142B54 worm_script
 142D70 sigma_script
 142FD4 sigma_script2
 1431F0 sigma_script3
-
-0338C9 picture_unpack_fine ; picture_unpack by screen_fine_y: the status screen, where the camera stopped
-0350E5 block_picture_copy  ; (from, to, layer) one block's 0x200 bytes of picture over another's
-09291F keys_held_kbd       ; the keyboard's part of keys_held
-092920 keys_held_joy       ; the joystick's
+1432FE sigma_arrival_y     ; how far above his place he comes down from, by steps / 2: four times, each from lower
+14333E sigma_hand_x        ; Wolf Sigma's hands' circle: 64 places of two ints, x and y
+143342 sigma_hand_y        ; the y of sigma_hand_x's pairs: 4 bytes into it
+14353E sigma_saber_y
+14353F sigma_progress      ; 0x20 Velguarder beaten, 0x40 Sigma beaten, 0x80 Wolf Sigma's here
+143540 rand_seed           ; the C library's rand seed
+143960 talk_lines
+143988 packed_buffer       ; the file as read: a type byte (03), then the LZSS data
+150788 lzss_window         ; 4096 bytes
+151B88 scrolls             ; a layer's: 0x20 bytes each
+151BE8 lit_sprites
+15DBE8 sprite_memory       ; the stage's sprites
+16DBE8 picture
+19BAE8 sprite_memory_end   ; (X's and the common ones follow)
+1BAEE8 common_memory_end
+1D80E8 palette             ; 768 bytes, 6-bit
+1D83E8 sprites_3
+1D90A8 attributes
+1D98A0 layer               ; 0x28 bytes each (struct layer in match/main.c)
+1D98D4 stage_scroll        ; -> the stage's scroll: +0x18 its left, +0x1C its right
+1D9918 map_rows
+1DAB18 palette_now
+1DAE18 block_pixels
+244918 block_flags
+245110 palette_sets        ; 16-colour sets for sprites
+2466D0 sprites_4
+247390 sprites_0           ; sprite lists: 0x22 bytes an entry
+2475B0 sprites_1
+247D20 sprites_2
+248490 sprites_top         ; the single sprite (X), then up to 15 more
+2486B0 effects_buffer      ; the sound effects
+283EB0 sound_table         ; per sound: address, size (0x90 of them)
+284330 weapon_sounds       ; 0x4000 bytes: the weapon's sounds
+288330 song_table          ; per song: address, size
+288370 fx_frames           ; effects' frames: dust (7), sparkles (35-44)
+288420 boss_bar_frame
+2888F0 fx_frame_16
+28A1B0 climb_frames        ; (6 pointers) X on a ladder, by step / 4
+28A1C8 stage_frames        ; the stage's sprite frames' records, 0x58 bytes each, in sets
+28FB28 sparkles            ; 16 objects: the buster's charge sparkles
+290718 x_frames            ; X's frames' records, 0x58 bytes each
+291FD8 x_frame_72
+292030 x_frame_73
+2920E0 x_frame_75
+292138 x_frame_76
+292298 x_frame_80
+2922F0 x_frame_81
+292450 extra_frames        ; MEGAXTRA.FRS
+293E18 vram_frames         ; VRAM.FRS
+295F18 song_buffer         ; the songs, loaded one after another
+29B318 lit_frames          ; VRAMG.FRS
+29B688 bar_frames          ; the status screen's (WPNSEL.FRS): 2 kinds of bar, 10 pieces each
+29BD68 store_frames        ; the stores, chosen or not, by units
+29C7B8 weapon_frames       ; each weapon's name, chosen or not
+29D418 objects             ; 32 objects
+29EBF8 weapon_energy       ; by weapon, up to 0x1C
+29EC20 stores              ; energy stores, up to 0xE each
+29EC30 palette_kept
+29EF30 gun_x
+29EF34 gun_y
+29EF38 capsule_x
+29EF3C capsule_y
+29EF40 sky_x
+29EF44 sky_y
+29EF48 box_x
+29EF4C box_y
+29EF50 box_top
+29EF54 box_left
+29EF58 box_w
+29EF5C box_h
+29EF60 talk_line
+29EF64 cursor_y
+29EF68 cursor_x
+29EF6C talk_chars
+29EF70 talk_y
+29EF74 dialog_speaker
+29EF78 talk_x
+29EF7C dialog_state
+29EF80 shake_x
+29EF84 shake_y
+29EF8C frames_run
+29EF90 attribute_count
+29EF94 block_flags_end
+29EF98 attributes_end
+29EF9C clock_now
+29EFA0 rate_drawn
+29EFA4 rate_run
+29EFAC frame_average
+29EFB0 frames_timed
+29EFB4 time_taken
+29EFB8 back_drift_y
+29EFBC back_drift_x
+29EFC0 packed_left         ; packed bytes still to read
+29EFC4 blocks_end
+29EFC8 maps_end
+29EFCC common_free         ; after the common sprites: the weapon's go there
+29EFD0 effects_end         ; where the stage's own sound effects start loading
+29EFD4 scratch             ; one number every enemy's routine uses for its own ends: a type, a step, an index
+29EFD8 midi_driver         ; the MIDI (music) driver, 0 if none
+29EFDC player_distance
+29EFE0 timer
+29EFE4 digital_driver      ; the digital (effects) driver, 0 if none
+29EFE8 stage_part          ; the part of a fortress stage being loaded
+29EFEC game_file           ; FILE * of the file being read
+29EFF0 load_end            ; where the next file goes
+29EFF4 sprite_count_top
+29EFF8 sprite_count_2
+29EFFC sprite_count_3
+29F000 sprite_count_1
+29F004 sprite_count_0
+29F008 sprite_count_4
+29F00C enemy_count
+29F010 sprite_single_set
+29F014 rock_set
+29F018 spike_set
+29F01C puff_set
+29F020 drop_set
+29F024 worm_set
+29F028 spark_set
+29F02C hop_set
+29F030 roadster_set
+29F034 grenade_set
+29F038 boulders_set
+29F03C net_set
+29F040 crawler_set
+29F044 foam_set
+29F048 spit_set
+29F04C beam_set
+29F050 pecker_set
+29F054 ball_set
+29F058 flash_set
+29F05C flame_set
+29F060 platform1_set
+29F064 egg_set
+29F068 tori_set
+29F06C wave_set
+29F070 boomer_set
+29F074 cannon_plate_set
+29F078 disc_set
+29F07C cannon_plate2_set
+29F080 seeker_set
+29F084 faller_set
+29F088 star_set
+29F08C skyclaw_set
+29F090 arrow_set
+29F094 platform2_set
+29F098 yaddar_set
+29F09C dust_set
+29F0A0 pillar_set
+29F0A4 laser_h_set
+29F0A8 gun_set
+29F0AC fuse_set
+29F0B0 laser_v_set
+29F0B4 burner_set
+29F0B8 mole_set
+29F0BC hogan_set
+29F0C0 elevator_set
+29F0C4 rubble_set          ; the stage's first rubble frame (in stage_frames)
+29F0C8 leaf_set
+29F0CC rocky_set
+29F0D0 wing_set
+29F0D4 flare_set
+29F0D8 press_set
+29F0DC mineman_set
+29F0E0 capsule_set
+29F0E4 wisp_set
+29F0E8 aimed_set
+29F0EC hold_set
+29F0F0 rise_set
+29F0F4 ice_set
+29F0F8 wheel_set
+29F0FC pipe_roller_set
+29F100 shelter_set
+29F104 factory_fire_set
+29F108 boss_bat_set
+29F10C drip_set
+29F110 ring_set
+29F114 bolt_set
+29F118 axeman_set
+29F11C dragonfly_set
+29F120 etank_set
+29F124 heart_set
+29F128 democar1_set
+29F12C eel_set
+29F130 talk_icon_set
+29F134 crusher_set
+29F138 whirl_set
+29F13C ember_set
+29F140 balld_set
+29F144 missile_set
+29F148 boss_door_set
+29F14C walker_set
+29F150 blob_set
+29F154 ship_set            ; the stage's first frames for the battleship's parts
+29F158 zero_set
+29F15C swooper_set
+29F160 block_set           ; these: where a kind's frames start in stage_frames
+29F164 enemy_set
+29F168 effect_set          ; the stage's first effect frame
+29F16C blade2_set
+29F170 blade3_set
+29F174 rider_set
+29F178 democar3_set
+29F17C burst_set
+29F180 democar2_set
+29F184 rise2_set
+29F188 shot_set            ; the stage's first frames for enemy shots
+29F18C leap_frames
+29F198 debris_set          ; (where the debris starts in stage_frames)
+29F19C weapon              ; X's weapon
+29F1A0 shooting            ; X holds the shooting pose (his frames + 7)
+29F1A4 layer2_y
+29F1A8 layer2_x            ; where the second layer is drawn from
+29F1AC shot_level          ; the shot's strength: the charge level, 4 the biggest
+29F1B0 anim_frame          ; the frame anim_run chose
+29F1B4 sprites_loaded
+29F1B8 game_flags          ; 8: the camera is held (objects aren't spawned or removed)
+29F1BC charge_level        ; 1-3 while charging: the sparkles' colour
+29F1C0 light_next
+29F1C4 light               ; the screen's: 15 as it is, 0 dark
+29F1C8 stages_done         ; a bit per stage beaten (0: the intro)
+29F1C9 stages_done_high
+29F1CC stores_count
+29F1D0 tanks_got           ; sub tanks, a bit each
+29F1D4 hearts_got          ; heart tanks, a bit each
+29F1D8 camera_target_x     ; where the camera slides to, 4 pixels a frame
+29F1DC room_right
+29F1E0 room_left
+29F1E4 camera_target_y
+29F1E8 restart_x           ; where X comes back after losing a life
+29F1EC restart_y
+29F1F0 lives
+29F1F4 stage               ; the stage being played (stage_select's choice)
+29F1F8 last_x              ; X's place the frame before
+29F1FC last_y
+29F200 skip_key
+29F204 camera_y
+29F208 camera_last_y
+29F20C camera_last_x       ; the camera before this frame
+29F210 fade_time
+29F214 camera_x
+29F218 last_left           ; X's box last frame
+29F21C last_right
+29F220 last_top
+29F224 last_bottom
+29F228 sparkle_time        ; counts the sparkles out
+29F22C ticks_240           ; the timer's: 240 a second
+29F230 probe_dx
+29F234 probe_dy
+29F238 special_count       ; counts towards the special shot's pose (frames 140-142)
+29F23C ticks               ; timer ticks
+29F240 push_x              ; how far a platform moved its rider
+29F244 push_y              ; how far up or down X is moved this frame
+29F248 frame_count
+29F24C ticks_2
+29F250 charge_time         ; frames since the charge was full
+29F254 ticks_3
+29F258 probe_w             ; layer_render's probe: w, then dx at 29F230, h 29F25C, dy 29F234
+29F25C probe_h
+29F260 keyboard_old
+29F266 enemies             ; the enemies' table (objects); count at 29F00C
+2AF788 box_block
+2AF78A charged
+2AF78C palette_changed
+2AF78E anim_label
+2AF790 upgrades            ; bit 4: body armour, half damage
+2AF790 upgrade_bits also
+2AF792 anim_cmd            ; anim_run's command: 0x8000 more; then part, frame, dx
+2AF794 land_hit
+2AF795 land_hit_high
+2AF796 anim_args           ; anim_run's command's arguments (words)
+2AF796 anim_arg_1 also
+2AF798 anim_arg_2
+2AF79A anim_arg_3
+2AF79C anim_arg_4
+2AF79E anim_arg_5
+2AF7A0 stage_leave
+2AF7A2 fading
+2AF7A4 screen_lit          ; the picture is faded in
+2AF7A6 last_flags
+2AF7A8 game_on
+2AF7AA start_mode          ; set to 2 once, never read
+2AF7AC dying
+2AF7AE vile_scene          ; set as Vile grabs X in the intro, never read
+2AF7B0 speaker
+2AF86F status_object
+2AF92E spawner             ; an object enemies spawn others from
+2AF9ED text_object         ; what text is drawn with
+2AFAAC player_shots        ; X's three shots
+2AFAC7 player_shot_flags
+2AFE67 player              ; X, an object too (energy +15 = 2AFE7C, x +25 = 2AFE8C)
+2AFE7C player_energy
+2AFE80 player_hit_side     ; 0x80: hit from behind
+2AFE82 player_status       ; 0x20 hurt; 0x120 can't be hurt
+2AFEB0 buster_x            ; where X's shots start; y at 2AFEB4
+2AFEE0 hurt_time
+2AFF26 dash_fx             ; object: the dash's burst behind X
+2AFFE5 script_keys2
 2AFFE6 dash_taps           ; a direction pressed twice: 1, 2 then 0x10 right; 4, 8 then 0x20 left; 0x40 the dash key
+2AFFE7 script_keys         ; the keys while X walks by himself (types 0A, 0F, 14)
+2AFFE8 select_dot
+2B00A7 select_button
+2B0166 select_portrait
+2B0225 select_corner
+2B02E4 select_y
+2B02E8 select_x
+2B02EC select_portrait_new
+2B02EE select_stage
+2B02F2 select_item
+2B02F6 select_glow
+2B02FA select_frames
+2B02FE select_row
+2B0302 select_column
+2B0306 dialog_palette      ; the 16 colours a dialog replaces; the game indexes it by the palette's numbers, 0x270 past its end
+2B0336 dialog_page
+2B033A dialog_line
+2B033E dialog_step
+2B0340 sample_handles      ; 8 AIL sample handles
+2B0360 sound_file          ; FILE * of the sound or song being loaded
+2B0364 music_sequence      ; the AIL sequence handle
+2B0368 music_saved_volume  ; the song's volume before music_fade
+2B036C sample_count
+2B0370 sound_started       ; (word) AIL started
 2B0374 wall_kick_dy        ; X's push off a wall, up
 2B0378 wall_kick_dx        ; and sideways
 2B037C wall_kick           ; (word) frames since X kicked off a wall
+2B037E charge_flash
 2B0380 ladder_from_above   ; (word) X gets on a ladder below him
-0923B7 opening_sample_1    ; the opening's sound playing (its sample, 8: none)
-0923BB opening_sample_2    ; and its second
-2AF7AE vile_scene          ; set as Vile grabs X in the intro, never read
-29F1C9 stages_done_high   
-2AF795 land_hit_high      
-2AF798 anim_arg_2         
-2AF79A anim_arg_3         
-2AF79C anim_arg_4         
-2AF79E anim_arg_5         
-2AFAC7 player_shot_flags  
-082B1E aim_directions_y   
-288420 boss_bar_frame     
-2888F0 fx_frame_16        
-291FD8 x_frame_72         
-292030 x_frame_73         
-2920E0 x_frame_75         
-292138 x_frame_76         
-292298 x_frame_80         
-2922F0 x_frame_81         
-14353E sigma_saber_y      
-2AF790 upgrade_bits also
-2AF796 anim_arg_1 also
+2B0384 meter_units
+2B0388 meter_x
+2B038C meter_y
+2B0390 meter_later
+2B0394 beam                ; the beam-in's script's object
+2B0453 beam_parts          ; 5 objects: the beam's parts
+2B080E beam_count          ; cleared as X beams in, never read
+2B0812 ring_3
+2B0814 ring_2
+2B0816 burst               ; 10 by 3 objects
+2B1E78 ice
+2B1F38 nearest_enemy
+2B1F3C nearest_distance
+2B1F40 bounce_sound        ; (word) played already this frame
+2B1F42 hit_sound
+2B1F44 hit_big_sound
+2B1F48 opening_step
+2B1F4C layer0_y
+2B1F50 layer1_y
+2B1F54 layer1_x
+2B1F58 layer0_x
+2B1F5C file
+2B1F60 saves               ; 10 of 31 bytes: MMX.GMS
+2B2096 options             ; as MMX.OPT keeps them, with the names filled in
+2B213F text
+2B2143 text_open
+2B2145 text_line
+2B2149 text_lines
+2B2171 text_scan
+2B2175 text_pos
+2B2179 text_top
+2B217D text_y
+2B2181 text_x
+2B2188 start_x_kept
+2B218C slot_next           ; the next free frame in stage_frames
+2B2190 beam_floor_kept
+2B25E4 press_wait
+2B25E8 oil                 ; [4]: left and right of each type 0x41
+2B25EC oil_right           ; oil[0].right
+2B2608 arena_left
+2B260C oil_count
+2B2610 belt_left           ; the belt in the fight with type 0x41's maker runs left
+2B2614 arena_right
+2B2618 belt_time
+2B261C rubble_spot
+2B2620 penguin_wind        ; Chill Penguin's blizzard: how hard it pushes X
+2B2624 penguin_wind_way
+2B2628 penguin_wind_time
+2B262C ship_car            ; which of its three cars it lets out next
+2B2634 rt_55j_blocks       ; the map's blocks where its boulders pile up, four each, to put back
+2B2664 octopus_steps_kept
+2B2666 octopus_legs_kept   ; their frames before he was hit
+2B266A octopus_body_kept
+2B266E octopus_front_low_kept ; the arms'
+2B2672 octopus_front_arm_kept
+2B2676 octopus_back_low_kept
+2B267A octopus_back_arm_kept
+2B2680 utuboros_trail_y    ; where the head was, 56 frames back
+2B275C utuboros_tail_y     ; the end of utuboros_trail_y: [55]
+2B2760 utuboros_trail_x
+2B283C utuboros_tail_x     ; the end of utuboros_trail_x: [55]
+2B2840 utuboros_trail_dir
+2B2877 utuboros_tail_dir   ; the end of utuboros_trail_dir: [55]
+2B2878 utuboros_trail_facing
+2B28AF utuboros_tail_facing ; the end of utuboros_trail_facing: [55]
+2B28BC utuboros_old_right  ; the camera's limits before the fight
+2B28C0 utuboros_old_left
+2B28CC utuboros_flash
+2B28D0 utuboros_burst_y
+2B28D4 utuboros_burst_x
+2B28DC anglerge_old_right
+2B28E0 anglerge_old_left
+2B28E4 zero_talk_frame
+2B28E8 rangda_colors       ; which of its palettes

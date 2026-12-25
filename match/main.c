@@ -115,7 +115,8 @@ extern void opening(void), options_menu(void), ending(void), credits(void);
 extern short title_menu(void), load_screen(void);
 extern void save_screen(short paused);
 extern int stage_select(void);
-extern void maverick_intro(void), status_screen(void), weapon_get(void), stage_colours(void), weapon_next(void);
+extern void maverick_intro(void), status_screen(void), weapon_get(void), stage_colours(void),
+    weapon_next(void);
 extern char *music_load(char *name, int id, char *buf, int max);
 extern char *sound_load(char *name, int id, char *buf, int max);
 extern void music_play(int song, int loops), music_stop(void), music_set_volume(int volume, int ms);
@@ -160,15 +161,15 @@ int main(int argc, char **argv)
     layer_table[0] = &layer[0];
     layer_table[1] = &layer[1];
     layer_table[2] = &layer[2];
-    climb_frames[0] = &x_frames[53];
-    climb_frames[1] = &x_frames[54];
-    climb_frames[2] = &x_frames[55];
-    climb_frames[3] = &x_frames[56];
-    climb_frames[4] = &x_frames[55];
-    climb_frames[5] = &x_frames[54];
-    leap_frames[0] = &x_frames[17];
-    leap_frames[1] = &x_frames[18];
-    leap_frames[2] = &x_frames[19];
+    climb_frames[0] = &x_frames[XF_CLIMB];
+    climb_frames[1] = &x_frames[XF_CLIMB + 1];
+    climb_frames[2] = &x_frames[XF_CLIMB + 2];
+    climb_frames[3] = &x_frames[XF_CLIMB + 3];
+    climb_frames[4] = &x_frames[XF_CLIMB + 2];
+    climb_frames[5] = &x_frames[XF_CLIMB + 1];
+    leap_frames[0] = &x_frames[XF_RUN + 9];
+    leap_frames[1] = &x_frames[XF_RUN_SHOOT];
+    leap_frames[2] = &x_frames[XF_RUN_SHOOT + 1];
     set_mode_13h();
     light = 0;
     palette_fade_out();
@@ -275,7 +276,7 @@ void game_loop(void)
     game_on = 1;
     stage = STAGE_INTRO;
     stages_done &= 0x1FF;
-    x_frames_load(UPGRADES & 15);
+    x_frames_load(UPGRADES & U_ALL);
     weapon_load(0);
     while (game_on && skip_key != -1) {
         if (lives <= 0) {
@@ -296,7 +297,7 @@ void game_loop(void)
                     return;
             }
             maverick_intro();
-            x_frames_load(UPGRADES & 15);
+            x_frames_load(UPGRADES & U_ALL);
             stage_part = 0;
             sprites_loaded = stage_load_sprites[stage]();
         }
@@ -318,12 +319,12 @@ void game_loop(void)
             beam_floor = restart_y;
             if (game_flags & G_AT_BOSS) {
                 switch (stage) {
-                case 5:
+                case STAGE_STORM_EAGLE:
                     map_copy_area(0x1A00, 0, 48, 20, 0x1600, 0, 1);
                     stage_scroll->left = 0x1600;
                     stage_scroll->height = 56;
                     break;
-                case 6:
+                case STAGE_BOOMER_KUWANGER:
                     stage_scroll->left = start_x - 160;
                     stage_scroll->right = start_x + 160;
                     stage_scroll->height = 16;
@@ -343,10 +344,10 @@ void game_loop(void)
                 }
             } else {
                 switch (stage) {
-                case 0: case 1: case 7: case 10:
+                case STAGE_INTRO: case STAGE_LAUNCH_OCTOPUS: case STAGE_SPARK_MANDRILL: case STAGE_SIGMA_2:
                     stage_scroll->left = start_x - 160;
                     break;
-                case 6:
+                case STAGE_BOOMER_KUWANGER:
                     stage_scroll->left = 0x5F0;
                     stage_scroll->right = 0x730;
                     break;
@@ -387,7 +388,7 @@ void game_loop(void)
         player.y = beam_floor - 136;
         if (player.y < 0)
             player.y = 0;
-        player.facing.all = 0;
+        player.facing.all = RIGHT;
         object_set_frame(&player, x_frames);
         last_flags = *(unsigned short *)&player.flags;
         last_x = player.x;
@@ -503,8 +504,8 @@ void game_loop(void)
             if (unbeatable) {
                 spawner.x = camera_x + 288;
                 spawner.y = camera_y + 32;
-                spawner.facing.all = 0;
-                sprite_list_3(camera_x, camera_y, &spawner, &fx_frames[59]);
+                spawner.facing.all = RIGHT;
+                sprite_list_3(camera_x, camera_y, &spawner, &fx_frames[FX_LIFE]);
             }
             frame_count++;
             frames_run++;
@@ -527,10 +528,10 @@ void game_loop(void)
                     shake_y = -shake_y;
                 screen_fine_y = (camera_y + shake_y) & 15;
                 switch (stage) {
-                case 1: case 8:
+                case STAGE_LAUNCH_OCTOPUS: case STAGE_STING_CHAMELEON:
                     back_draw((camera_x + shake_x) / 2, camera_y + shake_y, 0);
                     break;
-                case 5:
+                case STAGE_STORM_EAGLE:
                     if (player.y < 0x500) {
                         back_drift_x += 2;
                         if (player.x > 0x1600)
@@ -541,11 +542,12 @@ void game_loop(void)
                             back_drift_y += 4;
                         else
                             back_drift_y += 2;
-                        back_draw(((camera_x + back_drift_x) & 255) + 768, ((camera_y - back_drift_y) & 255) + 768, 0);
+                        back_draw(((camera_x + back_drift_x) & 255) + 768,
+                                  ((camera_y - back_drift_y) & 255) + 768, 0);
                     } else
                         back_draw((camera_x + shake_x) / 2, (camera_y + shake_y) / 2, 0);
                     break;
-                case 6: case 11:
+                case STAGE_BOOMER_KUWANGER: case STAGE_SIGMA_3:
                     back_draw(camera_x + shake_x, camera_y + shake_y, 0);
                     break;
                 default:
@@ -578,11 +580,11 @@ void game_loop(void)
                     layer2_x += shake_x;
                     layer2_y += shake_y;
                     switch (stage) {
-                    case 1:
+                    case STAGE_LAUNCH_OCTOPUS:
                         if (!(game_flags & G_AT_BOSS))
                             layer_draw((camera_x + frame_count) % 640, layer2_y, 2, 1);
                         break;
-                    case 11:
+                    case STAGE_SIGMA_3:
                         if (player.x >= 0x770 && player.x < 0xC70)
                             layer_draw((camera_x + frame_count) % 640, layer2_y, 2, 1);
                         break;
@@ -684,20 +686,20 @@ void game_loop(void)
                         if (!strcmp(cheats[i], typed)) {
                             switch (n) {
                             case 0:
-                                UPGRADES ^= 1;
-                                x_frames_load(UPGRADES & 15);
+                                UPGRADES ^= U_HELMET;
+                                x_frames_load(UPGRADES & U_ALL);
                                 break;
                             case 1:
-                                UPGRADES ^= 2;
-                                x_frames_load(UPGRADES & 15);
+                                UPGRADES ^= U_LEGS;
+                                x_frames_load(UPGRADES & U_ALL);
                                 break;
                             case 2:
-                                UPGRADES ^= 4;
-                                x_frames_load(UPGRADES & 15);
+                                UPGRADES ^= U_BODY;
+                                x_frames_load(UPGRADES & U_ALL);
                                 break;
                             case 3:
-                                UPGRADES ^= 8;
-                                x_frames_load(UPGRADES & 15);
+                                UPGRADES ^= U_ARMS;
+                                x_frames_load(UPGRADES & U_ALL);
                                 break;
                             case 4:     /* the stage is beaten */
                                 if (stage == STAGE_INTRO)
@@ -805,15 +807,15 @@ void game_loop(void)
                                 stores[1] = 14;
                                 stores[2] = 14;
                                 stores[3] = 14;
-                                UPGRADES |= 31;
-                                x_frames_load(UPGRADES & 15);
+                                UPGRADES |= U_ALL | U_HADOUKEN;
+                                x_frames_load(UPGRADES & U_ALL);
                                 n = 10;
                                 break;
                             case 11:
-                                UPGRADES ^= 0x10;
-                                if (AS_INT(upgrades) & 0x10)
-                                    UPGRADES |= 8;
-                                x_frames_load(UPGRADES & 15);
+                                UPGRADES ^= U_HADOUKEN;
+                                if (AS_INT(upgrades) & U_HADOUKEN)
+                                    UPGRADES |= U_ARMS;
+                                x_frames_load(UPGRADES & U_ALL);
                                 break;
                             }
                             break;
@@ -1046,13 +1048,13 @@ void timer_tick(void)
             if (special_count <= 0) {
                 if (DIRECTIONS == (unsigned char)4)
                     special_count = 1;
-            } else if (!(AS_INT(upgrades) & 0x10) || player.hits < player_energy_max)
+            } else if (!(AS_INT(upgrades) & U_HADOUKEN) || player.hits < player_energy_max)
                 special_count = 0;
             else {
                 if (special_count < 16) {
                     if (FIRE)
                         special_count = 0;
-                    else if (AS_INT(player.facing) & 0x80) {
+                    else if (AS_INT(player.facing) & LEFT) {
                         if (DIRECTIONS == (unsigned char)2)
                             special_count = 32;
                         else if (KEY(keys_held, K_LEFT) && !KEY(keys_held, K_UP))
@@ -1074,7 +1076,7 @@ void timer_tick(void)
                 } else if (special_count < 32) {
                     if (FIRE)
                         special_count = 0;
-                    else if (AS_INT(player.facing) & 0x80) {
+                    else if (AS_INT(player.facing) & LEFT) {
                         if (DIRECTIONS == (unsigned char)2)
                             special_count = 32;
                         else if (KEY(keys_held, K_LEFT) && !KEY(keys_held, K_UP) && special_count < 31)
@@ -1089,7 +1091,7 @@ void timer_tick(void)
                         else
                             special_count = 0;
                     }
-                } else if (AS_INT(player.facing) & 0x80) {
+                } else if (AS_INT(player.facing) & LEFT) {
                     if (DIRECTIONS == (unsigned char)2 && special_count < 47)
                         special_count++;
                     else
@@ -1143,31 +1145,31 @@ void object_set_frame(struct object *obj, struct frame *frame)
     at = obj->y;
     SET(top, +, frame->top);
     SET(bottom, +, frame->bottom);
-    SET(boxes[2], +, frame->boxes[2]);
-    SET(boxes[3], +, frame->boxes[3]);
-    SET(boxes[5], +, frame->boxes[5]);
-    SET(boxes[7], +, frame->boxes[7]);
-    SET(boxes[9], +, frame->boxes[9]);
-    SET(boxes[11], +, frame->boxes[11]);
+    SET(points[2], +, frame->points[2]);
+    SET(points[3], +, frame->points[3]);
+    SET(points[5], +, frame->points[5]);
+    SET(points[7], +, frame->points[7]);
+    SET(points[9], +, frame->points[9]);
+    SET(points[11], +, frame->points[11]);
     at = obj->x;
-    if (AS_INT(obj->facing) & 0x80) {
+    if (AS_INT(obj->facing) & LEFT) {
         SET(left, -, frame->right);
         SET(right, -, frame->left);
-        SET(boxes[0], -, frame->boxes[1]);
-        SET(boxes[1], -, frame->boxes[0]);
-        SET(boxes[4], -, frame->boxes[4]);
-        SET(boxes[6], -, frame->boxes[6]);
-        SET(boxes[8], -, frame->boxes[8]);
-        SET(boxes[10], -, frame->boxes[10]);
+        SET(points[0], -, frame->points[1]);
+        SET(points[1], -, frame->points[0]);
+        SET(points[4], -, frame->points[4]);
+        SET(points[6], -, frame->points[6]);
+        SET(points[8], -, frame->points[8]);
+        SET(points[10], -, frame->points[10]);
     } else {
         SET(left, +, frame->left);
         SET(right, +, frame->right);
-        SET(boxes[0], +, frame->boxes[0]);
-        SET(boxes[1], +, frame->boxes[1]);
-        SET(boxes[4], +, frame->boxes[4]);
-        SET(boxes[6], +, frame->boxes[6]);
-        SET(boxes[8], +, frame->boxes[8]);
-        SET(boxes[10], +, frame->boxes[10]);
+        SET(points[0], +, frame->points[0]);
+        SET(points[1], +, frame->points[1]);
+        SET(points[4], +, frame->points[4]);
+        SET(points[6], +, frame->points[6]);
+        SET(points[8], +, frame->points[8]);
+        SET(points[10], +, frame->points[10]);
     }
 }
 
@@ -1179,7 +1181,8 @@ extern struct { int count; struct palette_zone_y at[4]; } palette_zones_y[];
 extern struct { int count; struct palette_zone_x at[8]; } palette_zones_x[];
 extern int stage, stages_done;
 extern int last_x, last_y;
-extern struct rgb { unsigned char r, g, b; } palette[256], palette_now[256], palette_kept[256], palette_sets[][16];
+extern struct rgb { unsigned char r, g, b; } palette[256], palette_now[256], palette_kept[256],
+    palette_sets[][16];
 extern short palette_changed;
 extern void palette_set_band(int set, int band, int unused);
 #define ON ((unsigned)stage >= 0 ? 3 : 0)        /* always 3, but the compiler shows a test was there */
@@ -1634,7 +1637,7 @@ void camera_slide_y(void)
 void camera_area_x(int *least, int *most, int from, int to)
 {
     switch (stage) {
-    case 6:
+    case STAGE_BOOMER_KUWANGER:
         if (player.y >= 0x1160 && player.y <= 0x11FF && player.x <= 0x500)
             *most = 0x500;
         else if (AS_INT(game_flags) & G_AT_BOSS) {
@@ -1643,7 +1646,7 @@ void camera_area_x(int *least, int *most, int from, int to)
         } else if (AS_INT(game_flags) & G_HALFWAY && player.y >= 0x450)
             *least = 0x5F0;
         break;
-    case 9:
+    case STAGE_SIGMA_1:
         if (from == 0x400) {
             if (player.x < 0x900)
                 *most = 0x900;
@@ -1654,7 +1657,7 @@ void camera_area_x(int *least, int *most, int from, int to)
                 *least = SCROLL->left;
         }
         break;
-    case 10:
+    case STAGE_SIGMA_2:
         if (from == 0x500) {
             if (player.x < 0x600)
                 *most = 0x600;
@@ -1670,7 +1673,7 @@ void camera_area_x(int *least, int *most, int from, int to)
             }
         }
         break;
-    case 11:
+    case STAGE_SIGMA_3:
         if (from == 0x200) {
             if (player.x < 0x140)
                 *most = 0x140;
@@ -1739,7 +1742,7 @@ void camera_area_x(int *least, int *most, int from, int to)
 void camera_area_y(int *least, int *most, int from, int to)
 {
     switch (stage) {
-    case 6:
+    case STAGE_BOOMER_KUWANGER:
         if (AS_INT(game_flags) & G_AT_BOSS) {
             SCROLL->height = 16;
             *least = 16;
@@ -1881,7 +1884,8 @@ extern short select_portrait_new;
     sprite_setup(camera_x, camera_y, &o, o.frame, sprites_1); \
     sprite_draw(camera_x, sprites_1)
 #define SPRITES(file, set, colours) \
-    load_end = load_sprite_file(file, &stage_frames[set], load_end, sprite_memory_end - load_end, (char *)palette_sets[colours])
+    load_end = load_sprite_file(file, &stage_frames[set], load_end, sprite_memory_end - load_end, \
+                                (char *)palette_sets[colours])
 
 /* a letter of what's said of a boss */
 void boss_text_draw(int boss, unsigned column, int line)
@@ -1957,7 +1961,8 @@ int stage_select(void)
     for (boss = 0; boss < 8; boss++) {
         if (stages_done & set) {
             for (colour = 0; colour < 48; colour++)
-                ((unsigned char *)palette)[boss * 48 + colour] = ((unsigned char (*)[16][3])palette_sets)[boss + 32][colour / 3][colour % 3] * 2 / 3;
+                ((unsigned char *)palette)[boss * 48 + colour]
+                    = ((unsigned char (*)[16][3])palette_sets)[boss + 32][colour / 3][colour % 3] * 2 / 3;
         } else
             all = 0;
         set <<= 1;
@@ -2086,7 +2091,7 @@ int stage_select(void)
         picture_draw(block_pixels, 0);
         select_portrait.x = 104;
         select_portrait.y = 59;
-        select_portrait.facing.all = 0;
+        select_portrait.facing.all = RIGHT;
         /* the corners: three pages' buttons, and the way to the fortress */
         for (band = 0; band < 4; band++) {
             switch (band) {
@@ -2175,7 +2180,7 @@ int stage_select(void)
             keys_held &= ~K_FIRE;
             keys_held_kbd &= ~K_FIRE;
             keys_held_joy &= ~K_FIRE;
-            sound_play(0x30);
+            sound_play(SND_SELECT_PAGE);
             page = -select_item - 1;
             if (select_item == -1) {
                 object_set_frame(&select_portrait, &stage_frames[10]);
@@ -2204,15 +2209,18 @@ int stage_select(void)
         CORNER(1, 80, 0, 37, 0, 1);
         CORNER(111, 80, 53, 37, 0x80, 1);
         palette_set_color(0xD1, palette_sets[45][1].r, palette_sets[45][1].g, palette_sets[45][1].b);
-        palette_set_color(0xD2, palette_sets[45][(select_frames & 3) * 2 + 2].r, palette_sets[45][(select_frames & 3) * 2 + 2].g,
+        palette_set_color(0xD2, palette_sets[45][(select_frames & 3) * 2 + 2].r,
+                          palette_sets[45][(select_frames & 3) * 2 + 2].g,
                           palette_sets[45][(select_frames & 3) * 2 + 2].b);
-        palette_set_color(0xD3, palette_sets[45][(select_frames & 3) * 2 + 3].r, palette_sets[45][(select_frames & 3) * 2 + 3].g,
+        palette_set_color(0xD3, palette_sets[45][(select_frames & 3) * 2 + 3].r,
+                          palette_sets[45][(select_frames & 3) * 2 + 3].g,
                           palette_sets[45][(select_frames & 3) * 2 + 3].b);
         if (select_portrait_new) {
             n = set + 3;
             if (beaten) {
                 for (k = 0; k < 48; k++)
-                    ((unsigned char *)palette)[14 * 48 + k] = ((unsigned char (*)[16][3])palette_sets)[n][k / 3][k % 3] * 3 / 4;
+                    ((unsigned char *)palette)[14 * 48 + k]
+                        = ((unsigned char (*)[16][3])palette_sets)[n][k / 3][k % 3] * 3 / 4;
             } else
                 palette_set_band(n, 14, 3);
             select_portrait_new = 0;
@@ -2368,7 +2376,7 @@ void status_screen(void)
                 y = weapon_items[i].y;
                 status_object.x = camera_x + x;
                 status_object.y = camera_y + y;
-                status_object.facing.all = 0;
+                status_object.facing.all = RIGHT;
                 if (sel == i)
                     object_set_frame(&status_object, &weapon_frames[i * 2]);
                 else
@@ -2383,7 +2391,7 @@ void status_screen(void)
                 y = store_places[i].y;
                 status_object.x = x + camera_x;
                 status_object.y = y + camera_y;
-                status_object.facing.all = 0;
+                status_object.facing.all = RIGHT;
                 if (sel == i + 10)
                     object_set_frame(&status_object, &store_frames[stores[i]]);
                 else
@@ -2398,7 +2406,8 @@ void status_screen(void)
                 row++; if (row > 1) row = 0;
                 for (;;) {
                     if (column < 5) {
-                        if (!weapon_items[row * 5 + column].stages || stages_done & weapon_items[row * 5 + column].stages)
+                        if (!weapon_items[row * 5 + column].stages
+                            || stages_done & weapon_items[row * 5 + column].stages)
                             goto right_found;
                     } else if (column == 5) {
                         if (row < stores_count && stores[row] > 0)
@@ -2424,7 +2433,8 @@ right_found:
                 row--; if (row < 0) row = 1;
                 for (;;) {
                     if (column < 5) {
-                        if (!weapon_items[row * 5 + column].stages || stages_done & weapon_items[row * 5 + column].stages)
+                        if (!weapon_items[row * 5 + column].stages
+                            || stages_done & weapon_items[row * 5 + column].stages)
                             goto left_found;
                     } else if (column == 5) {
                         if (row < stores_count && stores[row] > 0)
@@ -2459,7 +2469,8 @@ left_found:
                             row = 0;
                     }
                     if (column < 5) {
-                        if (!weapon_items[row * 5 + column].stages || (stages_done) & weapon_items[row * 5 + column].stages)
+                        if (!weapon_items[row * 5 + column].stages
+                            || (stages_done) & weapon_items[row * 5 + column].stages)
                             break;
                     } else if ((sel > 4 || row == 0) && stores_count > 0 && any > 0) {
                         if (column == 5)
@@ -2485,7 +2496,8 @@ left_found:
                     if (column < 5) {
                         if (sel > 4)
                             row = 0;
-                        if (!weapon_items[row * 5 + column].stages || (stages_done) & weapon_items[row * 5 + column].stages)
+                        if (!weapon_items[row * 5 + column].stages
+                            || (stages_done) & weapon_items[row * 5 + column].stages)
                             break;
                     } else if ((sel > 4 || row == 0) && stores_count > 0 && any > 0) {
                         if (column == 5) {
@@ -2545,13 +2557,13 @@ left_found:
         }
         status_object.x = camera_x + 160;
         status_object.y = camera_y + 150;
-        status_object.facing.all = 0x80;
+        status_object.facing.all = LEFT;
         object_set_frame(&status_object, x_frames);
         SPRITE_1(status_object);
         status_bar(120, 184, player.hits, player_energy_max, 0);
         status_object.x = camera_x + 256;
         status_object.y = camera_y + 176;
-        status_object.facing.all = 0;
+        status_object.facing.all = RIGHT;
         object_set_frame(&status_object, lives > 0 ? &lit_frames[lives - 1] : lit_frames);
         SPRITE_1(status_object);
         screen_present();
@@ -2596,7 +2608,7 @@ void status_bar(int x, int y, int have, int most, int off)
 
     status_object.x = camera_x + x;
     status_object.y = camera_y + y;
-    status_object.facing.all = 0;
+    status_object.facing.all = RIGHT;
     object_set_frame(&status_object, &bar_frames[0] + off * 10);
     SPRITE_1(status_object);
     status_object.x += 8;
@@ -2815,7 +2827,7 @@ short dialog_text(void)
 
     text_object.x = talk_x;
     text_object.y = talk_y;
-    text_object.facing.all = 0;
+    text_object.facing.all = RIGHT;
     for (i = 0; i < talk_line; i++) {
         for (j = 0; ; j++) {
             c = talk_lines[i][j];
@@ -2877,7 +2889,7 @@ short dialog_wait(void)
 
     cursor.x = cursor_x;
     cursor.y = cursor_y;
-    cursor.facing.all = 0;
+    cursor.facing.all = RIGHT;
     object_set_frame(&cursor, vram_frames);
     if (!(AS_INT(frame_count) & 8))
         sprite_list_3(camera_x, camera_y, &cursor, cursor.frame);
@@ -3135,7 +3147,7 @@ void stage_colours(void)
 
     palette_zones();
     switch (stage) {
-    case 3:
+    case STAGE_ARMORED_ARMADILLO:
         colours_time_3++;
         if (X < 0x1F60) {
             BANDS(34, 2, 38, 6);
@@ -3148,7 +3160,7 @@ void stage_colours(void)
             }
         }
         break;
-    case 4:
+    case STAGE_FLAME_MAMMOTH:
         colours_time_4++;
         if (X < 0x860 || (X >= 0x1080 && X < 0x1590) || X >= 0x1D70) {
             if (stages_done & DONE(STAGE_CHILL_PENGUIN) && X < 0x1D70) {
@@ -3182,7 +3194,7 @@ void stage_colours(void)
         } else
             BAND(53, 5);
         break;
-    case 5:
+    case STAGE_STORM_EAGLE:
         if (X > 0x1600 && !shake_time && !(rand() & 31))
             shake_time = 32;
         colours_time_5++;
@@ -3215,7 +3227,7 @@ void stage_colours(void)
             }
         }
         break;
-    case 7:
+    case STAGE_SPARK_MANDRILL:
         colours_time_7++;
         if (colours_time_7 > 5)
             colours_time_7 = 0;
@@ -3269,7 +3281,7 @@ void stage_colours(void)
         }
         game_flags &= NOT16(G_SEEN);
         break;
-    case 8:
+    case STAGE_STING_CHAMELEON:
         switch (frame_count >> 2 & 3) {
         case 0: BAND(56, 1); break;
         case 1: BAND(57, 1); break;
@@ -3277,7 +3289,7 @@ void stage_colours(void)
         case 3: BAND(59, 1); break;
         }
         break;
-    case 9:
+    case STAGE_SIGMA_1:
         n = frame_count >> 2 & 3;
         if (X < 0x7D0) {
             switch (n) {
@@ -3295,14 +3307,14 @@ void stage_colours(void)
             }
         }
         break;
-    case 10:
+    case STAGE_SIGMA_2:
         switch ((frame_count >> 1) % 3) {
         case 0: BAND(34, 2); break;
         case 1: BAND(40, 2); break;
         case 2: BAND(41, 2); break;
         }
         break;
-    case 11:
+    case STAGE_SIGMA_3:
         if (X > 0x750) {
             switch ((frame_count >> 1) % 3) {
             case 0: BAND(37, 5); break;
@@ -3350,9 +3362,9 @@ void maverick_intro(void)
 {
     short more;
     long y;
-    struct object part3;
+    struct object bottom_left;
     long n;
-    struct object part1;
+    struct object top_left;
     long sky_y;
     long start;
     short shining;
@@ -3361,24 +3373,25 @@ void maverick_intro(void)
     long i;
     long x;
     struct object name;
-    struct object part4;
-    struct object part2;
+    struct object bottom_right;
+    struct object top_right;
     long k;
 
     shining = 0;
     music_stop();
     switch (stage) {
-    case 1: BOSS(2, missile_set, "OCTOBOSS.FRS"); break;
-    case 2: BOSS(4, ice_set, "PENGBOSS.FRS"); break;
-    case 3: BOSS(8, wheel_set, "DILOBOSS.FRS"); break;
-    case 4: BOSS(0x10, flare_set, "FLAMBOSS.FRS"); break;
-    case 5: BOSS(0x20, egg_set, "EAGLBOSS.FRS"); break;
-    case 6: BOSS(0x40, boomer_set, "BOOMER.FRS"); break;
-    case 7: BOSS(0x80, spark_set, "SPRKBOSS.FRS"); break;
-    case 8: BOSS(0x100, drop_set, "STNGBOSS.FRS"); break;
+    case STAGE_LAUNCH_OCTOPUS: BOSS(2, missile_set, "OCTOBOSS.FRS"); break;
+    case STAGE_CHILL_PENGUIN: BOSS(4, ice_set, "PENGBOSS.FRS"); break;
+    case STAGE_ARMORED_ARMADILLO: BOSS(8, wheel_set, "DILOBOSS.FRS"); break;
+    case STAGE_FLAME_MAMMOTH: BOSS(0x10, flare_set, "FLAMBOSS.FRS"); break;
+    case STAGE_STORM_EAGLE: BOSS(0x20, egg_set, "EAGLBOSS.FRS"); break;
+    case STAGE_BOOMER_KUWANGER: BOSS(0x40, boomer_set, "BOOMER.FRS"); break;
+    case STAGE_SPARK_MANDRILL: BOSS(0x80, spark_set, "SPRKBOSS.FRS"); break;
+    case STAGE_STING_CHAMELEON: BOSS(0x100, drop_set, "STNGBOSS.FRS"); break;
     default: return;
     }
-    load_sprite_file("BOSSOPEN.FRS", &stage_frames[100], load_end, sprite_memory_end - load_end, (char *)palette_sets[48]);
+    load_sprite_file("BOSSOPEN.FRS", &stage_frames[100], load_end, sprite_memory_end - load_end,
+                     (char *)palette_sets[48]);
     load_stage_blocks("BOSSDEMO.BLS", 0, 0x80, (char *)palette_sets[32]);
     load_stage_map("BSSDML0.SCS", 0, 0x80);
     load_stage_blocks("BOSSDEMO.BLS", 1, 1, (char *)palette_sets[32]);
@@ -3399,46 +3412,46 @@ void maverick_intro(void)
     y = 0;
     for (i = 0; i < 3; i++) {
         start = ticks;
-        part1.x = 32;
-        part1.y = 0;
-        part1.facing.all = 0;
-        part2.x = 288;
-        part2.y = 0;
-        part2.facing.all = 0;
-        part3.x = 32;
-        part3.y = 200;
-        part3.facing.all = 0;
-        part4.x = 288;
-        part4.y = 200;
-        part4.facing.all = 0;
-        sound_play(49);
+        top_left.x = 32;
+        top_left.y = 0;
+        top_left.facing.all = RIGHT;
+        top_right.x = 288;
+        top_right.y = 0;
+        top_right.facing.all = RIGHT;
+        bottom_left.x = 32;
+        bottom_left.y = 200;
+        bottom_left.facing.all = RIGHT;
+        bottom_right.x = 288;
+        bottom_right.y = 200;
+        bottom_right.facing.all = RIGHT;
+        sound_play(SND_SELECT_CHOSEN);
         for (j = 0; j < 8; j++) {
-            part1.x += 32;
-            part1.y += 24;
-            part2.x -= 32;
-            part2.y += 24;
-            part3.x += 32;
-            part3.y -= 24;
-            part4.x -= 32;
-            part4.y -= 24;
+            top_left.x += 32;
+            top_left.y += 24;
+            top_right.x -= 32;
+            top_right.y += 24;
+            bottom_left.x += 32;
+            bottom_left.y -= 24;
+            bottom_right.x -= 32;
+            bottom_right.y -= 24;
             if (j < 14) {
-                object_set_frame(&part1, &stage_frames[100]);
-                object_set_frame(&part2, &stage_frames[101]);
-                object_set_frame(&part3, &stage_frames[102]);
-                object_set_frame(&part4, &stage_frames[103]);
+                object_set_frame(&top_left, &stage_frames[100]);
+                object_set_frame(&top_right, &stage_frames[101]);
+                object_set_frame(&bottom_left, &stage_frames[102]);
+                object_set_frame(&bottom_right, &stage_frames[103]);
             } else {
-                object_set_frame(&part1, &stage_frames[104]);
-                object_set_frame(&part2, &stage_frames[105]);
-                object_set_frame(&part3, &stage_frames[106]);
-                object_set_frame(&part4, &stage_frames[107]);
+                object_set_frame(&top_left, &stage_frames[104]);
+                object_set_frame(&top_right, &stage_frames[105]);
+                object_set_frame(&bottom_left, &stage_frames[106]);
+                object_set_frame(&bottom_right, &stage_frames[107]);
             }
             screen_fine_y = 0;
             picture_draw(common_memory_end, 0);
             if (j < 4) {
-                SPRITE_AT(0, 0, part1);
-                SPRITE_AT(0, 0, part2);
-                SPRITE_AT(0, 0, part3);
-                SPRITE_AT(0, 0, part4);
+                SPRITE_AT(0, 0, top_left);
+                SPRITE_AT(0, 0, top_right);
+                SPRITE_AT(0, 0, bottom_left);
+                SPRITE_AT(0, 0, bottom_right);
             }
             if (j >= 4) {
                 name.x = 160;
@@ -3506,7 +3519,7 @@ void maverick_intro(void)
         screen_fine_y = y & 15;
         screen_present();
     }
-    sound_play(50);
+    sound_play(SND_SELECT_BOSS);
     i = 0;
     do {
         screen_fine_y = y & 15;
@@ -3548,11 +3561,11 @@ short octopus_pose(int x, int y, int time)
     more = 1;
     back.x = x + 160;
     back.y = y + 100;
-    back.facing.all = 0x80;
+    back.facing.all = LEFT;
     object_set_frame(&back, &stage_frames[missile_set + 1]);
     body.x = x + 160;
     body.y = y + 100;
-    body.facing.all = 0x80;
+    body.facing.all = LEFT;
     object_set_frame(&body, &stage_frames[missile_set]);
     switch (time >> 1) {
     case 0:
@@ -3600,7 +3613,7 @@ short penguin_pose(int x, int y, int time)
     more = 1;
     boss.x = x + 170;
     boss.y = y + 100;
-    boss.facing.all = 0x80;
+    boss.facing.all = LEFT;
     switch (time >> 3) {
     case 0: POSE(ice_set); break;
     case 1: POSE(ice_set + 1); break;
@@ -3620,7 +3633,7 @@ short armadillo_pose(int x, int y, int time)
     more = 1;
     boss.x = x + 160;
     boss.y = y + 100;
-    boss.facing.all = 0x80;
+    boss.facing.all = LEFT;
     switch (time >> 3) {
     case 0: POSE(wheel_set); break;
     case 1: POSE(wheel_set + 2); break;
@@ -3640,7 +3653,7 @@ short mammoth_pose(int x, int y, int time)
     more = 1;
     boss.x = x + 160;
     boss.y = y + 100;
-    boss.facing.all = 0x80;
+    boss.facing.all = LEFT;
     switch (time >> 2) {
     case 0: case 1: case 2:
         boss.frame = &stage_frames[flare_set + 6];
@@ -3666,8 +3679,8 @@ short mammoth_pose(int x, int y, int time)
     }
     object_set_frame(&boss, boss.frame);
     trunk.facing.all = boss.facing.all;
-    trunk.x = boss.boxes[4];
-    trunk.y = boss.boxes[5];
+    trunk.x = boss.points[4];
+    trunk.y = boss.points[5];
     SPRITE_AT(x, y, boss);
     SPRITE_AT(x, y, trunk);
     return more;
@@ -3681,7 +3694,7 @@ short eagle_pose(int x, int y, int time)
     more = 1;
     boss.x = x + 156;
     boss.y = y + 100;
-    boss.facing.all = 0x80;
+    boss.facing.all = LEFT;
     switch (time >> 2) {
     case 0: case 1: POSE(egg_set); break;
     case 2: case 3: POSE(egg_set + 2); break;
@@ -3700,7 +3713,7 @@ short kuwanger_pose(int x, int y, int time)
     more = 1;
     boss.x = x + 164;
     boss.y = y + 100;
-    boss.facing.all = 0x80;
+    boss.facing.all = LEFT;
     switch (time >> 2) {
     case 0: case 1: POSE(boomer_set); break;
     case 2: POSE(boomer_set + 1); break;
@@ -3721,7 +3734,7 @@ short mandrill_pose(int x, int y, int time)
     more = 1;
     boss.x = x + 158;
     boss.y = y + 100;
-    boss.facing.all = 0x80;
+    boss.facing.all = LEFT;
     switch (time >> 2) {
     case 0: case 1: POSE(spark_set + 2); break;
     case 2: POSE(spark_set + 3); break;
@@ -3747,7 +3760,7 @@ short chameleon_pose(int x, int y, int time)
     more = 1;
     boss.x = x + 160;
     boss.y = y + 100;
-    boss.facing.all = 0x80;
+    boss.facing.all = LEFT;
     tongue.frame = 0;
     switch (time >> 2) {
     case 0: POSE(15); break;
@@ -3781,8 +3794,8 @@ short chameleon_pose(int x, int y, int time)
     SPRITE_AT(x, y, boss);
     if (tongue.frame) {
         tongue.facing.all = boss.facing.all;
-        tongue.x = boss.boxes[4];
-        tongue.y = boss.boxes[5];
+        tongue.x = boss.points[4];
+        tongue.y = boss.points[5];
         SPRITE_AT(x, y, tongue);
     }
     return more;
@@ -3796,7 +3809,7 @@ void boss_name_draw(int x, int y)
     s = boss_names[stage];
     text_object.x = x + (160 - strlen((char *)s) * 8 / 2);
     text_object.y = y + 184;
-    text_object.facing.all = 0;
+    text_object.facing.all = RIGHT;
     while ((c = *s++) != 0) {
         if (c != (unsigned char)' ') {
             object_set_frame(&text_object, &vram_frames[c - 32]);
@@ -3948,8 +3961,8 @@ void weapon_get(void)
     player.x = capsule_x + 32;
     player.y = capsule_y - 16;
     player.steps = 0;
-    player.facing.all = 0;
-    object_set_frame(&player, &x_frames[138]);
+    player.facing.all = RIGHT;
+    object_set_frame(&player, &x_frames[XF_BEAM]);
     sprite_single_set = 0;
     sound_play(SND_BEAM_IN);
     while (!weapon_x_lands()) {
@@ -4003,11 +4016,11 @@ short weapon_x_lands(void)
             player.y += push_y;
         } else
             player.y += 16;
-        object_set_frame(&player, &x_frames[138]);
+        object_set_frame(&player, &x_frames[XF_BEAM]);
     } else if (player.steps < (short)2)
-        object_set_frame(&player, &x_frames[player.steps++ + 138]);
+        object_set_frame(&player, &x_frames[player.steps++ + XF_BEAM]);
     else if (player.steps <= (short)4)
-        object_set_frame(&player, &x_frames[player.steps++ + 80]);
+        object_set_frame(&player, &x_frames[player.steps++ + (XF_BEAM_FORMS - 2)]);
     else
         done = 1;
     sprite_single(camera_x, camera_y, &player, player.frame);
@@ -4023,11 +4036,11 @@ short weapon_x_leaves(void)
     if (player.bottom >= camera_y) {
         if (player.steps == 0) {
             player.y -= 16;
-            object_set_frame(&player, &x_frames[138]);
+            object_set_frame(&player, &x_frames[XF_BEAM]);
         } else if (player.steps < (short)2)
-            object_set_frame(&player, &x_frames[player.steps-- + 138]);
+            object_set_frame(&player, &x_frames[player.steps-- + XF_BEAM]);
         else if (player.steps <= (short)4)
-            object_set_frame(&player, &x_frames[player.steps-- + 80]);
+            object_set_frame(&player, &x_frames[player.steps-- + (XF_BEAM_FORMS - 2)]);
     } else
         done = 1;
     sprite_single(camera_x, camera_y, &player, player.frame);
@@ -4110,7 +4123,7 @@ void glyph_draw(int x, int y, signed char c)
 {
     text_object.x = camera_x + x;
     text_object.y = camera_y + y;
-    text_object.facing.all = 0;
+    text_object.facing.all = RIGHT;
     if (c >= (signed char)33 && c <= (signed char)122) {
         object_set_frame(&text_object, &vram_frames[c - 32]);
         if ((short)sprite_setup(camera_x, camera_y, &text_object, text_object.frame, sprites_top))
