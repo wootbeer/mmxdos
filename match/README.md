@@ -43,10 +43,11 @@ on 10.0a (`A_LEVEL/README.A` on its CD) list that test as a fix to `localtime()`
 
 That is not what keeps the last routines from matching. The pre-release of 10.0 ("Limited
 Availability", March 1994) and 10.0a (September 1994) come before and after the game's compiler. The
-pre-release matches the same routines but four (`main`, `options_buttons_draw`, `title_menu`,
-`sound_init`) and no others, and on most of the near misses the two give the same differences. So the
-rest is more likely in how the C is written: the compiler's own temporaries coming after the
-locals on the stack (`ending`, `save_screen`, `status_screen`, `object_take_shots`).
+pre-release matches 485 of the 506 that 10.0a does, and no others. On the nearest misses (`text_run`,
+`ending`, `save_screen`, `maverick_intro`, `object_take_shots`, `player_update`) the two come equally
+close, and on none does the pre-release come closer. So the rest is more likely in how the C is written:
+the compiler's own temporaries coming after the locals on the stack (`ending`, `save_screen`,
+`status_screen`, `object_take_shots`).
 
 What a function returns matters after the call too. `layer_render`, `object_despawn_off` and others
 return a `short`, and a test of it is a short's: `if ((short)(land_hit & 4))`. Said so, the compiler
