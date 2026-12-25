@@ -1,5 +1,4 @@
-/* Wall cannon: a cannon that slides on a wall.
- * Not here yet, as they don't match: effect_rider_update. */
+/* Wall cannon: a cannon that slides on a wall. */
 #include "enemy.h"
 
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */

@@ -1,9 +1,4 @@
-/* Hoganmer.
- * Not here yet, as they don't match: AIL_API_get_real_vect, AIL_API_set_real_vect,
- *         AIL_API_set_USE16_ISR, AIL_API_restore_USE16_ISR, AIL_API_call_driver, AIL_API_delay,
- *         AIL_API_set_timer_user, AIL_API_release_timer_handle, AIL_API_release_all_timers,
- *         AIL_API_start_all_timers, AIL_API_stop_timer, AIL_API_stop_all_timers,
- *         AIL_API_set_timer_period, AIL_API_set_timer_divisor, AIL_API_interrupt_divisor. */
+/* Hoganmer. */
 #include "enemy.h"
 
 extern int type_slots[];                /* objects in a group, by type */
