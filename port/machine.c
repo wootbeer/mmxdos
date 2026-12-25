@@ -206,6 +206,16 @@ static size_t format(char *out, size_t size, const char *f, int n)
     return len;
 }
 
+/* The game's keyboard interrupt hands Ctrl, Alt and Delete, when they aren't among its own keys, on to the BIOS's,
+ * which comes back to what was interrupted. Here there's none, so that's the interrupt's end. */
+static uint32_t irq_end;
+static uint32_t c_chain_intr(void)
+{
+    cpu.r[ESP] -= 4;
+    set32(cpu.r[ESP], irq_end);
+    return cpu.r[EAX];
+}
+
 static uint32_t c_sprintf(void)
 {
     char s[1024];
@@ -245,6 +255,7 @@ static const struct { uint32_t address; uint32_t (*run)(void); } library[] = {
     { 0x072CEA, c_fopen }, { 0x072F4A, c_fclose }, { 0x072D99, c_fread }, { 0x0737C8, c_fwrite },
     { 0x0735C5, c_fseek }, { 0x073718, c_ftell }, { 0x073222, c_strcat }, { 0x072AE0, c_memset },
     { 0x0731C7, c_puts }, { 0x07374C, c_printf }, { 0x0739CE, c_sprintf }, { 0x072AA2, c_exit },
+    { 0x073A02, c_chain_intr },
     { 0x07325B, dos_getvect }, { 0x072A6C, dos_setvect },
     { 0x07355C, nothing },          /* __restore_ds: segments are flat here */
     /* install_check: that the game is in the folder its installer wrote in \CPXPC001.HPF. There's no such
@@ -688,6 +699,7 @@ void interrupt(uint32_t handler, int kind, uint32_t argument)
             if (until - handler > 0x400)
                 return;
         until++;
+        irq_end = until;
     }
     cpu.r[ESP] -= 0x40;
     if (kind == WITH_ARGUMENT) {

@@ -46,11 +46,17 @@ static uint64_t mixed;              /* sample frames made since the start */
 
 static int music;                   /* there is music to be heard (and to be worked out) */
 
+/* opened once: it resets the chip, and the notes that sound point into the instruments */
 int sound_music(void)
 {
+    static int opened;
     char path[1200];
 
-    return music = music_open(game_path("SAMPLE.OPL", path, sizeof path));
+    if (!opened) {
+        opened = 1;
+        music = music_open(game_path("SAMPLE.OPL", path, sizeof path));
+    }
+    return music;
 }
 
 FILE *sound_wav;

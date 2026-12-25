@@ -583,7 +583,7 @@ void visual_draw(uint32_t *picture, int w, int side, int playing, float seconds)
         if (visual[VISUAL_BARS])
             bars_draw(picture, w, ox, oy, seconds);
         if (visual[VISUAL_CALM_MOTION])
-            dx = (int)(shook + 0.5f);                        /* the game's own shake, taken back */
+            dx = (int)lroundf(shook);                        /* the game's own shake, taken back */
         else if (visual[VISUAL_SHAKE] && shaking > 0.3f) {
             float most = shaking > 5 ? 5 : shaking;
             most *= visual[VISUAL_SHAKE] == 1 ? 0.6f : 1.2f;

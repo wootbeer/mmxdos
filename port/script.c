@@ -11,7 +11,7 @@ int script_key(const char *name)
 {
     static const struct { const char *name; int code; } keys[] = {
         { "esc", 1 }, { "enter", 0x1C }, { "space", 0x39 }, { "tab", 0x0F }, { "alt", 0x38 },
-        { "ctrl", 0x1D }, { "lshift", 0x2A }, { "rshift", 0x36 }, { "backspace", 0x0E }, { "minus", 0x0C }, { "equals", 0x0D },
+        { "ctrl", 0x1D }, { "lshift", 0x2A }, { "rshift", 0x36 }, { "backspace", 0x0E }, { "minus", 0x0C }, { "equals", 0x0D }, { "delete", 0x153 },
         { "up", 0x148 }, { "down", 0x150 }, { "left", 0x14B }, { "right", 0x14D } };
     static const struct { const char *keys; int code; } rows[] = {
         { "1234567890", 2 }, { "qwertyuiop", 0x10 }, { "asdfghjkl", 0x1E }, { "zxcvbnm", 0x2C } };

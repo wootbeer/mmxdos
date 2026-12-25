@@ -823,7 +823,7 @@ static void draw(void)
 
     for (i = 0; i < 256; i++)
         colour[i] = looked(vga_dac + i * 3, how);
-    visual_calm(colour, seconds);
+    visual_calm(colour, menu_open ? 0.05f : seconds);  /* the game waits, but a new look or brightness is to be seen */
     for (i = 0; i < 256; i++) {
         int r, g, b, part = SET(WIDESCREEN) == WIDE_BRIGHT ? 100 : 55;
         r = colour[i] >> 16 & 0xFF;

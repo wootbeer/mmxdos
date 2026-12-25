@@ -1,0 +1,19 @@
+# Ctrl, Alt and Delete when they aren't among the game's keys: the original hands them to the BIOS. After highway.txt's.
+# The intro highway: start a new game, then run right, jump and shoot.
+700 tap space      # skip the intro story
+1000 tap space     # title: START GAME
+1500 down right
+1560 tap alt       # jump
+1620 tap space     # fire
+1650 tap space
+1700 tap alt
+1800 up right
+1820 down ctrl     # dash
+1830 down right
+1900 up ctrl
+2000 up right
+2100 tap delete
+2120 poke 9292C 2D      # jump is X now, not Alt
+2130 tap alt
+2150 poke 9292D 2C      # dash is Z, not Ctrl
+2160 tap ctrl

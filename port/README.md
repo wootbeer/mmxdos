@@ -263,6 +263,8 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
   takes what's left on the stack; here it always faces right. `-w` over the same stages: not a pixel differs. In six of the boss fights: a state saved plays on to the
   same, the art accounts for every pixel, and the effects, smooth motion, moved bars and sound extras leave the game's
   memory the same (but for the marks `mmxdos` puts in the code to be called there).
+- `tests/keys.txt` presses Ctrl, Alt and Delete when they aren't among the game's keys. The original hands them to the
+  PC's BIOS; the port goes on.
 - `tests/weapons.txt` fires every weapon, plain and charged, and tries the Hadouken; with `-v`, no difference.
 - Those play-throughs and the scripts in `tests/` run 90% of the lines of the C, and all but 26 of its 574 functions. What
   they don't reach was only tried with `-t`, below.
