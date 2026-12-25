@@ -17,7 +17,7 @@ struct entry { uint32_t addr; const char *name; void *fn; int returns; };
 #define RETURNS_void 0
 #define RETURNS_uint32_t 1
 #define ENTRY(addr, name, ret, args) { addr, #name, (void *)name, RETURNS_##ret },
-static const struct entry entries[] = { ROUTINES(ENTRY) { 0, 0, 0, 0 } };
+static const struct entry entries[] = { ROUTINES(ENTRY) ENEMY_ROUTINES(ENTRY) { 0, 0, 0, 0 } };
 
 /* Calls a routine with up to eight dword arguments; extra ones are ignored by the C (cdecl). */
 uint32_t rig_call(uint32_t addr, uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e,

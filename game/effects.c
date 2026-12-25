@@ -395,6 +395,7 @@ void object_0F_stun_field(uint32_t obj)
         U16(obj + OBJ_STEPS) = 0;
 }
 
+#ifndef PORT                            /* the port has it from match/enemies/, as those in enemies.c */
 /* A piece that rides on the object after it (or, flagged 0x19 bit 1, drifts up and left until
    it's above the screen), flipping between two of the stage's effect frames, with sound 0x32
    every fourth frame. Off unless flags bit 8. */
@@ -429,6 +430,7 @@ void enemy_0C_rotor(uint32_t obj)
     if (!(U8(obj + OBJ_TIMER) & 3))
         ASM(SOUND_PLAY, 0x32);
 }
+#endif
 
 /* A unit of energy from a pickup: to X until he's full (the pickup ends then), with a sound;
    then to the first store below 0xE (the pickup ends when one fills, or with less than 6 units

@@ -6,15 +6,23 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 file(GLOB ENGINE CONFIGURE_DEPENDS engine/*.c)          # from match/, by tools/port_c.py
+file(GLOB ENEMIES CONFIGURE_DEPENDS engine/enemies/*.c) # from match/enemies/, by tools/port_enemies.py
 
 # the game's memory is one block read as bytes, words and dwords
 add_library(game STATIC cpu.c exe.c machine.c vga.c sound.c music.c opl.c state.c wide.c extras.c stretch.c rich.c visual.c tracks.c midi.c pack.c decoders/decoders.c decoders/mp3.c decoders/images.c decoders/soundfont.c script.c log.c cgame.c
-  ../game/effects.c ../game/enemies.c ../game/map.c ../game/objects.c ../game/player.c
-  ../game/sprites.c ../game/video.c ../game/view.c ${ENGINE})
+  ../game/effects.c ../game/map.c ../game/objects.c ../game/player.c
+  ../game/sprites.c ../game/video.c ../game/view.c ${ENGINE} ${ENEMIES})
 if(MSVC)
   message(FATAL_ERROR "Build with GCC or Clang (on Windows: MSYS2/MinGW-w64)")
 endif()
 set_source_files_properties(${ENGINE} PROPERTIES COMPILE_OPTIONS "-Wno-type-limits;-Wno-restrict;-Wno-implicit-fallthrough;-Wno-sign-compare;-Wno-unused-variable;-Wno-unused-parameter;-Wno-unused-value;-Wno-unused-but-set-variable")
+set_source_files_properties(${ENEMIES} PROPERTIES COMPILE_OPTIONS "-funsigned-char;-Wno-parentheses;-Wno-unused-parameter;-Wno-unused-but-set-variable;-Wno-implicit-fallthrough;-Wno-misleading-indentation;-Wno-sign-compare")
+# for mmxdos-check -t: it sets enemies to states they never get to, where the original reads past an array of
+# its own; stopped at once, that is told from a difference
+option(BOUNDS "stop the enemies past the end of an array (for mmxdos-check -t)" OFF)
+if(BOUNDS)
+  set_property(SOURCE ${ENEMIES} APPEND PROPERTY COMPILE_OPTIONS "-fsanitize=bounds;-fsanitize-undefined-trap-on-error")
+endif()
 set_source_files_properties(try.c PROPERTIES COMPILE_OPTIONS -Wno-missing-field-initializers)
 set_source_files_properties(decoders/decoders.c decoders/mp3.c decoders/images.c decoders/soundfont.c PROPERTIES COMPILE_OPTIONS -w)
 target_compile_options(game PUBLIC -Wall -Wextra -fno-strict-aliasing -fwrapv -Wno-cast-function-type)

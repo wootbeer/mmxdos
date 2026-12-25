@@ -231,10 +231,7 @@ int view_gives_way(uint32_t obj);
     X(0x023197, object_draw,        void,     (uint32_t obj, uint32_t priority)) \
     X(0x01BC6D, sprite_list_4,      uint32_t, (uint32_t x, uint32_t y, uint32_t obj, uint32_t frame)) \
     X(0x01BCC9, meter_draw,         void,     (int32_t x, int32_t y, int32_t units, int32_t max, uint32_t frame)) \
-    X(0x04FB6F, enemy_0C_rotor, void,    (uint32_t obj)) \
     X(0x022BE5, energy_pickup_update, void,   (uint32_t obj)) \
-    X(0x0592CB, scripted_group_update, void,  (uint32_t obj)) \
-    X(0x04BD48, bomb_update,        void,     (uint32_t obj)) \
     X(0x0192D1, player_hurt,        void,     (void)) \
     X(0x01D7C5, buster_shot_update, void,     (uint32_t obj)) \
     X(0x023226, object_00_explosion,     void,     (uint32_t obj)) \
@@ -293,6 +290,17 @@ int view_gives_way(uint32_t obj);
     X(0x025D5C, object_33_penguin_ice_bouncing,     void,     (uint32_t obj)) \
     X(0x024653, object_14_tortoise_grenade,     void,     (uint32_t obj)) \
     X(0x025026, object_24_capsule_drop_2,     void,     (uint32_t obj)) \
+    X(0x0232A1, object_01_debris,     void,     (uint32_t obj)) \
+    X(0x0234C2, object_04_smoke,     void,     (uint32_t obj)) \
+    X(0x023ABF, object_06_missile_trail,     void,     (uint32_t obj)) \
+    X(0x023B37, object_07_piece_landing,     void,     (uint32_t obj)) \
+    X(0x022A56, map_copy_area,      void,     (int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t layer))
+
+/* The enemies in enemies.c: the port has those from match/enemies/ (port/engine/enemies/). */
+#define ENEMY_ROUTINES(X) \
+    X(0x04FB6F, enemy_0C_rotor, void,    (uint32_t obj)) \
+    X(0x0592CB, scripted_group_update, void,  (uint32_t obj)) \
+    X(0x04BD48, bomb_update,        void,     (uint32_t obj)) \
     X(0x05591D, enemy_04_shot,    void,     (uint32_t obj)) \
     X(0x04F742, enemy_0A_falling_piece,    void,     (uint32_t obj)) \
     X(0x04F62E, enemy_09_missile,    void,     (uint32_t obj)) \
@@ -309,15 +317,13 @@ int view_gives_way(uint32_t obj);
     X(0x04EB07, enemy_07_bee_blader,    void,     (uint32_t obj)) \
     X(0x04BF13, enemy_1A_gun_volt,    void,     (uint32_t obj)) \
     X(0x054748, enemy_01_gun_car,    void,     (uint32_t obj)) \
-    X(0x05AEF8, enemy_0D_breaking_floor,    void,     (uint32_t obj)) \
-    X(0x0232A1, object_01_debris,     void,     (uint32_t obj)) \
-    X(0x0234C2, object_04_smoke,     void,     (uint32_t obj)) \
-    X(0x023ABF, object_06_missile_trail,     void,     (uint32_t obj)) \
-    X(0x023B37, object_07_piece_landing,     void,     (uint32_t obj)) \
-    X(0x022A56, map_copy_area,      void,     (int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t layer))
+    X(0x05AEF8, enemy_0D_breaking_floor,    void,     (uint32_t obj))
 
 #define DECLARE(addr, name, ret, args) ret name args;
 ROUTINES(DECLARE)
+#ifndef PORT
+ENEMY_ROUTINES(DECLARE)
+#endif
 #undef DECLARE
 
 /* The stage's frames: a set's first frame (a variable, in FRAME_SIZE units) + first. */

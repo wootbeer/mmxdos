@@ -5,9 +5,9 @@ the game: nothing of it is in here.
 
 ## How it works
 It is one game made of two kinds of routines:
-- the ones that are C already run as C: 530. 125 were written for it ([game/](../game)), 265 are made from the
-  byte-matching source ([match/](../match)) by `tools/port_c.py`, and 140, the other enemies and the bosses,
-  are read back from the machine code by `tools/port_asm.py` (both in `engine/`);
+- the ones that are C already run as C: 530. 105 were written for it ([game/](../game)), 265 are made from the
+  byte-matching source ([match/](../match)) by `tools/port_c.py`, and 160, the enemies and the bosses, are that
+  source as it is written, but for its pointers, by `tools/port_enemies.py` (both in `engine/`);
   62 of them wait for something (a tick, a key, the end of a fade) or call one that does: the menus, the opening,
   the ending, the loaders, the main loop (`engine/waits_*.c`). They go back to the interpreter at every call and wait,
   and keep their variables on the game's own stack, so a save state can be made in the middle of any;
@@ -27,7 +27,7 @@ the same memory, laid out as the original's.
 | `opl.c` | the sound chip they play on: a Yamaha OPL3, as on a Sound Blaster Pro 2 or 16 |
 | `cgame.c` | the C routines, by address |
 | `engine/` | routines made from `match/`: X, his weapons, the objects, the stages, sound. Not edited: change `match/` and run `tools/port_c.py` (needs pycparser and your `MMXRUN.EXE`) |
-| `engine/enemies_*.c` | the enemies and bosses, made by `tools/port_asm.py` from your `MMXRUN.EXE`. It's C that does the same, not the source as it was: the enemies are named by type ([ENEMIES.md](../docs/ENEMIES.md)), their working variables by what's read into them, and there are `goto`s. Not edited either |
+| `engine/enemies/` | the enemies and bosses ([ENEMIES.md](../docs/ENEMIES.md)): a file each, `match/enemies/` with its names and comments, where only the pointers kept in the game's memory are written another way (`port.h` tells how) and `view_left` and `view_right` move the Wide mode's edges. Not edited, but for `port.h`: change `match/enemies/` and run `tools/port_enemies.py` |
 | `main.c` | the window, the sound device, keyboard, gamepads |
 | `settings.c` | the settings: `mmxdos.ini` and the command line |
 | `menu.c` | the settings menu |
@@ -313,7 +313,11 @@ python3 rig/run.py -f 2040 -i tests/highway.txt                  # the same
   isn't followed: it gets 0.
 - `-t -LIVES` does it for the enemies the way they live: each is woken with X near, then called 240 times,
   each time from where the last call left it, with things happening to it in between (X moves, it's hit, its
-  state or step changes). Over 400,000 calls, no difference; 93% of the lines in `enemies_*.c` have been run.
+  state or step changes). For the enemies, build it with `cmake -DBOUNDS=ON`: some of what's tried the game never
+  does (a fourth bomb of three), and there the original goes on with whatever is on its stack; the C is stopped
+  instead, and the try left out or named as `past the end of an array`. Over 290,000 tries, no difference; in
+  100,000 calls of lives, five places that no play comes to (an array's end, a set of sprites that isn't one). What they are tried with is from the machine code
+  (`tools/port_asm.py`).
   Loading files and the dialogue are left out of it.
 - Still the original's: most of the hand-written assembly (the screen, fades, unpacking), and what isn't in `match/` yet.
 - With the C on, a long run ends elsewhere than the original's: the C takes none of the game's clock,

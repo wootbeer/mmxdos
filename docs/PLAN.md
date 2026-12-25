@@ -51,12 +51,12 @@ native program on that C with the extras.
       Features go in a folder of their own; `decomp/` and `match/` stay the game as it was
 - [x] The byte-matching C runs in the port too: `tools/port_c.py` turns `match/` into `port/engine/` (203
       routines that aren't in `game/` and don't wait), each tried against the original (`mmxdos-check -t`)
-- [x] All 120 enemy and boss types as C in the port: the 96 that were not C yet read back from the machine code by
-      `tools/port_asm.py` (140 routines with their helpers, `port/engine/enemies_*.c`), each tried against the original
+- [x] All 120 enemy and boss types as C in the port: `match/enemies/` with its names and comments, by
+      `tools/port_enemies.py` (160 routines with their helpers, `port/engine/enemies/`), each tried against the original
 - [x] Names for the enemies, their helpers and most of their variables ([ENEMIES.md](ENEMIES.md)); a few are marked not sure
 - [x] Names in the C that matches (`match/`): each enemy's state bits, parts and tables, and the numbers they all
       share (`match/names.h`: keys, flags, stages, weapons, sounds, objects, X's and the effects' frames)
-- [ ] The same names in the port's enemies, which `tools/port_asm.py` writes: their tables and working variables
+- [x] The same names in the port's enemies: they are now that same source, no longer read back from the machine code
 - [x] The routines that wait as C (menus, opening, ending, loaders, the main loop): 62, written by `tools/port_c.py` so
       that they can stop at any call or wait and go on later, save states and rewind too
 - [ ] Convert the game's routines to C (`game/`), the way mmdos-duo did. 125 routines so far:

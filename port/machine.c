@@ -11,6 +11,9 @@
 #include <dirent.h>
 #include <setjmp.h>
 #include <signal.h>
+#ifndef SIGTRAP
+#define SIGTRAP 5
+#endif
 #ifndef _WIN32
 #include <unistd.h>
 #endif
@@ -466,7 +469,7 @@ static void try_wild(int n)
         signal(n, SIG_DFL);
         return;
     }
-    try_long = n != SIGSEGV;
+    try_long = n == SIGSEGV ? 0 : n == SIGILL || n == SIGTRAP ? 2 : 1;
 #ifndef _WIN32
     sigset_t s;
     sigemptyset(&s);
@@ -480,7 +483,9 @@ void try_start(void)
 {
     int k;
     signal(SIGSEGV, try_wild);
+    signal(SIGILL, try_wild);           /* built with BOUNDS: see CMakeLists.txt */
 #ifndef _WIN32
+    signal(SIGTRAP, try_wild);
     signal(SIGALRM, try_wild);
 #endif
     for (k = 0; k < c_routines(); k++)
@@ -525,7 +530,7 @@ uint32_t try_call(int i, const uint32_t *args, int go_on)
             alarm(0);
 #endif
             in_check = 0;
-            broke = cpu_stopped ? cpu_why : try_long ? "no end" : "a wild address";
+            broke = cpu_stopped ? cpu_why : try_long == 2 ? "past the end of an array" : try_long ? "no end" : "a wild address";
             cpu_stopped = 0;
             a = 4;
             goto broken;

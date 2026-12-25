@@ -40,7 +40,7 @@ through yet. See [docs/PLAN.md](docs/PLAN.md).
   copy, with music, sound effects, keyboard, gamepad, a settings menu, save states and
   rewind, and optional screen filters, widescreen, game speed, cheats, visual effects, sound extras,
   General MIDI, your own music and art, and fixes for the original's own bugs. 530 routines run as C, among them every enemy and boss, the menus, the opening, the ending and the main loop
-  (`game/`, and `port/engine/`, made from `match/` and from the enemies' machine code), and the rest from your `MMXRUN.EXE`. All 13 stages have been played through to the credits, by a program that finds its own way (`tests/play/`), and the music plays note for note as its driver did.
+  (`game/`, and `port/engine/`, made from `match/`), and the rest from your `MMXRUN.EXE`. All 13 stages have been played through to the credits, by a program that finds its own way (`tests/play/`), and the music plays note for note as its driver did.
 - **Not matching yet:** 25 routines of the C in `match/`; each says at its top how many instructions are off. The port
   has all of them as C that does the same.
 - **Next:** play by people on real devices; releases to download.

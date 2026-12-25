@@ -1,12 +1,12 @@
-"""Routines that aren't C anywhere yet, read from the program's machine code into C for the port.
+"""The enemies' routines read back from the program's machine code, for what mmxdos-check -t tries them with.
 
-  python3 tools/port_asm.py          writes port/engine/enemies_*.c (needs pycparser, capstone and MMXRUN.EXE)
-  python3 tools/port_asm.py -p NAME  prints one
+  python3 tools/port_asm.py          writes port/engine/tries_enemies.inc (needs pycparser, capstone and MMXRUN.EXE)
+  python3 tools/port_asm.py -p NAME  prints one as C
 
-The enemies and bosses (045000-070FFF) that game/ doesn't have. The compiler's code is regular enough
-to be read back: the stack becomes arguments and locals, the registers expressions, the jumps if,
-while and switch. What it can't know is what the author called things: that's from
-decomp/symbols.txt, and what's left is a number. mmxdos-check -t tries each against the original.
+The enemies and bosses (045000-070FFF). The compiler's code is regular enough to be read back: the stack becomes
+arguments and locals, the registers expressions, the jumps if, while and switch. The port ran this C before
+match/enemies/ was done; now it has that (tools/port_enemies.py), and this says what each routine takes, uses and
+compares with, from the original itself.
 """
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -2329,6 +2329,7 @@ class Project(Tool):
     def __init__(self):
         super().__init__()
         mmx = open(os.path.join(ROOT, 'game', 'mmx.h')).read()
+        mmx = re.sub(r'#define ENEMY_ROUTINES.*?\n\n', '\n', mmx, flags=re.S)
         inc = open(os.path.join(ROOT, 'port', 'engine', 'engine.inc')).read()
         self.game = {}
         for a, n, ret, args in re.findall(r'X\((0x[0-9A-F]+),\s*(\w+),\s*(\w+),\s*\(([^)]*)\)\)', mmx):
@@ -2361,7 +2362,7 @@ class Project(Tool):
         self.addresses = set(self.names)
         self.used_names = set()
         funcs = [f for f in self.gen.funcs if 0x4508B <= f < 0x72000 and f in self.gen.ins]
-        self.todo = sorted(f for f in funcs if f not in self.game and f not in self.engine)
+        self.todo = sorted(f for f in funcs if f not in self.engine)
         self.table = {}
         for k in range(125):
             self.table.setdefault(self.img.u32(0x82E8E + 4 * k), k)
@@ -2428,7 +2429,23 @@ def one(job):
         text = t.whole()
         return f, text, calls, sorted(t.uses), sorted(t.numbers), None, max(t.parts, default=0), len(t.label_names)
     except No as e:
-        return f, None, {}, [], [], str(e), 0, 0
+        return f, None, {}, *mentions(p, f), str(e), 9, 0
+
+
+def mentions(p, f):
+    """what a routine that isn't written uses, and its numbers: as its instructions say"""
+    end = min([x for x in p.gen.funcs if x > f])
+    uses, nums = set(), set()
+    for v in range(f, end):
+        i = p.gen.ins.get(v)
+        if not i or i.mnemonic[0] == 'j' or i.mnemonic in ('call', 'push'):
+            continue
+        for bits, at in re.findall(r'(byte|word|dword) ptr \[(0x[0-9a-f]+)\]', i.op_str):
+            uses.add((int(at, 16), {'byte': 1, 'word': 2, 'dword': 4}[bits]))
+        m = re.search(r', (-?0x[0-9a-f]+|-?\d+)$', i.op_str)
+        if m and i.mnemonic in ('cmp', 'mov', 'and', 'or', 'test', 'add', 'sub'):
+            nums.add(int(m.group(1), 0))
+    return sorted(uses), sorted(nums)
 
 
 def r_calls(e, calls, mask=FULL, inside=False):
@@ -2475,47 +2492,18 @@ def main():
     write(p, sorted(out), returns)
 
 
-HEAD = """/* Made by tools/port_asm.py from the machine code of MMXRUN.EXE (%s): not to be edited. */
-#include "enemies.h"
-"""
-
-
 def write(p, out, returns):
     d = os.path.join(ROOT, 'port', 'engine')
-    files, entries, used, tries = {}, [], '', []
+    tries = []
     tried = open(os.path.join(d, 'tries.inc')).read()
     kind = int(re.search(r'\{ (\d+), 0x29F266,', tried).group(1))
     for f, text, calls, uses, nums, why, parts, labels in out:
-        if why:
-            continue
-        n, args = p.fnames[f], p.arguments(f)[0]
-        note = p.syms.get(f, ('', ''))[1]
-        files.setdefault('enemies_%X.c' % (f >> 15 << 3 >> 0 & 0xFF if False else f >> 16), []).append((f, '\n' + ('/* %s */\n' % note if note else '') + text))
-        used += text
-        m = returns.get(f, 0)
-        r = {0: 0, 0xFF: 3, 0xFFFF: 2, FULL: 1}[m]
-        sig = re.search(r'^(?:void|uint32_t) \w+(\(.*\))$', text, re.M).group(1)
-        entries.append('X(0x%06X, %s, %d, %s, %s)' % (f, n, r, 'uint32_t' if m else 'void', sig))
+        sig = re.search(r'^(?:void|uint32_t) \w+(\(.*\))$', text, re.M).group(1) if text else '(uint32_t obj)'
         nums = sorted({x & FULL for v in nums if v < 0x80000 or v > 0xFFFF0000 for x in (v - 1, v, v + 1)})
         nums = [x for x in nums if x < 0x10000 or x > 0xFFFF0000]
         uses = [(a, s) for a, s in uses if s and a >= 0x80000 and a < 0x3A0000 and not 0x2AFE67 + 0x1D == a]
         isobj = ['%d' % (kind if ('obj' in x or 'other' in x) else 0) for x in sig[1:-1].split(', ')]
-        tries.append((n, isobj, uses, nums, parts))
-    for old in os.listdir(d):
-        if re.match(r'^enemies_[0-9A-F]+\.c$', old):
-            os.remove(os.path.join(d, old))
-    for name, texts in files.items():
-        texts.sort()
-        open(os.path.join(d, name), 'w').write(HEAD % ('%06X-' % texts[0][0] + '%06X' % texts[-1][0]) + ''.join(x for _, x in texts))
-    with open(os.path.join(d, 'enemies.inc'), 'w') as o:
-        o.write('/* Made by tools/port_asm.py: the routines, by address; what they return as in engine.inc */\n')
-        o.write('\n'.join(entries) + '\n')
-    words = set(re.findall(r'\b[A-Z][A-Z0-9_]+\b', used))
-    with open(os.path.join(d, 'names.h'), 'w') as o:
-        o.write('/* Made by tools/port_asm.py: names from decomp/symbols.txt the enemies use */\n')
-        for n, a in sorted(p.new_names.items(), key=lambda x: x[1]):
-            if n in words:
-                o.write('#define %-24s 0x%06X\n' % (n, a))
+        tries.append((p.fnames[f], isobj, uses, nums, parts))
     with open(os.path.join(d, 'tries_enemies.inc'), 'w') as o:
         o.write('/* Made by tools/port_asm.py, for mmxdos-check -t: as tries.inc */\n')
         for n, isobj, uses, nums, parts in tries:

@@ -11,8 +11,6 @@ typedef uint32_t (*routine)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, ui
 #define ENTRY(addr, name, ret, args) { addr, #name, (void *)name, RETURNS_##ret, #args },
 #define X(address, name, returns, args) uint32_t e_##name args;
 #include "engine/engine.inc"
-#undef X
-#define X(address, name, returns, type, args) type name args;
 #include "engine/enemies.inc"
 #undef X
 #define X(address, name, args) extern const uint32_t z_##name; void w_##name(uint32_t base);
@@ -24,9 +22,7 @@ const uint32_t waits_made = WAITS_MADE;
 static const struct { uint32_t address; const char *name; void *run; int returns; const char *args; } entries[] = {
     ROUTINES(ENTRY)
 #include "engine/engine.inc"            /* the ones from match/ */
-#undef X
-#define X(address, name, returns, type, args) { address, #name, (void *)name, returns, #args },
-#include "engine/enemies.inc"           /* the enemies, from the machine code */
+#include "engine/enemies.inc"           /* the enemies, from match/enemies/ */
 #undef X
 #define X(address, name, args) { address, #name, (void *)w_##name, WAITS, #args },
 #include "engine/waits.inc"             /* the ones that wait, from match/ */
