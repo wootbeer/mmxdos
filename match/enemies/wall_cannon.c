@@ -4,7 +4,7 @@
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern char wall_cannon_script[];
-extern int flash_type, wave_set;
+extern int scratch, wave_set;
 extern void drop_random_item(struct object *obj);
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern void wall_cannon_down(struct object *obj, long b);
@@ -45,10 +45,10 @@ void enemy_3A_wall_cannon(struct object *obj)
         me->flags.in_use = 1;
     else if (!me->flags.on_screen) {
         if (spawn_in_view(me) != 0) {
-            flash_type = me->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = me->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, me, 58, &stage_frames[wave_set], 3);
-            FLAGS_LOW(me) |= 0x8A;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             obj->state.all = 0;
             me->weapon = 3;
             obj->damage = 1;
@@ -100,7 +100,7 @@ void enemy_3A_wall_cannon(struct object *obj)
             if (me->steps <= (short)0) {
                 anim_goto(wall_cannon_script, obj, 0x8000);
                 me->aim_x = (!me->facing.all) ? (4) : (-4);
-                object_spawn(me, 41);
+                object_spawn(me, OBJ_WALL_CANNON_WAVE);
                 me->aim_x = 0;
                 me->state.b.s0 = 0;
             }
@@ -116,8 +116,8 @@ void enemy_3A_wall_cannon(struct object *obj)
         }
         object_hurt_player(me);
     } else {
-        object_spawn(me, 0);
+        object_spawn(me, OBJ_EXPLOSION);
         drop_random_item(me);
-        FLAGS(me) = 64;
+        FLAGS(me) = F_IN_USE;
     }
 }

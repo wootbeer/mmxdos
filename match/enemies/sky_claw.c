@@ -4,7 +4,7 @@
 extern int type_slots[];                /* objects in a group, by type */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
-extern int flash_type, skyclaw_set;
+extern int scratch, skyclaw_set;
 extern char sky_claw_script[];
 extern void drop_random_item(struct object *obj);
 extern void palette_set_band(int band, int count, int set);
@@ -27,13 +27,13 @@ void enemy_22_sky_claw(struct object *obj)
     part1 = &obj[1];
     part2 = &obj[2];
     if (!me->flags.on_screen) {
-        if (spawn_in_view(obj) != 0 || stage == 1) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+        if (spawn_in_view(obj) != 0 || stage == STAGE_LAUNCH_OCTOPUS) {
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, obj, 34, &stage_frames[skyclaw_set], 2);
             object_reset(part1, obj, 34, &stage_frames[skyclaw_set + 1], 0);
             object_reset(part2, obj, 34, &stage_frames[skyclaw_set + 4], 0);
-            FLAGS_LOW(me) |= 0x8A;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             part1->flags.drawn = 1;
             part2->flags.drawn = 1;
             part2->facing.all = 0;
@@ -44,15 +44,15 @@ void enemy_22_sky_claw(struct object *obj)
         }
     } else if (me->hits > (short)0) {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
         }
         if (me->state.b.s5) {
             if (me->y > obj->check_top) {
                 me->y -= 2;
             } else {
                 me->state.b.s5 = 0;
-                part2->flags.f14 = 1;
+                part2->flags.list_2 = 1;
             }
             object_set_frame(me, me->frame);
         } else if (AS_INT(me->state) & 0x11) {
@@ -64,7 +64,7 @@ void enemy_22_sky_claw(struct object *obj)
                 me->aim_x = 3;
             object_set_frame(me, &stage_frames[skyclaw_set]);
             if (player.x - 4 <= me->x && player.x + 4 >= me->x && player.y - 32 > me->y && me->state.b.s0
-                    && (!player.state.b.s3))
+                    && (!player.state.x.held))
                 me->state.b.s0 = 0;
             else if (me->state.b.s4 && me->steps > me->timer)
                 me->state.b.s4 = 0;
@@ -100,8 +100,8 @@ void enemy_22_sky_claw(struct object *obj)
                 break;
             case 3:
                 if (me->boxes[5] >= player.top && me->boxes[5] <= player.bottom) {
-                    if (me->boxes[4] >= player.left && me->boxes[4] <= player.right && (!player.state.b.s3)) {
-                        player.state.b.s3 = 1;
+                    if (me->boxes[4] >= player.left && me->boxes[4] <= player.right && (!player.state.x.held)) {
+                        player.state.x.held = 1;
                         me->state.b.s3 = 1;
                     }
                 }
@@ -120,7 +120,7 @@ void enemy_22_sky_claw(struct object *obj)
                 }
                 break;
             case 5:
-                if (player.state.b.s3)
+                if (player.state.x.held)
                     object_hurt_player(me);
                 me->hits = 0;
                 break;
@@ -136,19 +136,19 @@ void enemy_22_sky_claw(struct object *obj)
             player.y = me->boxes[5];
             player.steps = 2;
             *(((unsigned char *)(&player.status.all)) + 1) = 0;
-            *((unsigned char *)(&player.status.all)) &= 0xC0;
-            *((unsigned char *)(&player.status.all)) |= 0x10;
+            *((unsigned char *)(&player.status.all)) &= X_CHARGE;
+            *((unsigned char *)(&player.status.all)) |= X_AIR;
             player.speed_y = 0;
         }
     } else {
-        player.state.b.s3 = 0;
-        object_spawn(obj, 0);
+        player.state.x.held = 0;
+        object_spawn(obj, OBJ_EXPLOSION);
         drop_random_item(obj);
         for (i = 0; i < type_slots[obj->type]; i++) {
             FLAGS(&obj[i]) = 0;
             obj[i].state.all = 0;
         }
-        if (stage != 1)
+        if (stage != STAGE_LAUNCH_OCTOPUS)
             obj->flags.in_use = 1;
     }
 }

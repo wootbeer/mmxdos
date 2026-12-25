@@ -20,7 +20,7 @@ extern int sprite_list_2(int camera_x, int camera_y, struct object *obj, struct 
 extern int sprite_list_3(int camera_x, int camera_y, struct object *obj, struct frame *frame);
 extern void camera_update(int push_y);
 extern int camera_last_x, camera_last_y;
-extern int game_flags;                  /* 2: a restart point set; 8: the screen is going dark */
+extern int game_flags;                  /* G_ in names.h */
 extern int type_slots[];                /* how many objects in a type's group */
 extern struct { int dx, dy; } aim_directions[16];
 extern int restart_x, restart_y;
@@ -31,7 +31,7 @@ extern int stores_count, stores[];      /* X's energy stores (14 units each) */
 extern int weapon_energy[9];
 extern int lives;
 extern struct { unsigned short first, count; } type_bands[];   /* each type's palette bands */
-extern int flash_type;                  /* the type object_flash last flashed */
+extern int scratch;                  /* the type object_flash last flashed */
 
 /* a flags word written whole */
 #define FLAGS(o) (*(unsigned short *)&(o)->flags)
@@ -76,16 +76,16 @@ void enemies_update(void)
     }
 }
 
-/* after X has moved: the platforms and pushers (flags.f0) against him */
+/* after X has moved: the platforms and pushers (flags.solid) against him */
 void enemies_touch(void)
 {
     long i;
 
     player.flags.landed = 0;
-    if (!(AS_INT(player.status) & 0xE00) && !(AS_INT(player.state) & 0x18)) {
+    if (!(AS_INT(player.status) & X_CLIMBING) && !(AS_INT(player.state) & (X_HELD | X_GRABBED))) {
         touching = 1;
         for (i = 0; i < enemy_count; i++)
-            if (enemies[i].flags.f0)
+            if (enemies[i].flags.solid)
                 enemy_touch[enemies[i].type](&enemies[i]);
         touching = 0;
     }
@@ -99,15 +99,15 @@ void enemies_draw(void)
 
     for (i = 0; i < enemy_count; i++) {
         if (enemies[i].flags.drawn) {
-            if (enemies[i].flags.f14)
+            if (enemies[i].flags.list_2)
                 seen = sprite_list_2(camera_x, camera_y, &enemies[i], enemies[i].frame);
-            else if (enemies[i].flags.f15)
+            else if (enemies[i].flags.list_0)
                 seen = sprite_list_0(camera_x, camera_y, &enemies[i], enemies[i].frame);
-            else if (enemies[i].flags.f12)
+            else if (enemies[i].flags.list_3)
                 seen = sprite_list_3(camera_x, camera_y, &enemies[i], enemies[i].frame);
             else
                 seen = sprite_list_1(camera_x, camera_y, &enemies[i], enemies[i].frame);
-            if (!seen && enemies[i].flags.f13)
+            if (!seen && enemies[i].flags.once_seen)
                 enemies[i].flags.drawn = 0;
         }
     }
@@ -120,15 +120,15 @@ void drop_item(struct object *obj)
 
     r = rand() % 57;
     if (r < 14)
-        object_spawn(obj, 9);
+        object_spawn(obj, OBJ_LIFE_ENERGY_SMALL);
     else if (r < 28)
-        object_spawn(obj, 10);
+        object_spawn(obj, OBJ_LIFE_ENERGY_BIG);
     else if (r < 42)
-        object_spawn(obj, 11);
+        object_spawn(obj, OBJ_WEAPON_ENERGY_SMALL);
     else if (r < 56)
-        object_spawn(obj, 12);
+        object_spawn(obj, OBJ_WEAPON_ENERGY_BIG);
     else if (r == 56)
-        object_spawn(obj, 13);
+        object_spawn(obj, OBJ_EXTRA_LIFE);
 }
 
 /* the same out of 128: mostly none */
@@ -138,22 +138,22 @@ void drop_random_item(struct object *obj)
 
     r = rand() & 0x7F;
     if (r < 14)
-        object_spawn(obj, 9);
+        object_spawn(obj, OBJ_LIFE_ENERGY_SMALL);
     else if (r < 28)
-        object_spawn(obj, 10);
+        object_spawn(obj, OBJ_LIFE_ENERGY_BIG);
     else if (r < 42)
-        object_spawn(obj, 11);
+        object_spawn(obj, OBJ_WEAPON_ENERGY_SMALL);
     else if (r < 56)
-        object_spawn(obj, 12);
+        object_spawn(obj, OBJ_WEAPON_ENERGY_BIG);
     else if (r == 56)
-        object_spawn(obj, 13);
+        object_spawn(obj, OBJ_EXTRA_LIFE);
 }
 
 /* X stops falling or jumping, on a platform */
 #define PLAYER_LAND() \
-    if (AS_INT(player.status) & 0x1F) { \
-        player.status.all &= 0xDFE0; \
-        player.status.all |= 0x2000; \
+    if (AS_INT(player.status) & X_OFF_GROUND) { \
+        player.status.all &= NOT16(X_OFF_GROUND | X_LANDING); \
+        player.status.all |= X_LANDING; \
         player.timer = 0; \
         player.steps = 0; \
     }
@@ -168,13 +168,13 @@ void drop_random_item(struct object *obj)
 void sled_carry(struct object *obj)
 {
     PROBE_PLATFORM();
-    obj->flags.f11 = 0;
+    obj->flags.ridden = 0;
     if (last_bottom <= obj->last_top && player.bottom >= obj->top) {
         if (hitbox_collide(&player, obj)) {
             push_x = obj->last_speed_x;
             push_y = overlap_y;
             player.flags.landed = 1;
-            obj->flags.f11 = 1;
+            obj->flags.ridden = 1;
             PLAYER_LAND();
             layer_render(&player, 1, 0);
             player.x += push_x;
@@ -203,13 +203,13 @@ void sled_carry(struct object *obj)
 /* a platform against X; it stops his fall too */
 void platform_carry(struct object *obj)
 {
-    obj->flags.f11 = 0;
+    obj->flags.ridden = 0;
     if (last_bottom <= obj->last_top && player.bottom >= obj->top) {
         if (hitbox_collide(&player, obj)) {
             push_x = obj->last_speed_x;
             push_y = overlap_y;
             player.flags.landed = 1;
-            obj->flags.f11 = 1;
+            obj->flags.ridden = 1;
             PLAYER_LAND();
             player.speed_y = 0;
             layer_render(&player, 1, 0);
@@ -291,7 +291,7 @@ void block_carry(struct object *obj)
             push_x = obj->last_speed_x;
             push_y = overlap_y;
             player.flags.landed = 1;
-            obj->flags.f11 = 1;
+            obj->flags.ridden = 1;
             PLAYER_LAND();
             layer_render(&player, 1, 0);
             player.x += push_x;
@@ -302,9 +302,9 @@ void block_carry(struct object *obj)
         if (hitbox_collide(&player, obj)) {
             push_x = 0;
             push_y = overlap_y;
-            if (AS_INT(player.status) & 0x1F) {
-                player.status.all &= ~0x1F;
-                player.status.all |= 0x10;
+            if (AS_INT(player.status) & X_OFF_GROUND) {
+                player.status.all &= ~X_OFF_GROUND;
+                player.status.all |= X_AIR;
                 player.speed_y = 0;
             }
             layer_render(&player, 1, 0);
@@ -313,7 +313,7 @@ void block_carry(struct object *obj)
         }
     } else if (last_right <= obj->last_left && player.right >= obj->left) {
         if (hitbox_collide(&player, obj)) {
-            obj->flags.f9 = 1;
+            obj->flags.pushed = 1;
             push_x = overlap_x;
             push_y = 0;
             layer_render(&player, 1, 0);
@@ -322,7 +322,7 @@ void block_carry(struct object *obj)
         }
     } else if (last_left >= obj->last_right && player.left <= obj->right) {
         if (hitbox_collide(&player, obj)) {
-            obj->flags.f9 = 1;
+            obj->flags.pushed = 1;
             push_x = overlap_x;
             push_y = 0;
             layer_render(&player, 1, 0);
@@ -336,13 +336,13 @@ void block_carry(struct object *obj)
 void ledge_carry(struct object *obj)
 {
     PROBE_PLATFORM();
-    obj->flags.f11 = 0;
+    obj->flags.ridden = 0;
     if (last_bottom <= obj->last_top && player.bottom >= obj->top) {
         if (hitbox_collide(&player, obj)) {
             push_x = obj->last_speed_x;
             push_y = overlap_y;
             player.flags.landed = 1;
-            obj->flags.f11 = 1;
+            obj->flags.ridden = 1;
             PLAYER_LAND();
             player.x += push_x;
             player.y += push_y;
@@ -358,7 +358,7 @@ void platform_carry_objects(struct object *obj)
 {
     long i;
 
-    obj->flags.f11 = 0;
+    obj->flags.ridden = 0;
     for (i = 0; i < enemy_count; i++)
         if (&enemies[i] != obj && enemies[i].flags.on_screen)
             object_ride(obj, &enemies[i]);
@@ -373,7 +373,7 @@ void object_ride(struct object *platform, struct object *rider)
         rider->x += push_x;
         rider->y += push_y;
         object_set_frame(rider, rider->frame);
-        platform->flags.f11 = 1;
+        platform->flags.ridden = 1;
         rider->flags.landed = 1;
     }
 }
@@ -518,11 +518,11 @@ short object_hurt_player(struct object *obj)
 {
     short hit;
 
-    if ((player.type == 3 || player.type == 0x11 || player.type == 0x15)
-        && !(AS_INT(player.flags) & 0x120)) {
+    if ((player.type == XT_PLAY || player.type == XT_FROZEN_2 || player.type == XT_TRAPPED)
+        && !(AS_INT(player.flags) & (F_HURT | F_SHIELDED))) {
         hit = hitbox_collide(&player, obj);
-        if ((short)(hit & 2)) {
-            player.state = hit & 0x80;
+        if ((short)(hit & MET_SPIKES)) {
+            player.state = hit & X_HURT_LEFT;
             player.flags.hurt = 1;
             if (upgrades.body)
                 player.hits -= (obj->damage + 1) >> 1;
@@ -540,8 +540,8 @@ short object_hurt_player_box(struct object *obj)
     long left, right, top, bottom;
     short hit;
 
-    if ((player.type == 3 || player.type == 0x11 || player.type == 0x15)
-        && !(AS_INT(player.flags) & 0x120)) {
+    if ((player.type == XT_PLAY || player.type == XT_FROZEN_2 || player.type == XT_TRAPPED)
+        && !(AS_INT(player.flags) & (F_HURT | F_SHIELDED))) {
         left = obj->left;
         right = obj->right;
         top = obj->top;
@@ -555,8 +555,8 @@ short object_hurt_player_box(struct object *obj)
         obj->right = right;
         obj->top = top;
         obj->bottom = bottom;
-        if ((short)(hit & 2)) {
-            player.state = hit & 0x80;
+        if ((short)(hit & MET_SPIKES)) {
+            player.state = hit & X_HURT_LEFT;
             player.flags.hurt = 1;
             if (upgrades.body)
                 player.hits -= (obj->damage + 1) >> 1;
@@ -586,7 +586,7 @@ short spawn_in_view(struct object *spot)
          || camera_last_y - 32 > spot->spawn_y || camera_last_y + 231 < spot->spawn_y)
         && camera_x - 32 <= spot->spawn_x && camera_x + 351 >= spot->spawn_x
         && camera_y - 32 <= spot->spawn_y && camera_y + 231 >= spot->spawn_y
-        && !(game_flags & 8))
+        && !(game_flags & G_HELD))
         return 1;
     return 0;
 }
@@ -596,7 +596,7 @@ short spawn_in_view_x(struct object *spot, short again)
 {
     if ((camera_last_x - 32 > spot->spawn_x || camera_last_x + 351 < spot->spawn_x || again)
         && camera_x - 32 <= spot->spawn_x && camera_x + 351 >= spot->spawn_x
-        && !(game_flags & 8))
+        && !(game_flags & G_HELD))
         return 1;
     return 0;
 }
@@ -608,7 +608,7 @@ short object_despawn_off(struct object *obj, struct object *group)
 
     if (obj->flags.on_screen
         && (camera_x - 64 > obj->x || camera_x + 383 < obj->x || camera_y - 64 > obj->y
-            || camera_y + 263 < obj->y || game_flags & 8)) {
+            || camera_y + 263 < obj->y || game_flags & G_HELD)) {
         if (group)
             for (i = 0; i < type_slots[group->type]; i++) {
                 FLAGS(&group[i]) = 0;
@@ -624,7 +624,7 @@ short object_despawn_off_x(struct object *obj, struct object *group)
     long i;
 
     if (obj->flags.on_screen
-        && (camera_x - 64 > obj->x || camera_x + 383 < obj->x || game_flags & 8)) {
+        && (camera_x - 64 > obj->x || camera_x + 383 < obj->x || game_flags & G_HELD)) {
         if (group)
             for (i = 0; i < type_slots[group->type]; i++) {
                 FLAGS(&group[i]) = 0;
@@ -638,7 +638,7 @@ short object_despawn_off_x(struct object *obj, struct object *group)
 short object_near_view(struct object *obj)
 {
     if (camera_x - 64 > obj->x || camera_x + 383 < obj->x || camera_y - 64 > obj->y
-        || camera_y + 263 < obj->y || game_flags & 8)
+        || camera_y + 263 < obj->y || game_flags & G_HELD)
         return 0;
     return 1;
 }
@@ -673,8 +673,8 @@ void object_flash(struct object *obj)
 
     if (obj->flags.hurt && obj->count != (short)0) {
         if (!(AS_INT(obj->count) & 2)) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
         } else {
             first = type_bands[obj->type].count * 16;
             for (i = 0; i < 16; i++)
@@ -688,7 +688,7 @@ void checkpoint_touch(struct object *obj)
 {
     if (player.x >= obj->range_left && player.x <= obj->range_right
         && player.y >= obj->check_top && player.y <= obj->check_bottom) {
-        game_flags |= 2;
+        game_flags |= G_HALFWAY;
         restart_x = obj->spawn_x - 8;
         restart_y = obj->spawn_y;
         FLAGS(obj) = 0;
@@ -703,7 +703,7 @@ void energy_pickup_update(struct object *obj)
     short hit;
 
     if (!obj->flags.on_screen) {
-        FLAGS(obj) |= 0x88;
+        FLAGS(obj) |= F_DRAWN | F_ON_SCREEN;
         obj->state &= ~0x20;
         object_reset(obj, obj, obj->type, &fx_frames[49], 0);
         obj->timer = 0;
@@ -717,8 +717,8 @@ void energy_pickup_update(struct object *obj)
             obj->timer = 2;
         if (hitbox_collide(&player, obj)) {
             obj->steps = 1;
-            sound_play(30);
-        } else if (weapon == 7) {
+            sound_play(SND_ENERGY);
+        } else if (weapon == BOOMERANG_CUTTER) {
             for (hit = 0, i = 0; i < 3; i++)
                 if (player_shots[i].flags.on_screen
                     && (hit = hitbox_collide(&player_shots[i], obj))) {
@@ -733,16 +733,16 @@ void energy_pickup_update(struct object *obj)
             player.hits++;
             if (player.hits == player_energy_max)
                 FLAGS(obj) = 0;
-            sound_play(30);
+            sound_play(SND_ENERGY);
         } else {
             for (i = 0; i < stores_count; i++)
                 if (stores[i] < 14) {
                     stores[i]++;
                     if (stores[i] == 14) {
-                        sound_play(32);
+                        sound_play(SND_TANK_FULL);
                         FLAGS(obj) = 0;
                     } else
-                        sound_play(31);
+                        sound_play(SND_TANK_FILLS);
                     break;
                 }
             if (obj->count < (short)6)
@@ -760,7 +760,7 @@ void weapon_pickup_update(struct object *obj)
     short hit;
 
     if (!obj->flags.on_screen) {
-        FLAGS(obj) |= 0x88;
+        FLAGS(obj) |= F_DRAWN | F_ON_SCREEN;
         obj->state &= ~0x20;
         object_reset(obj, obj, obj->type, &fx_frames[56], 0);
         obj->timer = 0;
@@ -774,8 +774,8 @@ void weapon_pickup_update(struct object *obj)
             obj->timer = 0;
         if (hitbox_collide(&player, obj)) {
             obj->steps = 1;
-            sound_play(30);
-        } else if (weapon == 7) {
+            sound_play(SND_ENERGY);
+        } else if (weapon == BOOMERANG_CUTTER) {
             for (hit = 0, i = 0; i < 3; i++)
                 if (player_shots[i].flags.on_screen
                     && (hit = hitbox_collide(&player_shots[i], obj))) {
@@ -788,12 +788,12 @@ void weapon_pickup_update(struct object *obj)
     } else if (obj->count > (short)0) {
         if (weapon_energy[weapon] < 28) {
             weapon_energy[weapon]++;
-            sound_play(30);
+            sound_play(SND_ENERGY);
         } else {
             for (i = 1; i < COUNT(weapon_energy); i++)
                 if (weapon_energy[i] < 28) {
                     weapon_energy[i]++;
-                    sound_play(30);
+                    sound_play(SND_ENERGY);
                     break;
                 }
         }
@@ -809,7 +809,7 @@ void life_pickup_update(struct object *obj)
     short hit;
 
     if (!obj->flags.on_screen) {
-        FLAGS(obj) |= 0x88;
+        FLAGS(obj) |= F_DRAWN | F_ON_SCREEN;
         obj->state &= ~0x20;
         object_reset(obj, obj, obj->type, &fx_frames[59], 0);
         obj->timer = 0;
@@ -821,7 +821,7 @@ void life_pickup_update(struct object *obj)
             obj->timer = 0;
         if (hitbox_collide(&player, obj)) {
             obj->steps = 1;
-        } else if (weapon == 7) {
+        } else if (weapon == BOOMERANG_CUTTER) {
             for (hit = 0, i = 0; i < 3; i++)
                 if (player_shots[i].flags.on_screen
                     && (hit = hitbox_collide(&player_shots[i], obj))) {
@@ -834,7 +834,7 @@ void life_pickup_update(struct object *obj)
     } else {
         if (lives < 10)
             lives++;
-        sound_play(33);
+        sound_play(SND_EXTRA_LIFE);
         FLAGS(obj) = 0;
     }
 }

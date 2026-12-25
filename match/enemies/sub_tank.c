@@ -5,7 +5,7 @@ extern int tanks_got;                   /* sub tanks, a bit each */
 extern int bit_masks[];                 /* 1, 2, 4... */
 extern int stores[];                    /* energy stores, up to 0xE each */
 extern struct object player_shots[5];   /* X's three shots */
-extern int etank_set, stores_count, flash_type;
+extern int etank_set, stores_count, scratch;
 extern short hitbox_collide(struct object *a, struct object *b);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 extern short spawn_in_view(struct object *spot);
@@ -23,9 +23,9 @@ void enemy_64_sub_tank(struct object *obj)
         me->flags.in_use = 1;
     } else if (!me->flags.on_screen) {
         if ((!(tanks_got & bit_masks[stage])) && spawn_in_view(me) != 0) {
-            flash_type = me->type;
+            scratch = me->type;
             object_reset(me, me, 0x64, &stage_frames[etank_set], 0);
-            FLAGS_LOW(me) |= 0x88;
+            FLAGS_LOW(me) |= F_DRAWN | F_ON_SCREEN;
             me->steps = 0;
         }
     } else {
@@ -38,8 +38,8 @@ void enemy_64_sub_tank(struct object *obj)
             tanks_got |= bit_masks[stage];
             stores[stores_count] = 0;
             stores_count++;
-            sound_play(34);
-        } else if (weapon == 7) {
+            sound_play(SND_TANK_FOUND);
+        } else if (weapon == BOOMERANG_CUTTER) {
             for (n = 0; n < 3; n++) {
                 if (player_shots[n].flags.on_screen && hitbox_collide(&player_shots[n], me) != 0) {
                     me->x = player_shots[n].x;

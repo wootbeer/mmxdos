@@ -4,7 +4,7 @@
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern char metal_wing_script[];
-extern int wing_set, flash_type, camera_x;
+extern int wing_set, scratch, camera_x;
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern void object_spawn_at(struct object *obj, struct object *from, int dx, int dy, struct frame *frame);
 extern void anim_call(struct anim_step *script, struct object *obj, unsigned short label);
@@ -26,11 +26,11 @@ void enemy_43_metal_wing(struct object *obj)
         me->flags.in_use = 1;
     else if (!me->flags.on_screen) {
         if (spawn_in_view(obj) != 0 && obj->spawn_x > camera_x) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, obj, 67, &stage_frames[wing_set], 2);
             object_reset(part1, obj, 67, &stage_frames[wing_set + 1], 0);
-            FLAGS_LOW(me) |= 0x8A;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->state.all = 0;
             me->weapon = 1;
             me->hits = 2;
@@ -87,10 +87,10 @@ void enemy_43_metal_wing(struct object *obj)
                 spawner.facing.all = me->facing.all;
                 spawner.aim_x = 3;
                 spawner.aim_y = (rand() & 3) - 2;
-                object_spawn(&spawner, 4);
+                object_spawn(&spawner, OBJ_SMOKE);
             }
             if (((unsigned short)(map_attr_at(me->x, me->y, 1).all & 0x20F1)) != 0) {
-                object_spawn(me, 0);
+                object_spawn(me, OBJ_EXPLOSION);
                 FLAGS(me) = 0;
                 me->state.all = 0;
                 FLAGS(part1) = 0;

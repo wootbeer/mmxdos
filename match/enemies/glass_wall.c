@@ -1,7 +1,7 @@
 /* Glass wall: a glass wall, one hit. */
 #include "enemy.h"
 
-extern int flash_type;
+extern int scratch;
 extern void map_copy_area(int x, int y, int w, int h, int to_x, int to_y, int layer);
 extern short spawn_in_view(struct object *spot);
 
@@ -13,7 +13,7 @@ void enemy_66_glass_wall(struct object *obj)
 
     if (!obj->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
+            scratch = obj->type;
             obj->x = obj->spawn_x;
             obj->left = obj->x & (~15);
             obj->right = obj->left + 15;
@@ -21,7 +21,7 @@ void enemy_66_glass_wall(struct object *obj)
             obj->weapon = 1;
             obj->hits = 1;
             obj->steps = 0;
-            FLAGS_LOW(obj) |= 0x82;
+            FLAGS_LOW(obj) |= F_SHOOTABLE | F_ON_SCREEN;
         }
     } else if (obj->hits <= 0) {
         v2 = obj->spawn_y - 1;
@@ -32,9 +32,9 @@ void enemy_66_glass_wall(struct object *obj)
         spawner.x = obj->spawn_x;
         spawner.y = v2;
         spawner.facing.all = 0;
-        object_spawn(&spawner, 86);
+        object_spawn(&spawner, OBJ_GLASS_BREAKING);
         FLAGS(obj) = 0;
-        sound_play(39);
+        sound_play(SND_BREAK);
     } else if (!map_attr_at(obj->x, obj->y, 1).b.wall)
         FLAGS(obj) = 0;
 }

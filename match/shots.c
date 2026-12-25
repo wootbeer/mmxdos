@@ -39,18 +39,18 @@ short object_take_shots(struct object *shot, int weapon)
     nearest_distance = 0x7FFFFFFF;
     hit = 0;
     for (i = 0; i < enemy_count; i++) {
-        if (enemies[i].flags.f1 && enemies[i].hits > (short)0) {
+        if (enemies[i].flags.shootable && enemies[i].hits > (short)0) {
             if ((hit == 0 || hit == (short)2) && (touch = hitbox_collide(shot, &enemies[i]))) {
                 damage = weapon_damage[enemies[i].weapon][weapon];
                 if (damage >= 0) {
                     if (enemies[i].flags.hurt || (enemies[i].hits -= damage) > (short)0) {
                         if (enemies[i].weapon > (short)5) {
                             if (!hit_big_sound) {
-                                sound_play(0x25);
+                                sound_play(SND_HIT_BOSS);
                                 hit_big_sound = 1;
                             }
                         } else if (!hit_sound) {
-                            sound_play(0x24);
+                            sound_play(SND_HIT);
                             hit_sound = 1;
                         }
                         hit = 1;
@@ -60,7 +60,7 @@ short object_take_shots(struct object *shot, int weapon)
                         enemies[i].flags.hurt = 1;
                 } else {
                     if (!bounce_sound) {
-                        sound_play(0x23);
+                        sound_play(SND_CHANGED);
                         bounce_sound = 1;
                     }
                     hit = -1;
@@ -82,12 +82,12 @@ short object_take_shots(struct object *shot, int weapon)
                 if (hitbox_collide(shot, &objects[i])) {
                     hit = 2;
                     if (!hit_sound) {
-                        sound_play(0x24);
+                        sound_play(SND_HIT);
                         hit_sound = 1;
                     }
                     FLAGS(&objects[i]) = 0;
                 }
-            } else if (objects[i].flags.on_screen && objects[i].flags.f1
+            } else if (objects[i].flags.on_screen && objects[i].flags.shootable
                        && objects[i].hits > (short)0) {
                 if (hitbox_collide(shot, &objects[i])) {
                     damage = weapon_damage[objects[i].weapon][weapon];
@@ -95,11 +95,11 @@ short object_take_shots(struct object *shot, int weapon)
                         if (objects[i].flags.hurt || (objects[i].hits -= damage) > (short)0) {
                             if (objects[i].weapon > (short)5) {
                                 if (!hit_big_sound) {
-                                    sound_play(0x25);
+                                    sound_play(SND_HIT_BOSS);
                                     hit_big_sound = 1;
                                 }
                             } else if (!hit_sound) {
-                                sound_play(0x24);
+                                sound_play(SND_HIT);
                                 hit_sound = 1;
                             }
                             hit = 1;
@@ -110,7 +110,7 @@ short object_take_shots(struct object *shot, int weapon)
                             objects[i].flags.hurt = 1;
                     } else {
                         if (!bounce_sound) {
-                            sound_play(0x23);
+                            sound_play(SND_CHANGED);
                             bounce_sound = 1;
                         }
                         hit = -1;
@@ -145,7 +145,7 @@ void shot_fire(int weapon, int charge)
         charge = 0;
     }
     type = weapon * 4 + charge;
-    if (weapon == 4 && charge < 3)
+    if (weapon == FIRE_WAVE && charge < 3)
         n = 5;
     else
         n = 3;
@@ -172,7 +172,7 @@ void shots_update(void)
     hit_big_sound = 0;
     hit_sound = 0;
     bounce_sound = 0;
-    if (weapon == 2 && player.flags.f8 && charge_time < 960) {
+    if (weapon == CHAMELEON_STING && player.flags.shielded && charge_time < 960) {
         if (charge_time < 720) {
             palette_set_band(((frame_count >> 1) & 7) + 67, 8, 3);
             if (frame_parity & 1)
@@ -182,17 +182,17 @@ void shots_update(void)
             if ((unsigned char)(frame_parity & 3) == (unsigned char)3)
                 sprite_single_set = 0;
         }
-    } else if (player.flags.f8) {
+    } else if (player.flags.shielded) {
         palette_set_band(weapon_bands[weapon], 8, 3);
-        player.flags.f8 = 0;
+        player.flags.shielded = 0;
     }
-    if (weapon != 3 && (shield_playing || shield_sample > 8)) {
+    if (weapon != ROLLING_SHIELD && (shield_playing || shield_sample > 8)) {
         sound_stop(shield_sample);
         shield_sample = 8;
         shield_playing = 0;
     }
     for (i = 0; i < 5; i++)
-        if (game_flags & 0x8000)
+        if (game_flags & G_CAMERA_JUMPS)
             FLAGS(&player_shots[i]) = 0;
         else if (player_shots[i].flags.in_use)
             shot_types[player_shots[i].type](&player_shots[i]);
@@ -243,14 +243,14 @@ void buster_shot_update(struct object *shot)
     short hit;
 
     if (!shot->flags.on_screen) {
-        FLAGS(shot) |= 0xC0;
+        FLAGS(shot) |= F_IN_USE | F_ON_SCREEN;
         shot->x = player.boxes[4];
         shot->y = player.boxes[5];
         shot->facing = player.facing;
         object_set_frame(shot, &fx_frames[5]);
         sprite_list_2(camera_x, camera_y, shot, shot->frame);
-        sound_play(1);
-    } else if (!(AS_INT(shot->flags) & 0x30)) {
+        sound_play(SND_X_SHOT);
+    } else if (!(AS_INT(shot->flags) & (F_SPENT | F_HURT))) {
         for (hit = 0, i = 0; i < 10; i++) {
             shot->x += shot->facing.b.left ? -2 : 2;
             object_set_frame(shot, shot->frame);
@@ -260,16 +260,16 @@ void buster_shot_update(struct object *shot)
                 shot->facing.all ^= 0x80;
                 break;
             } else if (hit > 0) {
-                shot->flags.f4 = 1;
+                shot->flags.spent = 1;
                 shot->steps = 0;
                 if (hit > (short)1)
-                    object_spawn(shot, 8);
+                    object_spawn(shot, OBJ_SHOT_STOPPED);
                 break;
             }
         }
         if (!sprite_list_2(camera_x, camera_y, shot, shot->frame))
             FLAGS(shot) = 0;
-    } else if (shot->flags.f4) {
+    } else if (shot->flags.spent) {
         if (shot->steps < (short)6) {
             object_set_frame(shot, &fx_frames[(shot->steps >> 1) + 6]);
             shot->steps++;
@@ -294,7 +294,7 @@ void charge_1_update(struct object *shot)
     short hit;
 
     if (!shot->flags.on_screen) {
-        FLAGS(shot) |= 0xC0;
+        FLAGS(shot) |= F_IN_USE | F_ON_SCREEN;
         shot->timer = 0;
         shot->steps = 0;
         shot->x = player.boxes[4];
@@ -303,8 +303,8 @@ void charge_1_update(struct object *shot)
         shot->damage = 2;
         object_set_frame(shot, &fx_frames[12]);
         sprite_list_2(camera_x, camera_y, shot, shot->frame);
-        sound_play(2);
-    } else if (!shot->flags.f4) {
+        sound_play(SND_X_SHOT_1);
+    } else if (!shot->flags.spent) {
         push_x = 0;
         if (shot->steps >= (short)0 && shot->steps <= (short)7) {
             if (shot->facing.all == player.facing.all && shot->y == player.boxes[5])
@@ -325,13 +325,13 @@ void charge_1_update(struct object *shot)
             object_set_frame(shot, shot->frame);
             hit = object_take_shots(shot, 1);
             if (hit == (short)1) {
-                shot->flags.f4 = 1;
+                shot->flags.spent = 1;
                 shot->x = shot->boxes[4];
                 shot->y = shot->boxes[5];
                 shot->steps = 0;
                 break;
             } else if (hit < 0) {
-                object_spawn(shot, 0x49);
+                object_spawn(shot, OBJ_CHARGED_SHOT_STOPPED);
                 FLAGS(shot) = 0;
                 break;
             }
@@ -358,7 +358,7 @@ void charge_2_update(struct object *shot)
     short hit;
 
     if (!shot->flags.on_screen) {
-        FLAGS(shot) |= 0xC0;
+        FLAGS(shot) |= F_IN_USE | F_ON_SCREEN;
         shot->timer = 0;
         shot->steps = 0;
         shot->x = player.boxes[4];
@@ -367,8 +367,8 @@ void charge_2_update(struct object *shot)
         shot->damage = 3;
         object_set_frame(shot, &fx_frames[63]);
         sprite_list_2(camera_x, camera_y, shot, shot->frame);
-        sound_play(3);
-    } else if (!shot->flags.f4) {
+        sound_play(SND_X_SHOT_2);
+    } else if (!shot->flags.spent) {
         push_x = 0;
         if (shot->steps >= (short)0 && shot->steps <= (short)5) {
             if (shot->facing.all == player.facing.all && shot->y == player.boxes[5])
@@ -389,13 +389,13 @@ void charge_2_update(struct object *shot)
             object_set_frame(shot, shot->frame);
             hit = object_take_shots(shot, 3);
             if (hit == (short)1) {
-                shot->flags.f4 = 1;
+                shot->flags.spent = 1;
                 shot->x = shot->boxes[4];
                 shot->y = shot->boxes[5];
                 shot->steps = 0;
                 break;
             } else if (hit < 0) {
-                object_spawn(shot, 0x4A);
+                object_spawn(shot, OBJ_CHARGE_2_MARK);
                 FLAGS(shot) = 0;
                 break;
             }
@@ -433,7 +433,7 @@ void charge_3_update(struct object *shot)
     ring = &player_shots[4];
     if (!burst->flags.on_screen) {
         FLAGS(burst) = 0;
-        FLAGS(burst) |= 0xC0;
+        FLAGS(burst) |= F_IN_USE | F_ON_SCREEN;
         burst->type = shot->type;
         burst->timer = 0;
         burst->steps = 0;
@@ -444,7 +444,7 @@ void charge_3_update(struct object *shot)
         object_set_frame(burst, &fx_frames[73]);
         sprite_list_2(camera_x, camera_y, burst, burst->frame);
         FLAGS(ring) = 0;
-        FLAGS(ring) |= 0x80;
+        FLAGS(ring) |= F_ON_SCREEN;
         ring->timer = 0;
         ring->steps = 4;
         ring->x = player.boxes[4];
@@ -452,7 +452,7 @@ void charge_3_update(struct object *shot)
         ring->facing = player.facing;
         ring->damage = 5;
         FLAGS(balls[0]) = 0;
-        FLAGS(balls[0]) |= 0x80;
+        FLAGS(balls[0]) |= F_ON_SCREEN;
         balls[0]->timer = 0;
         balls[0]->steps = 0;
         balls[0]->count = 6;
@@ -461,7 +461,7 @@ void charge_3_update(struct object *shot)
         balls[0]->facing = player.facing;
         balls[0]->damage = 8;
         FLAGS(balls[1]) = 0;
-        FLAGS(balls[1]) |= 0x80;
+        FLAGS(balls[1]) |= F_ON_SCREEN;
         balls[1]->timer = 90;
         balls[1]->steps = 0;
         balls[1]->count = 8;
@@ -470,7 +470,7 @@ void charge_3_update(struct object *shot)
         balls[1]->facing = player.facing;
         balls[1]->damage = 8;
         FLAGS(balls[2]) = 0;
-        FLAGS(balls[2]) |= 0x80;
+        FLAGS(balls[2]) |= F_ON_SCREEN;
         balls[2]->timer = 225;
         balls[2]->steps = 0;
         balls[2]->count = 12;
@@ -478,8 +478,8 @@ void charge_3_update(struct object *shot)
         balls[2]->y = burst->boxes[9];
         balls[2]->facing = player.facing;
         balls[2]->damage = 8;
-        sound_play(4);
-    } else if (!burst->flags.f4) {
+        sound_play(SND_X_SHOT_3);
+    } else if (!burst->flags.spent) {
         if (burst->steps >= (short)0 && burst->steps <= (short)13) {
             burst->frame = &fx_frames[(burst->steps >> 1) + 73];
             burst->steps++;
@@ -505,14 +505,14 @@ void charge_3_update(struct object *shot)
             if (shooting < 2)
                 shooting = 2;
         } else
-            burst->flags.f4 = 1;
+            burst->flags.spent = 1;
     }
     for (hit = 0, i = 0; i < 3; i++) {
         if (balls[i]->flags.on_screen) {
-            if (!balls[i]->flags.f4) {
+            if (!balls[i]->flags.spent) {
                 if (balls[i]->count == (short)0) {
                     if ((short)(balls[i]->steps++ & 1) == (short)0) {
-                        object_spawn(balls[i], 0x2F);
+                        object_spawn(balls[i], OBJ_BUSTER_MARK);
                         balls[i]->x += balls[i]->facing.b.left ? -20 : 20;
                         if ((balls[i]->timer += 45) >= (short)360)
                             balls[i]->timer -= 360;
@@ -521,23 +521,23 @@ void charge_3_update(struct object *shot)
                     object_set_frame(balls[i], balls[i]->frame);
                     hit = object_take_shots(balls[i], 2);
                     if (hit == (short)1) {
-                        balls[i]->flags.f4 = 1;
+                        balls[i]->flags.spent = 1;
                         balls[i]->x = balls[i]->boxes[4];
                         balls[i]->y = balls[i]->boxes[5];
                         balls[i]->steps = 0;
                         break;
                     } else if (hit < 0) {
-                        object_spawn(shot, 0x4B);
-                        FLAGS(balls[i]) = 0xA0;
+                        object_spawn(shot, OBJ_CHARGE_3_MARK);
+                        FLAGS(balls[i]) = F_HURT | F_ON_SCREEN;
                         break;
                     }
                     if (!sprite_list_2(camera_x, camera_y, balls[i], balls[i]->frame))
-                        FLAGS(balls[i]) = 0xA0;
+                        FLAGS(balls[i]) = F_HURT | F_ON_SCREEN;
                 } else if (--balls[i]->count == (short)0) {
                     balls[i]->spawn_y = balls[i]->y + sin_deg(balls[i]->timer) / 16;
                     object_set_frame(balls[i], &fx_frames[81]);
                     if (!sprite_list_2(camera_x, camera_y, balls[i], balls[i]->frame))
-                        FLAGS(balls[i]) = 0xA0;
+                        FLAGS(balls[i]) = F_HURT | F_ON_SCREEN;
                 }
             } else if (balls[i]->steps < (short)6) {
                 balls[i]->frame = &fx_frames[(balls[i]->steps >> 1) + 83];
@@ -545,7 +545,7 @@ void charge_3_update(struct object *shot)
                 object_set_frame(balls[i], balls[i]->frame);
                 sprite_list_3(camera_x, camera_y, balls[i], balls[i]->frame);
             } else
-                FLAGS(balls[i]) = 0xA0;
+                FLAGS(balls[i]) = F_HURT | F_ON_SCREEN;
         }
     }
     if (ring->flags.on_screen) {
@@ -557,11 +557,11 @@ void charge_3_update(struct object *shot)
         } else
             ring->steps--;
     }
-    if (burst->flags.f4 && balls[0]->flags.hurt && balls[1]->flags.hurt && balls[2]->flags.hurt) {
-        FLAGS(burst) &= ~0xD0;
-        FLAGS(ring) &= ~0x80;
-        FLAGS(balls[0]) &= ~0xB0;
-        FLAGS(balls[1]) &= ~0xB0;
-        FLAGS(balls[2]) &= ~0xB0;
+    if (burst->flags.spent && balls[0]->flags.hurt && balls[1]->flags.hurt && balls[2]->flags.hurt) {
+        FLAGS(burst) &= ~(F_SPENT | F_IN_USE | F_ON_SCREEN);
+        FLAGS(ring) &= ~F_ON_SCREEN;
+        FLAGS(balls[0]) &= ~(F_SPENT | F_HURT | F_ON_SCREEN);
+        FLAGS(balls[1]) &= ~(F_SPENT | F_HURT | F_ON_SCREEN);
+        FLAGS(balls[2]) &= ~(F_SPENT | F_HURT | F_ON_SCREEN);
     }
 }

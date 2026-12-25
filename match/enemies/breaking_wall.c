@@ -1,7 +1,7 @@
 /* Breaking wall: a wall that falls column by column, 32 hits. */
 #include "enemy.h"
 
-extern int flash_type;
+extern int scratch;
 extern void map_copy_area();
 extern short spawn_in_view(struct object *spot);
 
@@ -13,25 +13,25 @@ void enemy_65_breaking_wall(struct object *obj)
 
     if (!obj->flags.on_screen) {
         if (0 != spawn_in_view(obj)) {
-            flash_type = obj->type;
+            scratch = obj->type;
             obj->right = (obj->left = (obj->x = obj->spawn_x) & (~15)) + 15;
             obj->y = (obj->top = (obj->bottom = obj->spawn_y) - 1 + obj->check_top - obj->check_bottom) + obj->bottom >> 1;
             obj->weapon = 3;
             obj->hits = 32;
             obj->steps = 0;
-            FLAGS_LOW(obj) |= 0x82;
+            FLAGS_LOW(obj) |= F_SHOOTABLE | F_ON_SCREEN;
         }
     } else if ((short)0 >= obj->hits) {
-        if (obj->flags.f1) {
+        if (obj->flags.shootable) {
             h = (obj->check_bottom - obj->check_top >> 4) + 1;
             map_copy_area(32 + obj->spawn_x, obj->top, 1, h, obj->spawn_x, obj->top, (short)1);
-            obj->flags.f1 = 0;
+            obj->flags.shootable = 0;
         }
         if (obj->range_left <= obj->range_right) {
             if (obj->steps < (short)2) {
                 spawner.x = (rand() & 7) - 4 + obj->spawn_x;
                 spawner.y = obj->y + ((rand() & 0x1F) - 16);
-                object_spawn(&spawner, 0);
+                object_spawn(&spawner, OBJ_EXPLOSION);
             } else {
                 y = obj->spawn_y - 1;
                 h = obj->check_bottom - obj->check_top;

@@ -19,7 +19,7 @@ in a frame on the game's stack, so save states have them.
 import glob, os, re, subprocess, sys, tempfile, zlib
 from pycparser import c_parser, c_ast as A
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gen_asm import Image, load_symbols, ROOT
+from gen_asm import Image, load_aliases, load_symbols, ROOT
 
 OUT = os.path.join(ROOT, 'port', 'engine')
 
@@ -42,7 +42,7 @@ MENDED = {
     'sound_effects_toggle': ('', [('if (I32(0x92918) & 8) {', 'if (MENDS || I32(0x92918) & 8) {'),
                                   ('if ((I32(0x92918) & 8)', 'if ((MENDS || I32(0x92918) & 8)')]),
     'sound_stop': ('', [('(I32(0x92918) & 8)', '(MENDS || I32(0x92918) & 8)')]),
-    'type_41_update': ('''    /* a flare has burnt it: the original writes over that, and the oil stays */
+    'object_41_mammoth_oil': ('''    /* a flare has burnt it: the original writes over that, and the oil stays */
     if (MENDS && U16(obj + 0x1B) >> 7 & 1 && U16(obj + 0x19) == 1 && !I32(0x2B25E8 + (uint32_t)I16(obj + 0x79) * 8)) {
         U16(obj + 0x1B) = 0;
         I32(0x2B260C)--;
@@ -394,6 +394,7 @@ class File:
         k = int(t, 0) if not re.match(r'^0\d+$', t) else int(t, 8)
         self.numbers.setdefault(self.inside, set()).add(k)
         u = 'u' in v[len(t):].lower() or k > 0x7FFFFFFF
+        t = str(k) if k < 10 else t                             # names.h's 0x8 is the C's 8
         return E(t.replace('0X', '0x') + ('u' if u else ''), UINT if u else INT, const=k)
 
     def string(self, s):
@@ -496,6 +497,10 @@ class File:
                     pre, b = '%s %s = %s; ' % (ctype(b.ty), self.temp(), b.code), E('t%d' % self.temps, b.ty)
             elif a.se and (b.se or b.mem):
                 pre, a = '%s %s = %s; ' % (ctype(a.ty), self.temp(), a.code), E('t%d' % self.temps, a.ty)
+        if op in ('|', '<<', '&') and a.ty == b.ty == INT and None not in (a.const, b.const):    # names of bits
+            k = self.OPS[op](a.const, b.const)
+            if 0 <= k <= 0x7FFFFFFF:
+                return E(str(k) if k < 10 else '0x%X' % k, INT, const=k)
         pa, pb = a.ty[0] == 'ptr', b.ty[0] == 'ptr'
         if op in ('==', '!=', '<', '>', '<=', '>='):
             if pa or pb:
@@ -1170,6 +1175,7 @@ def main():
     for a, (name, note) in load_symbols().items():
         syms.setdefault(name, a)
     names = {a: n for n, a in syms.items()}
+    syms.update(load_aliases())
     game = set(re.findall(r'X\(0x[0-9A-F]+,\s*(\w+),', open(os.path.join(ROOT, 'game', 'mmx.h')).read()))
     paths = sorted(glob.glob(os.path.join(ROOT, 'match', '*.c')))
     every = set()

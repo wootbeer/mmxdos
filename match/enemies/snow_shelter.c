@@ -2,7 +2,7 @@
 #include "enemy.h"
 
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int shelter_set, flash_type;
+extern int shelter_set, scratch;
 extern void shelter_piece(int dx, int dy, struct frame *frame);
 extern void map_copy_area(int x, int y, int w, int h, int to_x, int to_y, int layer);
 extern void palette_set_band(int band, int count, int set);
@@ -15,7 +15,7 @@ void shelter_piece(int dx, int dy, struct frame *frame)
     spawner.frame = frame;
     spawner.aim_x = dx;
     spawner.aim_y = dy;
-    object_spawn(&spawner, 40);
+    object_spawn(&spawner, OBJ_DEBRIS_FALLING);
 }
 
 /* an igloo; breaks into pieces */
@@ -37,9 +37,9 @@ void enemy_62_snow_shelter(struct object *obj)
         me->flags.in_use = 1;
     } else if (!me->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-            FLAGS_LOW(me) |= 0x82;
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_ON_SCREEN;
             me->x = obj->spawn_x;
             me->left = me->x - 32;
             me->right = obj->spawn_x + 48;
@@ -103,9 +103,9 @@ void enemy_62_snow_shelter(struct object *obj)
         shelter_piece(4, -5, &stage_frames[shelter_set + 8]);
         shelter_piece(3, -4, &stage_frames[shelter_set + 8]);
         me->x -= 8;
-        object_spawn(me, 0);
+        object_spawn(me, OBJ_EXPLOSION);
         me->x += 32;
-        object_spawn(me, 0);
+        object_spawn(me, OBJ_EXPLOSION);
         FLAGS(me) = 0;
         me->state.all = 0;
         map_copy_area(0, 0, 6, 4, obj->spawn_x - 32, obj->spawn_y - 64, 1);

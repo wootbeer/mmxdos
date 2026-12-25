@@ -9,13 +9,13 @@ extern unsigned short x_posed;          /* X has his talking pose, set once a sc
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern int probe_w;                     /* layer_render's probe: w, then dx at 29F230, h 29F25C, dy 29F234 */
-extern unsigned char last_key;          /* scan code of the last key */
+extern unsigned char keys_held;          /* the keys held now: K_ in names.h */
 extern unsigned short camera_sliding;   /* (word) set while it slides there */
 extern int stages_done;                 /* a bit per stage beaten (0: the intro) */
-extern int light_next, room_right, sprites_loaded, flash_type, missile_set, dword_13EDD6[];
+extern int light_next, room_right, sprites_loaded, scratch, missile_set, dword_13EDD6[];
 extern unsigned short camera_free_y, octopus_steps_kept, land_hit, word_13EE0A[], word_13EDE6[],
         word_13EE00[];
-extern char launch_octopus_script[], data_292030[], data_291FD8[], data_288420[];
+extern char launch_octopus_script[], x_frame_73[], x_frame_72[], boss_bar_frame[];
 extern void music_play(int song, int loops), music_stop(void), music_set_volume(int volume, int ms);
 extern void palette_set_band(int band, int count, int set);
 extern void music_set_volume(int volume, int ms);
@@ -71,11 +71,11 @@ void enemy_45_launch_octopus(struct object *obj)
     if (!body->flags.on_screen) {
         if (player.x >= obj->range_left && player.x <= obj->range_right && player.y >= obj->check_top
                 && player.y <= obj->check_bottom && (!camera_sliding)) {
-            if ((!(stages_done & 0x2)) || stage > 8) {
-                flash_type = obj->type;
-                palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-                palette_set_band(type_bands[flash_type].first + 1, type_bands[flash_type].count + 1, 3);
-                palette_set_band(type_bands[flash_type].first + 2, type_bands[flash_type].count + 2, 3);
+            if ((!(stages_done & DONE(STAGE_LAUNCH_OCTOPUS))) || stage > 8) {
+                scratch = obj->type;
+                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+                palette_set_band(type_bands[scratch].first + 1, type_bands[scratch].count + 1, 3);
+                palette_set_band(type_bands[scratch].first + 2, type_bands[scratch].count + 2, 3);
                 object_reset(me, obj, 0x45, &stage_frames[missile_set + 3], 0);
                 object_reset(body, obj, 0x45, &stage_frames[missile_set], 33);
                 object_attach(part5, body, &stage_frames[missile_set + 19], 1);
@@ -84,7 +84,7 @@ void enemy_45_launch_octopus(struct object *obj)
                 object_attach(part2, body, &stage_frames[missile_set + 61], 4);
                 me->flags.drawn = 1;
                 me->state.all = 0;
-                FLAGS_LOW(body) |= 0x8A;
+                FLAGS_LOW(body) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
                 body->weapon = 12;
                 body->damage = 4;
                 body->state.all = 0;
@@ -96,9 +96,9 @@ void enemy_45_launch_octopus(struct object *obj)
                 part2->flags.drawn = 1;
                 camera_free = 0;
                 camera_free_y = 0;
-            } else if (player.type == 3) {
+            } else if (player.type == XT_PLAY) {
                 FLAGS(obj) = 0;
-                player.type = 9;
+                player.type = XT_BEAM_OUT;
             }
         }
     } else if (body->hits > (short)0) {
@@ -106,8 +106,8 @@ void enemy_45_launch_octopus(struct object *obj)
             anim_run(launch_octopus_script, obj);
             switch (anim_cmd) {
             case 1:
-                if (player.type == 3) {
-                    player.type = 18;
+                if (player.type == XT_PLAY) {
+                    player.type = XT_SCENE;
                     player.anim_step = 0;
                     x_posed = 0;
                     obj->anim_step++;
@@ -125,7 +125,7 @@ void enemy_45_launch_octopus(struct object *obj)
                 body->steps = 0;
                 break;
             case 17:
-                player.type = 3;
+                player.type = XT_PLAY;
                 music_play(2, 0);
                 break;
             case 10:
@@ -200,7 +200,7 @@ void enemy_45_launch_octopus(struct object *obj)
             case 18:
                 body->state.b.s15 = 0;
                 ((struct bit0 *) body->_0d)->b0 = 1;
-                player.type = 13;
+                player.type = XT_SHOW;
                 body->steps = 0;
                 body->timer = 0;
                 break;
@@ -221,14 +221,14 @@ void enemy_45_launch_octopus(struct object *obj)
                 break;
             case 9:
                 octopus_turn(obj);
-                flash_type = rand() & 0xFF;
-                if (flash_type < 24)
+                scratch = rand() & 0xFF;
+                if (scratch < 24)
                     anim_call(launch_octopus_script, obj, 0x8001);
-                else if (flash_type < 64)
+                else if (scratch < 64)
                     anim_call(launch_octopus_script, obj, 0x8002);
-                else if (flash_type < 120)
+                else if (scratch < 120)
                     anim_call(launch_octopus_script, obj, 0x8003);
-                else if (flash_type < 192)
+                else if (scratch < 192)
                     anim_call(launch_octopus_script, obj, 0x8004);
                 break;
             }
@@ -240,7 +240,7 @@ void enemy_45_launch_octopus(struct object *obj)
                 body->aim_x = 0;
                 body->aim_y = -1;
                 body->steps = 0;
-                player.type = 3;
+                player.type = XT_PLAY;
             }
             octopus_steps_kept = me->steps;
             me->state.b.s2 = 1;
@@ -253,7 +253,7 @@ void enemy_45_launch_octopus(struct object *obj)
             fish[0]->steps = 0;
             fish[0]->hits = 1;
             object_set_frame(fish[0], &stage_frames[missile_set + 42]);
-            FLAGS(fish[0]) |= 0x4008;
+            FLAGS(fish[0]) |= F_DRAWN | F_LIST_2;
             for (un = 1; un < (unsigned short)6; un++) {
                 fish[un]->x = body->x;
                 fish[un]->y = fish[un - 1]->bottom - stage_frames[missile_set + 42].top;
@@ -261,20 +261,20 @@ void enemy_45_launch_octopus(struct object *obj)
                 fish[un]->steps = 0;
                 fish[un]->hits = 1;
                 object_set_frame(fish[un], &stage_frames[missile_set + 42]);
-                FLAGS(fish[un]) |= 0x4008;
+                FLAGS(fish[un]) |= F_DRAWN | F_LIST_2;
             }
             body->state.b.s6 = 0;
             body->state.b.s7 = 1;
         } else if (body->state.b.s7) {
             for (un = 0; un < (unsigned short)6; un++) {
-                flash_type = fish[un]->steps >> 1;
+                scratch = fish[un]->steps >> 1;
                 fish[un]->steps++;
-                switch (flash_type) {
+                switch (scratch) {
                 case 0:
                     f = &stage_frames[missile_set + 42];
                     break;
                 case 2:
-                    if (fish[un]->steps == flash_type * 2)
+                    if (fish[un]->steps == scratch * 2)
                         fish[un]->facing.all ^= 0x80;
                 case 1:
                     f = &stage_frames[missile_set + 43];
@@ -290,7 +290,7 @@ void enemy_45_launch_octopus(struct object *obj)
                 object_set_frame(fish[un], f);
             }
             if (!fish[0]->steps)
-                sound_play(0x44);
+                sound_play(SND_SUCTION);
         } else if (body->state.b.s8) {
             for (un = 0; un < (unsigned short)6; un++)
                 FLAGS(fish[un]) = 0;
@@ -312,7 +312,7 @@ void enemy_45_launch_octopus(struct object *obj)
             }
             me->x += push_x;
             me->y += push_y;
-            if ((unsigned short)(land_hit & 4)) {
+            if ((unsigned short)(land_hit & MET_FLOOR)) {
                 object_set_frame(me, &stage_frames[missile_set + 1]);
                 body->state.all &= ~0x8001;
                 body->state.b.s15 = 1;
@@ -328,13 +328,13 @@ void enemy_45_launch_octopus(struct object *obj)
             if (body->steps > (short)27)
                 body->steps = 0;
         } else if (body->state.b.s12) {
-            flash_type = body->steps >> 2;
-            object_set_frame(body, &stage_frames[data_13EE60[flash_type][0] + missile_set]);
-            object_set_frame(me, &stage_frames[data_13EE60[flash_type][1] + missile_set]);
-            object_attach(part5, body, &stage_frames[missile_set + data_13EE60[flash_type][2]], 1);
-            object_attach(part1, body, &stage_frames[missile_set + data_13EE60[flash_type][3]], 2);
-            object_attach(part6, body, &stage_frames[data_13EE60[flash_type][4] + missile_set], 3);
-            object_attach(part2, body, &stage_frames[missile_set + data_13EE60[flash_type][5]], 4);
+            scratch = body->steps >> 2;
+            object_set_frame(body, &stage_frames[data_13EE60[scratch][0] + missile_set]);
+            object_set_frame(me, &stage_frames[data_13EE60[scratch][1] + missile_set]);
+            object_attach(part5, body, &stage_frames[missile_set + data_13EE60[scratch][2]], 1);
+            object_attach(part1, body, &stage_frames[missile_set + data_13EE60[scratch][3]], 2);
+            object_attach(part6, body, &stage_frames[data_13EE60[scratch][4] + missile_set], 3);
+            object_attach(part2, body, &stage_frames[missile_set + data_13EE60[scratch][5]], 4);
             body->steps++;
             if (body->steps > (short)71) {
                 body->state.b.s15 = 1;
@@ -342,15 +342,15 @@ void enemy_45_launch_octopus(struct object *obj)
             }
             if (body->hits > (short)32) {
                 body->hits = 1;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             } else if (body->hits < (short)32) {
                 body->hits++;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             }
         } else if (me->state.b.s2) {
             me->flags.drawn = 1;
-            flash_type = me->steps >> 2;
-            switch (flash_type) {
+            scratch = me->steps >> 2;
+            switch (scratch) {
             case 0:
                 if (me->steps == (short)0) {
                     dword_2B267A = part5->frame;
@@ -449,7 +449,7 @@ void enemy_45_launch_octopus(struct object *obj)
             land_hit = layer_render(me, 1, 1);
             me->x += push_x;
             me->y += push_y;
-            if ((unsigned short)(land_hit & 4)) {
+            if ((unsigned short)(land_hit & MET_FLOOR)) {
                 object_set_frame(me, &stage_frames[missile_set + 1]);
                 body->state.b.s4 = 0;
                 body->state.b.s15 = 1;
@@ -495,23 +495,23 @@ void enemy_45_launch_octopus(struct object *obj)
             }
         } else if (body->state.b.s1) {
             me->flags.drawn = 0;
-            player.state.b.s5 = 1;
+            player.state.x.pulled = 1;
             if (player.x > body->x) {
                 player.speed_x -= 3;
-                if (((unsigned char)(last_key & 1)) && player.speed_x < (-1))
+                if (((unsigned char)(keys_held & K_RIGHT)) && player.speed_x < (-1))
                     player.speed_x = -1;
             } else {
                 player.speed_x += 3;
-                if (((unsigned char)(last_key & 2)) && player.speed_x > 1)
+                if (((unsigned char)(keys_held & K_LEFT)) && player.speed_x > 1)
                     player.speed_x = 1;
             }
             body->y += body->aim_y;
-            flash_type = body->steps >> 2;
-            object_set_frame(body, &stage_frames[data_13EE10[flash_type][0] + missile_set]);
-            object_attach(part5, body, &stage_frames[data_13EE10[flash_type][1] + missile_set], 1);
-            object_attach(part1, body, &stage_frames[missile_set + data_13EE10[flash_type][2]], 2);
-            object_attach(part6, body, &stage_frames[missile_set + data_13EE10[flash_type][3]], 3);
-            object_attach(part2, body, &stage_frames[data_13EE10[flash_type][4] + missile_set], 4);
+            scratch = body->steps >> 2;
+            object_set_frame(body, &stage_frames[data_13EE10[scratch][0] + missile_set]);
+            object_attach(part5, body, &stage_frames[data_13EE10[scratch][1] + missile_set], 1);
+            object_attach(part1, body, &stage_frames[missile_set + data_13EE10[scratch][2]], 2);
+            object_attach(part6, body, &stage_frames[missile_set + data_13EE10[scratch][3]], 3);
+            object_attach(part2, body, &stage_frames[data_13EE10[scratch][4] + missile_set], 4);
             if (body->steps == (short)8)
                 body->facing.all ^= 0x80;
             if (body->steps == (short)20)
@@ -531,7 +531,7 @@ void enemy_45_launch_octopus(struct object *obj)
                 if (body->bottom >= obj->check_bottom && body->aim_y > 0)
                     body->aim_y = -4;
                 if (body->x - 16 <= player.x && body->x + 16 >= player.x && body->bottom - 8 <= player.y
-                        && body->bottom + 16 >= player.y && player.type == 3) {
+                        && body->bottom + 16 >= player.y && player.type == XT_PLAY) {
                     object_set_frame(body, &stage_frames[missile_set]);
                     object_spawn_at(me, body, 0, 0, &stage_frames[missile_set + 3]);
                     me->flags.drawn = 1;
@@ -543,13 +543,13 @@ void enemy_45_launch_octopus(struct object *obj)
             }
         } else if (((struct bit0 *) body->_0d)->b0) {
             me->flags.drawn = 0;
-            flash_type = body->steps >> 2;
-            object_set_frame(body, &stage_frames[missile_set + dword_13EDD6[flash_type] + 9]);
+            scratch = body->steps >> 2;
+            object_set_frame(body, &stage_frames[missile_set + dword_13EDD6[scratch] + 9]);
             player.x = body->boxes[4];
             player.y = body->boxes[5];
             body->steps++;
             if (body->steps <= (short)4) {
-                object_set_frame(&player, data_291FD8);
+                object_set_frame(&player, x_frame_72);
                 if (body->steps == (short)1) {
                     player.hits--;
                     if (player.hits <= (short)0) {
@@ -558,24 +558,24 @@ void enemy_45_launch_octopus(struct object *obj)
                         body->aim_x = 0;
                         body->aim_y = -1;
                         body->steps = 0;
-                        player.type = 3;
+                        player.type = XT_PLAY;
                     }
-                    sound_play(0x4B);
+                    sound_play(SND_OCTOPUS_LETS_GO);
                 }
             } else {
-                object_set_frame(&player, data_292030);
+                object_set_frame(&player, x_frame_73);
             }
             if (body->steps > (short)15)
                 body->steps = 0;
             body->timer++;
             if (body->timer > (short)64) {
-                if (((unsigned char)(rand() & 1)) && ((unsigned char)(last_key & 0x30))) {
+                if (((unsigned char)(rand() & 1)) && ((unsigned char)(keys_held & (K_JUMP_HELD | K_FIRE_HELD)))) {
                     ((struct bit0 *) body->_0d)->b0 = 0;
                     body->state.b.s15 = 1;
                     body->aim_x = 0;
                     body->aim_y = -1;
                     body->steps = 0;
-                    player.type = 3;
+                    player.type = XT_PLAY;
                 }
                 body->timer = 64;
             }
@@ -591,17 +591,17 @@ void enemy_45_launch_octopus(struct object *obj)
                 spawner.y = part5->boxes[5];
                 spawner.facing.all = body->facing.all ^ 0x80;
                 spawner.aim_x = (body->facing.b.left) ? (0) : (8);
-                object_spawn(&spawner, 0x30);
+                object_spawn(&spawner, OBJ_OCTOPUS_MISSILE);
                 spawner.x = part1->boxes[4];
                 spawner.y = part1->boxes[5];
                 spawner.facing.all = body->facing.all ^ 0x80;
                 spawner.aim_x = (body->facing.b.left) ? (8) : (0);
-                object_spawn(&spawner, 0x30);
+                object_spawn(&spawner, OBJ_OCTOPUS_MISSILE);
                 spawner.x = part6->boxes[4];
                 spawner.y = part6->boxes[5];
                 spawner.facing.all = body->facing.all ^ 0x80;
                 spawner.aim_x = (body->facing.b.left) ? (0) : (8);
-                object_spawn(&spawner, 0x30);
+                object_spawn(&spawner, OBJ_OCTOPUS_MISSILE);
                 spawner.x = part2->boxes[4];
                 spawner.y = part2->boxes[5];
                 spawner.facing.all = body->facing.all ^ 0x80;
@@ -609,8 +609,8 @@ void enemy_45_launch_octopus(struct object *obj)
                     spawner.aim_x = 8;
                 else
                     spawner.aim_x = 0;
-                object_spawn(&spawner, 0x30);
-                sound_play(0x4A);
+                object_spawn(&spawner, OBJ_OCTOPUS_MISSILE);
+                sound_play(SND_MISSILE);
             }
             body->steps++;
             if (body->steps > (short)51) {
@@ -682,24 +682,24 @@ void enemy_45_launch_octopus(struct object *obj)
             part2->flags.drawn = 1;
         }
         if (body->hits <= (short)32)
-            meter_draw(0x12C, 56, body->hits, 32, data_288420);
+            meter_draw(0x12C, 56, body->hits, 32, boss_bar_frame);
         object_flash(body);
         if ((!((struct bit0 *) body->_0d)->b0) || body->bottom - 8 > player.y)
             object_hurt_player(body);
-    } else if (!body->flags.f4) {
+    } else if (!body->flags.spent) {
         body->wreck_time = 0;
-        body->flags.f4 = 1;
-        player.type = 18;
+        body->flags.spent = 1;
+        player.type = XT_SCENE;
         player.anim_step = 0;
         x_posed = 0;
-        flash_type = obj->type;
-        palette_set_band(-1, type_bands[flash_type].count, 3);
-        palette_set_band(-1, type_bands[flash_type].count + 1, 3);
+        scratch = obj->type;
+        palette_set_band(-1, type_bands[scratch].count, 3);
+        palette_set_band(-1, type_bands[scratch].count + 1, 3);
         music_set_volume(0, 0x3E8);
     } else if (body->wreck_time < 96) {
         spawner.x = (rand() & 0x7F) - 64 + body->x;
         spawner.y = (rand() & 0x3F) - 32 + body->y;
-        object_spawn(&spawner, 0);
+        object_spawn(&spawner, OBJ_EXPLOSION);
         if (body->wreck_time < 32)
             light_next = (31 - body->wreck_time >> 1) + 16;
         else if (body->wreck_time == 48) {
@@ -718,14 +718,14 @@ void enemy_45_launch_octopus(struct object *obj)
             *((int *)(stage_scroll + 28)) = room_right;
             camera_free = 1;
             camera_free_y = 1;
-            part15->flags.f4 = 1;
+            part15->flags.spent = 1;
             sprites_loaded = ((int (*)()) stage_load_boss[stage])();
-            player.type = 3;
+            player.type = XT_PLAY;
             player.anim_step = 0;
             music_play(0, 0);
         } else {
-            stages_done |= 0x2;
-            player.type = 14;
+            stages_done |= DONE(STAGE_LAUNCH_OCTOPUS);
+            player.type = XT_WIN;
             player.anim_step = 0;
         }
     }

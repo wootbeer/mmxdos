@@ -3,7 +3,7 @@
 
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
-extern int flash_type, platform1_set, burner_set;
+extern int scratch, platform1_set, burner_set;
 extern char burner_platform_script[];
 extern void palette_set_band(int band, int count, int set);
 extern short spawn_in_view_x(struct object *spot, short again);
@@ -29,14 +29,14 @@ void enemy_24_burner_platform(struct object *obj)
     part3 = &obj[3];
     part4 = &obj[4];
     if (!part1->flags.on_screen) {
-        flash_type = obj->type;
-        palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+        scratch = obj->type;
+        palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
         object_reset(obj, obj, 36, &stage_frames[platform1_set + 5], 0);
         object_reset(part1, obj, 36, &stage_frames[platform1_set], 0);
         object_reset(part2, obj, 36, &stage_frames[platform1_set + 1], 0);
         object_reset(part3, obj, 36, &stage_frames[platform1_set + 2], 0);
         object_reset(part4, obj, 37, &stage_frames[burner_set], 6);
-        FLAGS_LOW(part1) |= 0x89;
+        FLAGS_LOW(part1) |= F_SOLID | F_DRAWN | F_ON_SCREEN;
         part1->weapon = 5;
         part4->flags.in_use = 1;
         obj->state.b.s15 = 1;
@@ -44,11 +44,11 @@ void enemy_24_burner_platform(struct object *obj)
             anim_goto(burner_platform_script, obj, 0x8001);
     } else {
         if (obj->state.b.s15 && spawn_in_view_x(obj, 0) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             if (part4->flags.in_use) {
-                flash_type = part4->type;
-                palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+                scratch = part4->type;
+                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             }
             obj->state.b.s15 = 0;
         }

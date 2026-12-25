@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "names.h"
 
 #define AILCALL __cdecl
 
@@ -86,9 +87,9 @@ extern struct frame stage_frames[];     /* the stage's frames, by set */
 #pragma pack(1)
 /* The game's structures use bitfields: a one-bit test compiles to a byte test, and a wider
  * field's test to a mask and compare in the field's container. */
-struct object_flags {
-    unsigned short f0:1, f1:1, f2:1, drawn:1, f4:1, hurt:1, in_use:1, on_screen:1;
-    unsigned short f8:1, f9:1, landed:1, f11:1, f12:1, f13:1, f14:1, f15:1;
+struct object_flags {                   /* what each is for: F_ in names.h */
+    unsigned short solid:1, shootable:1, _f2:1, drawn:1, spent:1, hurt:1, in_use:1, on_screen:1;
+    unsigned short shielded:1, pushed:1, landed:1, ridden:1, list_3:1, once_seen:1, list_2:1, list_0:1;
 };
 struct object {
     int type;
@@ -106,6 +107,10 @@ struct object {
             unsigned short s0:1, s1:1, s2:1, s3:1, s4:1, s5:1, s6:1, s7:1,
                            s8:1, s9:1, s10:1, s11:1, s12:1, s13:1, s14:1, s15:1;
         } b;
+        struct {                        /* X's: what is done to him (X_ in names.h) */
+            unsigned short let_go:1, cue:1, _s2:1, held:1, grabbed:1, pulled:1, lifted:1,
+                           hurt_left:1, _s8:8;
+        } x;
     } state;
 #else
     unsigned short state;
@@ -122,11 +127,12 @@ struct object {
         unsigned char all;              /* 0 facing right, 0x80 facing left */
         struct { unsigned char f0:7, left:1; } b;
     } facing;
-    union {                             /* X: the charge in 0xC0 (see CHARGE); climbing */
+    union {                             /* X: what he is doing (X_ in names.h) */
         unsigned short all;
         struct {
-            unsigned short s0:4, air:1, s5:1, s6:2;
-            unsigned short sliding:1, ladder:1, getting_on:1, getting_off:1, s12:4;
+            unsigned short jumping:4, air:1, dashing:1, charge:2;
+            unsigned short sliding:1, ladder:1, getting_on:1, getting_off:1;
+            unsigned short standing:1, landing:1, dash_ends:1, _s15:1;
         } b;
     } status;
     int speed_x, speed_y;
@@ -152,8 +158,31 @@ extern struct object player;            /* X */
 /* keys down, tested as a byte: the keyboard's variables are volatile, its interrupt sets them */
 #define KEY(keys, which) ((unsigned char)((keys) & (which)))
 
+#ifdef ENEMY
+/* Each enemy's file names its state bits (#define walking s1), used as me->state.b.walking, and in a
+ * mask of several as BIT(walking). */
+#define BIT(name) BIT_(name)
+#define BIT_(s) BIT_##s
+#define BIT_s0 1
+#define BIT_s1 2
+#define BIT_s2 4
+#define BIT_s3 8
+#define BIT_s4 0x10
+#define BIT_s5 0x20
+#define BIT_s6 0x40
+#define BIT_s7 0x80
+#define BIT_s8 0x100
+#define BIT_s9 0x200
+#define BIT_s10 0x400
+#define BIT_s11 0x800
+#define BIT_s12 0x1000
+#define BIT_s13 0x2000
+#define BIT_s14 0x4000
+#define BIT_s15 0x8000
+#endif
+
 /* X's charge: 0x40 charging, 0x80 ready, 0xC0 full; compared as 16 bits */
-#define CHARGE(c) ((unsigned short)(player.status.all & 0xC0) == (unsigned short)(c))
+#define CHARGE(c) ((unsigned short)(player.status.all & X_CHARGE) == (unsigned short)(c))
 extern struct object spawner;           /* the object others are spawned from */
 extern void object_spawn(struct object *from, int type);
 extern void object_set_frame(struct object *obj, struct frame *frame);
@@ -169,7 +198,7 @@ struct upgrades {
                                                            legs: faster dash and wall kick;
                                                            body: hurt frames of the armour;
                                                            arms: special weapons charge too */
-    unsigned short u4:12;
+    unsigned short hadouken:1, _u5:11;
 };
 extern struct upgrades upgrades;
 
@@ -178,15 +207,15 @@ extern int push_x;                      /* how far a platform moved its rider */
 extern struct frame x_frames[];         /* X's frames */
 extern struct frame *climb_frames[6];   /* X on a ladder, by step / 4 */
 extern int push_y;                      /* how far up or down X is moved this frame */
-extern short word_2B0380;
+extern short ladder_from_above;         /* X is getting on a ladder below him */
 extern int shooting;                    /* X holds the shooting pose (his frames + 7) */
 extern struct object enemies[];
 extern int enemy_count;
-extern short word_2B037C;
+extern short wall_kick;                 /* the frames since X kicked off a wall; 0: he didn't */
 
-/* the keys held, as the player code has them */
+/* the keys held, as the player code has them: K_ in names.h */
 struct keys {
-    unsigned char right:1, left:1, down:1, up:1, k4:1, fire:1, jump:1, k7:1;
+    unsigned char right:1, left:1, down:1, up:1, jump_held:1, fire_held:1, jump:1, fire:1;
 };
 
 /* the map */

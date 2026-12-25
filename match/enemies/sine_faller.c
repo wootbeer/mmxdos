@@ -4,7 +4,7 @@
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern char sine_faller_script[];
-extern int faller_set, flash_type;
+extern int faller_set, scratch;
 extern short object_despawn_off(struct object *obj, struct object *group);
 extern void drop_random_item(struct object *obj);
 extern void anim_run(struct anim_step *script, struct object *obj);
@@ -32,8 +32,8 @@ void enemy_39_sine_faller(struct object *obj)
     else if (!me->flags.on_screen) {
         if (player.x >= me->range_left && player.x <= me->range_right) {
             if (player.y >= me->check_top && player.y <= me->check_bottom) {
-                flash_type = me->type;
-                palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+                scratch = me->type;
+                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
                 object_reset(me, me, 57, &stage_frames[faller_set], 1);
                 me->flags.on_screen = 1;
                 me->state.b.s0 = 1;
@@ -53,7 +53,7 @@ void enemy_39_sine_faller(struct object *obj)
         case 3:
             me->timer++;
             if (me->timer > (short)0x7F) {
-                FLAGS_LOW(me) |= 0xA;
+                FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN;
                 me->y++;
                 if (me->timer == (short)0x80)
                     me->y = camera_y;
@@ -97,8 +97,8 @@ void enemy_39_sine_faller(struct object *obj)
         if (me->flags.drawn && object_hurt_player(me) != 0)
             anim_goto(sine_faller_script, me, 0x8002);
     } else {
-        object_spawn(me, 0);
+        object_spawn(me, OBJ_EXPLOSION);
         drop_random_item(me);
-        FLAGS_LOW(me) &= ~0x8A;
+        FLAGS_LOW(me) &= ~(F_SHOOTABLE | F_DRAWN | F_ON_SCREEN);
     }
 }

@@ -13,10 +13,10 @@ extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then
 extern int shake;                       /* the screen shakes this many frames */
 extern char oil[];                      /* [4]: left and right of each type 0x41 */
 extern unsigned short camera_sliding;   /* (word) set while it slides there */
-extern int belt_time, probe_dy, probe_h, light_next, room_right, sprites_loaded, flash_type,
+extern int belt_time, probe_dy, probe_h, light_next, room_right, sprites_loaded, scratch,
         flare_set, camera_x, oil_count, arena_left, arena_right;
 extern unsigned short camera_free_y, land_hit;
-extern char flame_mammoth_script[], data_288420[], data_2B25EC[], data_2920E0[];
+extern char flame_mammoth_script[], boss_bar_frame[], data_2B25EC[], x_frame_75[];
 extern void map_copy_area(int x, int y, int w, int h, int to_x, int to_y, int layer);
 extern void belt_draw(struct object *obj);
 extern void belt_turn(struct object *obj);
@@ -122,12 +122,12 @@ void enemy_53_flame_mammoth(struct object *obj)
     if (!me->flags.on_screen) {
         if (player.x >= me->range_left && player.x <= obj->range_right && player.y >= obj->check_top
                 && player.y <= obj->check_bottom && (!camera_sliding)) {
-            if ((!((unsigned char)(stages_done & 0x10))) || stage > 8) {
-                flash_type = obj->type;
-                palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-                palette_set_band(type_bands[flash_type].first + 1, type_bands[flash_type].count + 1, 3);
+            if ((!((unsigned char)(stages_done & DONE(STAGE_FLAME_MAMMOTH)))) || stage > 8) {
+                scratch = obj->type;
+                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+                palette_set_band(type_bands[scratch].first + 1, type_bands[scratch].count + 1, 3);
                 object_reset(me, obj, 83, &stage_frames[flare_set + 3], 33);
-                FLAGS_LOW(me) |= 0x8A;
+                FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
                 me->state.all = 0;
                 me->state.b.s15 = 1;
                 me->weapon = 8;
@@ -147,9 +147,9 @@ void enemy_53_flame_mammoth(struct object *obj)
                 *((int *)(stage_scroll + 28)) = obj->range_right + 31 & (~15);
                 camera_free = 1;
                 camera_free_y = 0;
-            } else if (player.type == 3) {
+            } else if (player.type == XT_PLAY) {
                 FLAGS(obj) = 0;
-                player.type = 9;
+                player.type = XT_BEAM_OUT;
                 player.anim_step = 0;
                 return;
             }
@@ -161,8 +161,8 @@ void enemy_53_flame_mammoth(struct object *obj)
             anim_run(flame_mammoth_script, obj);
             switch (anim_cmd) {
             case 1:
-                if (player.type == 3) {
-                    player.type = 18;
+                if (player.type == XT_PLAY) {
+                    player.type = XT_SCENE;
                     player.anim_step = 0;
                     x_posed = 0;
                     obj->anim_step++;
@@ -171,7 +171,7 @@ void enemy_53_flame_mammoth(struct object *obj)
                 break;
             case 2:
                 if ((*((int *)(stage_scroll + 28))) - 0x140 <= camera_x) {
-                    player.type = 13;
+                    player.type = XT_SHOW;
                     camera_free = 0;
                     obj->anim_step++;
                 }
@@ -182,7 +182,7 @@ void enemy_53_flame_mammoth(struct object *obj)
                 obj->steps = 0;
                 break;
             case 4:
-                player.type = 3;
+                player.type = XT_PLAY;
                 obj->state.b.s12 = 1;
                 obj->steps = 20;
                 x_posed = 0;
@@ -205,7 +205,7 @@ void enemy_53_flame_mammoth(struct object *obj)
                 obj->state.all &= ~0x8010;
                 obj->state.b.s4 = 1;
                 obj->steps = 0;
-                sound_play(96);
+                sound_play(SND_MAMMOTH_ROAR);
                 break;
             case 9:
                 obj->state.all &= ~0x8020;
@@ -259,7 +259,7 @@ void enemy_53_flame_mammoth(struct object *obj)
                     land_hit = layer_render(me, 1, 1);
                     me->x += push_x;
                     me->y += push_y;
-                    if ((unsigned short)(land_hit & 0x18))
+                    if ((unsigned short)(land_hit & MET_SIDE))
                         belt_turn(obj);
                     object_face_player(me);
                     me->steps++;
@@ -289,10 +289,10 @@ void enemy_53_flame_mammoth(struct object *obj)
             }
             if (me->hits > (short)32) {
                 me->hits = 1;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             } else if (me->hits < (short)32) {
                 me->hits++;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             }
         } else if (me->state.b.s2) {
             layer_render(me, 1, 1);
@@ -319,12 +319,12 @@ void enemy_53_flame_mammoth(struct object *obj)
             else
                 me->frame = &stage_frames[flare_set + 9];
             part1->frame = &stage_frames[flare_set + 13];
-            if ((unsigned short)(land_hit & 4)) {
+            if ((unsigned short)(land_hit & MET_FLOOR)) {
                 me->state.all &= ~0x8808;
                 *((unsigned char *)(((char *)(&me->state)) + 1)) |= 0x88;
                 me->steps = 0;
                 shake = 35;
-                sound_play(95);
+                sound_play(SND_BOSS_LANDS);
             }
         } else if (me->state.b.s4) {
             layer_render(me, 1, 1);
@@ -352,7 +352,7 @@ void enemy_53_flame_mammoth(struct object *obj)
             land_hit = layer_render(me, 1, 1);
             me->x += push_x;
             me->y += push_y;
-            if (((unsigned short)(land_hit & 0x18)) && mammoth_should_turn(me)) {
+            if (((unsigned short)(land_hit & MET_SIDE)) && mammoth_should_turn(me)) {
                 me->state.b.s15 = 1;
                 me->state.b.s5 = 0;
                 me->steps = 0;
@@ -372,7 +372,7 @@ void enemy_53_flame_mammoth(struct object *obj)
             land_hit = layer_render(me, 1, 1);
             me->x += push_x;
             me->y += push_y;
-            if (((unsigned short)(land_hit & 0x18)) && mammoth_should_turn(me)) {
+            if (((unsigned short)(land_hit & MET_SIDE)) && mammoth_should_turn(me)) {
                 me->state.b.s15 = 1;
                 me->state.b.s6 = 0;
                 me->steps = 0;
@@ -395,7 +395,7 @@ void enemy_53_flame_mammoth(struct object *obj)
                         spawner.aim_y = ((player.x - me->x < 0) ? (-(player.x - me->x)) : (player.x - me->x)) / 24;
                         if (!spawner.aim_y)
                             spawner.aim_y++;
-                        object_spawn(&spawner, 64);
+                        object_spawn(&spawner, OBJ_MAMMOTH_FLAME);
                     }
                 } else {
                     v1 = flare_set + 5;
@@ -443,7 +443,7 @@ void enemy_53_flame_mammoth(struct object *obj)
                     spawner.facing.all = 0;
                     spawner.aim_y = -10;
                     spawner.aim_x = (player.x > me->x) ? (4) : (-4);
-                    object_spawn(&spawner, 65);
+                    object_spawn(&spawner, OBJ_MAMMOTH_OIL);
                     oil_count++;
                 }
             } else if (me->steps < (short)22)
@@ -459,23 +459,23 @@ void enemy_53_flame_mammoth(struct object *obj)
             }
         }
         if (me->hits <= (short)32)
-            meter_draw(0x12C, 56, me->hits, 32, data_288420);
+            meter_draw(0x12C, 56, me->hits, 32, boss_bar_frame);
         object_flash(me);
         object_hurt_player(me);
-    } else if (!obj->flags.f4) {
+    } else if (!obj->flags.spent) {
         obj->wreck_time = 0;
-        obj->flags.f4 = 1;
-        player.type = 18;
+        obj->flags.spent = 1;
+        player.type = XT_SCENE;
         player.anim_step = 0;
         x_posed = 0;
-        flash_type = obj->type;
-        palette_set_band(-1, type_bands[flash_type].count, 3);
-        palette_set_band(-1, type_bands[flash_type].count + 1, 3);
+        scratch = obj->type;
+        palette_set_band(-1, type_bands[scratch].count, 3);
+        palette_set_band(-1, type_bands[scratch].count + 1, 3);
         music_set_volume(0, 0x3E8);
     } else if (obj->wreck_time < 96) {
         spawner.x = obj->x + ((rand() & 0x7F) - 64);
         spawner.y = obj->y + ((rand() & 0x3F) - 32);
-        object_spawn(&spawner, 0);
+        object_spawn(&spawner, OBJ_EXPLOSION);
         if (obj->wreck_time < (short)32)
             light_next = (31 - obj->wreck_time >> 1) + 16;
         else if (obj->wreck_time == 48) {
@@ -494,14 +494,14 @@ void enemy_53_flame_mammoth(struct object *obj)
             *((int *)(stage_scroll + 28)) = room_right;
             camera_free = 1;
             camera_free_y = 1;
-            part4->flags.f4 = 1;
+            part4->flags.spent = 1;
             sprites_loaded = ((int (*)()) stage_load_boss[stage])();
-            player.type = 3;
+            player.type = XT_PLAY;
             player.anim_step = 0;
             music_play(0, 0);
         } else {
-            stages_done |= 0x10;
-            player.type = 14;
+            stages_done |= DONE(STAGE_FLAME_MAMMOTH);
+            player.type = XT_WIN;
             player.anim_step = 0;
         }
     }
@@ -514,7 +514,7 @@ void enemy_53_flame_mammoth(struct object *obj)
         if (!shake) {
             if (me->state.b.s14) {
                 *((unsigned char *)(((char *)(&me->state)) + 1)) &= ~0x60;
-                player.type = 3;
+                player.type = XT_PLAY;
                 player.frame = x_frames;
                 player.speed_x = 0;
                 player.speed_y = 0;
@@ -527,22 +527,22 @@ void enemy_53_flame_mammoth(struct object *obj)
                 push_x = (player.facing.b.left) ? (1) : (-1);
             land_hit = layer_render(&player, 1, 0);
             player.x += push_x;
-            if ((unsigned short)(land_hit & 4)) {
+            if ((unsigned short)(land_hit & MET_FLOOR)) {
                 if (!me->state.b.s13) {
                     player.speed_y = -4;
                     me->state.b.s13 = 1;
                 }
             }
             object_set_frame(&player, player.frame);
-        } else if (player.type != 18 && (!player.flags.hurt)
-                && (!((unsigned short)(player.status.all & 0x1F))) && shake > 18) {
+        } else if (player.type != XT_SCENE && (!player.flags.hurt)
+                && (!((unsigned short)(player.status.all & X_OFF_GROUND))) && shake > 18) {
             me->state.b.s14 = 1;
             me->state.b.s13 = 0;
-            player.type = 18;
+            player.type = XT_SCENE;
             player.speed_x = 0;
             player.speed_y = -6;
             player.y -= 12;
-            object_set_frame(&player, data_2920E0);
+            object_set_frame(&player, x_frame_75);
             x_posed = 1;
         }
         object_set_frame(&player, player.frame);

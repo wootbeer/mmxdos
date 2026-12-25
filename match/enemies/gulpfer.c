@@ -2,9 +2,9 @@
 #include "enemy.h"
 
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
-extern unsigned char last_key;          /* scan code of the last key */
+extern unsigned char keys_held;          /* the keys held now: K_ in names.h */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int burst_set, flash_type;
+extern int burst_set, scratch;
 extern char gulpfer_script[];
 extern unsigned short land_hit;
 extern int abs_();
@@ -42,13 +42,13 @@ void enemy_30_gulpfer(struct object *obj)
         me->flags.in_use = 1;
     else if (!part1->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, obj, 48, &stage_frames[burst_set + 10], 0);
             object_reset(part1, obj, 48, &stage_frames[burst_set], 10);
             object_reset(part2, obj, 48, &stage_frames[burst_set + 8], 0);
             me->flags.drawn = 1;
-            FLAGS_LOW(part1) |= 0x8A;
+            FLAGS_LOW(part1) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             part1->state.all = 0;
             part2->flags.drawn = 1;
             part1->weapon = 3;
@@ -79,24 +79,24 @@ void enemy_30_gulpfer(struct object *obj)
         } else if (part1->state.b.s0) {
             size = abs_(player.x - part1->x);
             size2 = abs_(player.y - part1->y);
-            if ((!player.flags.hurt) && (!(AS_INT(player.state) & 0x30)) && size < 0x64
+            if ((!player.flags.hurt) && (!(AS_INT(player.state) & (X_GRABBED | X_PULLED))) && size < 0x64
                     && size2 + (size2 >> 1) <= size) {
                 if (part1->facing.b.left && player.x < part1->x) {
-                    player.state.b.s5 = 1;
+                    player.state.x.pulled = 1;
                     player.speed_x += 2;
                 } else if ((!part1->facing.b.left) && player.x > part1->x) {
-                    player.state.b.s5 = 1;
+                    player.state.x.pulled = 1;
                     player.speed_x -= 2;
                 }
-                if (player.state.b.s5) {
+                if (player.state.x.pulled) {
                     if (player.y < part1->y && player.speed_y < 4)
                         player.speed_y += 2;
                     if (player.y > part1->y && player.speed_y > (-4)) {
                         if (!(AS_INT(player.status.all) & 0x1f)) {
                             player.speed_y = 0;
                             player.steps = 0;
-                            player.status.all &= 0x8FC0;
-                            *((unsigned char *)(&player.status.all)) |= 0x10;
+                            player.status.all &= NOT16(X_OFF_GROUND | X_DASHING | X_STANDING | X_LANDING | X_DASH_ENDS);
+                            *((unsigned char *)(&player.status.all)) |= X_AIR;
                         }
                         player.speed_y -= 2;
                     }
@@ -113,10 +113,10 @@ void enemy_30_gulpfer(struct object *obj)
                         object_set_frame(part1, &stage_frames[burst_set + 3]);
                         part1->state.b.s0 = 0;
                         anim_goto(gulpfer_script, obj, 0x8001);
-                        player.state.b.s4 = 1;
+                        player.state.x.grabbed = 1;
                         player.x = part1->x;
                         player.y = part1->y;
-                        object_spawn(part1, 0x64);
+                        object_spawn(part1, OBJ_GULPFER_BUBBLE);
                     }
                 } else {
                     object_set_frame(part1, &stage_frames[burst_set]);
@@ -131,7 +131,7 @@ void enemy_30_gulpfer(struct object *obj)
                 spawner.y = part1->y + random;
                 spawner.aim_x = part1->boxes[4];
                 spawner.aim_y = part1->boxes[5];
-                object_spawn(&spawner, 0x65);
+                object_spawn(&spawner, OBJ_GULPFER_SUCTION);
             }
             part1->timer--;
             if (part1->timer == (short)0)
@@ -171,10 +171,10 @@ void enemy_30_gulpfer(struct object *obj)
                 else if ((!part1->facing.b.left) && (part1->x > obj->range_right
                         || (unsigned short)(land_hit & 0x80)))
                     part1->facing.all = 0x80;
-                if (AS_INT(last_key) & 0x40) {
+                if (AS_INT(keys_held) & K_JUMP) {
                     part1->hits--;
                     anim_call(gulpfer_script, obj, 0x8002);
-                } else if (AS_INT(last_key) & 0x3)
+                } else if (AS_INT(keys_held) & (K_RIGHT | K_LEFT))
                     anim_call(gulpfer_script, obj, 0x8003);
                 else
                     break;
@@ -187,15 +187,15 @@ void enemy_30_gulpfer(struct object *obj)
             me->steps = 0;
         if (part2->steps > (short)3)
             part2->steps = 0;
-        if (!(AS_INT(player.state) & 0x30))
+        if (!(AS_INT(player.state) & (X_GRABBED | X_PULLED)))
             object_hurt_player(part1);
     } else {
-        object_spawn(part1, 33);
-        object_spawn(part1, 34);
-        object_spawn(part1, 0x64);
-        FLAGS_LOW(part1) &= ~0x8A;
+        object_spawn(part1, OBJ_GULPFER_BURST_1);
+        object_spawn(part1, OBJ_GULPFER_BURST_2);
+        object_spawn(part1, OBJ_GULPFER_BUBBLE);
+        FLAGS_LOW(part1) &= ~(F_SHOOTABLE | F_DRAWN | F_ON_SCREEN);
         me->flags.drawn = 0;
         part2->flags.drawn = 0;
-        player.state.b.s4 = 0;
+        player.state.x.grabbed = 0;
     }
 }

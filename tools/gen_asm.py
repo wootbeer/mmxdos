@@ -90,7 +90,9 @@ cs ds es fs gs ss st0 st1 st2 st3 st4 st5 st6 st7'''.split())
 
 
 def load_symbols(path=os.path.join(ROOT, 'decomp', 'symbols.txt')):
-    """address -> (name, note) from decomp/symbols.txt"""
+    """address -> (name, note) from decomp/symbols.txt. A line `ADDRESS name also` gives an address a
+    second name (load_aliases): the C has a few, where the original's two views of one place compile
+    differently; the assembly keeps the first."""
     out = {}
     if not os.path.exists(path):
         return out
@@ -100,11 +102,23 @@ def load_symbols(path=os.path.join(ROOT, 'decomp', 'symbols.txt')):
             continue
         body, _, note = line.partition(';')
         parts = body.split()
+        if len(parts) == 3 and parts[2] == 'also':
+            continue
         if len(parts) != 2 or not re.match(r'^[A-Za-z_][\w.?$@]*$', parts[1]):
             raise SystemExit('decomp/symbols.txt:%d: want ADDRESS name ; note' % n)
         if parts[1].lower() in RESERVED:
             raise SystemExit('decomp/symbols.txt:%d: nasm keeps the word %s for itself' % (n, parts[1]))
         out[int(parts[0], 16)] = (parts[1], note.strip())
+    return out
+
+
+def load_aliases(path=os.path.join(ROOT, 'decomp', 'symbols.txt')):
+    """name -> address, of the second names in decomp/symbols.txt"""
+    out = {}
+    for line in open(path):
+        parts = line.partition(';')[0].split()
+        if len(parts) == 3 and parts[2] == 'also' and not line.startswith('#'):
+            out[parts[1]] = int(parts[0], 16)
     return out
 
 

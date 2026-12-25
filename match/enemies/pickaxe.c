@@ -36,7 +36,7 @@ void enemy_42_pickaxe(struct object *obj)
             obj->speed_y = 0;
             obj->anim_step = 0;
             object_set_frame(obj, &stage_frames[mineman_set + 6]);
-            FLAGS_LOW(obj) |= 0x88;
+            FLAGS_LOW(obj) |= F_DRAWN | F_ON_SCREEN;
             obj->state.b.s1 = 1;
             obj->steps = 0;
             obj->damage = 2;

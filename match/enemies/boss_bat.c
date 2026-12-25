@@ -4,7 +4,7 @@
 extern int probe_w;                     /* layer_render's probe: w, then dx at 29F230, h 29F25C, dy 29F234 */
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int probe_dx, boss_bat_set, dword_140C28[], flash_type;
+extern int probe_dx, boss_bat_set, dword_140C28[], scratch;
 extern char boss_bat_script[];
 extern void object_step(struct object *obj);
 extern void object_aim_at(struct object *obj, int x, int y, int speed);
@@ -27,13 +27,13 @@ void enemy_63_boss_bat(struct object *obj)
         me->flags.in_use = 1;
     else if (!me->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, obj, 99, &stage_frames[boss_bat_set], 2);
             me->state.all = 0;
             *((unsigned char *)(((char *)(&me->flags)) + 1)) = 0;
-            FLAGS_LOW(me) &= 0x40;
-            FLAGS_LOW(me) |= 0x8A;
+            FLAGS_LOW(me) &= F_IN_USE;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->weapon = 1;
             me->damage = 1;
             me->y += 8;
@@ -60,7 +60,7 @@ void enemy_63_boss_bat(struct object *obj)
             me->x += push_x;
             me->y += push_y;
             if (!me->flags.drawn)
-                FLAGS_LOW(me) &= ~0x8A;
+                FLAGS_LOW(me) &= ~(F_SHOOTABLE | F_DRAWN | F_ON_SCREEN);
         } else {
             anim_run(boss_bat_script, obj);
             switch (anim_cmd) {
@@ -82,7 +82,7 @@ void enemy_63_boss_bat(struct object *obj)
             me->timer++;
             if (me->timer >= (short)24) {
                 me->timer = 0;
-                sound_play(83);
+                sound_play(SND_BAT_WINGS);
             }
         }
         if (me->x < obj->range_left || me->x > obj->range_right || me->y < obj->check_top
@@ -94,10 +94,10 @@ void enemy_63_boss_bat(struct object *obj)
             obj->anim_step++;
         }
     } else {
-        object_spawn(me, 0);
+        object_spawn(me, OBJ_EXPLOSION);
         if (((long)(rand() & 0xFF)) < 96)
-            object_spawn(me, 13);
-        FLAGS_LOW(me) &= ~0x8A;
+            object_spawn(me, OBJ_EXTRA_LIFE);
+        FLAGS_LOW(me) &= ~(F_SHOOTABLE | F_DRAWN | F_ON_SCREEN);
         me->state.all = 0;
     }
 }

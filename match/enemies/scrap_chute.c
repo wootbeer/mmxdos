@@ -2,7 +2,7 @@
 #include "enemy.h"
 
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int flash_type;
+extern int scratch;
 extern short object_despawn_off(struct object *obj, struct object *group);
 extern void palette_set_band(int band, int count, int set);
 extern short spawn_in_view(struct object *spot);
@@ -30,8 +30,8 @@ void enemy_50_scrap_chute(struct object *obj)
         me->flags.on_screen = 0;
     else if (!me->flags.on_screen) {
         if (spawn_in_view(me) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             me->flags.on_screen = 1;
             me->x = (me->range_left + me->range_right) / 2;
             me->y = (me->check_top + me->check_bottom) / 2;

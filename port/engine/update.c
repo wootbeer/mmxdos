@@ -11,11 +11,11 @@ uint32_t e_player_update(void)
     if (I16(0x2AFE7C) <= (int16_t)(0)) {
         I32(0x2AFE67) = 8;
     }
-    if (I32(0x2AFE67) == 0x12) {
+    if (I32(0x2AFE67) == 18) {
         U8(at) = 0;
         U8(at + 0x4) = 0;
     } else {
-        if (((I32(0x2AFE67) == 0xA) || (I32(0x2AFE67) == 0xF)) || (I32(0x2AFE67) == 0x14)) {
+        if (((I32(0x2AFE67) == 10) || (I32(0x2AFE67) == 15)) || (I32(0x2AFE67) == 20)) {
             U8(at) = U8(0x2AFFE7);
             U8(at + 0x4) = U8(0x2AFFE5);
         }
@@ -72,7 +72,7 @@ uint32_t e_player_update(void)
     if (I16(0x2AFEE0) != (int16_t)(0)) {
         I16(0x2AFEE0)--;
     }
-    if (I32(0x2AFE67) == 0x15) {
+    if (I32(0x2AFE67) == 21) {
         I32(0x29F240) = 0;
         if (I32(0x29F244) < 0) {
             I32(0x29F244) = 0;
@@ -133,10 +133,10 @@ uint32_t e_player_update(void)
         }
     }
     e_camera_update(I32(0x29F244));
-    if (((int32_t)(U8(at) >> 5 & 0x1) || (I32(0x2AFE67) == 0x12)) && ((uint16_t)(U16(at + 0x8) & 0xC0) == (uint16_t)(0x40))) {
+    if (((int32_t)(U8(at) >> 5 & 0x1) || (I32(0x2AFE67) == 18)) && ((uint16_t)(U16(at + 0x8) & 0xC0) == (uint16_t)(0x40))) {
         e_buster_sparkles();
     }
-    if (((((I32(0x2AFE67) != 0x12) && (!(I32(at + 0xC) & 4))) && (!(I32(0x2AFE82) & 0x400))) && (!(I32(0x2AFEE7) & 0xE1F))) && (!(I32(0x2AFE80) & 8))) {
+    if (((((I32(0x2AFE67) != 18) && (!(I32(at + 0xC) & 4))) && (!(I32(0x2AFE82) & 0x400))) && (!(I32(0x2AFEE7) & 0xE1F))) && (!(I32(0x2AFE80) & 8))) {
         ({ uint32_t t16 = CALL(0x3622E /* map_attr_at */, I32(0x2AFE88), (I32(0x2AFE9C) + 8), 1); U32(at + 0x10) = t16; });
         if (!(({ uint32_t t17 = (uint32_t)CALL(0x3622E /* map_attr_at */, I32(0x2AFE90), (I32(0x2AFE9C) + 8), 1); (t17 | U32(at + 0x10)); }) & 0x20F1)) {
             U16(0x2AFEE7) &= 0xC0;
@@ -163,7 +163,7 @@ uint32_t e_player_update(void)
             }
         }
     }
-    if ((I32(0x2AFE67) == 0x12) && I16(0x82AEE)) {
+    if ((I32(0x2AFE67) == 18) && I16(0x82AEE)) {
         CALL(0x121E9 /* object_set_frame */, 0x2AFE67, frame);
     }
     if (I32(0x29F010)) {

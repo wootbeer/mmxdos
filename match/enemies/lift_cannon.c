@@ -2,7 +2,7 @@
 #include "enemy.h"
 
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int flash_type, cannon_plate2_set, star_set;
+extern int scratch, cannon_plate2_set, star_set;
 extern char lift_cannon_script[];
 extern void palette_set_band(int band, int count, int set);
 extern short spawn_in_view(struct object *spot);
@@ -20,16 +20,16 @@ void enemy_54_lift_cannon(struct object *obj)
     me = obj;
     part1 = &obj[1];
     if (!me->flags.on_screen) {
-        if (stage == 9 || spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+        if (stage == STAGE_SIGMA_1 || spawn_in_view(obj) != 0) {
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, obj, 84, &stage_frames[cannon_plate2_set], 0);
-            FLAGS_LOW(me) |= 0x89;
+            FLAGS_LOW(me) |= F_SOLID | F_DRAWN | F_ON_SCREEN;
             me->state.all = 0;
             me->facing.all = 0;
             if (!(AS_INT(obj->spawn_facing) & 0x80)) {
                 part1->type = 30;
-                FLAGS(part1) = 64;
+                FLAGS(part1) = F_IN_USE;
                 part1->state.all = 2;
                 part1->x = me->x;
                 part1->y = me->y;
@@ -43,10 +43,10 @@ void enemy_54_lift_cannon(struct object *obj)
             }
         }
     } else {
-        if (stage == 6 && spawn_in_view(obj) != 0 || stage == 9 && spawn_in_view_x(obj, 0) != 0
-                || stage == 10 && spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+        if (stage == STAGE_BOOMER_KUWANGER && spawn_in_view(obj) != 0 || stage == STAGE_SIGMA_1 && spawn_in_view_x(obj, 0) != 0
+                || stage == STAGE_SIGMA_2 && spawn_in_view(obj) != 0) {
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
         }
         object_save_box(me);
         anim_run(lift_cannon_script, me);

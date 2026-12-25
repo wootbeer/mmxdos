@@ -2,7 +2,7 @@
 #include "enemy.h"
 
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int platform1_set, flash_type;
+extern int platform1_set, scratch;
 extern void object_save_box(struct object *obj);
 extern void object_spawn_at(struct object *obj, struct object *from, int dx, int dy, struct frame *frame);
 extern void palette_set_band(int band, int count, int set);
@@ -24,10 +24,10 @@ void enemy_68_sinking_platform(struct object *obj)
         me->flags.in_use = 1;
     else if (!me->flags.on_screen) {
         if (spawn_in_view(me) != 0) {
-            flash_type = me->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = me->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, me, 0x68, &stage_frames[platform1_set], 0);
-            FLAGS_LOW(me) |= 0x89;
+            FLAGS_LOW(me) |= F_SOLID | F_DRAWN | F_ON_SCREEN;
             me->state.b.s0 = 1;
             me->weapon = 5;
             me->speed_y = 0;
@@ -51,7 +51,7 @@ void enemy_68_sinking_platform(struct object *obj)
         me->steps++;
         if (me->steps > (short)11)
             me->steps = 0;
-        if (me->flags.f11)
+        if (me->flags.ridden)
             me->state.b.s0 = 0;
     } else {
         object_save_box(me);

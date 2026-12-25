@@ -6,7 +6,7 @@ extern int shake;                       /* the screen shakes this many frames */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern int stages_done;                 /* a bit per stage beaten (0: the intro) */
 extern char factory_fire_script[];
-extern int factory_fire_set, flash_type;
+extern int factory_fire_set, scratch;
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern short object_hurt_player(struct object *obj);
 extern void map_copy_area(int x, int y, int w, int h, int to_x, int to_y, short layer);
@@ -27,7 +27,7 @@ void enemy_51_factory_fire(struct object *obj)
 
     me = obj;
     part1 = &obj[1];
-    if (!(stages_done & 4)) {
+    if (!(stages_done & DONE(STAGE_CHILL_PENGUIN))) {
         for (i = 0; 7 > i; i++)
             at[i] = &(&obj[i])[2];
         if (0 != object_despawn_off(me, obj)) {
@@ -35,8 +35,8 @@ void enemy_51_factory_fire(struct object *obj)
             return;
         } else if (!me->flags.on_screen) {
             if (spawn_in_view(obj) != (unsigned short)0) {
-                flash_type = obj->type;
-                palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+                scratch = obj->type;
+                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
                 object_reset(me, obj, 81, &stage_frames[factory_fire_set], 1);
                 me->flags.on_screen = 1;
                 me->x += 8;
@@ -64,7 +64,7 @@ void enemy_51_factory_fire(struct object *obj)
                     spawner.aim_y = -5;
                     spawner.facing.b.left = 1;
                     spawner.frame = &stage_frames[factory_fire_set + 6];
-                    object_spawn(&spawner, (short)59);
+                    object_spawn(&spawner, (short)OBJ_FACTORY_FIRE_PIECE);
                     break;
                 case 3:
                     spawner.x = me->x + 15;
@@ -73,7 +73,7 @@ void enemy_51_factory_fire(struct object *obj)
                     spawner.aim_y = -5;
                     spawner.facing.b.left = 0;
                     spawner.frame = &stage_frames[factory_fire_set + 7];
-                    object_spawn(&spawner, 59);
+                    object_spawn(&spawner, OBJ_FACTORY_FIRE_PIECE);
                     break;
                 case 5:
                     spawner.x = me->x - 10;
@@ -82,7 +82,7 @@ void enemy_51_factory_fire(struct object *obj)
                     spawner.aim_y = -1;
                     spawner.facing.b.left = 0;
                     spawner.frame = &stage_frames[12 + factory_fire_set];
-                    object_spawn(&spawner, (short)58);
+                    object_spawn(&spawner, (short)OBJ_FACTORY_FIRE_SPARK);
                     break;
                 case 6:
                     spawner.x = me->x - 1;
@@ -91,7 +91,7 @@ void enemy_51_factory_fire(struct object *obj)
                     spawner.aim_y = -1;
                     spawner.facing.b.left = 0;
                     spawner.frame = &stage_frames[factory_fire_set + 13];
-                    object_spawn(&spawner, 58);
+                    object_spawn(&spawner, OBJ_FACTORY_FIRE_SPARK);
                     break;
                 case 7:
                     spawner.x = me->x + 7;
@@ -100,7 +100,7 @@ void enemy_51_factory_fire(struct object *obj)
                     spawner.aim_y = -1;
                     spawner.facing.b.left = 0;
                     spawner.frame = &stage_frames[14 + factory_fire_set];
-                    object_spawn(&spawner, 58);
+                    object_spawn(&spawner, OBJ_FACTORY_FIRE_SPARK);
                     break;
                 case 8:
                     spawner.x = 11 + me->x;
@@ -109,7 +109,7 @@ void enemy_51_factory_fire(struct object *obj)
                     spawner.aim_y = -1;
                     spawner.facing.b.left = 0;
                     spawner.frame = &stage_frames[factory_fire_set + 15];
-                    object_spawn(&spawner, (short)58);
+                    object_spawn(&spawner, (short)OBJ_FACTORY_FIRE_SPARK);
                     break;
                 case 10:
                     part1->flags.drawn = 1;
@@ -132,7 +132,7 @@ void enemy_51_factory_fire(struct object *obj)
                 if (me->steps > (short)20) {
                     me->steps = 0;
                     me->anim_step++;
-                    sound_play(91);
+                    sound_play(SND_FIRE_JET);
                 }
                 break;
             case 1:
@@ -164,7 +164,7 @@ void enemy_51_factory_fire(struct object *obj)
                             }
                             spawner.aim_y = (rand() & 3) - 9;
                             spawner.frame = &stage_frames[factory_fire_set + 8 + i];
-                            object_spawn(&spawner, 40);
+                            object_spawn(&spawner, OBJ_DEBRIS_FALLING);
                         }
                         map_copy_area(0, 0, 4, 2, obj->range_left, obj->check_top, 1);
                         shake = 31;
@@ -190,7 +190,7 @@ void enemy_51_factory_fire(struct object *obj)
                 me->steps++;
                 if ((short)35 <= me->steps) {
                     for (k = 0; k < (short)7; k++)
-                        FLAGS_LOW(at[k]) &= ~0x88;
+                        FLAGS_LOW(at[k]) &= ~(F_DRAWN | F_ON_SCREEN);
                     me->steps = 0;
                     me->anim_step++;
                 }

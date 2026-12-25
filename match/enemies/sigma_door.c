@@ -7,10 +7,10 @@ extern int stage_scroll;                /* -> the stage's scroll: +0x18 its left
 extern unsigned short camera_sliding;   /* (word) set while it slides there */
 extern int camera_target_x;             /* where the camera slides to, 4 pixels a frame */
 extern int type_slots[];                /* objects in a group, by type */
-extern int game_flags;                  /* 8: the camera is held (objects aren't spawned or removed) */
+extern int game_flags;                  /* G_ in names.h */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern char sigma_door_script[];
-extern int room_right, flash_type, boss_door_set, camera_x;
+extern int room_right, scratch, boss_door_set, camera_x;
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern short hitbox_collide(struct object *a, struct object *b);
 extern void map_copy_area(int x, int y, int w, int h, int to_x, int to_y, int layer);
@@ -32,8 +32,8 @@ void enemy_73_sigma_door(struct object *obj)
     if (!me->flags.on_screen) {
         if (camera_x - 32 <= obj->spawn_x && camera_x + 0x15F >= obj->spawn_x
                 && camera_y - 32 <= obj->spawn_y && camera_y + 0xE7 >= obj->spawn_y || me->state.b.s14) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, obj, 0x73, &stage_frames[boss_door_set], 0);
             me->steps = 0;
             me->x = obj->spawn_x - 8;
@@ -41,7 +41,7 @@ void enemy_73_sigma_door(struct object *obj)
             me->facing.all = 0;
             object_set_frame(me, me->frame);
             object_spawn_at(part1, me, 0, 0, &stage_frames[boss_door_set + 3]);
-            FLAGS_LOW(me) |= 0x88;
+            FLAGS_LOW(me) |= F_DRAWN | F_ON_SCREEN;
             me->state.all = 0;
         }
     } else {
@@ -52,8 +52,8 @@ void enemy_73_sigma_door(struct object *obj)
                 camera_free = 0;
                 me->steps = 0;
                 obj->anim_step++;
-                player.type = 13;
-                game_flags |= 8;
+                player.type = XT_SHOW;
+                game_flags |= G_HELD;
             } else if (((unsigned char)((*((unsigned char *)(((char *)(&me->state)) + 1))) & 0x20)) != 0)
                 obj->anim_step++;
             break;
@@ -61,7 +61,7 @@ void enemy_73_sigma_door(struct object *obj)
             map_copy_area(obj->range_left, obj->check_top, 2, 3, obj->spawn_x - 8, obj->spawn_y - 16, 1);
             break;
         case 14:
-            sound_play(61);
+            sound_play(SND_DOOR_OPENS);
             break;
         case 3:
             if (!me->state.b.s13)
@@ -71,7 +71,7 @@ void enemy_73_sigma_door(struct object *obj)
             if (!me->state.b.s13) {
                 camera_sliding = 1;
                 camera_target_x = obj->spawn_x + 8;
-                player.type = 19;
+                player.type = XT_DOOR;
             }
             break;
         case 5:
@@ -99,10 +99,10 @@ void enemy_73_sigma_door(struct object *obj)
                 object_set_frame(me, me->frame);
                 part1->x += 16;
                 object_set_frame(part1, part1->frame);
-                if (((unsigned char)(game_flags & 0x4)) != 0)
-                    sound_play(62);
+                if (((unsigned char)(game_flags & G_AT_BOSS)) != 0)
+                    sound_play(SND_DOOR_SHUTS);
                 else
-                    sound_play(61);
+                    sound_play(SND_DOOR_OPENS);
                 obj->anim_step++;
             } else if (((unsigned char)((*((unsigned char *)(((char *)(&me->state)) + 1))) & 0x80)) != 0)
                 obj->anim_step++;
@@ -120,11 +120,11 @@ void enemy_73_sigma_door(struct object *obj)
                     *((int *)(stage_scroll + 28)) = room_right;
                     camera_free = 1;
                 }
-                player.type = 3;
-                game_flags &= 0xFFF7;
+                player.type = XT_PLAY;
+                game_flags &= NOT16(G_HELD);
             } else {
                 FLAGS(me) = 0;
-                FLAGS_LOW(me) |= 0x48;
+                FLAGS_LOW(me) |= F_DRAWN | F_IN_USE;
                 me->state.all = 0;
                 me->state.b.s14 = 1;
             }

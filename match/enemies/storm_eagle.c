@@ -7,13 +7,13 @@ extern unsigned short x_posed;          /* X has his talking pose, set once a sc
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern int type_slots[];                /* objects in a group, by type */
 extern int stage_scroll;                /* -> the stage's scroll: +0x18 its left, +0x1C its right */
-extern unsigned char game_flags;        /* 8: the camera is held (objects aren't spawned or removed) */
+extern unsigned char game_flags;        /* G_ in names.h */
 extern int restart_x;                   /* where X comes back after losing a life */
 extern int stage_load_boss[];           /* 13 routines */
 extern int stages_done;                 /* a bit per stage beaten (0: the intro) */
-extern int probe_dy, probe_h, egg_set, camera_x, flash_type, light_next, room_right, restart_y,
+extern int probe_dy, probe_h, egg_set, camera_x, scratch, light_next, room_right, restart_y,
         sprites_loaded;
-extern char storm_eagle_script[], data_288420[];
+extern char storm_eagle_script[], boss_bar_frame[];
 extern unsigned short land_hit, camera_free_y;
 extern void anim_call(struct anim_step *script, struct object *obj, unsigned short label);
 extern unsigned short layer_render(struct object *obj, int layer, short flags);
@@ -45,18 +45,18 @@ void enemy_6B_storm_eagle(struct object *obj)
     probe_h = 32;
     if (!me->flags.on_screen) {
         if (me->state.b.s15) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-            palette_set_band(type_bands[flash_type].first + 1, type_bands[flash_type].count + 1, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].first + 1, type_bands[scratch].count + 1, 3);
             object_reset(me, obj, 0x6B, &stage_frames[egg_set + 5], 33);
-            FLAGS_LOW(me) |= 0x8A;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->state.all = 0;
             me->state.b.s15 = 1;
             me->weapon = 7;
             me->damage = 4;
             camera_free = 0;
             camera_free_y = 0;
-            player.type = 18;
+            player.type = XT_SCENE;
             music_play(1, 0);
         }
     } else if (me->hits > (short)0) {
@@ -76,7 +76,7 @@ void enemy_6B_storm_eagle(struct object *obj)
                 me->steps = 0;
                 break;
             case 3:
-                player.type = 3;
+                player.type = XT_PLAY;
                 me->timer = 0;
                 me->aim_y = 0;
                 camera_free = 1;
@@ -131,7 +131,7 @@ void enemy_6B_storm_eagle(struct object *obj)
                 }
                 me->y = obj->spawn_y;
                 me->steps = 0;
-                sound_play(28);
+                sound_play(SND_BEAM_IN);
                 break;
             case 12:
                 *((unsigned char *)(((char *)(&me->state)) + 1)) &= ~0x82;
@@ -177,7 +177,7 @@ void enemy_6B_storm_eagle(struct object *obj)
                         me->steps++;
                         if (me->steps > (short)11) {
                             me->steps = 0;
-                            sound_play(97);
+                            sound_play(SND_EAGLE_WINGS);
                         }
                         object_set_frame(me, &stage_frames[egg_set + 5 + (me->steps >> 2)]);
                     } else {
@@ -200,10 +200,10 @@ void enemy_6B_storm_eagle(struct object *obj)
             me->steps++;
             if (me->steps > (short)11) {
                 me->steps = 0;
-                sound_play(97);
+                sound_play(SND_EAGLE_WINGS);
             }
             object_set_frame(me, &stage_frames[egg_set + 5 + (me->steps >> 2)]);
-            if ((unsigned char)(land_hit & 4)) {
+            if ((unsigned char)(land_hit & MET_FLOOR)) {
                 object_set_frame(me, &stage_frames[egg_set]);
                 me->state.all &= ~0xC001;
                 me->state.b.s15 = 1;
@@ -224,10 +224,10 @@ void enemy_6B_storm_eagle(struct object *obj)
             }
             if (me->hits > (short)32) {
                 me->hits = 1;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             } else if (me->hits < (short)32) {
                 me->hits++;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             }
         } else if (me->state.b.s3) {
             me->speed_x = 0;
@@ -240,10 +240,10 @@ void enemy_6B_storm_eagle(struct object *obj)
             me->steps++;
             if (me->steps > (short)11) {
                 me->steps = 0;
-                sound_play(97);
+                sound_play(SND_EAGLE_WINGS);
             }
             object_set_frame(me, &stage_frames[egg_set + 5 + (me->steps >> 2)]);
-            if ((unsigned short)(land_hit & 4)) {
+            if ((unsigned short)(land_hit & MET_FLOOR)) {
                 object_set_frame(me, &stage_frames[egg_set]);
                 me->state.all &= ~0xC008;
                 me->state.b.s15 = 1;
@@ -253,7 +253,7 @@ void enemy_6B_storm_eagle(struct object *obj)
             me->steps += 2;
             if (me->steps > (short)11) {
                 me->steps = 0;
-                sound_play(98);
+                sound_play(SND_EAGLE_WIND);
             }
             object_set_frame(me, &stage_frames[egg_set + 2 + (me->steps >> 2)]);
             me->timer--;
@@ -274,10 +274,10 @@ void enemy_6B_storm_eagle(struct object *obj)
                     } else {
                         spawner.x = me->x + spawner.x + 32;
                     }
-                    object_spawn(&spawner, 4);
+                    object_spawn(&spawner, OBJ_SMOKE);
                 }
                 player.speed_x += (me->facing.b.left) ? (-3) : (3);
-                player.state.b.s5 = 1;
+                player.state.x.pulled = 1;
             }
         } else if (me->state.b.s5) {
             me->steps++;
@@ -288,7 +288,7 @@ void enemy_6B_storm_eagle(struct object *obj)
                 object_set_frame(me, &stage_frames[egg_set + 1]);
                 if (me->steps == (short)4) {
                     part1->type = 0x6C;
-                    FLAGS(part1) = 64;
+                    FLAGS(part1) = F_IN_USE;
                     part1->x = me->boxes[4];
                     part1->y = me->boxes[5];
                     part1->facing.all = me->facing.all;
@@ -309,7 +309,7 @@ void enemy_6B_storm_eagle(struct object *obj)
             me->steps++;
             if (me->steps > (short)11) {
                 me->steps = 0;
-                sound_play(97);
+                sound_play(SND_EAGLE_WINGS);
             }
             object_set_frame(me, &stage_frames[egg_set + 5 + (me->steps >> 2)]);
             if (me->y <= obj->check_top) {
@@ -333,7 +333,7 @@ void enemy_6B_storm_eagle(struct object *obj)
                     spawner.x = me->boxes[4];
                     spawner.y = me->boxes[5];
                     spawner.facing.all = me->facing.all;
-                    object_spawn(&spawner, 87);
+                    object_spawn(&spawner, OBJ_EAGLE_EGG);
                 }
             } else {
                 me->state.all &= ~0x8040;
@@ -348,7 +348,7 @@ void enemy_6B_storm_eagle(struct object *obj)
             me->steps++;
             if (me->steps > (short)11) {
                 me->steps = 0;
-                sound_play(97);
+                sound_play(SND_EAGLE_WINGS);
             }
             object_set_frame(me, &stage_frames[egg_set + 5 + (me->steps >> 2)]);
             if (me->y <= obj->spawn_y) {
@@ -382,7 +382,7 @@ void enemy_6B_storm_eagle(struct object *obj)
             me->steps++;
             if (me->steps > (short)11) {
                 me->steps = 0;
-                sound_play(97);
+                sound_play(SND_EAGLE_WINGS);
             }
             object_set_frame(me, &stage_frames[egg_set + 5 + (me->steps >> 2)]);
             if (me->y >= obj->check_top) {
@@ -394,24 +394,24 @@ void enemy_6B_storm_eagle(struct object *obj)
             }
         }
         if (me->hits <= (short)32)
-            meter_draw(0x12C, 56, me->hits, 32, data_288420);
+            meter_draw(0x12C, 56, me->hits, 32, boss_bar_frame);
         object_flash(me);
         object_hurt_player(me);
-    } else if (!me->flags.f4) {
+    } else if (!me->flags.spent) {
         me->wreck_time = 0;
-        me->flags.f4 = 1;
+        me->flags.spent = 1;
         FLAGS(part1) = 0;
-        player.type = 18;
+        player.type = XT_SCENE;
         player.anim_step = 0;
         x_posed = 0;
-        flash_type = obj->type;
-        palette_set_band(-1, type_bands[flash_type].count, 3);
-        palette_set_band(-1, type_bands[flash_type].count + 1, 3);
+        scratch = obj->type;
+        palette_set_band(-1, type_bands[scratch].count, 3);
+        palette_set_band(-1, type_bands[scratch].count + 1, 3);
         music_set_volume(0, 0x3E8);
     } else if (me->wreck_time < 96) {
         spawner.x = me->x + ((rand() & 0x7F) - 64);
         spawner.y = me->y + ((rand() & 0x3F) - 32);
-        object_spawn(&spawner, 0);
+        object_spawn(&spawner, OBJ_EXPLOSION);
         if (me->wreck_time < 32)
             light_next = (31 - me->wreck_time >> 1) + 16;
         else if (me->wreck_time == 48)
@@ -429,18 +429,18 @@ void enemy_6B_storm_eagle(struct object *obj)
             *((int *)(stage_scroll + 28)) = room_right;
             camera_free = 1;
             camera_free_y = 1;
-            stages_done |= 0x10000;
-            part2->flags.f4 = 1;
-            game_flags |= 2;
+            stages_done |= DONE_EAGLE_AGAIN;
+            part2->flags.spent = 1;
+            game_flags |= G_HALFWAY;
             restart_x = part3->spawn_x - 8;
             restart_y = part3->spawn_y;
             sprites_loaded = ((int (*)()) stage_load_boss[stage])();
-            player.type = 3;
+            player.type = XT_PLAY;
             player.anim_step = 0;
             music_play(0, 0);
         } else {
-            stages_done |= 0x20;
-            player.type = 14;
+            stages_done |= DONE(STAGE_STORM_EAGLE);
+            player.type = XT_WIN;
             player.anim_step = 0;
         }
     }

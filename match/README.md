@@ -22,7 +22,7 @@ so that the compiler lays them out as the original (it shares code between neigh
 routine can end by jumping into the one before). A file can be started with some of its
 routines: each is checked at its own address.
 
-What an interrupt sets is `volatile`: the keys (`last_key`, `scan_code`...), `skip_key`, the
+What an interrupt sets is `volatile`: the keys (`keys_held`, `scan_code`...), `skip_key`, the
 timer's `ticks`. The compiler reads those each time and keeps every store, which the original
 shows. Tests of the keys are of a byte, `KEY` in `mmx.h`.
 
@@ -52,7 +52,7 @@ the compiler's own temporaries coming after the locals on the stack (`ending`, `
 What a function returns matters after the call too. `layer_render`, `object_despawn_off` and others
 return a `short`, and a test of it is a short's: `if ((short)(land_hit & 4))`. Said so, the compiler
 keeps the result in ax and puts what follows in edx; with an `int` it takes eax again (`player_door`
-and `type_5A_update`, matched by it).
+and `object_5A_slimer_foam`, matched by it).
 
 The enemies (`enemies/`) had a source file each, it seems: routines share an ending only within an
 enemy and what it calls, and the routines here only match compiled that way. What they are like:

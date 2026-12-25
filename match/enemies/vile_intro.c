@@ -7,10 +7,10 @@ extern unsigned short camera_sliding;   /* (word) set while it slides there */
 extern int camera_target_x;             /* where the camera slides to, 4 pixels a frame */
 extern int block_set;                   /* these: where a kind's frames start in stage_frames */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int flash_type, rider_set, dword_13D172[], dword_13D176[], dword_13D11E[], dword_13D16E[],
+extern int scratch, rider_set, dword_13D172[], dword_13D176[], dword_13D11E[], dword_13D16E[],
         player_distance, dword_13D2FE[], dword_13D302[], dword_13D306[], dword_13D1BE[];
 extern char data_13D20E[], data_13D25E[], vile_intro_script[], data_13D2AE[];
-extern unsigned short word_2AF798, word_2AF7AE;
+extern unsigned short anim_arg_2, vile_scene;
 extern void object_save_box(struct object *obj);
 extern short object_hurt_player(struct object *obj);
 extern unsigned short layer_render(struct object *obj, int layer, int flags);
@@ -47,25 +47,25 @@ void enemy_17_vile_intro(struct object *obj)
     push_x = 0;
     push_y = 0;
     if (!me->flags.on_screen) {
-        flash_type = obj->type;
-        palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+        scratch = obj->type;
+        palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
         *((unsigned char *)(((char *)(&me->flags)) + 1)) = 0;
-        FLAGS_LOW(me) &= 0x40;
-        FLAGS_LOW(me) |= 0x88;
+        FLAGS_LOW(me) &= F_IN_USE;
+        FLAGS_LOW(me) |= F_DRAWN | F_ON_SCREEN;
         *((unsigned char *)(((char *)(&me->state)) + 1)) = 0;
         *((unsigned char *)(&me->state)) &= 1;
         me->state.b.s5 = 1;
         me->aim_x = 0;
         object_reset(me, obj, obj->type, &stage_frames[rider_set + 3], 0);
-        FLAGS_LOW(part2) |= 0x8A;
+        FLAGS_LOW(part2) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
         part2->weapon = 3;
         part2->damage = 4;
         object_reset(part2, obj, obj->type, &stage_frames[rider_set], 64);
         part1->type = obj->type;
-        FLAGS_LOW(part1) |= 0x8A;
+        FLAGS_LOW(part1) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
         part1->weapon = 3;
         object_reset(part1, obj, obj->type, &stage_frames[rider_set + 10], 64);
-        FLAGS(part3) |= 0x4088;
+        FLAGS(part3) |= F_DRAWN | F_ON_SCREEN | F_LIST_2;
         part3->damage = 4;
         object_reset(part3, obj, obj->type, &stage_frames[rider_set + 15], 0);
         vile_seat(obj);
@@ -86,11 +86,11 @@ void enemy_17_vile_intro(struct object *obj)
             }
         }
         if ((unsigned char)(me->status.all & 0x40)) {
-            flash_type = (me->steps++) * 3;
-            if (dword_13D16E[flash_type] >= 0) {
-                object_set_frame(me, &stage_frames[rider_set + dword_13D16E[flash_type]]);
-                object_set_frame(part2, &stage_frames[rider_set + dword_13D172[flash_type]]);
-                object_set_frame(part3, &stage_frames[rider_set + dword_13D176[flash_type]]);
+            scratch = (me->steps++) * 3;
+            if (dword_13D16E[scratch] >= 0) {
+                object_set_frame(me, &stage_frames[rider_set + dword_13D16E[scratch]]);
+                object_set_frame(part2, &stage_frames[rider_set + dword_13D172[scratch]]);
+                object_set_frame(part3, &stage_frames[rider_set + dword_13D176[scratch]]);
             } else {
                 *((unsigned char *)(&me->status.all)) &= ~0x40;
                 me->steps = 0;
@@ -98,15 +98,15 @@ void enemy_17_vile_intro(struct object *obj)
             object_hurt_player(part3);
         }
         if (me->state.b.s9) {
-            flash_type = part1->steps++;
-            if (((int *)data_13D20E)[flash_type] >= 0) {
-                object_set_frame(part1, &stage_frames[rider_set + ((int *)data_13D20E)[flash_type]]);
+            scratch = part1->steps++;
+            if (((int *)data_13D20E)[scratch] >= 0) {
+                object_set_frame(part1, &stage_frames[rider_set + ((int *)data_13D20E)[scratch]]);
                 vile_seat(obj);
             } else {
                 *((unsigned char *)(((char *)(&me->state)) + 1)) &= ~0x6;
                 me->state.b.s10 = 1;
                 part1->steps = 0;
-                sound_play(59);
+                sound_play(SND_ARMOR_DASH);
             }
         } else if (me->state.b.s10) {
             part1->x += (me->facing.b.left) ? (-8) : (8);
@@ -121,7 +121,7 @@ void enemy_17_vile_intro(struct object *obj)
                 spawner.facing.all = part2->facing.all;
                 spawner.aim_x = 0;
                 spawner.aim_y = 0;
-                object_spawn(&spawner, 4);
+                object_spawn(&spawner, OBJ_SMOKE);
             }
             if (!(me->timer--)) {
                 *((unsigned char *)(((char *)(&me->state)) + 1)) &= ~0xC;
@@ -129,9 +129,9 @@ void enemy_17_vile_intro(struct object *obj)
                 me->timer = 0;
             }
         } else if (me->state.b.s11) {
-            flash_type = part1->steps++;
-            if (((int *)data_13D25E)[flash_type] >= 0) {
-                object_set_frame(part1, &stage_frames[rider_set + ((int *)data_13D25E)[flash_type]]);
+            scratch = part1->steps++;
+            if (((int *)data_13D25E)[scratch] >= 0) {
+                object_set_frame(part1, &stage_frames[rider_set + ((int *)data_13D25E)[scratch]]);
                 vile_seat(obj);
             } else {
                 me->state.b.s11 = 0;
@@ -166,7 +166,7 @@ void enemy_17_vile_intro(struct object *obj)
             me->flags.landed = 0;
             *((unsigned char *)(&me->state)) &= ~6;
             me->state.b.s2 = 1;
-            sound_play(56);
+            sound_play(SND_ARMOR_JUMP);
         } else if (me->state.b.s2) {
             push_x = (me->facing.b.left) ? (-me->aim_x) : (me->aim_x);
             hit = layer_render(part1, 1, 3);
@@ -174,40 +174,40 @@ void enemy_17_vile_intro(struct object *obj)
             part1->y += push_y;
             object_set_frame(part1, &stage_frames[rider_set + 9]);
             vile_seat(obj);
-            if (((unsigned short)(hit & 4)) || me->flags.landed) {
+            if (((unsigned short)(hit & MET_FLOOR)) || me->flags.landed) {
                 part4->x = part2->boxes[4];
                 part4->y = part2->boxes[5];
                 part4->facing.all = part2->facing.all;
-                object_spawn(part4, 14);
+                object_spawn(part4, OBJ_RIDE_ARMOR_DUST);
                 part4->x = part2->boxes[6];
                 part4->y = part2->boxes[7];
                 part4->facing.all = part2->facing.all;
-                object_spawn(part4, 14);
+                object_spawn(part4, OBJ_RIDE_ARMOR_DUST);
                 *((unsigned char *)(&me->state)) &= ~0xC;
                 me->state.b.s3 = 1;
                 part1->steps = 0;
-                sound_play(58);
+                sound_play(SND_ARMOR_STEP_2);
             }
         } else if (me->state.b.s3) {
-            flash_type = part1->steps++;
-            if (dword_13D11E[flash_type] >= 0) {
-                object_set_frame(part1, &stage_frames[rider_set + dword_13D11E[flash_type]]);
+            scratch = part1->steps++;
+            if (dword_13D11E[scratch] >= 0) {
+                object_set_frame(part1, &stage_frames[rider_set + dword_13D11E[scratch]]);
                 vile_seat(obj);
             } else {
                 me->state.b.s3 = 0;
                 part1->steps = 0;
             }
         } else if (me->state.b.s4) {
-            flash_type = part1->steps >> 1;
+            scratch = part1->steps >> 1;
             if (part1->steps > (short)13)
                 part1->steps = 0;
             part1->x += (me->facing.b.left) ? (-2) : (2);
-            object_set_frame(part1, &stage_frames[block_set + dword_13D1BE[flash_type]]);
+            object_set_frame(part1, &stage_frames[block_set + dword_13D1BE[scratch]]);
             vile_seat(obj);
             if (part1->steps == (short)0)
-                sound_play(57);
+                sound_play(SND_ARMOR_STEP_1);
             else if (part1->steps == (short)6)
-                sound_play(58);
+                sound_play(SND_ARMOR_STEP_2);
             part1->steps++;
             if (!(me->timer--)) {
                 object_set_frame(part1, &stage_frames[rider_set + 10]);
@@ -216,17 +216,17 @@ void enemy_17_vile_intro(struct object *obj)
                 part1->steps = 0;
             }
         } else if (me->state.b.s7) {
-            flash_type = ((me->steps++) >> 2) * 3;
-            if (dword_13D16E[flash_type] >= 0) {
-                object_set_frame(me, &stage_frames[rider_set + dword_13D16E[flash_type]]);
-                object_set_frame(part2, &stage_frames[rider_set + dword_13D172[flash_type]]);
-                object_set_frame(part3, &stage_frames[rider_set + dword_13D176[flash_type]]);
+            scratch = ((me->steps++) >> 2) * 3;
+            if (dword_13D16E[scratch] >= 0) {
+                object_set_frame(me, &stage_frames[rider_set + dword_13D16E[scratch]]);
+                object_set_frame(part2, &stage_frames[rider_set + dword_13D172[scratch]]);
+                object_set_frame(part3, &stage_frames[rider_set + dword_13D176[scratch]]);
             } else {
                 me->state.b.s7 = 0;
                 me->steps = 0;
             }
             if (object_hurt_player(part3))
-                sound_play(60);
+                sound_play(SND_ARMOR_PUNCH);
         } else if (me->state.b.s8) {
             part1->facing.all ^= 0x80;
             object_set_frame(part1, &stage_frames[rider_set + 10]);
@@ -235,14 +235,14 @@ void enemy_17_vile_intro(struct object *obj)
         } else if (me->state.b.s12) {
             if (!part4->state.b.s0) {
                 object_spawn_at(part4, part2, 0, 0, &stage_frames[rider_set + 19]);
-                FLAGS(part4) |= 0x2008;
+                FLAGS(part4) |= F_DRAWN | F_ONCE_SEEN;
                 part4->state.b.s0 = 1;
                 part4->steps = 0;
                 me->steps = 0;
             }
-            flash_type = me->steps++;
-            if (((int *)data_13D2AE)[flash_type] >= 0) {
-                object_set_frame(me, &stage_frames[rider_set + ((int *)data_13D2AE)[flash_type]]);
+            scratch = me->steps++;
+            if (((int *)data_13D2AE)[scratch] >= 0) {
+                object_set_frame(me, &stage_frames[rider_set + ((int *)data_13D2AE)[scratch]]);
             } else {
                 *((unsigned char *)(((char *)(&me->state)) + 1)) &= ~0x30;
                 me->state.b.s13 = 1;
@@ -306,19 +306,19 @@ void enemy_17_vile_intro(struct object *obj)
                 me->state.b.s1 = 1;
                 me->aim_y = -8;
                 part1->speed_y = 0;
-                sound_play(56);
+                sound_play(SND_ARMOR_JUMP);
                 break;
             case 15:
                 if ((unsigned char)(me->status.all & 0x10)) {
                     *((unsigned char *)(&me->status.all)) &= ~0x10;
-                    player.type = 3;
+                    player.type = XT_PLAY;
                     me->anim_step++;
                 }
                 break;
             case 13:
                 me->timer = 40;
                 me->state.b.s10 = 1;
-                sound_play(59);
+                sound_play(SND_ARMOR_DASH);
                 break;
             case 14:
                 if (me->state.b.s10)
@@ -357,7 +357,7 @@ void enemy_17_vile_intro(struct object *obj)
                 object_set_frame(part3, &stage_frames[rider_set + dword_13D306[anim_args]]);
                 break;
             case 4:
-                player.type = 6;
+                player.type = XT_POSE;
                 player.x = part3->boxes[4];
                 player.y = part3->boxes[5];
                 camera_sliding = 1;
@@ -369,20 +369,20 @@ void enemy_17_vile_intro(struct object *obj)
                     me->anim_step++;
                 break;
             case 6:
-                if (dialog_run(anim_args, word_2AF798) & 0x8000)
+                if (dialog_run(anim_args, anim_arg_2) & 0x8000)
                     me->anim_step++;
                 break;
             case 7:
                 *((unsigned char *)(&me->status.all)) |= 1;
-                word_2AF7AE = 1;
+                vile_scene = 1;
                 break;
             case 8:
-                if (part1->flags.f9) {
-                    object_spawn(part3, 0);
+                if (part1->flags.pushed) {
+                    object_spawn(part3, OBJ_EXPLOSION);
                     part3->aim_x = -16;
                     part3->aim_y = -10;
-                    object_spawn(part3, 1);
-                    part2->flags.f9 = 0;
+                    object_spawn(part3, OBJ_DEBRIS);
+                    part2->flags.pushed = 0;
                     me->anim_step++;
                     *((unsigned char *)(&me->status.all)) |= 2;
                     me->timer = 12;
@@ -390,8 +390,8 @@ void enemy_17_vile_intro(struct object *obj)
                     object_set_frame(part2, &stage_frames[rider_set]);
                     object_set_frame(part3, &stage_frames[rider_set + 14]);
                     part3->timer = 0;
-                    player.type = 7;
-                    player.state.b.s0 = 1;
+                    player.type = XT_TALK;
+                    player.state.x.let_go = 1;
                     player.anim_step = 0;
                     music_play(5, 0);
                 }
@@ -419,7 +419,7 @@ void enemy_17_vile_intro(struct object *obj)
                         } else {
                             spawner.aim_x = 2;
                         }
-                        object_spawn(&spawner, 4);
+                        object_spawn(&spawner, OBJ_SMOKE);
                     }
                 }
                 break;
@@ -515,8 +515,8 @@ L2:
     if (((unsigned char)(hitbox_collide(&player, obj) & 2)) != 0) {
         obj->flags.drawn = 0;
         obj->state.b.s0 = 0;
-        player.type = 5;
-        object_spawn(&player, 15);
+        player.type = XT_DROP;
+        object_spawn(&player, OBJ_STUN_FIELD);
         return 1;
     }
     return 0;

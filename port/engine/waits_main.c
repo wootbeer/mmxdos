@@ -546,7 +546,7 @@ void w_game_loop(uint32_t base)
                 I32(0x2AFE67) = 11;
                 I16(0x2AFE7C) = 0;
                 I32(0x29F210) = 60;
-                STEP(35, 0x189C6 /* sound_play */, 27);
+                STEP(35, 0x189C6 /* sound_play */, 0x1B);
             }
             if (I32(0x29F1AC) >= 0) {
                 STEP(36, 0x1D581 /* shot_fire */, I32(0x29F19C), I32(0x29F1AC));
@@ -981,7 +981,7 @@ void w_game_loop(uint32_t base)
                         }
                     }
                     if (v->n < 12) {
-                        STEP(89, 0x189C6 /* sound_play */, 33);
+                        STEP(89, 0x189C6 /* sound_play */, 0x21);
                     }
                     v->n = 0;
                     U8(at) = 0;
@@ -991,15 +991,15 @@ void w_game_loop(uint32_t base)
             }
             if (I32(0x2AFE67) == 3) {
                 if ((uint8_t)(U8(0x9291D) & 0x40)) {
-                    U8(0x9291D) &= 0xBF;
-                    U8(0x92921) &= 0xBF;
-                    U8(0x92922) &= 0xBF;
+                    U8(0x9291D) &= (~0x40);
+                    U8(0x92921) &= (~0x40);
+                    U8(0x92922) &= (~0x40);
                     STEP0(90, 0x145D1 /* weapon_next */);
                 } else {
                     if ((uint8_t)(U8(0x9291D) & 0x80)) {
-                        U8(0x9291D) &= 0x7F;
-                        U8(0x92921) &= 0x7F;
-                        U8(0x92922) &= 0x7F;
+                        U8(0x9291D) &= (~0x80);
+                        U8(0x92921) &= (~0x80);
+                        U8(0x92922) &= (~0x80);
                         I16(0x2AF78A) = 0;
                         STEP0(91, 0x1466B /* status_screen */);
                         I16(0x2AF78A) = 1;
@@ -1400,7 +1400,7 @@ void w_stage_select(uint32_t base)
                 }
             }
         } else {
-            if ((uint8_t)(U8(0x9291C) & 12) && (!(v->done))) {
+            if ((uint8_t)(U8(0x9291C) & 0xC) && (!(v->done))) {
                 if ((uint8_t)(U8(0x9291C) & 4) && (!(I32(at) & 4))) {
                     STEP(25, 0x189C6 /* sound_play */, 0x11);
                     v->typed = 0;
@@ -1568,9 +1568,9 @@ void w_stage_select(uint32_t base)
             break;
         }
         if (((((!(v->done)) && (uint8_t)(U8(0x9291C) & 0x80)) && (I32(0x2B02F2) < 0)) && (I32(0x2B02F2) >= (-3))) && (((-(I32(0x2B02F2))) - 1) != v->page)) {
-            U8(0x9291C) &= 0x7F;
-            U8(0x9291F) &= 0x7F;
-            U8(0x92920) &= 0x7F;
+            U8(0x9291C) &= (~0x80);
+            U8(0x9291F) &= (~0x80);
+            U8(0x92920) &= (~0x80);
             STEP(44, 0x189C6 /* sound_play */, 0x30);
             v->page = ((-(I32(0x2B02F2))) - 1);
             if (I32(0x2B02F2) == (-1)) {
@@ -1671,9 +1671,9 @@ void w_stage_select(uint32_t base)
             }
         }
         if (((!(v->done)) && (uint8_t)(U8(0x9291C) & 0x80)) && ((I32(0x2B02F2) < (-3)) || (I32(0x2B02F2) >= 0))) {
-            U8(0x9291C) &= 0x7F;
-            U8(0x9291F) &= 0x7F;
-            U8(0x92920) &= 0x7F;
+            U8(0x9291C) &= (~0x80);
+            U8(0x9291F) &= (~0x80);
+            U8(0x92920) &= (~0x80);
             if ((v->all && (I32(0x2B02F2) == (-4))) || (((I32(0x2B02F2) == 0) && (v->page == 0)) && (I32(0x2B02EE) > 8))) {
                 if (I32(0x29F1C8) & 0x800) {
                     I32(0x2B02F2) = 12;
@@ -1694,7 +1694,7 @@ void w_stage_select(uint32_t base)
                 }
             }
             if (I32(0x2B02F2) > 0) {
-                STEP(74, 0x189C6 /* sound_play */, 15);
+                STEP(74, 0x189C6 /* sound_play */, 0xF);
                 v->done = 1;
             }
         }
@@ -1825,7 +1825,7 @@ void w_status_screen(uint32_t base)
     }
     STEP0(4, 0x335CC /* status_sounds_load */);
     STEP(5, 0x11C3B /* open_game_file */, 0x803B9);
-    STEP0(6, 0x338C9 /* sub_0338C9 */);
+    STEP0(6, 0x338C9 /* picture_unpack_fine */);
     v->sel = I32(0x29F19C);
     v->row = (v->sel / 5);
     v->column = (v->sel % 5);
@@ -1919,7 +1919,7 @@ void w_status_screen(uint32_t base)
                 }
 right_found:
                 if (v->row != v->sel) {
-                    STEP(16, 0x189C6 /* sound_play */, 17);
+                    STEP(16, 0x189C6 /* sound_play */, 0x11);
                 }
             } else {
                 if ((uint8_t)(U8(0x9291C) & 2) && (!(I32(at) & 2))) {
@@ -1961,12 +1961,12 @@ right_found:
                     }
 left_found:
                     if (v->row != v->sel) {
-                        STEP(17, 0x189C6 /* sound_play */, 17);
+                        STEP(17, 0x189C6 /* sound_play */, 0x11);
                     }
                 }
             }
         } else {
-            if ((!(v->using)) && (uint8_t)(U8(0x9291C) & 12)) {
+            if ((!(v->using)) && (uint8_t)(U8(0x9291C) & 0xC)) {
                 if ((uint8_t)(U8(0x9291C) & 4) && (!(I32(at) & 4))) {
                     I32(at) = 4;
                     v->sel = v->column;
@@ -1999,7 +1999,7 @@ left_found:
                         }
                     }
                     if (v->column != v->sel) {
-                        STEP(18, 0x189C6 /* sound_play */, 17);
+                        STEP(18, 0x189C6 /* sound_play */, 0x11);
                     }
                 } else {
                     if ((uint8_t)(U8(0x9291C) & 8) && (!(I32(at) & 8))) {
@@ -2034,7 +2034,7 @@ left_found:
                             }
                         }
                         if (v->column != v->sel) {
-                            STEP(19, 0x189C6 /* sound_play */, 17);
+                            STEP(19, 0x189C6 /* sound_play */, 0x11);
                         }
                     }
                 }
@@ -2048,22 +2048,22 @@ left_found:
             v->sel = ((v->column * 2) + v->row);
         }
         if (((uint8_t)(U8(0x9291D) & 0x80) || (uint8_t)(U8(0x9291C) & 0x80)) || v->using) {
-            U8(0x9291C) &= 0x7F;
-            U8(0x9291F) &= 0x7F;
-            U8(0x92920) &= 0x7F;
-            U8(0x9291D) &= 0x7F;
-            U8(0x92921) &= 0x7F;
-            U8(0x92922) &= 0x7F;
+            U8(0x9291C) &= (~0x80);
+            U8(0x9291F) &= (~0x80);
+            U8(0x92920) &= (~0x80);
+            U8(0x9291D) &= (~0x80);
+            U8(0x92921) &= (~0x80);
+            U8(0x92922) &= (~0x80);
             U8(0x9291B) = 0;
             if (v->sel < 9) {
                 v->done = 1;
             } else {
                 if (v->sel == 9) {
                     if (I32(0x29F1C8) & I32(0x83AD6 + (uint32_t)(I32(0x29F1F4)) * 0x4)) {
-                        STEP(20, 0x189C6 /* sound_play */, 15);
+                        STEP(20, 0x189C6 /* sound_play */, 0xF);
                         v->done = 1;
                     } else {
-                        STEP(21, 0x189C6 /* sound_play */, 18);
+                        STEP(21, 0x189C6 /* sound_play */, 0x12);
                     }
                 } else {
                     if (v->using || (I16(0x2AFE7C) < I32(0x82AD8))) {
@@ -2087,7 +2087,7 @@ left_found:
                                 v->using = 1;
                             }
                         }
-                        STEP(22, 0x189C6 /* sound_play */, 30);
+                        STEP(22, 0x189C6 /* sound_play */, 0x1E);
                     }
                 }
             }
@@ -2213,7 +2213,7 @@ void w_dialog_run(uint32_t base)
             STEP(5, 0x15DD1 /* anim_goto */, 0x85B5F + (uint32_t)(I32(0x29EF74)) * 0x288, 0x2AF7B0, (uint32_t)((uint16_t)(0x8000)));
             STEP0(6, 0x157AC /* dialog_speaker_draw */);
         }
-        STEP(7, 0x189C6 /* sound_play */, 14);
+        STEP(7, 0x189C6 /* sound_play */, 0xE);
         GIVE(I32(0x29EF7C));
     } else {
         switch (U16(0x2B033E)) {
@@ -2270,7 +2270,7 @@ void w_dialog_run(uint32_t base)
                     }
                 }
             } else {
-                STEP(18, 0x189C6 /* sound_play */, 16);
+                STEP(18, 0x189C6 /* sound_play */, 0x10);
             }
             break;
         case 3:
@@ -2780,7 +2780,7 @@ void w_weapon_get(uint32_t base)
     if (I32(0x29F200) < (-1)) {
         goto end;
     }
-    STEP(21, 0x189C6 /* sound_play */, 15);
+    STEP(21, 0x189C6 /* sound_play */, 0xF);
     for (v->i = 0; v->i < 16; v->i++) {
         STEP0(22, 0x33BD3 /* wait_vretrace */);
         STEP(23, 0x33D55 /* palette_glow */, (v->i ^ 15), 15);
@@ -2852,7 +2852,7 @@ void w_weapon_get(uint32_t base)
     U8(0x2AFEE6) = 0;
     STEP(46, 0x121E9 /* object_set_frame */, 0x2AFE67, 0x293688);
     I32(0x29F010) = 0;
-    STEP(47, 0x189C6 /* sound_play */, 28);
+    STEP(47, 0x189C6 /* sound_play */, 0x1C);
     for (; ; ) {
         STEP0(48, 0x1822D /* weapon_x_lands */);
         if (!(!((int16_t)RESULT))) {
@@ -2876,7 +2876,7 @@ void w_weapon_get(uint32_t base)
     I32(0x29F204) = I32(0x29EF3C);
     I32(0x29F010) = 0;
     I16(0x2AFEE4) = 4;
-    STEP(55, 0x189C6 /* sound_play */, 29);
+    STEP(55, 0x189C6 /* sound_play */, 0x1D);
     for (; ; ) {
         STEP0(56, 0x182FF /* weapon_x_leaves */);
         if (!(!((int16_t)RESULT))) {

@@ -4,7 +4,7 @@
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern char press_script[], scrap_robo_script[];
-extern int press_set, press_wait, flash_type;
+extern int press_set, press_wait, scratch;
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern unsigned short layer_render(struct object *obj, int layer, int flags);
 extern void object_save_box(struct object *obj);
@@ -49,11 +49,11 @@ void enemy_4D_press(struct object *obj)
     }
     if (!me->flags.on_screen) {
         if (spawn_in_view(me) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-            palette_set_band(type_bands[flash_type].first + 1, type_bands[flash_type].count + 1, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].first + 1, type_bands[scratch].count + 1, 3);
             object_reset(me, obj, 77, &stage_frames[press_set], 1);
-            FLAGS(me) |= 0x408B;
+            FLAGS(me) |= F_SOLID | F_SHOOTABLE | F_DRAWN | F_ON_SCREEN | F_LIST_2;
             if (me->range_left <= me->x && me->range_right >= me->x)
                 me->state.b.s2 = 0;
             else
@@ -63,14 +63,14 @@ void enemy_4D_press(struct object *obj)
             me->x -= 8;
             me->y -= 8;
             object_set_frame(me, me->frame);
-            FLAGS_LOW(arm[0]) |= 9;
-            arm[0]->type = flash_type;
+            FLAGS_LOW(arm[0]) |= F_SOLID | F_DRAWN;
+            arm[0]->type = scratch;
             arm[0]->x = me->boxes[4];
             arm[0]->y = me->boxes[5];
             object_set_frame(arm[0], &stage_frames[press_set + 1]);
             for (n = 1; n < 4; n++) {
-                FLAGS_LOW(arm[n]) |= 9;
-                arm[n]->type = flash_type;
+                FLAGS_LOW(arm[n]) |= F_SOLID | F_DRAWN;
+                arm[n]->type = scratch;
                 arm[n]->x = arm[n - 1]->boxes[4];
                 arm[n]->y = arm[n - 1]->boxes[5];
                 object_set_frame(arm[n], &stage_frames[press_set + 1]);
@@ -114,10 +114,10 @@ void enemy_4D_press(struct object *obj)
             for (n = 0; n < 5; n++) {
                 if (can[n]->flags.in_use && (!can[n]->state.b.s0) && hitbox_collide(can[n], me) != 0) {
                     if (me->y - can[n]->y < 10) {
-                        can[n]->flags.f1 = 0;
+                        can[n]->flags.shootable = 0;
                         can[n]->state.b.s0 = 1;
                         if (can[n]->state.b.s1) {
-                            can[n]->flags.f0 = 1;
+                            can[n]->flags.solid = 1;
                             FLAGS(top[n]) = 0;
                             scrap_robo_burst(can[n]);
                             object_set_frame(can[n], &stage_frames[press_set + 11]);
@@ -131,10 +131,10 @@ void enemy_4D_press(struct object *obj)
                     }
                 }
             }
-            if ((unsigned short)(hit & 4)) {
+            if ((unsigned short)(hit & MET_FLOOR)) {
                 me->steps = 0;
                 me->anim_step++;
-                sound_play(88);
+                sound_play(SND_PRESS);
             }
             object_set_frame(me, me->frame);
             arm[0]->y = me->boxes[5];

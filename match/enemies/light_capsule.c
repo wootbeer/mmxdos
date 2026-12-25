@@ -13,10 +13,10 @@ extern int charge_level;                /* 1-3 while charging: the sparkles' col
 extern int stages_done;                 /* a bit per stage beaten (0: the intro) */
 extern char bit_masks[];                /* 1, 2, 4... */
 extern char weapon_energy[];            /* by weapon, up to 0x1C */
-extern char light_capsule_script[], data_292298[];
-extern unsigned short camera_free_y, camera_sliding_y, word_2AF798;
-extern int camera_target_y, drip_set, vent_frames[], lives, player_energy_max, flash_type;
-extern unsigned char script_keys2, byte_09291D;
+extern char light_capsule_script[], x_frame_80[];
+extern unsigned short camera_free_y, camera_sliding_y, anim_arg_2;
+extern int camera_target_y, drip_set, vent_frames[], lives, player_energy_max, scratch;
+extern unsigned char script_keys2, keys2_held;
 extern short object_despawn_off(struct object *obj, struct object *group);
 extern short object_despawn_off_x(struct object *obj, struct object *group);
 extern void object_save_box(struct object *obj);
@@ -33,7 +33,7 @@ extern short spawn_in_view(struct object *spot);
 extern short spawn_in_view_x(struct object *spot, short again);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
 
-extern unsigned char byte_2AF790;       /* `upgrades` again; under one name the registers come out otherwise */
+extern unsigned char upgrade_bits;       /* `upgrades` again; under one name the registers come out otherwise */
 #define UPGRADES (*(unsigned short *)&upgrades) /* all of them at once */
 
 /* a capsule: Dr. Light talks and gives an upgrade */
@@ -54,8 +54,8 @@ void enemy_31_light_capsule(struct object *obj)
     part2 = &obj[2];
     part3 = &obj[3];
     part4 = &obj[4];
-    if (player.type != 20) {
-        if (stage == 5 || stage == 8)
+    if (player.type != XT_SCRIPTED) {
+        if (stage == STAGE_STORM_EAGLE || stage == STAGE_STING_CHAMELEON)
             seen = object_despawn_off_x(me, obj);
         else
             seen = object_despawn_off(me, obj);
@@ -65,15 +65,15 @@ void enemy_31_light_capsule(struct object *obj)
         }
     }
     if (!me->flags.on_screen) {
-        if (stage == 2 && upgrades.legs)
+        if (stage == STAGE_CHILL_PENGUIN && upgrades.legs)
             return;
-        if (stage == 4 && upgrades.arms)
+        if (stage == STAGE_FLAME_MAMMOTH && upgrades.arms)
             return;
-        if (stage == 5 && upgrades.helmet)
+        if (stage == STAGE_STORM_EAGLE && upgrades.helmet)
             return;
-        if (stage == 8 && upgrades.body)
+        if (stage == STAGE_STING_CHAMELEON && upgrades.body)
             return;
-        if (stage == 3) {
+        if (stage == STAGE_ARMORED_ARMADILLO) {
             if (UPGRADES != (unsigned short)15 || lives < 10 || player_energy_max < 32
                     || player.hits < (short)32)
                 return;
@@ -82,37 +82,37 @@ void enemy_31_light_capsule(struct object *obj)
                     return;
             }
         }
-        if (stage == 8) {
+        if (stage == STAGE_STING_CHAMELEON) {
             if (obj->state.b.s5)
                 seen = 1;
             else
                 seen = 0;
-        } else if (stage == 5)
+        } else if (stage == STAGE_STORM_EAGLE)
             seen = spawn_in_view_x(obj, 0);
         else
             seen = spawn_in_view(obj);
         if (seen) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first + 3, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first + 3, type_bands[scratch].count, 3);
             object_reset(me, obj, 0x31, &stage_frames[drip_set + 17], 0);
             *((unsigned char *)(((char *)(&me->flags)) + 1)) = 0;
-            FLAGS_LOW(me) &= 0x40;
-            FLAGS_LOW(me) |= 0x89;
+            FLAGS_LOW(me) &= F_IN_USE;
+            FLAGS_LOW(me) |= F_SOLID | F_DRAWN | F_ON_SCREEN;
             me->speed_x = 0;
             me->speed_y = 0;
             me->weapon = 5;
             FLAGS(part1) = 0;
-            FLAGS_LOW(part1) |= 0x89;
+            FLAGS_LOW(part1) |= F_SOLID | F_DRAWN | F_ON_SCREEN;
             part1->type = 0x31;
             part1->facing.all = me->facing.all;
             part1->speed_x = 0;
             part1->speed_y = 0;
             FLAGS(part2) = 0;
-            FLAGS_LOW(part2) |= 0x88;
+            FLAGS_LOW(part2) |= F_DRAWN | F_ON_SCREEN;
             part2->facing.all = me->facing.all;
             part2->timer = 0;
             FLAGS(part3) = 0;
-            FLAGS_LOW(part3) |= 0x89;
+            FLAGS_LOW(part3) |= F_SOLID | F_DRAWN | F_ON_SCREEN;
             part3->type = 0x31;
             part3->facing.all = me->facing.all;
             part3->frame = &stage_frames[drip_set + 19];
@@ -130,17 +130,17 @@ void enemy_31_light_capsule(struct object *obj)
     anim_run(light_capsule_script, obj);
     switch (anim_cmd) {
     case 11:
-        if (stage == 2) {
+        if (stage == STAGE_CHILL_PENGUIN) {
             ;
-        } else if (stage == 4) {
+        } else if (stage == STAGE_FLAME_MAMMOTH) {
             ;
-        } else if (stage == 5) {
+        } else if (stage == STAGE_STORM_EAGLE) {
             ;
-        } else if (stage == 3) {
+        } else if (stage == STAGE_ARMORED_ARMADILLO) {
             ;
-        } else if (stage == 8) {
+        } else if (stage == STAGE_STING_CHAMELEON) {
             shake_time = 24;
-            sound_play(0x72);
+            sound_play(SND_CAPSULE_RISES);
         }
         me->timer = 0;
         obj->anim_step++;
@@ -159,17 +159,17 @@ void enemy_31_light_capsule(struct object *obj)
                 spawner.aim_x = 0;
                 spawner.aim_y = 0;
                 spawner.facing.all = 0;
-                object_spawn(&spawner, 4);
+                object_spawn(&spawner, OBJ_SMOKE);
             }
         }
         me->y += me->speed_y;
         break;
     case 1:
-        if (part3->flags.f9) {
-            FLAGS(part3) &= ~0x201;
+        if (part3->flags.pushed) {
+            FLAGS(part3) &= ~(F_SOLID | F_PUSHED);
             obj->anim_step++;
             me->timer = 0;
-            player.type = 12;
+            player.type = XT_UPGRADE;
             player.anim_step = 0;
             player.facing.all = me->facing.all;
             player.speed_x = 0;
@@ -196,13 +196,13 @@ void enemy_31_light_capsule(struct object *obj)
             if ((unsigned char)(part3->timer & 2)) {
                 if (part3->timer > (short)11) {
                     part3->flags.drawn = 1;
-                    if (stage == 3)
+                    if (stage == STAGE_ARMORED_ARMADILLO)
                         object_set_frame(part3, &stage_frames[drip_set + 11 + (part3->timer - 12 >> 2)]);
                     else
                         object_set_frame(part3, &stage_frames[drip_set + 5 + (part3->timer - 12 >> 2)]);
                 }
                 part4->flags.drawn = 1;
-                if (stage == 3)
+                if (stage == STAGE_ARMORED_ARMADILLO)
                     object_set_frame(part4, &stage_frames[drip_set + 16]);
                 else
                     object_set_frame(part4, &stage_frames[drip_set + 10]);
@@ -217,27 +217,27 @@ void enemy_31_light_capsule(struct object *obj)
             part4->flags.drawn = 0;
             part3->flags.drawn = 1;
             object_set_frame(part3,
-                    (stage == 3) ? (&stage_frames[drip_set + 14]) : (&stage_frames[drip_set + 8]));
+                    (stage == STAGE_ARMORED_ARMADILLO) ? (&stage_frames[drip_set + 14]) : (&stage_frames[drip_set + 8]));
             obj->anim_step++;
         }
         break;
     case 4:
-        if (stage == 2)
+        if (stage == STAGE_CHILL_PENGUIN)
             n = 3;
-        else if (stage == 3)
+        else if (stage == STAGE_ARMORED_ARMADILLO)
             n = 4;
-        else if (stage == 4)
+        else if (stage == STAGE_FLAME_MAMMOTH)
             n = 5;
-        else if (stage == 5)
+        else if (stage == STAGE_STORM_EAGLE)
             n = 6;
         else
             n = 7;
-        said = dialog_run(n, word_2AF798);
+        said = dialog_run(n, anim_arg_2);
         if (said & 0x4000) {
             n = said & 0x3FFF;
             if (n) {
                 part3->flags.drawn = 1;
-                if (stage == 3)
+                if (stage == STAGE_ARMORED_ARMADILLO)
                     object_set_frame(part3, &stage_frames[n + 2 + (drip_set + 11)]);
                 else
                     object_set_frame(part3, &stage_frames[n + 2 + (drip_set + 5)]);
@@ -256,12 +256,12 @@ void enemy_31_light_capsule(struct object *obj)
                 part4->y += 8;
             if ((unsigned char)(part3->timer & 2)) {
                 part3->flags.drawn = 1;
-                if (stage == 3)
+                if (stage == STAGE_ARMORED_ARMADILLO)
                     object_set_frame(part3, &stage_frames[drip_set + 11 + (15 - part3->timer >> 2)]);
                 else
                     object_set_frame(part3, &stage_frames[drip_set + 5 + (15 - part3->timer >> 2)]);
                 part4->flags.drawn = 1;
-                if (stage == 3)
+                if (stage == STAGE_ARMORED_ARMADILLO)
                     object_set_frame(part4, &stage_frames[drip_set + 16]);
                 else
                     object_set_frame(part4, &stage_frames[drip_set + 10]);
@@ -278,7 +278,7 @@ void enemy_31_light_capsule(struct object *obj)
                 part4->flags.drawn = 1;
                 part4->x = me->boxes[6];
                 part4->y = me->boxes[7];
-                if (stage == 3)
+                if (stage == STAGE_ARMORED_ARMADILLO)
                     object_set_frame(part4, &stage_frames[drip_set + 16]);
                 else
                     object_set_frame(part4, &stage_frames[drip_set + 10]);
@@ -288,11 +288,11 @@ void enemy_31_light_capsule(struct object *obj)
             part3->timer++;
         } else {
             part4->flags.drawn = 0;
-            FLAGS(part3) &= ~0x208;
+            FLAGS(part3) &= ~(F_DRAWN | F_PUSHED);
             object_set_frame(part3, &stage_frames[drip_set + 22]);
             object_save_box(part3);
-            part3->flags.f0 = 1;
-            player.type = 3;
+            part3->flags.solid = 1;
+            player.type = XT_PLAY;
             player.anim_step = 0;
             camera_free = 1;
             camera_free_y = 1;
@@ -301,14 +301,14 @@ void enemy_31_light_capsule(struct object *obj)
         }
         break;
     case 6:
-        if (part3->flags.f9) {
-            FLAGS(part3) &= ~0x201;
+        if (part3->flags.pushed) {
+            FLAGS(part3) &= ~(F_SOLID | F_PUSHED);
             obj->anim_step++;
             me->timer = 3;
             me->steps = 0;
             me->count = 0;
             me->wreck_time = 0;
-            player.type = 12;
+            player.type = XT_UPGRADE;
             player.anim_step = 0;
             player.facing.all = me->facing.all;
             player.speed_x = 0;
@@ -320,23 +320,23 @@ void enemy_31_light_capsule(struct object *obj)
     case 7:
         if (player.flags.landed) {
             obj->anim_step++;
-            if (stage == 2)
-                byte_2AF790 |= 2;
-            else if (stage == 3)
-                byte_2AF790 |= 0x10;
-            else if (stage == 4)
-                byte_2AF790 |= 8;
-            else if (stage == 5)
-                byte_2AF790 |= 1;
-            else if (stage == 8)
-                byte_2AF790 |= 4;
+            if (stage == STAGE_CHILL_PENGUIN)
+                upgrade_bits |= 2;
+            else if (stage == STAGE_ARMORED_ARMADILLO)
+                upgrade_bits |= 0x10;
+            else if (stage == STAGE_FLAME_MAMMOTH)
+                upgrade_bits |= 8;
+            else if (stage == STAGE_STORM_EAGLE)
+                upgrade_bits |= 1;
+            else if (stage == STAGE_STING_CHAMELEON)
+                upgrade_bits |= 4;
             x_frames_load((unsigned short)(UPGRADES & 0xF));
-            weapon = 0;
+            weapon = BUSTER;
             weapon_load(0);
             win_sound_load();
             palette_set_band(weapon_bands[weapon], 8, 3);
             palette_set_band(weapon_bands[weapon] + 2, 10, 3);
-            sound_play(63);
+            sound_play(SND_UPGRADE);
         }
         break;
     case 8:
@@ -345,13 +345,13 @@ void enemy_31_light_capsule(struct object *obj)
                 spawner.x = part1->x;
                 spawner.y = part1->y - 72;
                 spawner.facing.all = part1->facing.all;
-                object_spawn(&spawner, 0x51);
+                object_spawn(&spawner, OBJ_CAPSULE_BEAM);
             }
             if (me->count == (short)3 && (!((unsigned char)(me->steps & 0xF)))) {
                 spawner.x = part1->x;
                 spawner.y = part1->y;
                 spawner.facing.all = part1->facing.all;
-                object_spawn(&spawner, 0x24);
+                object_spawn(&spawner, OBJ_CAPSULE_DROP_2);
             }
             if (!(me->steps & me->timer)) {
                 palette_set_band(type_bands[obj->type].first + vent_frames[me->wreck_time & 3] + 3,
@@ -363,19 +363,19 @@ void enemy_31_light_capsule(struct object *obj)
                 switch (rand() & 3) {
                 case 0:
                     spawner.x = part1->boxes[4];
-                    object_spawn(&spawner, 0x23);
+                    object_spawn(&spawner, OBJ_CAPSULE_DROP);
                     break;
                 case 1:
                     spawner.x = part1->boxes[6];
-                    object_spawn(&spawner, 0x23);
+                    object_spawn(&spawner, OBJ_CAPSULE_DROP);
                     break;
                 case 2:
                     spawner.x = part1->boxes[8];
-                    object_spawn(&spawner, 0x23);
+                    object_spawn(&spawner, OBJ_CAPSULE_DROP);
                     break;
                 case 3:
                     spawner.x = part1->boxes[10];
-                    object_spawn(&spawner, 0x23);
+                    object_spawn(&spawner, OBJ_CAPSULE_DROP);
                     break;
                 }
             }
@@ -395,7 +395,7 @@ void enemy_31_light_capsule(struct object *obj)
                 break;
             case 3:
                 me->timer = 1;
-                object_spawn(&spawner, 0x4F);
+                object_spawn(&spawner, OBJ_CAPSULE_LIGHT);
                 break;
             case 4:
                 me->timer = 3;
@@ -411,16 +411,16 @@ void enemy_31_light_capsule(struct object *obj)
         break;
     case 13:
         if (me->timer == (short)8)
-            object_spawn(&spawner, 0x50);
+            object_spawn(&spawner, OBJ_CAPSULE_LIGHT_END);
         else if (me->timer == (short)24)
-            object_set_frame(&player, data_292298);
+            object_set_frame(&player, x_frame_80);
         else if (me->timer == (short)40)
-            object_spawn(&spawner, 0x52);
+            object_spawn(&spawner, OBJ_X_SPARKLE);
         me->timer++;
         if (me->timer > (short)80) {
             script_keys = 0;
             script_keys2 = 0;
-            player.type = 20;
+            player.type = XT_SCRIPTED;
             player.anim_step = 0;
             me->timer = 0;
             obj->anim_step++;
@@ -432,43 +432,43 @@ void enemy_31_light_capsule(struct object *obj)
         script_keys2 = 0;
         switch (stage) {
         case 2:
-            script_keys = 1;
-            if (me->timer > (short)39 && ((unsigned short)(player.status.all & 0x4000)))
+            script_keys = K_RIGHT;
+            if (me->timer > (short)39 && ((unsigned short)(player.status.all & X_DASH_ENDS)))
                 obj->anim_step++;
             else if (me->timer > (short)38)
-                script_keys2 = 16;
+                script_keys2 = DASH_RIGHT;
             break;
         case 3:
             if (me->timer < (short)10)
-                script_keys = 2;
+                script_keys = K_LEFT;
             else if (me->timer < (short)11)
-                byte_09291D |= 8;
+                keys2_held |= 8;
             else if (me->timer > (short)28)
                 obj->anim_step++;
             break;
         case 4:
             if (me->timer < (short)32)
-                script_keys = 1;
+                script_keys = K_RIGHT;
             else if (me->timer < (short)33)
-                script_keys = 0xA0;
+                script_keys = K_FIRE_HELD | K_FIRE;
             else if (charge_level < 3)
-                script_keys = 32;
+                script_keys = K_FIRE_HELD;
             else
                 obj->anim_step++;
             break;
         case 5:
             if (me->timer < (short)20)
-                script_keys = 2;
+                script_keys = K_LEFT;
             else if (me->timer < (short)21)
-                script_keys = 80;
-            else if ((unsigned short)(player.status.all & 0x2000))
+                script_keys = K_JUMP_HELD | K_JUMP;
+            else if ((unsigned short)(player.status.all & X_LANDING))
                 obj->anim_step++;
             else
-                script_keys = 16;
+                script_keys = K_JUMP_HELD;
             break;
         case 8:
             if (me->timer < (short)20)
-                script_keys = 2;
+                script_keys = K_LEFT;
             else
                 obj->anim_step++;
             break;
@@ -481,7 +481,7 @@ void enemy_31_light_capsule(struct object *obj)
     case 10:
         script_keys = 0;
         script_keys2 = 0;
-        player.type = 3;
+        player.type = XT_PLAY;
         player.anim_step = 0;
         break;
     case 9:

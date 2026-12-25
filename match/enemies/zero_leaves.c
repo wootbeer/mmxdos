@@ -4,10 +4,10 @@
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern short anim_args;                 /* anim_run's command's arguments (words) */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int zero_set, camera_x, flash_type;
-extern unsigned char byte_29F1C9;
+extern int zero_set, camera_x, scratch;
+extern unsigned char stages_done_high;
 extern char zero_leaves_script[];
-extern unsigned short land_hit, word_2AF798;
+extern unsigned short land_hit, anim_arg_2;
 extern void object_spawn_at(struct object *obj, struct object *from, int dx, int dy, struct frame *frame);
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern unsigned short layer_render(struct object *obj, int layer, int flags);
@@ -27,11 +27,11 @@ void enemy_74_zero_leaves(struct object *obj)
     part2 = &obj[2];
     new2 = 0;
     if (!part1->flags.on_screen) {
-        if (player.type == 2 && (!(AS_INT(byte_29F1C9) & 0x20))) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+        if (player.type == XT_BEAM_LAND && (!(AS_INT(stages_done_high) & 0x20))) {
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(part1, obj, 0x74, &stage_frames[zero_set], 0);
-            FLAGS_LOW(part1) |= 0x88;
+            FLAGS_LOW(part1) |= F_DRAWN | F_ON_SCREEN;
             part1->state.all = 0;
         }
     } else if (part1->state.b.s1) {
@@ -43,8 +43,8 @@ void enemy_74_zero_leaves(struct object *obj)
             part1->state.b.s1 = 0;
             obj->flags.drawn = 0;
             part2->flags.drawn = 0;
-            byte_29F1C9 |= 0x20;
-            player.type = 3;
+            stages_done_high |= 0x20;
+            player.type = XT_PLAY;
         } else {
             part1->steps++;
             if (AS_INT(part1->steps) & 0x2) {
@@ -67,20 +67,20 @@ void enemy_74_zero_leaves(struct object *obj)
             land_hit = layer_render(part1, 1, 0);
             part1->y += push_y;
             object_set_frame(part1, &stage_frames[zero_set]);
-            if (player.type == 3)
-                player.type = 18;
-            if (((unsigned char)(land_hit & 0x4)) != 0) {
+            if (player.type == XT_PLAY)
+                player.type = XT_SCENE;
+            if (((unsigned char)(land_hit & MET_FLOOR)) != 0) {
                 object_set_frame(part1, &stage_frames[(part1->steps >> 1) + zero_set]);
                 if (part1->steps < (short)7)
                     part1->steps++;
-                if (part1->steps == (short)7 && player.type == 18) {
+                if (part1->steps == (short)7 && player.type == XT_SCENE) {
                     obj->anim_step++;
                     object_set_frame(part1, &stage_frames[zero_set + 4]);
                 }
             }
             break;
         case 2:
-            said = dialog_run(anim_args, word_2AF798);
+            said = dialog_run(anim_args, anim_arg_2);
             if (said & 0x4000)
                 object_set_frame(part1, &stage_frames[zero_set + 4 + (said & 0x3FFF)]);
             if (said & 0x8000) {
@@ -91,7 +91,7 @@ void enemy_74_zero_leaves(struct object *obj)
         case 3:
             part1->state.b.s1 = 1;
             part1->facing.all = 0;
-            sound_play(24);
+            sound_play(SND_DASH);
             break;
         }
     }

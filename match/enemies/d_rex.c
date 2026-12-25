@@ -9,9 +9,9 @@ extern struct { unsigned short first, count; } type_bands[]; /* per type: palett
 extern unsigned short camera_free;      /* (word) 0 while a fight holds the camera */
 extern unsigned short camera_sliding;   /* (word) set while it slides there */
 extern unsigned short x_posed;          /* X has his talking pose, set once a scene */
-extern int light_next, camera_x, flash_set, frame_count, probe_dy, probe_h, probe_dx, flash_type;
-extern unsigned char byte_29F1C9;
-extern char d_rex_script[], data_288420[], data_2920E0[];
+extern int light_next, camera_x, flash_set, frame_count, probe_dy, probe_h, probe_dx, scratch;
+extern unsigned char stages_done_high;
+extern char d_rex_script[], boss_bar_frame[], x_frame_75[];
 extern unsigned short land_hit, camera_free_y;
 extern void palette_set_band(int band, int count, short set);
 extern unsigned short layer_render(struct object *obj, int layer, short flags);
@@ -44,13 +44,13 @@ void enemy_7A_d_rex(struct object *obj)
     part3 = &obj[3];
     if (!me->flags.on_screen) {
         if (player.x > obj->range_left && (!camera_sliding)) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-            palette_set_band(type_bands[flash_type].first + 1, type_bands[flash_type].count + 1, 3);
-            palette_set_band(type_bands[flash_type].first + 2, type_bands[flash_type].count + 2, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].first + 1, type_bands[scratch].count + 1, 3);
+            palette_set_band(type_bands[scratch].first + 2, type_bands[scratch].count + 2, 3);
             object_reset(me, obj, 0x7A, &stage_frames[flash_set], 33);
-            FLAGS_LOW(me) |= 0x8A;
-            me->flags.f14 = 1;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
+            me->flags.list_2 = 1;
             me->state.all = 0;
             me->state.b.s15 = 1;
             me->weapon = 6;
@@ -61,7 +61,7 @@ void enemy_7A_d_rex(struct object *obj)
             me->steps = 0;
             me->timer = 0;
             object_reset(part3, obj, 0x7A, &stage_frames[flash_set + 3], 1);
-            FLAGS_LOW(part3) |= 0x8B;
+            FLAGS_LOW(part3) |= F_SOLID | F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             part3->state.all = 0;
             part3->weapon = 0;
             part3->damage = 6;
@@ -80,8 +80,8 @@ void enemy_7A_d_rex(struct object *obj)
             anim_run(d_rex_script, obj);
             switch (anim_cmd) {
             case 1:
-                if (player.type == 3) {
-                    player.type = 13;
+                if (player.type == XT_PLAY) {
+                    player.type = XT_SHOW;
                     obj->anim_step++;
                     music_play(1, 0);
                 }
@@ -97,7 +97,7 @@ void enemy_7A_d_rex(struct object *obj)
                 me->steps = 0;
                 break;
             case 4:
-                player.type = 3;
+                player.type = XT_PLAY;
                 *((unsigned char *)(&part3->state)) |= 9;
                 part3->steps = 0;
                 music_play(7, 0);
@@ -184,7 +184,7 @@ void enemy_7A_d_rex(struct object *obj)
                 me->steps = 0;
                 part2->timer = 0;
                 object_aim_at(part1, player.x, player.y, 14);
-                sound_play(49);
+                sound_play(SND_FLOOR_SHOT);
                 break;
             case 15:
                 *((unsigned char *)(((char *)(&me->state)) + 1)) &= ~0x88;
@@ -238,7 +238,7 @@ void enemy_7A_d_rex(struct object *obj)
             }
             part3->y += push_y;
             object_set_frame(part3, &stage_frames[flash_set + 3]);
-            if ((unsigned short)(land_hit & 4)) {
+            if ((unsigned short)(land_hit & MET_FLOOR)) {
                 part3->timer++;
                 if (part3->timer == (short)1)
                     part3->speed_y = -6;
@@ -267,10 +267,10 @@ void enemy_7A_d_rex(struct object *obj)
                         object_set_frame(me, me->frame);
                     } else if (me->timer == (short)1) {
                         me->speed_y = -7;
-                        sound_play(0x74);
+                        sound_play(SND_D_REX_ENGINE);
                     } else {
                         me->speed_y = -4;
-                        sound_play(0x74);
+                        sound_play(SND_D_REX_ENGINE);
                     }
                 }
             }
@@ -279,14 +279,14 @@ void enemy_7A_d_rex(struct object *obj)
             if (me->steps > (short)63) {
                 me->state.b.s0 = 0;
                 me->state.b.s15 = 1;
-                player.type = 3;
+                player.type = XT_PLAY;
             }
             if (me->hits > (short)32 && me->steps > (short)7) {
                 me->hits = 1;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             } else if (me->hits < (short)32) {
                 me->hits++;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             }
         } else if (me->state.b.s2) {
             me->steps++;
@@ -296,13 +296,13 @@ void enemy_7A_d_rex(struct object *obj)
                 spawner.x = me->boxes[4];
                 spawner.y = me->boxes[5];
                 spawner.facing.all = 0;
-                object_spawn(&spawner, 0x66);
+                object_spawn(&spawner, OBJ_D_REX_VENT);
                 spawner.x = me->boxes[6];
                 spawner.y = me->boxes[7];
-                object_spawn(&spawner, 0x66);
+                object_spawn(&spawner, OBJ_D_REX_VENT);
                 spawner.x = me->boxes[8];
                 spawner.y = me->boxes[9];
-                object_spawn(&spawner, 0x67);
+                object_spawn(&spawner, OBJ_D_REX_VENT_2);
             } else if (me->steps < (short)4) {
                 me->y++;
                 object_set_frame(me, me->frame);
@@ -391,21 +391,21 @@ void enemy_7A_d_rex(struct object *obj)
                 object_set_frame(me, me->frame);
             }
         } else if (me->state.b.s9) {
-            flash_type = obj->type;
+            scratch = obj->type;
             if (me->steps < (short)24 || me->steps >= (short)64) {
                 if (!((unsigned char)(me->steps & 6))) {
-                    palette_set_band(type_bands[flash_type].first + 2, type_bands[flash_type].count, 3);
-                    palette_set_band(type_bands[flash_type].first + 3, type_bands[flash_type].count + 1, 3);
+                    palette_set_band(type_bands[scratch].first + 2, type_bands[scratch].count, 3);
+                    palette_set_band(type_bands[scratch].first + 3, type_bands[scratch].count + 1, 3);
                 } else {
-                    palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-                    palette_set_band(type_bands[flash_type].first + 1, type_bands[flash_type].count + 1, 3);
+                    palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+                    palette_set_band(type_bands[scratch].first + 1, type_bands[scratch].count + 1, 3);
                 }
             } else if ((unsigned char)(me->steps & 2)) {
-                palette_set_band(type_bands[flash_type].first + 2, type_bands[flash_type].count, 3);
-                palette_set_band(type_bands[flash_type].first + 3, type_bands[flash_type].count + 1, 3);
+                palette_set_band(type_bands[scratch].first + 2, type_bands[scratch].count, 3);
+                palette_set_band(type_bands[scratch].first + 3, type_bands[scratch].count + 1, 3);
             } else {
-                palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-                palette_set_band(type_bands[flash_type].first + 1, type_bands[flash_type].count + 1, 3);
+                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+                palette_set_band(type_bands[scratch].first + 1, type_bands[scratch].count + 1, 3);
             }
             me->steps++;
             if (me->steps < (short)16)
@@ -435,8 +435,8 @@ void enemy_7A_d_rex(struct object *obj)
                 *((unsigned char *)(((char *)(&me->state)) + 1)) &= ~0x82;
                 me->state.b.s15 = 1;
                 me->steps = 0;
-                palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-                palette_set_band(type_bands[flash_type].first + 1, type_bands[flash_type].count + 1, 3);
+                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+                palette_set_band(type_bands[scratch].first + 1, type_bands[scratch].count + 1, 3);
             }
             object_hurt_player(part1);
         } else if (me->state.b.s10) {
@@ -493,10 +493,10 @@ void enemy_7A_d_rex(struct object *obj)
                     object_set_frame(me, me->frame);
                 } else if (me->timer == (short)1) {
                     me->speed_y = -7;
-                    sound_play(0x74);
+                    sound_play(SND_D_REX_ENGINE);
                 } else {
                     me->speed_y = -4;
-                    sound_play(0x74);
+                    sound_play(SND_D_REX_ENGINE);
                 }
             }
         }
@@ -519,12 +519,12 @@ void enemy_7A_d_rex(struct object *obj)
                 land_hit = layer_render(part3, 1, 1);
                 part3->x += push_x;
                 object_set_frame(part3, &stage_frames[flash_set + 3]);
-                if ((unsigned short)(land_hit & 0x18)) {
+                if ((unsigned short)(land_hit & MET_SIDE)) {
                     part3->state.all &= ~0x1006;
                     part3->state.all |= 0x1002;
                     part3->steps = 0;
                     shake_time = 35;
-                    sound_play(86);
+                    sound_play(SND_HEAVY_LANDING);
                 }
             } else if (part3->state.b.s3) {
                 if (me->x - part3->aim_x > part3->x)
@@ -538,14 +538,14 @@ void enemy_7A_d_rex(struct object *obj)
         part3->last_speed_x = part3->speed_x;
         part2->timer++;
         if (me->hits <= (short)32)
-            meter_draw(0x12C, 56, me->hits, 32, data_288420);
+            meter_draw(0x12C, 56, me->hits, 32, boss_bar_frame);
         object_flash(me);
         object_hurt_player(me);
         if (player.bottom > part3->top)
             object_hurt_player(part3);
-    } else if (!me->flags.f4) {
+    } else if (!me->flags.spent) {
         me->wreck_time = 0;
-        me->flags.f4 = 1;
+        me->flags.spent = 1;
         part1->flags.drawn = 0;
         part2->flags.drawn = 0;
         shake_time = 0;
@@ -557,15 +557,15 @@ void enemy_7A_d_rex(struct object *obj)
         } else if (me->wreck_time > 47) {
             light_next = (79 - me->wreck_time >> 1) + 32;
             if (me->wreck_time == 56)
-                sound_play(0x73);
+                sound_play(SND_BIG_EXPLOSION);
         } else if ((unsigned char)(me->wreck_time & 1)) {
             spawner.x = me->x + ((rand() & 0x3F) - 32);
             spawner.y = me->y + ((rand() & 0x3F) - 32);
-            object_spawn(&spawner, 0);
+            object_spawn(&spawner, OBJ_EXPLOSION);
         } else {
             spawner.x = part3->x + ((rand() & 0x3F) - 32);
             spawner.y = part3->y + ((rand() & 0x3F) - 32);
-            object_spawn(&spawner, 0);
+            object_spawn(&spawner, OBJ_EXPLOSION);
         }
         me->wreck_time++;
     } else if (me->wreck_time < 0x80) {
@@ -577,15 +577,15 @@ void enemy_7A_d_rex(struct object *obj)
             FLAGS(&obj[i]) = 0;
             obj[i].state.all = 0;
         }
-        byte_29F1C9 |= 8;
-        player.type = 14;
+        stages_done_high |= 8;
+        player.type = XT_WIN;
         player.anim_step = 0;
     }
     if (part3->state.b.s12) {
         if (!shake_time) {
             if (part3->state.b.s13) {
                 *((unsigned char *)(((char *)(&part3->state)) + 1)) &= ~0x60;
-                player.type = 3;
+                player.type = XT_PLAY;
                 player.frame = x_frames;
                 player.speed_x = 0;
                 player.speed_y = 0;
@@ -598,21 +598,21 @@ void enemy_7A_d_rex(struct object *obj)
                 push_x = (player.facing.b.left) ? (1) : (-1);
             land_hit = layer_render(&player, 1, 0);
             player.x += push_x;
-            if (((unsigned short)(land_hit & 4)) && (!part3->state.b.s14)) {
+            if (((unsigned short)(land_hit & MET_FLOOR)) && (!part3->state.b.s14)) {
                 player.speed_y = -4;
                 part3->state.b.s14 = 1;
             }
             object_set_frame(&player, player.frame);
-        } else if (player.type != 18 && (!player.flags.hurt)
-                && ((!((unsigned short)(player.status.all & 0x1F)))
-                || ((unsigned short)(player.status.all & 0x100))) && shake_time > 18) {
+        } else if (player.type != XT_SCENE && (!player.flags.hurt)
+                && ((!((unsigned short)(player.status.all & X_OFF_GROUND)))
+                || ((unsigned short)(player.status.all & X_SLIDING))) && shake_time > 18) {
             part3->state.b.s13 = 1;
             part3->state.b.s14 = 0;
-            player.type = 18;
+            player.type = XT_SCENE;
             player.speed_x = 0;
             player.speed_y = -6;
             player.y -= 12;
-            object_set_frame(&player, data_2920E0);
+            object_set_frame(&player, x_frame_75);
             x_posed = 1;
         }
         object_set_frame(&player, player.frame);

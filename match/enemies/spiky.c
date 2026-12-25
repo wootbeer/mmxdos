@@ -3,7 +3,7 @@
 
 union hit {                             /* layer_render's bits, one by one */
     unsigned short all;
-    struct { unsigned short h0:1, h1:1, h2:1, h3:1, h4:1, h5:1, h6:1, h7:1, h8:1, h9:1, h10:1, h11:1, h12:1, h13:1, h14:1, h15:1; } b;
+    struct { unsigned short head:1, spikes:1, floor:1, left:1, right:1, h5:1, h6:1, h7:1, h8:1, h9:1, pit:1, h11:1, h12:1, h13:1, h14:1, h15:1; } b;
 };
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern int probe_w, probe_dx, probe_h, probe_dy;
@@ -39,7 +39,7 @@ void enemy_00_spiky(struct object *obj)
             type = obj->type;
             palette_set_band(type_bands[type].first, type_bands[type].count, 3);
             obj->state.all = 0;
-            FLAGS_LOW(obj) |= 0x8A;
+            FLAGS_LOW(obj) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             object_reset(obj, obj, 0, &stage_frames[walker_set], 3);
             obj->weapon = 3;
             obj->damage = 2;
@@ -77,17 +77,17 @@ void enemy_00_spiky(struct object *obj)
             else
                 push_x = obj->facing.b.left ? -3 : 3;
         }
-    } else if (obj->hits == (short)1 && !obj->flags.f4) {
-        obj->flags.f4 = 1;
+    } else if (obj->hits == (short)1 && !obj->flags.spent) {
+        obj->flags.spent = 1;
         obj->steps = 0;
-    } else if (obj->hits == (short)1 && obj->flags.f4) {
+    } else if (obj->hits == (short)1 && obj->flags.spent) {
         push_x = obj->facing.b.left ? -1 : 1;
         object_set_frame(obj, &stage_frames[walker_set + 6 + (obj->steps >> 2)]);
         obj->steps++;
         if (obj->steps > (short)23)
             obj->hits = 0;
     } else {
-        object_spawn(obj, 0);
+        object_spawn(obj, OBJ_EXPLOSION);
         drop_random_item(obj);
         FLAGS(obj) = 0;
         obj->flags.in_use = 1;
@@ -96,14 +96,14 @@ void enemy_00_spiky(struct object *obj)
     if (obj->flags.on_screen) {
         obj->speed_x = 0;
         hit = layer_render_hit(obj, 1, 3);
-        if (hit.b.h2)
+        if (hit.b.floor)
             obj->state.b.s1 = 0;
         else
             obj->state.b.s1 = 1;
         obj->x += push_x;
         obj->y += push_y;
         object_set_frame(obj, obj->frame);
-        if (hit.b.h10)
+        if (hit.b.pit)
             obj->hits = 0;
         object_hurt_player(obj);
     }

@@ -11,8 +11,8 @@ extern unsigned short camera_free;      /* (word) 0 while a fight holds the came
 extern int stage_load_boss[];           /* 13 routines */
 extern unsigned short camera_sliding;   /* (word) set while it slides there */
 extern int stages_done;                 /* a bit per stage beaten (0: the intro) */
-extern int drop_set, probe_dy, probe_h, flash_type, light_next, room_right, sprites_loaded;
-extern char sting_chameleon_script[], data_288420[];
+extern int drop_set, probe_dy, probe_h, scratch, light_next, room_right, sprites_loaded;
+extern char sting_chameleon_script[], boss_bar_frame[];
 extern unsigned short land_hit, camera_free_y;
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern void anim_call(struct anim_step *script, struct object *obj, unsigned short label);
@@ -132,7 +132,7 @@ void chameleon_spike(long a, struct object *b)
     }
     if (b->facing.b.left)
         spawner.aim_x = -spawner.aim_x;
-    object_spawn(&spawner, 56);
+    object_spawn(&spawner, OBJ_CHAMELEON_DART);
 }
 
 /* boss of stage 8. NOT YET MATCHING: 69 of 1427 instructions differ. */
@@ -166,11 +166,11 @@ void enemy_4B_sting_chameleon(struct object *obj)
     if (!me->flags.on_screen) {
         if (player.x >= obj->range_left && player.x <= obj->range_right && player.y >= obj->check_top
                 && player.y <= obj->check_bottom && (!camera_sliding)) {
-            if ((!(stages_done & 0x100)) || stage > 8) {
-                flash_type = obj->type;
-                palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            if ((!(stages_done & DONE(STAGE_STING_CHAMELEON))) || stage > 8) {
+                scratch = obj->type;
+                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
                 object_reset(me, obj, 75, &stage_frames[drop_set], 33);
-                FLAGS_LOW(me) |= 0x82;
+                FLAGS_LOW(me) |= F_SHOOTABLE | F_ON_SCREEN;
                 me->state.all = 0;
                 me->state.b.s15 = 1;
                 me->weapon = 6;
@@ -186,9 +186,9 @@ void enemy_4B_sting_chameleon(struct object *obj)
                 part2->damage = 4;
                 camera_free = 0;
                 camera_free_y = 0;
-            } else if (player.type == 3) {
+            } else if (player.type == XT_PLAY) {
                 FLAGS(me) = 0;
-                player.type = 9;
+                player.type = XT_BEAM_OUT;
                 player.anim_step = 0;
             }
         }
@@ -197,8 +197,8 @@ void enemy_4B_sting_chameleon(struct object *obj)
             anim_run(sting_chameleon_script, obj);
             switch (anim_cmd) {
             case 1:
-                if (player.type == 3) {
-                    player.type = 18;
+                if (player.type == XT_PLAY) {
+                    player.type = XT_SCENE;
                     player.anim_step = 0;
                     x_posed = 0;
                     obj->anim_step++;
@@ -219,7 +219,7 @@ void enemy_4B_sting_chameleon(struct object *obj)
                 me->steps = 0;
                 break;
             case 4:
-                player.type = 3;
+                player.type = XT_PLAY;
                 music_play(2, 0);
                 break;
             case 6:
@@ -350,7 +350,7 @@ void enemy_4B_sting_chameleon(struct object *obj)
             }
         }
         if (me->flags.hurt && me->count == (short)22 && (me->state.b.s14
-                || (!((unsigned char)(me->state.all & 0xC))) && weapon == 7)) {
+                || (!((unsigned char)(me->state.all & 0xC))) && weapon == BOOMERANG_CUTTER)) {
             me->state.b.s15 = 0;
             me->state.all = 0;
             me->state.b.s2 = 1;
@@ -387,7 +387,7 @@ void enemy_4B_sting_chameleon(struct object *obj)
                     object_set_frame(me, &stage_frames[drop_set + 6]);
                 else
                     object_set_frame(me, &stage_frames[drop_set + 7]);
-                if ((unsigned short)(land_hit & 4)) {
+                if ((unsigned short)(land_hit & MET_FLOOR)) {
                     me->state.all &= ~0x8001;
                     me->state.b.s15 = 1;
                 }
@@ -461,16 +461,16 @@ void enemy_4B_sting_chameleon(struct object *obj)
             }
             if (me->hits > (short)32) {
                 me->hits = 1;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             } else if (me->hits < (short)32) {
                 me->hits++;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             }
         } else if (me->state.b.s2) {
             land_hit = layer_render(me, 1, 1);
             me->x += push_x;
             me->y += push_y;
-            if ((unsigned char)(land_hit & 4)) {
+            if ((unsigned char)(land_hit & MET_FLOOR)) {
                 if (me->steps < (short)2)
                     object_set_frame(me, &stage_frames[drop_set + 15]);
                 else if (me->steps < (short)4)
@@ -538,7 +538,7 @@ void enemy_4B_sting_chameleon(struct object *obj)
                 spawner.x = (x << 4) + obj->range_left + 16;
                 spawner.y = obj->check_top - 16;
                 spawner.facing.all = 0;
-                object_spawn(&spawner, 55);
+                object_spawn(&spawner, OBJ_CHAMELEON_CEILING_SPIKE);
                 shake_time = 4;
             }
         } else if (me->state.b.s5) {
@@ -738,29 +738,29 @@ void enemy_4B_sting_chameleon(struct object *obj)
             }
         }
         if (me->hits <= (short)32)
-            meter_draw(0x12C, 56, me->hits, 32, data_288420);
+            meter_draw(0x12C, 56, me->hits, 32, boss_bar_frame);
         object_flash(me);
         if (!me->state.b.s5) {
-            me->flags.f1 = 1;
+            me->flags.shootable = 1;
             object_hurt_player(me);
         } else {
-            me->flags.f1 = 0;
+            me->flags.shootable = 0;
         }
-    } else if (!me->flags.f4) {
+    } else if (!me->flags.spent) {
         me->wreck_time = 0;
-        me->flags.f4 = 1;
+        me->flags.spent = 1;
         FLAGS(part1) = 0;
-        player.type = 18;
+        player.type = XT_SCENE;
         player.anim_step = 0;
         x_posed = 0;
-        flash_type = obj->type;
-        palette_set_band(-1, type_bands[flash_type].count, 3);
-        palette_set_band(-1, type_bands[flash_type].count + 1, 3);
+        scratch = obj->type;
+        palette_set_band(-1, type_bands[scratch].count, 3);
+        palette_set_band(-1, type_bands[scratch].count + 1, 3);
         music_set_volume(0, 0x3E8);
     } else if (me->wreck_time < 96) {
         spawner.x = (rand() & 0x7F) - 64 + me->x;
         spawner.y = (rand() & 0x3F) - 32 + me->y;
-        object_spawn(&spawner, 0);
+        object_spawn(&spawner, OBJ_EXPLOSION);
         if (me->wreck_time < 32)
             light_next = (31 - me->wreck_time >> 1) + 16;
         else if (me->wreck_time == 48)
@@ -778,14 +778,14 @@ void enemy_4B_sting_chameleon(struct object *obj)
             *((int *)(stage_scroll + 28)) = room_right;
             camera_free = 1;
             camera_free_y = 1;
-            part3->flags.f4 = 1;
+            part3->flags.spent = 1;
             sprites_loaded = ((int (*)()) stage_load_boss[stage])();
-            player.type = 3;
+            player.type = XT_PLAY;
             player.anim_step = 0;
             music_play(0, 0);
         } else {
-            stages_done |= 0x100;
-            player.type = 14;
+            stages_done |= DONE(STAGE_STING_CHAMELEON);
+            player.type = XT_WIN;
             player.anim_step = 0;
         }
     }

@@ -22,7 +22,7 @@ void enemy_4F_scrap_robo_half(struct object *obj)
     hurt = 0;
     if (!me->flags.on_screen) {
         FLAGS(me) = 0;
-        FLAGS_LOW(me) |= 0xCB;
+        FLAGS_LOW(me) |= F_SOLID | F_SHOOTABLE | F_DRAWN | F_IN_USE | F_ON_SCREEN;
         me->state.all = 0;
         me->facing.all = 0x80;
         me->weapon = 1;
@@ -38,7 +38,7 @@ void enemy_4F_scrap_robo_half(struct object *obj)
             me->speed_x = 0;
             me->y += push_y;
             object_set_frame(me, me->frame);
-            if (hit & 4) {
+            if (hit & MET_FLOOR) {
                 if (me->state.b.s2) {
                     me->state.b.s2 = 0;
                     me->anim_step++;
@@ -58,14 +58,14 @@ void enemy_4F_scrap_robo_half(struct object *obj)
             me->x += push_x;
             me->y += push_y;
             object_set_frame(me, me->frame);
-            if (!(hit & 4))
+            if (!(hit & MET_FLOOR))
                 me->anim_step++;
             break;
         case 7:
             hit = (unsigned short)layer_render(me, 1, 1);
             me->speed_x = 0;
-            if (hit & 4 || me->state.b.s4) {
-                if (AS_INT(stages_done) & 0x4)
+            if (hit & MET_FLOOR || me->state.b.s4) {
+                if (AS_INT(stages_done) & DONE(STAGE_CHILL_PENGUIN))
                     me->hits = 0;
                 else if (me->timer >= me->bottom - me->top) {
                     FLAGS(me) = 0;
@@ -75,13 +75,13 @@ void enemy_4F_scrap_robo_half(struct object *obj)
                     spawner.aim_y = -2;
                     spawner.x = me->x;
                     spawner.y = me->top + 14;
-                    object_spawn(&spawner, 4);
+                    object_spawn(&spawner, OBJ_SMOKE);
                     spawner.x = me->x - 10;
                     spawner.y = me->top + 18;
-                    object_spawn(&spawner, 4);
+                    object_spawn(&spawner, OBJ_SMOKE);
                     spawner.x = me->x + 10;
                     spawner.y = me->top + 18;
-                    object_spawn(&spawner, 4);
+                    object_spawn(&spawner, OBJ_SMOKE);
                     me->state.b.s5 = 1;
                 }
                 me->state.b.s4 = 1;
@@ -95,7 +95,7 @@ void enemy_4F_scrap_robo_half(struct object *obj)
             break;
         }
     } else {
-        object_spawn(me, 0);
+        object_spawn(me, OBJ_EXPLOSION);
         scrap_robo_half_burst(me);
         FLAGS(me) = 0;
         me->state.all = 0;

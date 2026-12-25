@@ -4,7 +4,7 @@
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern char lava_drips_script[];
-extern int rise_set, flash_type;
+extern int rise_set, scratch;
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern unsigned short layer_render(struct object *obj, int layer, int flags);
 extern short object_hurt_player(struct object *obj);
@@ -24,13 +24,13 @@ void enemy_52_lava_drips(struct object *obj)
     part1 = &obj[1];
     if (object_despawn_off(obj, me) != 0) {
         me->flags.in_use = 1;
-        FLAGS_LOW(part1) &= ~0x88;
+        FLAGS_LOW(part1) &= ~(F_DRAWN | F_ON_SCREEN);
     } else if (!me->flags.on_screen) {
         if (spawn_in_view(me) != 0) {
-            flash_type = me->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = me->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, me, 82, &stage_frames[rise_set], 1);
-            FLAGS_LOW(me) |= 0x88;
+            FLAGS_LOW(me) |= F_DRAWN | F_ON_SCREEN;
             me->weapon = 1;
             me->damage = 2;
             me->steps = 0;
@@ -76,13 +76,13 @@ void enemy_52_lava_drips(struct object *obj)
             hit = (unsigned short)layer_render(part1, 1, 1);
             part1->y += push_y;
             object_set_frame(part1, part1->frame);
-            if (hit & 4) {
+            if (hit & MET_FLOOR) {
                 object_set_frame(part1, &stage_frames[rise_set + 7 + (part1->timer >> 2)]);
                 part1->timer++;
                 if (part1->timer > (short)7) {
                     part1->flags.drawn = 0;
                     part1->y -= 3;
-                    object_spawn(part1, 60);
+                    object_spawn(part1, OBJ_LAVA_STEAM);
                 }
             }
             object_hurt_player(part1);

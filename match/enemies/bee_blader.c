@@ -3,7 +3,7 @@
 
 union hit {                             /* layer_render's bits, one by one */
     unsigned short all;
-    struct { unsigned short h0:1, h1:1, h2:1, h3:1, h4:1, h5:1, h6:1, h7:1, h8:1, h9:1, h10:1, h11:1, h12:1, h13:1, h14:1, h15:1; } b;
+    struct { unsigned short head:1, spikes:1, floor:1, left:1, right:1, h5:1, h6:1, h7:1, h8:1, h9:1, pit:1, h11:1, h12:1, h13:1, h14:1, h15:1; } b;
 };
 extern int camera_x, camera_y;
 extern int effect_set;
@@ -11,12 +11,12 @@ extern unsigned short layer_render(struct object *obj, int layer, int flags);
 extern short object_hurt_player(struct object *obj);
 #define layer_render_hit ((union hit (*)(struct object *, int, int))layer_render)
 extern int probe_w;                     /* layer_render's probe: w, then dx at 29F230, h 29F25C, dy 29F234 */
-extern int game_flags;                  /* 8: the camera is held (objects aren't spawned or removed) */
+extern int game_flags;                  /* G_ in names.h */
 extern unsigned short camera_free;      /* (word) 0 while a fight holds the camera */
 extern short camera_sliding;            /* (word) set while it slides there */
 extern int camera_target_x;             /* where the camera slides to, 4 pixels a frame */
 extern unsigned short arena_blocks_left[8]; /* 8 words: the hole it crashes through */
-extern int flash_type;
+extern int scratch;
 extern int probe_dx;
 extern int probe_h;
 extern int probe_dy;
@@ -104,13 +104,13 @@ void enemy_07_bee_blader(struct object *obj)
             body->steps = 0;
         } else if (camera_sliding == 0) {
             if (body->timer == (short)0) {
-                flash_type = obj->type;
-                palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+                scratch = obj->type;
+                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
                 me->flags.drawn = 1;
                 me->facing.all = obj->spawn_facing;
                 me->timer = 0;
                 me->steps = 0;
-                FLAGS(body) |= 0x4008;
+                FLAGS(body) |= F_DRAWN | F_LIST_2;
                 body->type = obj->type;
                 body->weapon = 5;
                 body->hits = 32;
@@ -124,8 +124,8 @@ void enemy_07_bee_blader(struct object *obj)
                 body->dir_y = 0;
                 body->wreck_time = body->hits;
                 object_set_frame(body, &stage_frames[effect_set]);
-                flash_type = 11;
-                palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+                scratch = 11;
+                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
                 for (i5 = 0; i5 < 13L; i5++) {
                     walls[i5]->x = arenas[rubble_spot].wall_x + i5 * 16;
                     walls[i5]->y = arenas[rubble_spot].wall_y;
@@ -147,10 +147,10 @@ void enemy_07_bee_blader(struct object *obj)
                     object_set_frame(body, &stage_frames[effect_set]);
                 } else {
                     body->state.b.s4 = 0;
-                    FLAGS_LOW(body) |= 0x82;
+                    FLAGS_LOW(body) |= F_SHOOTABLE | F_ON_SCREEN;
                     body->weapon = 3;
                     body->timer = 0;
-                    game_flags |= 0x10;
+                    game_flags |= G_SEEN;
                 }
             }
         }
@@ -188,7 +188,7 @@ void enemy_07_bee_blader(struct object *obj)
         }
         object_set_frame(body, &stage_frames[effect_set]);
         if ((!shot->flags.in_use) && rand() % 70 == 0) {
-            FLAGS_LOW(shot) |= 0x48;
+            FLAGS_LOW(shot) |= F_DRAWN | F_IN_USE;
             shot->type = 9;
             shot->facing.all = body->facing.all;
             shot->x = body->x;
@@ -197,11 +197,11 @@ void enemy_07_bee_blader(struct object *obj)
             shot->steps = 0;
             shot->timer = 0;
             object_set_frame(shot, &stage_frames[effect_set + 5]);
-            sound_play(48);
+            sound_play(SND_ROCKET);
         }
         if (v2->timer != (short)0) {
             if (!v2->flags.in_use) {
-                FLAGS_LOW(v2) |= 0x48;
+                FLAGS_LOW(v2) |= F_DRAWN | F_IN_USE;
                 v2->type = 10;
                 v2->facing.all = body->facing.all;
                 v2->x = body->x;
@@ -210,7 +210,7 @@ void enemy_07_bee_blader(struct object *obj)
                 v2->steps = 0;
                 v2->timer--;
                 object_set_frame(v2, &stage_frames[effect_set + 14]);
-                sound_play(51);
+                sound_play(SND_PIECE_FALLS);
             }
         } else if (rand() % 30 == 0)
             v2->timer = 10;
@@ -241,16 +241,16 @@ void enemy_07_bee_blader(struct object *obj)
         body->last_right = body->right;
         body->last_bottom = body->bottom;
         if (body->steps == ((unsigned char)0)) {
-            body->flags.f0 = 1;
+            body->flags.solid = 1;
             if (!me->state.b.s0)
                 me->state.b.s0 = 1;
             hit = ((union hit (*)(struct object *, int, int)) layer_render)(body, 1, 3);
             body->y += push_y;
-            if (hit.b.h2) {
+            if (hit.b.floor) {
                 object_set_frame(body, &stage_frames[effect_set + 1]);
-                object_spawn(body, 10);
+                object_spawn(body, OBJ_LIFE_ENERGY_BIG);
                 body->steps++;
-                sound_play(52);
+                sound_play(SND_CRASH);
             } else {
                 object_set_frame(body, &stage_frames[effect_set]);
             }
@@ -276,43 +276,43 @@ void enemy_07_bee_blader(struct object *obj)
                     map_set_block(x2, y2, 1, 0);
             }
             body->steps++;
-            FLAGS_LOW(walls[0]) |= 0x49;
+            FLAGS_LOW(walls[0]) |= F_SOLID | F_DRAWN | F_IN_USE;
             for (i = 1; i < 14; i++)
-                FLAGS_LOW(walls[i]) |= 9;
+                FLAGS_LOW(walls[i]) |= F_SOLID | F_DRAWN;
             layer_render(body, 1, 3);
             body->y += push_y;
             object_set_frame(body, &stage_frames[effect_set + 1]);
         } else if (body->steps == (short)2) {
             hit = ((union hit (*)(struct object *, int, int)) layer_render)(body, 1, 3);
             body->y = push_y + body->y;
-            if (hit.b.h2) {
+            if (hit.b.floor) {
                 object_set_frame(body, &stage_frames[effect_set + 2]);
                 body->steps++;
-                sound_play(52);
+                sound_play(SND_CRASH);
             } else {
                 object_set_frame(body, &stage_frames[effect_set + 1]);
             }
         } else if (body->steps == (short)3) {
             hit = ((union hit (*)(struct object *, int, int)) layer_render)(body, 1, 3);
             body->y += push_y;
-            if (hit.b.h2) {
+            if (hit.b.floor) {
                 body->speed_y = -5;
                 body->steps++;
-                sound_play(52);
+                sound_play(SND_CRASH);
             } else {
                 object_set_frame(body, &stage_frames[effect_set + 2]);
             }
         } else if (body->steps == (short)4) {
             hit = ((union hit (*)(struct object *, int, int)) layer_render)(body, 1, 3);
             body->y += push_y;
-            if (hit.b.h2) {
+            if (hit.b.floor) {
                 for (i3 = 0; i3 < 4; i3++) {
                     spawner.x = body->x + (rand() % 20 - 10);
                     spawner.y = rand() % 10 - 5 + body->y;
                     spawner.frame = &stage_frames[effect_set + 22 + rand() % 4];
                     spawner.aim_x = rand() % 35 - 17;
                     spawner.aim_y = -10;
-                    object_spawn(&spawner, 1);
+                    object_spawn(&spawner, OBJ_DEBRIS);
                 }
                 body->timer = 0;
                 left2 = arenas[rubble_spot].floor_x;
@@ -325,7 +325,7 @@ void enemy_07_bee_blader(struct object *obj)
                 for (x4 = left2 + 16; x4 < left2 + 128; x4 += 16)
                     map_set_block(x4, top + 32, 1, block++);
                 body->steps++;
-                sound_play(52);
+                sound_play(SND_CRASH);
             } else {
                 object_set_frame(body, &stage_frames[effect_set + 2]);
             }
@@ -336,7 +336,7 @@ void enemy_07_bee_blader(struct object *obj)
                     spawner.y = body->y + 16 + (rand() % 4 - 2);
                     spawner.aim_x = 0;
                     spawner.aim_y = 0;
-                    object_spawn(&spawner, 4);
+                    object_spawn(&spawner, OBJ_SMOKE);
                 }
             } else {
                 camera_free = 1;
@@ -354,7 +354,7 @@ void enemy_07_bee_blader(struct object *obj)
         if (!((unsigned char)(rand() & 7))) {
             spawner.x = body->x + (rand() % 100 - 50);
             spawner.y = body->y;
-            object_spawn(&spawner, 0);
+            object_spawn(&spawner, OBJ_EXPLOSION);
         }
         body->aim_x = push_x;
         body->aim_y = push_y;
@@ -395,12 +395,12 @@ void enemy_09_missile(struct object *obj)
     } else
         object_set_frame(obj, &stage_frames[effect_set + 5]);
     if ((unsigned char)(obj->steps & 1))
-        object_spawn(obj, 6);
+        object_spawn(obj, OBJ_MISSILE_TRAIL);
     obj->steps ^= 1;
     object_hurt_player(obj);
     if (obj->x < camera_x || camera_x + 320 < obj->x) {
         obj->state.all = 0;
-        FLAGS_LOW(obj) &= ~0x48;
+        FLAGS_LOW(obj) &= ~(F_DRAWN | F_IN_USE);
     }
 }
 
@@ -417,9 +417,9 @@ void enemy_0A_falling_piece(struct object *obj)
     obj->x += push_x;
     obj->y += push_y;
     object_set_frame(obj, &stage_frames[effect_set + 14]);
-    if (hit.b.h2) {
-        object_spawn(obj, 7);
-        FLAGS_LOW(obj) &= ~0x48;
+    if (hit.b.floor) {
+        object_spawn(obj, OBJ_PIECE_LANDING);
+        FLAGS_LOW(obj) &= ~(F_DRAWN | F_IN_USE);
     }
     object_hurt_player(obj);
 }
@@ -457,7 +457,7 @@ void effect_rider_update(struct object *obj)
             object_set_frame(me, &stage_frames[effect_set + 3]);
         me->timer++;
         if (!(unsigned char)(me->timer & 3))
-            sound_play(50);
+            sound_play(SND_CREAK);
     }
 }
 
@@ -492,7 +492,7 @@ void enemy_0B_falling_block(struct object *obj)
             part[i]->y += push_y;
             object_set_frame(part[i], part[i]->frame);
         }
-        if (hit.b.h2) {
+        if (hit.b.floor) {
             part[0]->state.b.s0 = 1;
             part[0]->steps = 0;
             shake = 15;
@@ -508,14 +508,14 @@ void enemy_0B_falling_block(struct object *obj)
             map_set_block(x0 + 16, y + 48, 1, 0x258);
             map_set_block(x0 + 0xC0, y + 48, 1, 0x236);
             for (i = 0; i < 14; i++)
-                FLAGS_LOW(part[i]) &= ~9;
+                FLAGS_LOW(part[i]) &= ~(F_SOLID | F_DRAWN);
             for (i = 0; i < 10; i++) {
                 spawner.x = part[0]->x + rubble_pieces[i].x;
                 spawner.y = part[0]->y + rubble_pieces[i].y;
                 spawner.frame = &stage_frames[effect_set + 19 + rubble_pieces[i].frame];
                 spawner.aim_x = rand() % 35 - 17;
                 spawner.aim_y = -10;
-                object_spawn(&spawner, 1);
+                object_spawn(&spawner, OBJ_DEBRIS);
             }
         }
     } else if ((part[0]->steps++) < (short)4) {
@@ -523,12 +523,12 @@ void enemy_0B_falling_block(struct object *obj)
         spawner.y = part[0]->y + 48 + (rand() % 5 - 2);
         spawner.aim_x = 0;
         spawner.aim_y = 0;
-        object_spawn(&spawner, 4);
+        object_spawn(&spawner, OBJ_SMOKE);
         spawner.x = part[13]->x - rand() % 32;
         spawner.y = part[13]->y + 48 + (rand() % 5 - 2);
         spawner.aim_x = 0;
         spawner.aim_y = 0;
-        object_spawn(&spawner, 4);
+        object_spawn(&spawner, OBJ_SMOKE);
     } else {
         for (i = 0; i < 14; i++) {
             part[i]->state.all = 0;

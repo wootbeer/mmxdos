@@ -10,10 +10,10 @@ extern char aim_directions[];           /* 16 moves at speed 2, x and y dwords *
 extern unsigned short camera_free;      /* (word) 0 while a fight holds the camera */
 extern unsigned short camera_sliding;   /* (word) set while it slides there */
 extern int stages_done;                 /* a bit per stage beaten (0: the intro) */
-extern int flash_type, spit_set, light_next, probe_dy, probe_h;
-extern char rangda_bangda_script[], data_082B1E[], data_288420[];
-extern unsigned short word_2AF79A, camera_free_y;
-extern short word_2AF798, word_2AF79C;
+extern int scratch, spit_set, light_next, probe_dy, probe_h;
+extern char rangda_bangda_script[], aim_directions_y[], boss_bar_frame[];
+extern unsigned short anim_arg_3, camera_free_y;
+extern short anim_arg_2, anim_arg_4;
 extern void palette_set_band(int band, int count, short set);
 extern void map_copy_area(int x, int y, int w, int h, int to_x, int to_y, int layer);
 extern void music_set_volume(int volume, int ms);
@@ -39,7 +39,7 @@ void rangda_flash(struct object *obj)
     if (obj->flags.hurt && ((unsigned short)obj->count)) {
         if (!(AS_INT(obj->count) & 0x2)) {
             type = obj->type;
-            flash_type = type;
+            scratch = type;
             palette_set_band(type_bands[type].first + rangda_colors, type_bands[type].count, 3);
         } else {
             n = type_bands[obj->type].count << 4;
@@ -62,9 +62,9 @@ void rangda_pieces(void)
         spawner.frame = &stage_frames[spit_set + 12 + (rand() & 3)];
         spawner.aim_x = (rand() & 0xC) - 6;
         spawner.aim_y = (rand() & 7) - 5;
-        object_spawn(&spawner, 40);
+        object_spawn(&spawner, OBJ_DEBRIS_FALLING);
     }
-    sound_play(37);
+    sound_play(SND_HIT_BOSS);
 }
 
 /* NOT YET MATCHING: 29 of 1285 instructions differ. */
@@ -86,11 +86,11 @@ void enemy_79_rangda_bangda(struct object *obj)
         wall[n] = &obj[n + 3];
     if (!me->flags.on_screen) {
         if (player.x > obj->range_left && (!camera_sliding)) {
-            flash_type = obj->type;
-            palette_set_band(-1, type_bands[flash_type].count, 3);
-            palette_set_band(type_bands[flash_type].first + 6, type_bands[flash_type].count + 1, 3);
+            scratch = obj->type;
+            palette_set_band(-1, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].first + 6, type_bands[scratch].count + 1, 3);
             object_reset(me, obj, 0x79, &stage_frames[spit_set], 33);
-            FLAGS_LOW(me) |= 0x88;
+            FLAGS_LOW(me) |= F_DRAWN | F_ON_SCREEN;
             me->state.all = 0;
             *((unsigned char *)(((char *)(&me->state)) + 1)) |= 0xC0;
             me->weapon = 7;
@@ -100,25 +100,25 @@ void enemy_79_rangda_bangda(struct object *obj)
             me->facing.all = 0;
             object_set_frame(me, &stage_frames[spit_set + 3]);
             side[0]->type = 0x79;
-            FLAGS_LOW(side[0]) |= 0x88;
+            FLAGS_LOW(side[0]) |= F_DRAWN | F_ON_SCREEN;
             side[0]->state.all = 0;
             side[0]->weapon = 7;
             side[0]->hits = 0;
             side[0]->damage = 6;
             side[0]->count = 0;
-            side[0]->flags.f4 = 1;
+            side[0]->flags.spent = 1;
             side[0]->x = (obj->spawn_x & 0xFFFFFFF0) - 60;
             side[0]->y = obj->spawn_y - 44;
             side[0]->facing.all = 0;
             object_set_frame(side[0], &stage_frames[spit_set]);
             side[1]->type = 0x79;
-            FLAGS_LOW(side[1]) |= 0x88;
+            FLAGS_LOW(side[1]) |= F_DRAWN | F_ON_SCREEN;
             side[1]->state.all = 0;
             side[1]->weapon = 7;
             side[1]->hits = 0;
             side[1]->count = 0;
             side[1]->damage = 6;
-            side[1]->flags.f4 = 1;
+            side[1]->flags.spent = 1;
             side[1]->x = (obj->spawn_x & 0xFFFFFFF0) + 60;
             side[1]->y = obj->spawn_y - 44;
             side[1]->facing.all = 0;
@@ -154,11 +154,11 @@ void enemy_79_rangda_bangda(struct object *obj)
         }
     } else if (me->hits > (short)0 || side[0]->hits > (short)0 || side[1]->hits > (short)0) {
         if (me->hits <= (short)0 && me->flags.hurt && (!me->state.b.s14)) {
-            FLAGS_LOW(me) &= ~0x2A;
+            FLAGS_LOW(me) &= ~(F_SHOOTABLE | F_DRAWN | F_HURT);
             me->state.b.s14 = 1;
             me->count = 0;
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first + rangda_colors, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first + rangda_colors, type_bands[scratch].count, 3);
             spawner.x = me->x;
             spawner.y = me->y;
             rangda_pieces();
@@ -167,12 +167,12 @@ void enemy_79_rangda_bangda(struct object *obj)
             me->state.b.s15 = 1;
             anim_goto(rangda_bangda_script, obj, 0x8007);
         }
-        if (side[0]->hits <= (short)0 && side[0]->flags.hurt && (!side[0]->flags.f4)) {
-            FLAGS_LOW(side[0]) &= 0xC5;
-            side[0]->flags.f4 = 1;
+        if (side[0]->hits <= (short)0 && side[0]->flags.hurt && (!side[0]->flags.spent)) {
+            FLAGS_LOW(side[0]) &= ~(F_SHOOTABLE | F_DRAWN | F_SPENT | F_HURT);
+            side[0]->flags.spent = 1;
             side[0]->count = 0;
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first + rangda_colors, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first + rangda_colors, type_bands[scratch].count, 3);
             spawner.x = side[0]->x;
             spawner.y = side[0]->y;
             rangda_pieces();
@@ -181,12 +181,12 @@ void enemy_79_rangda_bangda(struct object *obj)
             me->state.b.s15 = 1;
             anim_goto(rangda_bangda_script, obj, 0x8000);
         }
-        if (side[1]->hits <= (short)0 && side[1]->flags.hurt && (!side[1]->flags.f4)) {
-            FLAGS_LOW(side[1]) &= 0xC5;
-            side[1]->flags.f4 = 1;
+        if (side[1]->hits <= (short)0 && side[1]->flags.hurt && (!side[1]->flags.spent)) {
+            FLAGS_LOW(side[1]) &= ~(F_SHOOTABLE | F_DRAWN | F_SPENT | F_HURT);
+            side[1]->flags.spent = 1;
             side[1]->count = 0;
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first + rangda_colors, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first + rangda_colors, type_bands[scratch].count, 3);
             spawner.x = side[1]->x;
             spawner.y = side[1]->y;
             rangda_pieces();
@@ -199,8 +199,8 @@ void enemy_79_rangda_bangda(struct object *obj)
             anim_run(rangda_bangda_script, obj);
             switch (anim_cmd) {
             case 1:
-                if (player.type == 3) {
-                    player.type = 18;
+                if (player.type == XT_PLAY) {
+                    player.type = XT_SCENE;
                     player.anim_step = 0;
                     x_posed = 0;
                     obj->anim_step++;
@@ -218,7 +218,7 @@ void enemy_79_rangda_bangda(struct object *obj)
                 me->steps = 0;
                 break;
             case 4:
-                player.type = 3;
+                player.type = XT_PLAY;
                 music_play(7, 0);
                 break;
             case 5:
@@ -250,8 +250,8 @@ void enemy_79_rangda_bangda(struct object *obj)
                 else
                     me->timer = (unsigned short)(rand() & 1);
                 object_set_frame(side[me->timer], &stage_frames[spit_set + 1]);
-                flash_type = obj->type;
-                palette_set_band(anim_args + type_bands[flash_type].first + 3, type_bands[flash_type].count,
+                scratch = obj->type;
+                palette_set_band(anim_args + type_bands[scratch].first + 3, type_bands[scratch].count,
                         1);
                 rangda_colors = anim_args + 3;
                 break;
@@ -259,16 +259,16 @@ void enemy_79_rangda_bangda(struct object *obj)
                 me->state.all &= ~0x8008;
                 me->state.b.s3 = 1;
                 me->steps = 0;
-                side[me->timer]->flags.f1 = 0;
+                side[me->timer]->flags.shootable = 0;
                 object_set_frame(side[me->timer], &stage_frames[spit_set + 1]);
                 break;
             case 8:
                 me->state.all &= ~0x8010;
                 me->state.b.s4 = 1;
-                object_aim_at(side[me->timer], (anim_args & rand()) - word_2AF798 + player.x,
-                        (anim_args & rand()) - word_2AF798 + player.y, word_2AF79A);
+                object_aim_at(side[me->timer], (anim_args & rand()) - anim_arg_2 + player.x,
+                        (anim_args & rand()) - anim_arg_2 + player.y, anim_arg_3);
                 side[me->timer]->timer = side[me->timer]->steps;
-                side[me->timer]->wreck_time = word_2AF79C;
+                side[me->timer]->wreck_time = anim_arg_4;
                 break;
             case 9:
                 me->state.all &= ~0x8020;
@@ -285,7 +285,7 @@ void enemy_79_rangda_bangda(struct object *obj)
                 }
                 side[me->timer]->steps = n & 0xF;
                 side[me->timer]->timer = anim_args;
-                side[me->timer]->wreck_time = word_2AF798;
+                side[me->timer]->wreck_time = anim_arg_2;
                 break;
             case 10:
                 me->state.all &= ~0x8040;
@@ -297,7 +297,7 @@ void enemy_79_rangda_bangda(struct object *obj)
                 me->state.all &= ~0x8080;
                 me->state.b.s7 = 1;
                 me->steps = 0;
-                me->flags.f1 = 0;
+                me->flags.shootable = 0;
                 me->x = obj->spawn_x & 0xFFFFFFF0;
                 break;
             case 12:
@@ -314,10 +314,10 @@ void enemy_79_rangda_bangda(struct object *obj)
                 *((unsigned char *)(((char *)(&me->state)) + 1)) &= ~0x82;
                 me->state.b.s9 = 1;
                 me->steps = 0;
-                FLAGS_LOW(wall[0]) |= 9;
-                FLAGS_LOW(wall[1]) |= 9;
-                FLAGS_LOW(wall[2]) |= 9;
-                FLAGS_LOW(wall[3]) |= 9;
+                FLAGS_LOW(wall[0]) |= F_SOLID | F_DRAWN;
+                FLAGS_LOW(wall[1]) |= F_SOLID | F_DRAWN;
+                FLAGS_LOW(wall[2]) |= F_SOLID | F_DRAWN;
+                FLAGS_LOW(wall[3]) |= F_SOLID | F_DRAWN;
                 break;
             case 14:
                 if (side[0]->hits > (short)0 || side[1]->hits > (short)0) {
@@ -335,20 +335,20 @@ void enemy_79_rangda_bangda(struct object *obj)
         push_x = 0;
         push_y = 0;
         if (me->state.b.s0) {
-            flash_type = obj->type;
+            scratch = obj->type;
             me->steps++;
             if (me->steps < (short)4) {
                 palette_set_band(57, 3, 1);
-                palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 1);
+                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 1);
             } else if (me->steps < (short)8) {
                 palette_set_band(58, 3, 1);
-                palette_set_band(type_bands[flash_type].first + 1, type_bands[flash_type].count, 1);
+                palette_set_band(type_bands[scratch].first + 1, type_bands[scratch].count, 1);
             } else if (me->steps < (short)12) {
                 palette_set_band(59, 3, 1);
-                palette_set_band(type_bands[flash_type].first + 2, type_bands[flash_type].count, 1);
+                palette_set_band(type_bands[scratch].first + 2, type_bands[scratch].count, 1);
             } else if (me->steps < (short)16) {
                 palette_set_band(60, 3, 1);
-                palette_set_band(type_bands[flash_type].first + 5, type_bands[flash_type].count, 1);
+                palette_set_band(type_bands[scratch].first + 5, type_bands[scratch].count, 1);
                 rangda_colors = 5;
             } else {
                 me->state.b.s0 = 0;
@@ -359,23 +359,23 @@ void enemy_79_rangda_bangda(struct object *obj)
             if (me->steps > (short)63) {
                 me->state.b.s1 = 0;
                 me->state.b.s15 = 1;
-                player.type = 3;
+                player.type = XT_PLAY;
                 me->state.b.s14 = 0;
-                side[0]->flags.f4 = 0;
-                side[1]->flags.f4 = 0;
+                side[0]->flags.spent = 0;
+                side[1]->flags.spent = 0;
             }
             if (me->hits > (short)32 && me->steps > (short)7) {
                 me->hits = 1;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             } else if (me->hits < (short)12) {
                 me->hits++;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             } else if (side[0]->hits < (short)10) {
                 side[0]->hits++;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             } else if (side[1]->hits < (short)10) {
                 side[1]->hits++;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             }
         } else if (me->state.b.s2) {
             me->steps++;
@@ -386,7 +386,7 @@ void enemy_79_rangda_bangda(struct object *obj)
             } else {
                 me->state.b.s2 = 0;
                 me->state.b.s15 = 1;
-                side[me->timer]->flags.f1 = 1;
+                side[me->timer]->flags.shootable = 1;
             }
         } else if (me->state.b.s3) {
             me->steps++;
@@ -398,8 +398,8 @@ void enemy_79_rangda_bangda(struct object *obj)
                 me->state.b.s3 = 0;
                 me->state.b.s15 = 1;
                 side[me->timer]->count = 0;
-                flash_type = obj->type;
-                palette_set_band(type_bands[flash_type].first + rangda_colors, type_bands[flash_type].count,
+                scratch = obj->type;
+                palette_set_band(type_bands[scratch].first + rangda_colors, type_bands[scratch].count,
                         3);
             }
         } else if (me->state.b.s4) {
@@ -430,8 +430,8 @@ void enemy_79_rangda_bangda(struct object *obj)
                 spawner.y = side[me->timer]->y;
                 for (i = 0; i < side[me->timer]->timer; i++) {
                     spawner.aim_x = (*((int *)(aim_directions + side[me->timer]->steps * 8))) * 5;
-                    spawner.aim_y = (*((int *)(data_082B1E + side[me->timer]->steps * 8))) * 5;
-                    object_spawn(&spawner, 0x63);
+                    spawner.aim_y = (*((int *)(aim_directions_y + side[me->timer]->steps * 8))) * 5;
+                    object_spawn(&spawner, OBJ_RANGDA_SHOT);
                     side[me->timer]->steps = (unsigned short)(side[me->timer]->steps + 1 & 0xF);
                 }
             } else if (me->steps >= side[me->timer]->wreck_time) {
@@ -452,7 +452,7 @@ void enemy_79_rangda_bangda(struct object *obj)
                 me->y += 2;
                 object_set_frame(me, &stage_frames[spit_set + 6]);
             } else if (me->steps < (short)28) {
-                me->flags.f1 = 1;
+                me->flags.shootable = 1;
                 object_set_frame(me, &stage_frames[spit_set + 7]);
             } else if (me->steps < (short)30) {
                 object_set_frame(me, &stage_frames[spit_set + 8]);
@@ -530,10 +530,10 @@ void enemy_79_rangda_bangda(struct object *obj)
             if (me->steps >= (short)48) {
                 me->state.b.s10 = 0;
                 me->state.b.s15 = 1;
-                FLAGS_LOW(wall[0]) &= ~9;
-                FLAGS_LOW(wall[1]) &= ~9;
-                FLAGS_LOW(wall[2]) &= ~9;
-                FLAGS_LOW(wall[3]) &= ~9;
+                FLAGS_LOW(wall[0]) &= ~(F_SOLID | F_DRAWN);
+                FLAGS_LOW(wall[1]) &= ~(F_SOLID | F_DRAWN);
+                FLAGS_LOW(wall[2]) &= ~(F_SOLID | F_DRAWN);
+                FLAGS_LOW(wall[3]) &= ~(F_SOLID | F_DRAWN);
             }
         }
         if (me->hits < (short)0)
@@ -544,24 +544,24 @@ void enemy_79_rangda_bangda(struct object *obj)
             side[1]->hits = 0;
         total = me->hits + side[0]->hits + side[1]->hits;
         if (total <= 32)
-            meter_draw(0x12C, 56, total, 32, data_288420);
+            meter_draw(0x12C, 56, total, 32, boss_bar_frame);
         rangda_flash(me);
         rangda_flash(side[0]);
         rangda_flash(side[1]);
         object_hurt_player(me);
-        if (side[0]->flags.f1)
+        if (side[0]->flags.shootable)
             object_hurt_player(side[0]);
-        if (side[1]->flags.f1)
+        if (side[1]->flags.shootable)
             object_hurt_player(side[1]);
-    } else if (!me->flags.f4) {
+    } else if (!me->flags.spent) {
         me->wreck_time = 0;
-        me->flags.f4 = 1;
+        me->flags.spent = 1;
         me->flags.drawn = 0;
         side[0]->flags.drawn = 0;
         side[1]->flags.drawn = 0;
         map_copy_area(obj->range_left + 0x60, obj->check_bottom + 0x60, 6, 1, obj->range_left + 0x60,
                 obj->check_bottom + 0x20, 1);
-        player.type = 18;
+        player.type = XT_SCENE;
         player.anim_step = 0;
         x_posed = 0;
         music_set_volume(0, 0x3E8);
@@ -569,11 +569,11 @@ void enemy_79_rangda_bangda(struct object *obj)
         if (me->wreck_time < 0x50 && me->wreck_time > 0x2F) {
             light_next = (79 - me->wreck_time >> 1) + 32;
             if (me->wreck_time == 56)
-                sound_play(0x73);
+                sound_play(SND_BIG_EXPLOSION);
         } else if (me->wreck_time < 0x30) {
             spawner.x = obj->spawn_x + ((rand() & 0x7F) - 64);
             spawner.y = obj->spawn_y + ((rand() & 0x4F9) - 64);
-            object_spawn(&spawner, 0);
+            object_spawn(&spawner, OBJ_EXPLOSION);
         }
         me->wreck_time++;
     } else if (me->wreck_time < 0x80) {
@@ -582,8 +582,8 @@ void enemy_79_rangda_bangda(struct object *obj)
     } else {
         light_next = 15;
         FLAGS(obj) = 0;
-        stages_done |= 0x400;
-        player.type = 14;
+        stages_done |= DONE(STAGE_SIGMA_2);
+        player.type = XT_WIN;
         player.anim_step = 0;
     }
 }

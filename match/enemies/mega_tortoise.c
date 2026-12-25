@@ -4,7 +4,7 @@
 extern int type_slots[];                /* objects in a group, by type */
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int grenade_set, flash_type;
+extern int grenade_set, scratch;
 extern char mega_tortoise_script[];
 extern void drop_random_item(struct object *obj);
 extern void anim_run(struct anim_step *script, struct object *obj);
@@ -37,8 +37,8 @@ void enemy_20_mega_tortoise(struct object *obj)
         obj->flags.in_use = 1;
     else if (!part4->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(obj, obj, 32, &stage_frames[grenade_set + 3], 0);
             object_reset(part1, obj, 32, &stage_frames[grenade_set + 5], 0);
             object_reset(part2, obj, 32, &stage_frames[grenade_set + 4], 0);
@@ -56,7 +56,7 @@ void enemy_20_mega_tortoise(struct object *obj)
             part1->flags.drawn = 1;
             part2->flags.drawn = 1;
             part3->flags.drawn = 1;
-            FLAGS_LOW(part4) |= 0x8A;
+            FLAGS_LOW(part4) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             part5->flags.drawn = 1;
             part4->weapon = 3;
             part4->damage = 4;
@@ -84,8 +84,8 @@ void enemy_20_mega_tortoise(struct object *obj)
                 spawner.x = part3->boxes[4];
                 spawner.y = part3->boxes[5];
                 spawner.facing.all = 0;
-                object_spawn(&spawner, 20);
-                object_spawn(&spawner, 21);
+                object_spawn(&spawner, OBJ_TORTOISE_GRENADE);
+                object_spawn(&spawner, OBJ_TORTOISE_SMOKE);
                 part4->steps = 0;
                 part4->state.b.s0 = 1;
                 part3->steps = 0;
@@ -96,8 +96,8 @@ void enemy_20_mega_tortoise(struct object *obj)
                 spawner.x = part1->boxes[4];
                 spawner.y = part1->boxes[5];
                 spawner.facing.all = 0;
-                object_spawn(&spawner, 20);
-                object_spawn(&spawner, 21);
+                object_spawn(&spawner, OBJ_TORTOISE_GRENADE);
+                object_spawn(&spawner, OBJ_TORTOISE_SMOKE);
                 part4->steps = 0;
                 part4->state.b.s1 = 1;
                 part1->steps = 0;
@@ -123,7 +123,7 @@ void enemy_20_mega_tortoise(struct object *obj)
             part4->steps = 0;
         object_hurt_player(part4);
     } else {
-        object_spawn(part4, 0);
+        object_spawn(part4, OBJ_EXPLOSION);
         drop_random_item(part4);
         for (i = 0; i < type_slots[obj->type]; i++) {
             FLAGS(&obj[i]) = 0;

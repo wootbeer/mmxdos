@@ -10,10 +10,10 @@ extern unsigned short camera_free;      /* (word) 0 while a fight holds the came
 extern int stage_load_boss[];           /* 13 routines */
 extern unsigned char stages_done;       /* a bit per stage beaten (0: the intro) */
 extern unsigned short camera_sliding;   /* (word) set while it slides there */
-extern char boomer_kuwanger_script[], data_291FD8[], data_292030[], boomer_kuwanger_script2[],
-        data_288420[];
+extern char boomer_kuwanger_script[], x_frame_72[], x_frame_73[], boomer_kuwanger_script2[],
+        boss_bar_frame[];
 extern int dword_13BAEC[][2], aim_directions[][2];
-extern int boomer_set, probe_dy, probe_h, flash_type, light_next, room_right, sprites_loaded;
+extern int boomer_set, probe_dy, probe_h, scratch, light_next, room_right, sprites_loaded;
 extern unsigned short land_hit, camera_free_y;
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern void anim_call(struct anim_step *script, struct object *obj, unsigned short label);
@@ -60,12 +60,12 @@ void enemy_4C_boomer_kuwanger(struct object *obj)
     if (!me->flags.on_screen) {
         if (player.x >= obj->range_left && player.x <= obj->range_right && player.y >= obj->check_top
                 && player.y <= obj->check_bottom && (!camera_sliding)) {
-            if ((!((unsigned char)(stages_done & 0x40))) || stage > 8) {
-                flash_type = obj->type;
-                palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-                palette_set_band(type_bands[flash_type].first + 1, type_bands[flash_type].count + 1, 3);
+            if ((!((unsigned char)(stages_done & DONE(STAGE_BOOMER_KUWANGER)))) || stage > 8) {
+                scratch = obj->type;
+                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+                palette_set_band(type_bands[scratch].first + 1, type_bands[scratch].count + 1, 3);
                 object_reset(me, obj, 76, &stage_frames[boomer_set], 33);
-                FLAGS(me) |= 0x4082;
+                FLAGS(me) |= F_SHOOTABLE | F_ON_SCREEN | F_LIST_2;
                 me->state.all = 0;
                 me->state.b.s15 = 1;
                 me->weapon = 13;
@@ -74,9 +74,9 @@ void enemy_4C_boomer_kuwanger(struct object *obj)
                 part1->damage = 2;
                 camera_free = 0;
                 camera_free_y = 0;
-            } else if (player.type == 3) {
+            } else if (player.type == XT_PLAY) {
                 FLAGS(me) = 0;
-                player.type = 9;
+                player.type = XT_BEAM_OUT;
                 player.anim_step = 0;
             }
         }
@@ -86,8 +86,8 @@ void enemy_4C_boomer_kuwanger(struct object *obj)
             anim_run(boomer_kuwanger_script, obj);
             switch (anim_cmd) {
             case 1:
-                if (player.type == 3) {
-                    player.type = 18;
+                if (player.type == XT_PLAY) {
+                    player.type = XT_SCENE;
                     player.anim_step = 0;
                     x_posed = 0;
                     obj->anim_step++;
@@ -107,7 +107,7 @@ void enemy_4C_boomer_kuwanger(struct object *obj)
                 me->steps = 0;
                 break;
             case 4:
-                player.type = 3;
+                player.type = XT_PLAY;
                 music_play(2, 0);
                 break;
             case 6:
@@ -115,7 +115,7 @@ void enemy_4C_boomer_kuwanger(struct object *obj)
                 me->state.all |= 0x6004;
                 me->timer = ((player.x - me->x < 0) ? (-(player.x - me->x)) : (player.x - me->x)) / 12;
                 me->steps = 0;
-                sound_play(0x68);
+                sound_play(SND_KUWANGER_DASH);
                 break;
             case 7:
                 me->state.all &= ~0xC004;
@@ -132,7 +132,7 @@ void enemy_4C_boomer_kuwanger(struct object *obj)
                     me->state.b.s13 = 1;
                 }
                 me->steps = 0;
-                sound_play(0x68);
+                sound_play(SND_KUWANGER_DASH);
                 break;
             case 8:
                 me->state.all &= ~0x8010;
@@ -236,14 +236,14 @@ void enemy_4C_boomer_kuwanger(struct object *obj)
                 me->state.all &= ~0x8002;
                 me->state.b.s15 = 1;
                 me->weapon = 13;
-                player.type = 3;
+                player.type = XT_PLAY;
             }
             if (me->hits > (short)32 && me->steps > (short)7) {
                 me->hits = 1;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             } else if (me->hits < (short)32) {
                 me->hits++;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             }
         } else if (me->state.b.s3) {
             if (me->state.b.s12)
@@ -256,7 +256,7 @@ void enemy_4C_boomer_kuwanger(struct object *obj)
             me->x += push_x;
             object_set_frame(me, me->frame);
             me->steps--;
-            if (me->steps < (short)1 || ((unsigned short)(land_hit & 0x18))) {
+            if (me->steps < (short)1 || ((unsigned short)(land_hit & MET_SIDE))) {
                 me->state.all &= ~0x8008;
                 me->state.b.s15 = 1;
                 me->timer = 6;
@@ -295,7 +295,7 @@ void enemy_4C_boomer_kuwanger(struct object *obj)
                     object_set_frame(part2, &stage_frames[boomer_set + 14 + (me->steps - 2 >> 1)]);
             }
             me->timer--;
-            if (me->timer < (short)1 || ((unsigned short)(land_hit & 0x18))
+            if (me->timer < (short)1 || ((unsigned short)(land_hit & MET_SIDE))
                     || 34 > ((player.x - me->x < 0) ? (-(player.x - me->x)) : (player.x - me->x))
                     && (!((unsigned char)(rand() & 3)))) {
                 me->state.all &= ~0xA004;
@@ -318,19 +318,19 @@ void enemy_4C_boomer_kuwanger(struct object *obj)
                 object_set_frame(me, &stage_frames[boomer_set + 24]);
             else
                 object_set_frame(me, &stage_frames[boomer_set + 26]);
-            if (player.type != 13 && me->steps > (short)3 && me->steps < (short)6
+            if (player.type != XT_SHOW && me->steps > (short)3 && me->steps < (short)6
                     && ((player.x - me->boxes[4] < 0) ? (-(player.x - me->boxes[4])) : (player.x - me->boxes[4])) < 10 && ((player.y - me->boxes[5] < 0) ? (-(player.y - me->boxes[5])) : (player.y - me->boxes[5])) < 10) {
-                player.type = 13;
+                player.type = XT_SHOW;
                 player.steps = me->steps;
                 me->timer = 0;
-                sound_play(0x69);
+                sound_play(SND_KUWANGER_THROW);
             }
-            if (player.type == 13) {
+            if (player.type == XT_SHOW) {
                 me->timer++;
                 if (me->timer > (short)2)
-                    object_set_frame(&player, data_292030);
+                    object_set_frame(&player, x_frame_73);
                 else
-                    object_set_frame(&player, data_291FD8);
+                    object_set_frame(&player, x_frame_72);
                 if ((me->steps++) < (short)12) {
                     player.x = me->boxes[4];
                     player.y = me->boxes[5];
@@ -354,9 +354,9 @@ void enemy_4C_boomer_kuwanger(struct object *obj)
                 object_set_frame(me, &stage_frames[boomer_set + 30]);
                 me->state.b.s14 = 0;
                 if (me->steps == (short)7)
-                    sound_play(0x67);
+                    sound_play(SND_KUWANGER_STEP);
             } else if (me->steps < (short)22) {
-                me->flags.f1 = 0;
+                me->flags.shootable = 0;
                 if (!((unsigned char)(me->steps & 1)))
                     FLAGS_LOW(me) ^= 8;
             } else if (me->steps < (short)32) {
@@ -376,13 +376,13 @@ void enemy_4C_boomer_kuwanger(struct object *obj)
                     me->x = rand() % (low - high + 1) + low;
                     object_face_player(me);
                     object_set_frame(me, &stage_frames[boomer_set + 30]);
-                    sound_play(0x67);
+                    sound_play(SND_KUWANGER_STEP);
                 }
             } else if (me->steps < (short)46) {
                 if (!((unsigned char)(me->steps & 1)))
                     FLAGS_LOW(me) ^= 8;
             } else if (me->steps < (short)48) {
-                FLAGS_LOW(me) |= 0xA;
+                FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN;
                 me->state.b.s14 = 1;
             } else if (me->steps < (short)50)
                 object_set_frame(me, &stage_frames[boomer_set + 29]);
@@ -486,45 +486,45 @@ void enemy_4C_boomer_kuwanger(struct object *obj)
             if (part1->timer > (short)15)
                 part1->timer = 0;
             if (!((unsigned char)(part1->timer & 7)))
-                sound_play(0x6A);
+                sound_play(SND_BOOMERANG);
             object_hurt_player(part1);
         }
-        if (player.type == 13 && ((!me->state.b.s4) || me->steps >= (short)12)) {
+        if (player.type == XT_SHOW && ((!me->state.b.s4) || me->steps >= (short)12)) {
             push_y = -12;
             push_x = 0;
             land_hit = layer_render(&player, 1, 0);
             player.y += push_y;
-            object_set_frame(&player, data_292030);
+            object_set_frame(&player, x_frame_73);
             if ((unsigned short)(land_hit & 0x20)) {
                 player.flags.hurt = 1;
                 if (upgrades.body)
                     player.hits -= 2;
                 else
                     player.hits -= 4;
-                player.type = 3;
+                player.type = XT_PLAY;
             }
         }
         if (me->hits <= (short)32)
-            meter_draw(0x12C, 56, me->hits, 32, data_288420);
+            meter_draw(0x12C, 56, me->hits, 32, boss_bar_frame);
         object_flash(me);
         if (!((unsigned char)(me->state.all & 0x30)))
             object_hurt_player(me);
-    } else if (!me->flags.f4) {
+    } else if (!me->flags.spent) {
         me->wreck_time = 0;
-        me->flags.f4 = 1;
+        me->flags.spent = 1;
         FLAGS(part1) = 0;
         FLAGS(part2) = 0;
-        player.type = 18;
+        player.type = XT_SCENE;
         player.anim_step = 0;
         x_posed = 0;
-        flash_type = obj->type;
-        palette_set_band(-1, type_bands[flash_type].count, 1);
-        palette_set_band(-1, type_bands[flash_type].count + 1, 1);
+        scratch = obj->type;
+        palette_set_band(-1, type_bands[scratch].count, 1);
+        palette_set_band(-1, type_bands[scratch].count + 1, 1);
         music_set_volume(0, 0x3E8);
     } else if (me->wreck_time < 96) {
         spawner.x = me->x + ((rand() & 0x7F) - 64);
         spawner.y = me->y + ((rand() & 0x3F) - 32);
-        object_spawn(&spawner, 0);
+        object_spawn(&spawner, OBJ_EXPLOSION);
         if (me->wreck_time < 32)
             light_next = (31 - me->wreck_time >> 1) + 16;
         else if (me->wreck_time == 48)
@@ -542,14 +542,14 @@ void enemy_4C_boomer_kuwanger(struct object *obj)
             *((int *)(stage_scroll + 28)) = room_right;
             camera_free = 1;
             camera_free_y = 1;
-            part3->flags.f4 = 1;
+            part3->flags.spent = 1;
             sprites_loaded = ((int (*)()) stage_load_boss[stage])();
-            player.type = 3;
+            player.type = XT_PLAY;
             player.anim_step = 0;
             music_play(0, 0);
         } else {
-            stages_done |= 0x40;
-            player.type = 14;
+            stages_done |= DONE(STAGE_BOOMER_KUWANGER);
+            player.type = XT_WIN;
             player.anim_step = 0;
         }
     }

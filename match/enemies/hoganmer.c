@@ -4,7 +4,7 @@
 extern int type_slots[];                /* objects in a group, by type */
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int hogan_set, flash_type;
+extern int hogan_set, scratch;
 extern char hoganmer_script[];
 extern void palette_set_band(int band, int count, short set);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, short hits);
@@ -41,14 +41,14 @@ void enemy_26_hoganmer(struct object *obj)
     }
     if (!me->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, obj, 38, &stage_frames[hogan_set], 8);
             me->state.all = 0;
-            FLAGS_LOW(me) |= 0x8A;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->weapon = 3;
             me->damage = 3;
-            FLAGS_LOW(ball) |= 0xA;
+            FLAGS_LOW(ball) |= F_SHOOTABLE | F_DRAWN;
             ball->weapon = 0;
             ball->hits = 1;
             ball->damage = 2;
@@ -210,7 +210,7 @@ void enemy_26_hoganmer(struct object *obj)
         if ((unsigned short)(me->state.all & 6))
             object_hurt_player(ball);
     } else {
-        object_spawn(me, 0);
+        object_spawn(me, OBJ_EXPLOSION);
         drop_random_item(me);
         if (!ball->flags.drawn) {
             ball->x = (rand() & 7) + me->x - 4;
@@ -219,7 +219,7 @@ void enemy_26_hoganmer(struct object *obj)
         ball->frame = &stage_frames[hogan_set + 8];
         ball->aim_x = (rand() & 7) - 4;
         ball->aim_y = (rand() & 3) - 5;
-        object_spawn(ball, 40);
+        object_spawn(ball, OBJ_DEBRIS_FALLING);
         for (j = 0; (short)6 > j; j++) {
             if (!link[j]->flags.drawn) {
                 link[j]->x = me->x + (rand() & 7) - 4;
@@ -228,7 +228,7 @@ void enemy_26_hoganmer(struct object *obj)
             link[j]->frame = &stage_frames[hogan_set + 7];
             link[j]->aim_x = (7 & rand()) - 4;
             link[j]->aim_y = (rand() & 3) - 5;
-            object_spawn(link[j], 40);
+            object_spawn(link[j], OBJ_DEBRIS_FALLING);
         }
         for (n = 0; n < type_slots[obj->type]; n++) {
             FLAGS(&obj[n]) = 0;

@@ -91,16 +91,16 @@ uint32_t e_drop_item(uint32_t obj)
         CALL(0x230B0 /* object_spawn */, obj, 9);
     } else {
         if (r_ < 28) {
-            CALL(0x230B0 /* object_spawn */, obj, 10);
+            CALL(0x230B0 /* object_spawn */, obj, 0xA);
         } else {
             if (r_ < 42) {
-                CALL(0x230B0 /* object_spawn */, obj, 11);
+                CALL(0x230B0 /* object_spawn */, obj, 0xB);
             } else {
                 if (r_ < 56) {
-                    CALL(0x230B0 /* object_spawn */, obj, 12);
+                    CALL(0x230B0 /* object_spawn */, obj, 0xC);
                 } else {
                     if (r_ == 56) {
-                        CALL(0x230B0 /* object_spawn */, obj, 13);
+                        CALL(0x230B0 /* object_spawn */, obj, 0xD);
                     }
                 }
             }
@@ -436,7 +436,7 @@ uint32_t e_weapon_pickup_update(uint32_t obj)
             }
             if ((int16_t)CALL(0x3617B /* hitbox_collide */, 0x2AFE67, obj)) {
                 I16(obj + 0x7D) = 1;
-                (int32_t)e_sound_play(30);
+                (int32_t)e_sound_play(0x1E);
             } else {
                 if (I32(0x29F19C) == 7) {
                     for ((hit = 0), (i = 0); i < 3; i++) {
@@ -453,12 +453,12 @@ uint32_t e_weapon_pickup_update(uint32_t obj)
             if (I16(obj + 0x79) > (int16_t)(0)) {
                 if (I32(0x29EBF8 + (uint32_t)(I32(0x29F19C)) * 0x4) < 28) {
                     I32(0x29EBF8 + (uint32_t)(I32(0x29F19C)) * 0x4)++;
-                    (int32_t)e_sound_play(30);
+                    (int32_t)e_sound_play(0x1E);
                 } else {
                     for (i = 1; i < (36u / 4u); i++) {
                         if (I32(0x29EBF8 + (uint32_t)(i) * 0x4) < 28) {
                             I32(0x29EBF8 + (uint32_t)(i) * 0x4)++;
-                            (int32_t)e_sound_play(30);
+                            (int32_t)e_sound_play(0x1E);
                             break;
                         }
                     }
@@ -507,7 +507,7 @@ uint32_t e_life_pickup_update(uint32_t obj)
             if (I32(0x29F1F0) < 10) {
                 I32(0x29F1F0)++;
             }
-            (int32_t)e_sound_play(33);
+            (int32_t)e_sound_play(0x21);
             U16(obj + 0x1B) = 0;
         }
     }

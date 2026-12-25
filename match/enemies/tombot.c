@@ -4,7 +4,7 @@
 extern int type_slots[];                /* objects in a group, by type */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
-extern int flash_type, dragonfly_set, dword_13FED0[];
+extern int scratch, dragonfly_set, dword_13FED0[];
 extern char tombot_script[];
 extern short spawn_in_view(struct object *spot);
 extern void palette_set_band(int band, int count, short set);
@@ -47,10 +47,10 @@ void enemy_2A_tombot(struct object *obj)
     } else {
         if (!part1->flags.on_screen) {
             if (obj->state.b.s15 || spawn_in_view(obj) != (unsigned short)0) {
-                flash_type = obj->type;
-                palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+                scratch = obj->type;
+                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
                 object_reset(part1, obj, 42, &stage_frames[dragonfly_set], 2);
-                FLAGS_LOW(part1) |= 0x8A;
+                FLAGS_LOW(part1) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
                 part1->state.all = 0;
                 if (obj->state.b.s15)
                     part1->facing.all = obj->spawn_facing;
@@ -60,19 +60,19 @@ void enemy_2A_tombot(struct object *obj)
                     part1->facing.all = 0x80;
                 part1->weapon = 1;
                 part1->damage = 2;
-                FLAGS_LOW(me) |= 0x88;
+                FLAGS_LOW(me) |= F_DRAWN | F_ON_SCREEN;
                 me->frame = &stage_frames[7 + dragonfly_set];
-                FLAGS_LOW(part2) |= 0x88;
+                FLAGS_LOW(part2) |= F_DRAWN | F_ON_SCREEN;
                 part2->frame = &stage_frames[10 + dragonfly_set];
                 *((unsigned char *)(((char *)(&part3->flags)) + 1)) = 0;
-                FLAGS_LOW(part3) &= 0x40;
-                FLAGS_LOW(part3) |= 0x88;
+                FLAGS_LOW(part3) &= F_IN_USE;
+                FLAGS_LOW(part3) |= F_DRAWN | F_ON_SCREEN;
                 part3->x = part1->x;
                 part3->y = part1->y;
                 part3->facing.all = part1->facing.all;
                 part3->speed_x = 0;
                 part3->speed_y = 0;
-                FLAGS_LOW(part4) |= 0x88;
+                FLAGS_LOW(part4) |= F_DRAWN | F_ON_SCREEN;
                 tombot_draw(obj);
                 if (obj->state.b.s15)
                     obj->anim_step = 1;
@@ -114,10 +114,10 @@ void enemy_2A_tombot(struct object *obj)
                     part3->speed_x = n2;
                     part3->speed_y = 0;
                     part1->state.b.s1 = 0;
-                    part1->flags.f12 = 1;
-                    me->flags.f12 = 1;
-                    part2->flags.f12 = 1;
-                    part3->flags.f12 = 1;
+                    part1->flags.list_3 = 1;
+                    me->flags.list_3 = 1;
+                    part2->flags.list_3 = 1;
+                    part3->flags.list_3 = 1;
                     obj->anim_step++;
                 }
             } else if (part1->state.b.s2) {
@@ -181,7 +181,7 @@ void enemy_2A_tombot(struct object *obj)
             tombot_draw(obj);
             object_hurt_player(part1);
         } else {
-            object_spawn(part1, 0);
+            object_spawn(part1, OBJ_EXPLOSION);
             drop_random_item(part1);
             n3 = 0x8000 & obj->state.all;
             for (j = 0; j < type_slots[obj->type]; j++) {

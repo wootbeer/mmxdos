@@ -3,7 +3,7 @@
 
 union hit {                             /* layer_render's bits, one by one */
     unsigned short all;
-    struct { unsigned short h0:1, h1:1, h2:1, h3:1, h4:1, h5:1, h6:1, h7:1, h8:1, h9:1, h10:1, h11:1, h12:1, h13:1, h14:1, h15:1; } b;
+    struct { unsigned short head:1, spikes:1, floor:1, left:1, right:1, h5:1, h6:1, h7:1, h8:1, h9:1, pit:1, h11:1, h12:1, h13:1, h14:1, h15:1; } b;
 };
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern int probe_w, probe_dx, probe_h, probe_dy;
@@ -46,7 +46,7 @@ void enemy_05_crane(struct object *obj)
             palette_set_band(type_bands[type].first, type_bands[type].count, 3);
             object_reset(crane, obj, 5, &stage_frames[crusher_set], 4);
             crane->state.all = 0;
-            FLAGS_LOW(crane) |= 0x8A;
+            FLAGS_LOW(crane) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             crane->weapon = 1;
             crane->damage = 4;
             object_reset(me, obj, 5, &stage_frames[crusher_set + 2], 0);
@@ -121,7 +121,7 @@ void enemy_05_crane(struct object *obj)
                 crane->steps++;
             } else {
                 crusher->state.b.s1 = 0;
-                FLAGS_LOW(crusher) |= 0x42;
+                FLAGS_LOW(crusher) |= F_SHOOTABLE | F_IN_USE;
                 left->flags.drawn = 0;
                 right->flags.drawn = 0;
             }
@@ -145,7 +145,7 @@ void enemy_05_crane(struct object *obj)
                     object_set_frame(crusher, &stage_frames[crusher_set + 6]);
                     if (crane->y == obj->spawn_y && crusher->y == crane->y) {
                         crusher->state.all &= ~5;
-                        FLAGS_LOW(crusher) &= ~0x42;
+                        FLAGS_LOW(crusher) &= ~(F_SHOOTABLE | F_IN_USE);
                     }
                 }
             }
@@ -177,9 +177,9 @@ void enemy_05_crane(struct object *obj)
         object_hurt_player(crane);
     } else if (!crane->state.b.s3) {
         if (crane->flags.drawn) {
-            object_spawn(crane, 0);
+            object_spawn(crane, OBJ_EXPLOSION);
             drop_random_item(crane);
-            FLAGS(crane) &= 0x80;
+            FLAGS(crane) &= F_ON_SCREEN;
             crane->state.all = 0;
             FLAGS(me) = 0;
             obj->flags.in_use = 1;
@@ -188,7 +188,7 @@ void enemy_05_crane(struct object *obj)
                 if (cable[i]->flags.drawn) {
                     tmp.x = crane->x;
                     tmp.y = crane->last_top;
-                    object_spawn(&tmp, 5);
+                    object_spawn(&tmp, OBJ_CRUSHER_DUST);
                     crane->last_top += 8;
                     FLAGS(cable[i]) = 0;
                     break;
@@ -209,7 +209,7 @@ void enemy_05_crane(struct object *obj)
                 object_set_frame(crusher, &stage_frames[crusher_set + 6]);
             }
             crusher->state.all = 0;
-            FLAGS_LOW(crusher) |= 0x48;
+            FLAGS_LOW(crusher) |= F_DRAWN | F_IN_USE;
         }
     }
 }
@@ -248,8 +248,8 @@ void enemy_06_crusher(struct object *obj)
         }
         me->y += push_y;
         object_set_frame(me, &stage_frames[crusher_set + 6]);
-        if ((unsigned char)(hit & 4)) {
-            sound_play(40);
+        if ((unsigned char)(hit & MET_FLOOR)) {
+            sound_play(SND_THUD);
             me->speed_y = speed;
             shake = 15;
             if (rand() % 2)
@@ -309,24 +309,24 @@ void enemy_06_crusher(struct object *obj)
                 tmp.frame = &stage_frames[n];
                 tmp.aim_x = rand() % 33 - 16;
                 tmp.aim_y = -8;
-                object_spawn(&tmp, 1);
+                object_spawn(&tmp, OBJ_DEBRIS);
             }
             if (body->hits <= (short)0)
-                FLAGS_LOW(me) &= ~0x48;
+                FLAGS_LOW(me) &= ~(F_DRAWN | F_IN_USE);
         }
         object_hurt_player(me);
     } else if (!me->state.b.s3) {
         if (me->flags.drawn) {
-            object_spawn(me, 0);
+            object_spawn(me, OBJ_EXPLOSION);
             FLAGS(me) = 0;
             me->last_top = me->y;
-            FLAGS_LOW(obj) |= 0xC0;
+            FLAGS_LOW(obj) |= F_IN_USE | F_ON_SCREEN;
         } else {
             for (i = 7; i >= 0; i--) {
                 if (pieces[i]->flags.drawn) {
                     tmp.x = me->x;
                     tmp.y = me->last_top;
-                    object_spawn(&tmp, 5);
+                    object_spawn(&tmp, OBJ_CRUSHER_DUST);
                     me->last_top -= 8;
                     FLAGS(pieces[i]) = 0;
                     break;

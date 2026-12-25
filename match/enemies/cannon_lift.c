@@ -3,7 +3,7 @@
 
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
-extern int flash_type, cannon_plate_set;
+extern int scratch, cannon_plate_set;
 extern char cannon_lift_script[];
 extern void palette_set_band(int band, int count, int set);
 extern short spawn_in_view(struct object *spot);
@@ -27,19 +27,19 @@ void enemy_2E_cannon_lift(struct object *obj)
         at[va] = (&obj[1]) + va;
     if (!me->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, obj, 46, &stage_frames[cannon_plate_set], 0);
-            FLAGS_LOW(me) |= 0x89;
+            FLAGS_LOW(me) |= F_SOLID | F_DRAWN | F_ON_SCREEN;
             me->steps = 32;
             for (vb = 0; vb < (unsigned short)7; vb++) {
                 at[vb]->type = 46;
                 at[vb]->x = me->boxes[6];
                 at[vb]->y = me[vb].boxes[7] - stage_frames[cannon_plate_set + 1].boxes[5];
                 object_set_frame(at[vb], &stage_frames[cannon_plate_set + 1]);
-                FLAGS_LOW(at[vb]) |= 9;
+                FLAGS_LOW(at[vb]) |= F_SOLID | F_DRAWN;
             }
-            FLAGS_LOW(me) |= 0x88;
+            FLAGS_LOW(me) |= F_DRAWN | F_ON_SCREEN;
             part8->type = 30;
             part8->spawn_x = me->boxes[4];
             part8->spawn_y = me->boxes[5];
@@ -52,8 +52,8 @@ void enemy_2E_cannon_lift(struct object *obj)
         }
     } else {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
         }
         object_save_box(me);
         for (va = 0; va < (unsigned short)7; va++)
@@ -72,7 +72,7 @@ void enemy_2E_cannon_lift(struct object *obj)
                 at[vc]->x = me->boxes[6];
                 at[vc]->y = me[vc].boxes[7] - stage_frames[cannon_plate_set + 1].boxes[5];
                 object_set_frame(at[vc], &stage_frames[cannon_plate_set + 1]);
-                FLAGS_LOW(at[vc]) |= 9;
+                FLAGS_LOW(at[vc]) |= F_SOLID | F_DRAWN;
             }
             if (part8->flags.in_use)
                 part8->state.b.s0 = 0;
@@ -90,7 +90,7 @@ void enemy_2E_cannon_lift(struct object *obj)
                 at[vd]->x = me->boxes[6];
                 at[vd]->y = me[vd].boxes[7] - stage_frames[cannon_plate_set + 1].boxes[5];
                 object_set_frame(at[vd], &stage_frames[cannon_plate_set + 1]);
-                FLAGS_LOW(at[vd]) |= 9;
+                FLAGS_LOW(at[vd]) |= F_SOLID | F_DRAWN;
             }
             if (part8->flags.in_use)
                 part8->state.b.s0 = 0;
@@ -108,7 +108,7 @@ void enemy_2E_cannon_lift(struct object *obj)
         } else if (me->steps < (short)32) {
             me->steps++;
         } else {
-            if (me->flags.f11) {
+            if (me->flags.ridden) {
                 me->aim_y = obj->check_top;
                 me->state.b.s0 = 1;
             } else {

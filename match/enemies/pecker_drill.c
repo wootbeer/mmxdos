@@ -23,7 +23,7 @@ void enemy_33_pecker_drill(struct object *obj)
     if (object_despawn_off(obj, 0) == 0) {
         if (!me->flags.on_screen) {
             object_reset(me, obj, 51, &stage_frames[pecker_set + 5], 1);
-            FLAGS_LOW(me) |= 0x8A;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->weapon = 1;
             me->damage = 1;
             me->speed_x = 0;
@@ -44,7 +44,7 @@ void enemy_33_pecker_drill(struct object *obj)
                 land_hit = layer_render(me, 1, 1);
                 me->x += push_x;
                 me->y += push_y;
-                if ((unsigned short)(land_hit & 0x18))
+                if ((unsigned short)(land_hit & MET_SIDE))
                     me->facing.all ^= 0x80;
                 if (AS_INT((*(unsigned char *)&land_hit)) & 0x4) {
                     if (player.x < me->x)
@@ -61,7 +61,7 @@ void enemy_33_pecker_drill(struct object *obj)
                 land_hit = layer_render(me, 1, 1);
                 me->x += push_x;
                 me->y += push_y;
-                if ((unsigned short)(land_hit & 0x18))
+                if ((unsigned short)(land_hit & MET_SIDE))
                     me->facing.all ^= 0x80;
                 if (!(AS_INT((*(unsigned char *)&land_hit)) & 0x4))
                     anim_goto(pecker_drill_script, obj, 0x8000);
@@ -71,7 +71,7 @@ void enemy_33_pecker_drill(struct object *obj)
             object_hurt_player(me);
             return;
         }
-        object_spawn(me, 0);
+        object_spawn(me, OBJ_EXPLOSION);
         drop_random_item(me);
     }
     FLAGS(obj) = 0;

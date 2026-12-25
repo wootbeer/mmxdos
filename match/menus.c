@@ -43,11 +43,11 @@ extern char sprite_memory[];
 extern char lit_sprites[];
 extern char *load_end;
 
-extern volatile unsigned char scan_code, last_key, byte_09291D, byte_09291F, byte_092920, byte_092921, byte_092922;
+extern volatile unsigned char scan_code, keys_held, keys2_held, keys_held_kbd, keys_held_joy, keys2_kbd, keys2_joy;
 extern volatile int skip_key;       /* the keyboard interrupt sets it */
 extern volatile unsigned ticks;
 extern short screen_lit;                /* the picture is faded in */
-extern int dword_0923B7, dword_0923BB;
+extern int opening_sample_1, opening_sample_2;
 extern int screen_fine_y;
 extern int opening_step;
 extern int layer0_x, layer0_y, layer1_x, layer1_y;
@@ -114,12 +114,12 @@ void save_draw(int n, short lit, int cursor, short blink);
     KEYS_CLEAR_2()
 #define KEYS_CLEAR_2() \
     scan_code = 0; \
-    last_key &= 0x30; \
-    byte_09291D = 0; \
-    byte_09291F &= 0x30; \
-    byte_092920 &= 0x30; \
-    byte_092921 = 0; \
-    byte_092922 = 0
+    keys_held &= K_JUMP_HELD | K_FIRE_HELD; \
+    keys2_held = 0; \
+    keys_held_kbd &= K_JUMP_HELD | K_FIRE_HELD; \
+    keys_held_joy &= K_JUMP_HELD | K_FIRE_HELD; \
+    keys2_kbd = 0; \
+    keys2_joy = 0
 
 /* puts right what isn't an option, and fills in the names; 1 if something was wrong */
 short options_check(void)
@@ -217,7 +217,7 @@ void options_save(void)
     }
 }
 
-extern int dword_082AC2, dword_082AC6;
+extern int frame_least, frame_most;
 extern void sound_init(void);
 
 void options_load(void)
@@ -243,8 +243,8 @@ void options_load(void)
         options_save();
     }
     options_apply();
-    dword_082AC2 = options.ticks;
-    dword_082AC6 = options.skip;
+    frame_least = options.ticks;
+    frame_most = options.skip;
     joystick_setup();
     sound_init();
 }
@@ -286,7 +286,7 @@ void picture_show(char *name, int time, int song, int loops)
     palette_fade_in();
     KEYS_CLEAR();
     end = ticks + time;
-    while (!KEY(last_key, 0x80) && (time <= 0 || end > ticks))
+    while (!KEY(keys_held, K_FIRE) && (time <= 0 || end > ticks))
         ;
     music_set_volume(0, 500);
     palette_fade_out();
@@ -322,21 +322,21 @@ int title_menu(void)
     y = 0;
     idle = ticks;
     do {
-        if (!chosen && KEY(last_key, 4) && !(held & 4)) {
-            sound_play(17);
+        if (!chosen && KEY(keys_held, K_DOWN) && !(held & K_DOWN)) {
+            sound_play(SND_CURSOR);
             held = 4;
             choice++;
             if (choice > 3)
                 choice = 0;
             idle = ticks;
-        } else if (!chosen && KEY(last_key, 8) && !(held & 8)) {
-            sound_play(17);
+        } else if (!chosen && KEY(keys_held, K_UP) && !(held & K_UP)) {
+            sound_play(SND_CURSOR);
             held = 8;
             choice--;
             if (choice < 0)
                 choice = 3;
             idle = ticks;
-        } else if (!KEY(last_key, 0xC))
+        } else if (!KEY(keys_held, K_DOWN | K_UP))
             held = 0;
         screen_fine_y = 0;
         picture_draw(sprite_memory, 0);
@@ -358,12 +358,12 @@ int title_menu(void)
             object_set_frame(&text_object, &x_frames[0]);
         sprite_setup(0, 0, &text_object, text_object.frame, sprites_2);
         sprite_draw(0, sprites_2);
-        if (!chosen && screen_lit && KEY(last_key, 0x80)) {
-            last_key &= ~0x80;
-            byte_09291F &= ~0x80;
-            byte_092920 &= ~0x80;
+        if (!chosen && screen_lit && KEY(keys_held, K_FIRE)) {
+            keys_held &= ~K_FIRE;
+            keys_held_kbd &= ~K_FIRE;
+            keys_held_joy &= ~K_FIRE;
             scan_code = 0;
-            sound_play(2);
+            sound_play(SND_X_SHOT_1);
             chosen = 1;
             result = choice + 1;
             x = text_object.boxes[4];
@@ -520,7 +520,7 @@ short text_run(int x, int y, signed char *s, int mode)
         } while ((mode & 0xFFF) == 3 || (mode & 0xFFF) == 4);
         switch (voice) {
         case 1:
-            sound_play(0x10);
+            sound_play(SND_LETTER);
             break;
         case 2:
             sound_play(0x38);
@@ -623,18 +623,18 @@ extern void sound_replay(int sample, int id, void (*done)(int));
 /* two of the opening's sounds, again and again */
 void opening_sound_1(int sample)
 {
-    if (sound_effects_on && dword_0923B7 < 8)
+    if (sound_effects_on && opening_sample_1 < 8)
         sound_replay(sample, 0x35, opening_sound_1);
     else
-        dword_0923B7 = 8;
+        opening_sample_1 = 8;
 }
 
 void opening_sound_2(int sample)
 {
-    if (sound_effects_on && dword_0923BB < 8)
-        sound_replay(sample, 0x13, opening_sound_2);
+    if (sound_effects_on && opening_sample_2 < 8)
+        sound_replay(sample, SND_OPENING_2, opening_sound_2);
     else
-        dword_0923BB = 8;
+        opening_sample_2 = 8;
 }
 
 #define SCREEN() \
@@ -764,7 +764,7 @@ void opening(void)
     IF_SKIPPED();
     palette_set_band(53, 5, 2);
     sound_effects_on = 1;
-    dword_0923B7 = sound_play_then(0x35, opening_sound_1);
+    opening_sample_1 = sound_play_then(0x35, opening_sound_1);
     for (end = 0, i = 0; i < 16; i++) {
         BACK();
         layer_draw(layer1_x, layer1_y, 1, 0);
@@ -775,8 +775,8 @@ void opening(void)
             break;
     }
     if (skip_key) {
-        sound_stop(dword_0923B7);
-        dword_0923B7 = 8;
+        sound_stop(opening_sample_1);
+        opening_sample_1 = 8;
         sound_effects_on = 0;
         palette_fade_out();
         return;
@@ -788,8 +788,8 @@ void opening(void)
         SCREEN();
     } while (end != (short)2 && !skip_key);
     wait_ticks(400, 0);
-    sound_stop(dword_0923B7);
-    dword_0923B7 = 8;
+    sound_stop(opening_sample_1);
+    opening_sample_1 = 8;
     sound_effects_on = 0;
     palette_fade_out();
     if (skip_key)
@@ -803,7 +803,7 @@ void opening(void)
     light_next = 15;
     step = -1;
     sound_effects_on = 1;
-    dword_0923BB = sound_play_then(0x13, opening_sound_2);
+    opening_sample_2 = sound_play_then(SND_OPENING_2, opening_sound_2);
 #define LIGHT() \
     palette_dim(light_next, 15); \
     light_next += step; \
@@ -823,8 +823,8 @@ void opening(void)
             LIGHT();
         } while (end != (short)3 && end != (short)2 && !skip_key);
         if (skip_key) {
-            sound_stop(dword_0923BB);
-            dword_0923BB = 8;
+            sound_stop(opening_sample_2);
+            opening_sample_2 = 8;
             sound_effects_on = 0;
             palette_fade_out();
             return;
@@ -837,8 +837,8 @@ void opening(void)
             LIGHT();
         }
     } while (end != (short)2 && !skip_key);
-    sound_stop(dword_0923BB);
-    dword_0923BB = 8;
+    sound_stop(opening_sample_2);
+    opening_sample_2 = 8;
     sound_effects_on = 0;
     palette_fade_out();
 }
@@ -876,9 +876,9 @@ void options_other_draw(int line)
 }
 
 #define KEY_USED() \
-    last_key &= ~0x80; \
-    byte_09291F &= ~0x80; \
-    byte_092920 &= ~0x80; \
+    keys_held &= ~K_FIRE; \
+    keys_held_kbd &= ~K_FIRE; \
+    keys_held_joy &= ~K_FIRE; \
     scan_code = 0
 /* gives a button's line another key; one that had it gets this line's */
 #define CHANGE(buttons, n) \
@@ -886,7 +886,7 @@ void options_other_draw(int line)
         for (j = 0; j < COUNT(buttons); j++) \
             if (buttons[j].id == i) \
                 buttons[j].id = buttons[line - 1].id; \
-        sound_play(0x23); \
+        sound_play(SND_CHANGED); \
         buttons[line - 1].id = i; \
         options_check(); \
         options_apply(); \
@@ -913,24 +913,24 @@ void options_menu(void)
     done = 0;
     last = 0;
     do {
-        if (KEY(last_key, 4) && !(short)(held & 4)) {
-            sound_play(0x11);
+        if (KEY(keys_held, K_DOWN) && !(short)(held & K_DOWN)) {
+            sound_play(SND_CURSOR);
             held = 4;
             line++;
             if (line > 8)
                 line = 0;
-        } else if (KEY(last_key, 8) && !(short)(held & 8)) {
-            sound_play(0x11);
+        } else if (KEY(keys_held, K_UP) && !(short)(held & K_UP)) {
+            sound_play(SND_CURSOR);
             held = 8;
             line--;
             if (line < 0)
                 line = 8;
-        } else if (!KEY(last_key, 0xC)) {
-            if (KEY(last_key, 2) && !(short)(held & 2)) {
+        } else if (!KEY(keys_held, K_DOWN | K_UP)) {
+            if (KEY(keys_held, K_LEFT) && !(short)(held & K_LEFT)) {
                 held = 2;
                 switch (line) {
                 case 0:
-                    sound_play(0x23);
+                    sound_play(SND_CHANGED);
                     if (options.control == 1)
                         options.control = 0;
                     else if (options.control == 2)
@@ -943,7 +943,7 @@ void options_menu(void)
                         joystick_setup();
                     break;
                 case 7:
-                    sound_play(0x23);
+                    sound_play(SND_CHANGED);
                     if (options.speed > (unsigned char)0)
                         options.speed--;
                     else
@@ -951,11 +951,11 @@ void options_menu(void)
                     options_check();
                     break;
                 }
-            } else if (KEY(last_key, 1) && !(short)(held & 1)) {
+            } else if (KEY(keys_held, K_RIGHT) && !(short)(held & K_RIGHT)) {
                 held = 1;
                 switch (line) {
                 case 0:
-                    sound_play(0x23);
+                    sound_play(SND_CHANGED);
                     if (options.control == 1)
                         options.control = 2;
                     else if (options.control == 2)
@@ -968,14 +968,14 @@ void options_menu(void)
                         joystick_setup();
                     break;
                 case 7:
-                    sound_play(0x23);
+                    sound_play(SND_CHANGED);
                     options.speed++;
                     if (options.speed >= (unsigned char)6)
                         options.speed = 0;
                     options_check();
                     break;
                 }
-            } else if (!KEY(last_key, 0xF))
+            } else if (!KEY(keys_held, K_RIGHT | K_LEFT | K_DOWN | K_UP))
                 held = 0;
         }
         if (line >= 1 && line <= 5) {
@@ -1003,14 +1003,14 @@ void options_menu(void)
                     if (button == joystick_names[i].code)
                         break;
                 if (line > 2) {
-                    sound_play(0x12);
+                    sound_play(SND_REFUSED);
                     i = 3;
                 }
                 if (i < 3 && options.joystick[line - 1].id != i) {
                     for (j = 0; j < (unsigned)2; j++)
                         if (options.joystick[j].id == i)
                             options.joystick[j].id = options.joystick[line - 1].id;
-                    sound_play(0x23);
+                    sound_play(SND_CHANGED);
                     options.joystick[line - 1].id = i;
                     options_check();
                     options_apply();
@@ -1025,14 +1025,14 @@ void options_menu(void)
                     for (key = 0, j = 0; j < 5; j++)
                         if (options.gamepad[j].id == i) {
                             if (j < 2 && !options.gamepad[line - 1].id) {
-                                sound_play(0x12);
+                                sound_play(SND_REFUSED);
                                 i = 5;
                                 break;
                             }
                             options.gamepad[j].id = options.gamepad[line - 1].id;
                         }
                     if (i < 5) {
-                        sound_play(0x23);
+                        sound_play(SND_CHANGED);
                         options.gamepad[line - 1].id = i;
                         options_check();
                         options_apply();
@@ -1040,7 +1040,7 @@ void options_menu(void)
                 }
             }
         }
-        if (KEY(last_key, 0x80) && line == 6) {
+        if (KEY(keys_held, K_FIRE) && line == 6) {
             KEY_USED();
             options_defaults();
             options_apply();
@@ -1052,16 +1052,16 @@ void options_menu(void)
         screen_present();
         if (!screen_lit)
             palette_fade_in();
-        if (screen_lit && KEY(last_key, 0x80) && line == 8) {
+        if (screen_lit && KEY(keys_held, K_FIRE) && line == 8) {
             KEY_USED();
-            sound_play(15);
+            sound_play(SND_CHOSEN);
             done = 1;
         }
     } while (!done);
     palette_fade_out();
     options_apply();
-    dword_082AC2 = options.ticks;
-    dword_082AC6 = options.skip;
+    frame_least = options.ticks;
+    frame_most = options.skip;
     joystick_setup();
     KEYS_CLEAR_2();
     skip_key = 0;
@@ -1076,7 +1076,7 @@ int ending_x(void)
     if (player.steps == (short)0) {
         push_y = 16;
         if (player.bottom + 16 >= beam_floor) {
-            sound_play(23);
+            sound_play(SND_LAND);
             player.steps++;
             player.y += push_y;
         } else
@@ -1102,13 +1102,13 @@ void ending_boom(int x, int y, struct object *boom, int going)
     struct frame *frame;
 
     if (!going) {
-        FLAGS(boom) |= 0x80;
+        FLAGS(boom) |= F_ON_SCREEN;
         boom->aim_x = (rand() & 0x7F) - 64;
         n = -(rand() & 0x1F);
         boom->aim_y = n;
         boom->steps = rand() & 1;
         boom->timer = 0;
-        sound_play(0x26);
+        sound_play(SND_EXPLOSION);
     }
     boom->x = x + boom->aim_x;
     boom->y = y + boom->aim_y;
@@ -1167,7 +1167,7 @@ set:
             object_set_frame(boom, &stage_frames[10]);
         break;
     case 11:
-        FLAGS(boom) &= ~0x80;
+        FLAGS(boom) &= ~F_ON_SCREEN;
         return;
     }
     sprite_setup(0, 0, boom, boom->frame, sprites_top);
@@ -1257,7 +1257,7 @@ void ending(void)
         sprite_setup(0, 0, &ship, ship.frame, sprites_top);
         sprite_draw(0, sprites_top);
         for (i = 0; i < count; i++)
-            if (AS_INT(FLAGS(&booms[i])) & 0x80)
+            if (AS_INT(FLAGS(&booms[i])) & F_ON_SCREEN)
                 ending_boom(ship.x, ship.y, &booms[i], 1);
         if (wait > 3) {
             wait = 0;
@@ -1266,7 +1266,7 @@ void ending(void)
                 flash = 1;
             } else
                 for (i = 0; i < count; i++)
-                    if (!(AS_INT(FLAGS(&booms[i])) & 0x80)) {
+                    if (!(AS_INT(FLAGS(&booms[i])) & F_ON_SCREEN)) {
                         ending_boom(ship.x, ship.y, &booms[i], 0);
                         flash = 1;
                         break;
@@ -1387,7 +1387,7 @@ void ending(void)
     palette_fade_out();
 }
 
-extern short word_2AF78C;
+extern short palette_changed;
 
 /* who made it; then the last words of Sigma */
 void credits(void)
@@ -1447,7 +1447,7 @@ void credits(void)
             case 0x70: palette_set_band(46, 3, 3); break;
             case 0x78: palette_set_band(47, 3, 3); break;
             }
-            if (word_2AF78C)
+            if (palette_changed)
                 palette_dim(light, light);
         }
         if (!skip_key) {
@@ -1623,14 +1623,14 @@ void save_screen(short paused)
         music_play(1, 0);
     else {
         sound_effects_on = 1;
-        dword_0923BB = sound_play_then(0x13, opening_sound_2);
+        opening_sample_2 = sound_play_then(SND_OPENING_2, opening_sound_2);
     }
     do {
         if (scan_code != last) {
             last = scan_code;
             held = 2;
             if (last == (unsigned char)14 && cursor >= 0) {
-                sound_play(0x11);
+                sound_play(SND_CURSOR);
                 if (cursor > 0)
                     NAME(cursor--) = 0;
                 else
@@ -1640,7 +1640,7 @@ void save_screen(short paused)
                     if (letters[i].key == last)
                         break;
                 if (i < 48) {
-                    sound_play(0x11);
+                    sound_play(SND_CURSOR);
                     NAME(cursor) = letters[i].letter;
                     if (cursor < 11) {
                         cursor++;
@@ -1648,19 +1648,19 @@ void save_screen(short paused)
                         NAME(cursor + 1) = 0;
                     }
                 } else
-                    sound_play(0x23);
+                    sound_play(SND_CHANGED);
             }
-        } else if (KEY(last_key, 4) && !(held & 4)) {
+        } else if (KEY(keys_held, K_DOWN) && !(held & K_DOWN)) {
             held = 4;
             if (cursor < 0) {
-                sound_play(0x11);
+                sound_play(SND_CURSOR);
                 line++;
                 if (!paused && line == 1)
                     line = 2;
                 else if (line > 11)
                     line = 0;
             } else {
-                sound_play(0x23);
+                sound_play(SND_CHANGED);
                 if (NAME(cursor) == (char)' ')
                     NAME(cursor) = 'Z';
                 else if (NAME(cursor) == (char)'0')
@@ -1670,17 +1670,17 @@ void save_screen(short paused)
                 else
                     NAME(cursor)--;
             }
-        } else if (KEY(last_key, 8) && !(held & 8)) {
+        } else if (KEY(keys_held, K_UP) && !(held & K_UP)) {
             held = 8;
             if (cursor < 0) {
-                sound_play(0x11);
+                sound_play(SND_CURSOR);
                 line--;
                 if (!paused && line == 1)
                     line = 0;
                 else if (line < 0)
                     line = 11;
             } else {
-                sound_play(0x23);
+                sound_play(SND_CHANGED);
                 if (NAME(cursor) == (char)' ')
                     NAME(cursor) = '0';
                 else if (NAME(cursor) == (char)'9')
@@ -1690,33 +1690,33 @@ void save_screen(short paused)
                 else
                     NAME(cursor)++;
             }
-        } else if (KEY(last_key, 2) && !(held & 2)) {
+        } else if (KEY(keys_held, K_LEFT) && !(held & K_LEFT)) {
             held = 2;
             if (cursor >= 0) {
-                sound_play(0x11);
+                sound_play(SND_CURSOR);
                 if (cursor > 0)
                     NAME(cursor--) = 0;
                 else
                     NAME(cursor) = ' ';
             }
-        } else if (KEY(last_key, 1) && !(held & 1)) {
+        } else if (KEY(keys_held, K_RIGHT) && !(held & K_RIGHT)) {
             held = 1;
             if (cursor >= 0 && cursor < 11) {
-                sound_play(0x11);
+                sound_play(SND_CURSOR);
                 NAME(++cursor) = ' ';
                 NAME(cursor + 1) = 0;
             }
-        } else if (!KEY(last_key, 0xF))
+        } else if (!KEY(keys_held, K_RIGHT | K_LEFT | K_DOWN | K_UP))
             held = 0;
-        if (screen_lit && line > 1 && (KEY(last_key, 0x80) || scan_code == (unsigned char)0x1C)) {
+        if (screen_lit && line > 1 && (KEY(keys_held, K_FIRE) || scan_code == (unsigned char)0x1C)) {
             KEY_USED();
             if (cursor >= 0) {
-                sound_play(15);
+                sound_play(SND_CHOSEN);
                 saves_write();
                 cursor = -1;
                 line = 0;
             } else {
-                sound_play(15);
+                sound_play(SND_CHOSEN);
                 memcpy(&old, &saves[line - 2], sizeof old);
                 saves[line - 2].lives = lives;
                 saves[line - 2].upgrades = *(unsigned short *)&upgrades & 0xF;
@@ -1734,7 +1734,7 @@ void save_screen(short paused)
             }
         } else if (screen_lit && line > 1 && cursor >= 0 && scan_code == (unsigned char)1) {
             scan_code = 0;
-            sound_play(15);
+            sound_play(SND_CHOSEN);
             memcpy(&saves[line - 2], &old, sizeof old);
             cursor = -1;
             line = 0;
@@ -1763,9 +1763,9 @@ void save_screen(short paused)
             else if (level == 31)
                 step = -1;
         }
-        if (screen_lit && line < 2 && (KEY(last_key, 0x80) || scan_code == (unsigned char)0x1C)) {
+        if (screen_lit && line < 2 && (KEY(keys_held, K_FIRE) || scan_code == (unsigned char)0x1C)) {
             KEY_USED();
-            sound_play(15);
+            sound_play(SND_CHOSEN);
             done = 1;
             if (!line)
                 skip_key = 0;
@@ -1776,8 +1776,8 @@ void save_screen(short paused)
     if (!paused)
         music_set_volume(0, 500);
     else {
-        sound_stop(dword_0923BB);
-        dword_0923BB = 8;
+        sound_stop(opening_sample_2);
+        opening_sample_2 = 8;
         sound_effects_on = 0;
         if (skip_key != -1)
             music_unfade(500);
@@ -1815,19 +1815,19 @@ short load_screen(void)
     KEYS_CLEAR();
     held = 0;
     do {
-        if (KEY(last_key, 4) && !(short)(held & 4)) {
+        if (KEY(keys_held, K_DOWN) && !(short)(held & K_DOWN)) {
             held = 4;
-            sound_play(0x11);
+            sound_play(SND_CURSOR);
             line++;
             if (line > 10)
                 line = 0;
-        } else if (KEY(last_key, 8) && !(short)(held & 8)) {
+        } else if (KEY(keys_held, K_UP) && !(short)(held & K_UP)) {
             held = 8;
-            sound_play(0x11);
+            sound_play(SND_CURSOR);
             line--;
             if (line < 0)
                 line = 10;
-        } else if (!KEY(last_key, 0xF))
+        } else if (!KEY(keys_held, K_RIGHT | K_LEFT | K_DOWN | K_UP))
             held = 0;
         screen_fine_y = 0;
         picture_draw(picture, 0);
@@ -1837,9 +1837,9 @@ short load_screen(void)
         screen_present();
         if (!screen_lit)
             palette_fade_in();
-        if (screen_lit && KEY(last_key, 0x80)) {
+        if (screen_lit && KEY(keys_held, K_FIRE)) {
             KEY_USED();
-            sound_play(15);
+            sound_play(SND_CHOSEN);
             if (line > 0) {
                 stages = -saves[line - 1].lives;
                 lives = stages;

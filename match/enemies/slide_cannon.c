@@ -4,7 +4,7 @@
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern char slide_cannon_script2[], slide_cannon_script[];
-extern int flash_type, gun_set;
+extern int scratch, gun_set;
 extern void object_save_box(struct object *obj);
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern long slide_cannon_move(struct object *obj, struct object *other, long c);
@@ -62,15 +62,15 @@ void enemy_3C_slide_cannon(struct object *obj)
     } else {
         if (!me->flags.on_screen) {
             if (spawn_in_view(me) != 0) {
-                flash_type = me->type;
-                palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+                scratch = me->type;
+                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
                 object_reset(me, me, 60, &stage_frames[gun_set], 1);
                 object_reset(part1, me, 60, &stage_frames[gun_set + 1], 3);
                 me->x = me->spawn_x - (me->right - me->x);
                 object_set_frame(me, me->frame);
-                FLAGS_LOW(me) |= 0x89;
+                FLAGS_LOW(me) |= F_SOLID | F_DRAWN | F_ON_SCREEN;
                 me->weapon = 5;
-                FLAGS_LOW(part1) |= 0x8A;
+                FLAGS_LOW(part1) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
                 part1->state.b.s0 = 1;
                 part1->weapon = 3;
                 part1->damage = 2;
@@ -85,7 +85,7 @@ void enemy_3C_slide_cannon(struct object *obj)
                 case 4:
                     part1->state.b.s1 = 0;
                     if (part1->hits > 0)
-                        object_spawn(part1, 42);
+                        object_spawn(part1, OBJ_SLIDE_CANNON_SHOT);
                     break;
                 }
             } else {
@@ -109,16 +109,16 @@ void enemy_3C_slide_cannon(struct object *obj)
             if (part1->hits > 0)
                 object_hurt_player(part1);
             else if (part1->state.b.s0) {
-                object_spawn(part1, 0);
+                object_spawn(part1, OBJ_EXPLOSION);
                 FLAGS(part1) = 0;
                 part1->state.all = 0;
             }
         }
         if (part1->flags.on_screen) {
             if (part1->right < me->spawn_x)
-                part1->flags.f1 = 0;
+                part1->flags.shootable = 0;
             else
-                part1->flags.f1 = 1;
+                part1->flags.shootable = 1;
         }
     }
 }

@@ -364,7 +364,7 @@ uint32_t e_sting_update(uint32_t shot)
             I8(0x90C9B) = 0;
             I32(0x29EC00)--;
         }
-        (int32_t)e_sound_play(13);
+        (int32_t)e_sound_play(0xD);
     }
     if (((int32_t)(U16(0x2AFAC7) >> 7 & 0x1) && (!((int32_t)(U16(0x2AFAC7) >> 4 & 0x1)))) && (I16(0x2AFB27) < (int16_t)(8))) {
         I32(0x2AFAD1) += ((int32_t)(U8(0x2AFB2B) >> 7 & 0x1) ? (-1) : 1);
@@ -860,7 +860,7 @@ uint32_t e_spark_update(uint32_t shot)
         I16(shot + 0x17) = 2;
         CALL(0x121E9 /* object_set_frame */, shot, 0x289868);
         I32(0x29EC10)--;
-        (int32_t)e_sound_play(12);
+        (int32_t)e_sound_play(0xC);
     }
     if ((int32_t)(U16(shot + 0x1B) >> 7 & 0x1) && (!((int32_t)(U16(shot + 0x1B) >> 4 & 0x1)))) {
         if ((int16_t)e_object_take_shots(shot, 12)) {
@@ -916,7 +916,7 @@ uint32_t e_spark_charged_update(uint32_t shot)
         if (I32(0x29EC10) < 0) {
             I32(0x29EC10) = 0;
         }
-        (int32_t)e_sound_play(12);
+        (int32_t)e_sound_play(0xC);
     }
     if ((int32_t)(U16(0x2AFAC7) >> 7 & 0x1)) {
         if (I16(0x2AFB27) < (int16_t)(6)) {
@@ -998,7 +998,7 @@ uint32_t e_cutter_update(uint32_t shot)
         I16(shot + 0x17) = 2;
         CALL(0x121E9 /* object_set_frame */, shot, 0x289868);
         I32(0x29EC14)--;
-        (int32_t)e_sound_play(11);
+        (int32_t)e_sound_play(0xB);
     }
     if ((int32_t)(U16(shot + 0x1B) >> 7 & 0x1)) {
         CALL(0x121E9 /* object_set_frame */, shot, (0x288370 + (uint32_t)(((I16(shot + 0x7B) >> 1) + 61)) * 0x58));
@@ -1346,7 +1346,7 @@ uint32_t e_ice_charged_update(uint32_t shot)
                 I32(0x2AF9D0) = (-2);
                 I32(0x2AF9D4) = (-8);
                 CALL(0x230B0 /* object_spawn */, 0x2AF92E, 0x48);
-                (int32_t)e_sound_play(39);
+                (int32_t)e_sound_play(0x27);
             } else {
                 CALL(0x227CA /* object_save_box */, shot);
                 if (I32(shot + 0x1B) & 0x800) {
@@ -1382,7 +1382,7 @@ uint32_t e_hadouken_update(uint32_t shot)
         I16(shot + 0x7B) = 0;
         CALL(0x121E9 /* object_set_frame */, shot, 0x288BB0);
         (int16_t)CALL(0x1BBB5 /* sprite_list_2 */, I32(0x29F214), I32(0x29F204), shot, U32(shot + 0x1D));
-        (int32_t)e_sound_play(41);
+        (int32_t)e_sound_play(0x29);
     } else {
         if (!((int32_t)(U16(shot + 0x1B) >> 4 & 0x1))) {
             for ((hit = 0), (i = 0); i < 4; i++) {

@@ -9,7 +9,7 @@ extern int stage_scroll;                /* -> the stage's scroll: +0x18 its left
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern int type_slots[];                /* objects in a group, by type */
-extern int camera_x, ember_set, flash_type, anglerge_old_left, anglerge_old_right, dword_140748[];
+extern int camera_x, ember_set, scratch, anglerge_old_left, anglerge_old_right, dword_140748[];
 extern struct anim_step script_14089C[], script_140A28[], script_140950[], script_140758[];
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern short object_hurt_player(struct object *obj);
@@ -52,15 +52,15 @@ void enemy_5B_anglerge(struct object *obj)
     if (!me->flags.on_screen) {
         if (!spawn_in_view_x(obj, 0))
             return;
-        flash_type = obj->type;
-        palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-        palette_set_band(type_bands[flash_type].first + 1, type_bands[flash_type].count + 1, 3);
+        scratch = obj->type;
+        palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+        palette_set_band(type_bands[scratch].first + 1, type_bands[scratch].count + 1, 3);
         object_reset(me, obj, 0x5B, &stage_frames[ember_set], 64);
         me->spawn_x = me->x;
         me->spawn_y = me->y;
         me->y += 64;
         object_set_frame(me, me->frame);
-        FLAGS_LOW(me) |= 0x8A;
+        FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
         me->weapon = 5;
         me->damage = 4;
         part1->flags.drawn = 1;
@@ -73,7 +73,7 @@ void enemy_5B_anglerge(struct object *obj)
         part3->flags.drawn = 1;
         part3->frame = &stage_frames[ember_set + 9];
         part3->steps = 0;
-        FLAGS_LOW(part4) |= 0xA;
+        FLAGS_LOW(part4) |= F_SHOOTABLE | F_DRAWN;
         part4->frame = &stage_frames[ember_set + 8];
         part4->weapon = 5;
         part4->hits = 6;
@@ -81,21 +81,21 @@ void enemy_5B_anglerge(struct object *obj)
         anglerge_old_left = *((int *)(stage_scroll + 24));
         anglerge_old_right = *((int *)(stage_scroll + 28));
         *((int *)(stage_scroll + 28)) = me->range_left + 0x140;
-        sound_play(67);
+        sound_play(SND_ANGLERGE_WALL);
     } else {
         if ((!me->state.b.s1) || (!me->state.b.s6)) {
             if (!me->state.b.s6) {
                 shake = 15;
                 me->y -= 2;
                 for (p = 0; p < 17; p++)
-                    obj[p].flags.f15 = 1;
+                    obj[p].flags.list_0 = 1;
                 if (me->y <= me->spawn_y) {
                     me->y = me->spawn_y;
                     me->state.b.s6 = 1;
                     me->weapon = 7;
                     part4->weapon = 7;
                     for (p = 0; p < 17; p++)
-                        obj[p].flags.f15 = 0;
+                        obj[p].flags.list_0 = 0;
                     for (n = 0; n < 4; n++) {
                         tent[n][0]->steps = 0;
                         tent[n][0]->y = me->boxes[2];
@@ -144,7 +144,7 @@ void enemy_5B_anglerge(struct object *obj)
                     player.speed_x -= 3;
                 else
                     player.speed_x += 3;
-                player.state.b.s5 = 1;
+                player.state.x.pulled = 1;
             }
             if (part2->timer < (short)0x80 && (!((unsigned char)(part2->timer & 3)))) {
                 if (me->state.b.s7) {
@@ -158,9 +158,9 @@ void enemy_5B_anglerge(struct object *obj)
                     spawner.aim_x = part2->x - 16;
                     spawner.aim_y = part2->y - 8;
                 }
-                object_spawn(&spawner, 67);
+                object_spawn(&spawner, OBJ_ANGLERGE_SUCTION);
                 if (!((unsigned char)(part2->timer & 7)))
-                    sound_play(68);
+                    sound_play(SND_SUCTION);
             }
             part2->steps = part2->timer % 12;
             part2->frame = &stage_frames[ember_set + 4 + part2->steps / 3];
@@ -198,7 +198,7 @@ void enemy_5B_anglerge(struct object *obj)
                             tent[n][1]->flags.drawn = 1;
                             tent[n][1]->frame = &stage_frames[ember_set + 17 + n / 2 * 6];
                             if (t == 15) {
-                                tent[n][0]->flags.f1 = 1;
+                                tent[n][0]->flags.shootable = 1;
                                 tent[n][0]->flags.hurt = 0;
                                 tent[n][0]->weapon = 3;
                                 tent[n][0]->hits = 2;
@@ -229,7 +229,7 @@ void enemy_5B_anglerge(struct object *obj)
                                 spawner.x = tent[n][0]->x;
                                 spawner.y = tent[n][0]->y;
                                 spawner.frame = tent[n][0]->frame;
-                                object_spawn(&spawner, 0);
+                                object_spawn(&spawner, OBJ_EXPLOSION);
                             }
                             if (t == 16) {
                                 tent[n][0]->x = tent[n][0]->boxes[8];
@@ -408,11 +408,11 @@ void enemy_5B_anglerge(struct object *obj)
     }
     if (me->hits <= (short)0) {
         if (!me->state.b.s4) {
-            part4->flags.f1 = 0;
+            part4->flags.shootable = 0;
             part4->hits = 0;
             me->state.b.s4 = 1;
             me->aim_x = 0;
-            sound_play(66);
+            sound_play(SND_SUB_BLAST);
         }
         if (!(me->aim_x & 2))
             me->flags.drawn = 1;
@@ -423,7 +423,7 @@ void enemy_5B_anglerge(struct object *obj)
             k = me->y - 10 + (rand() & 0xF);
             spawner.x = n;
             spawner.y = k;
-            object_spawn(&spawner, 0);
+            object_spawn(&spawner, OBJ_EXPLOSION);
         }
         if (me->aim_x == 51 && me->state.b.s2 && (!me->state.b.s3))
             me->aim_x = 47;
@@ -457,7 +457,7 @@ void enemy_5B_anglerge(struct object *obj)
         if (!part4->state.b.s4) {
             *((unsigned char *)(&part4->state)) |= 0x30;
             part4->steps = 0;
-            object_spawn(part3, 0);
+            object_spawn(part3, OBJ_EXPLOSION);
             part4->aim_x = -4;
             part4->aim_y = -4;
             part3->aim_x = -4;
@@ -476,8 +476,8 @@ void enemy_5B_anglerge(struct object *obj)
         part4->steps++;
         if (part4->steps >= (short)25) {
             part4->state.b.s5 = 0;
-            FLAGS_LOW(part4) &= ~0x28;
-            FLAGS_LOW(part3) &= ~0x28;
+            FLAGS_LOW(part4) &= ~(F_DRAWN | F_HURT);
+            FLAGS_LOW(part3) &= ~(F_DRAWN | F_HURT);
         }
     } else {
         object_hurt_player(part4);

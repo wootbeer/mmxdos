@@ -46,7 +46,7 @@ uint32_t e_rubble_throw(uint32_t p0, uint32_t p1)
 uint32_t e_charge_sound(uint32_t p0)
 {
     int32_t sample = (int32_t)p0;
-    if (((I16(0x82ABC) && (I32(0x8FFE4) < 8)) && ((uint16_t)(U16(0x2AFEE7) & 0xC0) == (uint16_t)(0x40))) && ((((I32(0x2AFE67) == 3) || (I32(0x2AFE67) == 0x10)) || (I32(0x2AFE67) == 0x11)) || (I32(0x2AFE67) == 0x14))) {
+    if (((I16(0x82ABC) && (I32(0x8FFE4) < 8)) && ((uint16_t)(U16(0x2AFEE7) & 0xC0) == (uint16_t)(0x40))) && ((((I32(0x2AFE67) == 3) || (I32(0x2AFE67) == 16)) || (I32(0x2AFE67) == 17)) || (I32(0x2AFE67) == 20))) {
         e_sound_replay(sample, 0x15, 0x1910B);
         return 0;
     }
@@ -76,7 +76,7 @@ uint32_t e_buster_charge(uint32_t p0, uint32_t p1)
                 U32(0x29F228) = 0;
             }
         } else {
-            if ((!((int32_t)(U8(at) >> 5 & 0x1))) && (I32(0x2AFE67) != 0x12)) {
+            if ((!((int32_t)(U8(at) >> 5 & 0x1))) && (I32(0x2AFE67) != 18)) {
                 CALL(0x12BB4 /* palette_set_band */, I32(0x82AF2 + (uint32_t)(I32(0x29F19C)) * 0x4), 8, 3);
                 I16(0x2B037E) = 0;
                 if (I32(0x29F1BC)) {

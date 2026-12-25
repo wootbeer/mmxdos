@@ -3,7 +3,7 @@
 
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
-extern int axeman_set, dword_13C9FC[], dword_13C9BC[], flash_type;
+extern int axeman_set, dword_13C9FC[], dword_13C9BC[], scratch;
 extern char axe_max_script[];
 extern void drop_random_item(struct object *obj);
 extern short object_hurt_player(struct object *obj);
@@ -31,15 +31,15 @@ void enemy_28_axe_max(struct object *obj)
     n = 1;
     if (!me->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             me->facing.all = 0;
             object_reset(part3, obj, 40, &stage_frames[axeman_set + 11], 0);
             part3->state.all = 0;
-            FLAGS_LOW(part3) |= 0x89;
+            FLAGS_LOW(part3) |= F_SOLID | F_DRAWN | F_ON_SCREEN;
             object_save_box(part3);
             me->state.all = 0;
-            FLAGS_LOW(me) |= 0x8A;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->weapon = 3;
             me->hits = 8;
             me->damage = 3;
@@ -89,18 +89,18 @@ void enemy_28_axe_max(struct object *obj)
         }
         object_hurt_player(me);
     } else if (me->flags.on_screen) {
-        object_spawn(me, 0);
+        object_spawn(me, OBJ_EXPLOSION);
         me->x = me->boxes[4];
         me->y = me->boxes[5];
         drop_random_item(obj);
-        FLAGS_LOW(me) &= ~0x8A;
+        FLAGS_LOW(me) &= ~(F_SHOOTABLE | F_DRAWN | F_ON_SCREEN);
     }
     if (object_despawn_off(part2, 0) == 0) {
         if (!part2->flags.on_screen) {
             if (part3->flags.on_screen && me->state.b.s0) {
                 object_reset(part2, obj, 40, &stage_frames[axeman_set + 12], 3);
                 part2->state.all = 0;
-                FLAGS_LOW(part2) |= 0x8B;
+                FLAGS_LOW(part2) |= F_SOLID | F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
                 object_save_box(part2);
                 part2->weapon = 3;
                 part2->damage = 2;
@@ -109,7 +109,7 @@ void enemy_28_axe_max(struct object *obj)
                 part2->speed_y = 0;
                 part2->steps = 16;
                 if (object_despawn_off(part2, 0) == 0)
-                    sound_play(77);
+                    sound_play(SND_AXE);
             }
         } else if (part2->hits > (short)0) {
             if (part2->state.b.s13) {
@@ -133,8 +133,8 @@ void enemy_28_axe_max(struct object *obj)
                 object_save_box(part2);
                 object_set_frame(part2, &stage_frames[axeman_set + 12]);
             }
-            if ((!part2->flags.f11) && part2->state.b.s13 && object_hurt_player(part2) != 0) {
-                object_spawn(part2, 0);
+            if ((!part2->flags.ridden) && part2->state.b.s13 && object_hurt_player(part2) != 0) {
+                object_spawn(part2, OBJ_EXPLOSION);
                 FLAGS(part2) = 0;
                 part2->state.all = 0;
                 if (!me->state.b.s2) {
@@ -142,10 +142,10 @@ void enemy_28_axe_max(struct object *obj)
                     me->timer = 0;
                 }
             }
-            if (part2->flags.f11)
+            if (part2->flags.ridden)
                 player.speed_y = part2->speed_y;
         } else {
-            object_spawn(part2, 0);
+            object_spawn(part2, OBJ_EXPLOSION);
             FLAGS(part2) = 0;
             part2->state.all = 0;
         }
@@ -159,7 +159,7 @@ void enemy_28_axe_max(struct object *obj)
                     && part2->timer > (short)12) {
                 object_reset(part1, obj, 40, &stage_frames[axeman_set + 12], 2);
                 part1->state.all = 0;
-                FLAGS_LOW(part1) |= 0x8B;
+                FLAGS_LOW(part1) |= F_SOLID | F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
                 object_save_box(part1);
                 part1->weapon = 3;
                 part1->damage = 1;
@@ -168,7 +168,7 @@ void enemy_28_axe_max(struct object *obj)
                 part1->speed_y = 0;
                 part1->steps = 32;
                 if (object_despawn_off(part1, 0) == 0)
-                    sound_play(77);
+                    sound_play(SND_AXE);
             }
         } else if (part1->hits > (short)0) {
             if (part1->state.b.s13) {
@@ -196,8 +196,8 @@ void enemy_28_axe_max(struct object *obj)
                 object_save_box(part1);
                 object_set_frame(part1, &stage_frames[axeman_set + 12]);
             }
-            if ((!part1->flags.f11) && part1->state.b.s13 && object_hurt_player(part1) != 0) {
-                object_spawn(part1, 0);
+            if ((!part1->flags.ridden) && part1->state.b.s13 && object_hurt_player(part1) != 0) {
+                object_spawn(part1, OBJ_EXPLOSION);
                 FLAGS(part1) = 0;
                 part1->state.all = 0;
                 if (!me->state.b.s2) {
@@ -205,10 +205,10 @@ void enemy_28_axe_max(struct object *obj)
                     me->timer = 0;
                 }
             }
-            if (part1->flags.f11)
+            if (part1->flags.ridden)
                 player.speed_y = part1->speed_y;
         } else {
-            object_spawn(part1, 0);
+            object_spawn(part1, OBJ_EXPLOSION);
             FLAGS(part1) = 0;
             part1->state.all = 0;
         }

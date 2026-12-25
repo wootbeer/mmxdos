@@ -1,9 +1,9 @@
 /* Hotarion: a firefly that lights the dark. */
 #include "enemy.h"
 
-extern unsigned char game_flags;        /* 8: the camera is held (objects aren't spawned or removed) */
+extern unsigned char game_flags;        /* G_ in names.h */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int puff_set, flash_type;
+extern int puff_set, scratch;
 extern void drop_random_item(struct object *obj);
 extern short object_hurt_player(struct object *obj);
 extern void palette_set_band(int band, int count, int set);
@@ -21,31 +21,31 @@ void enemy_21_hotarion(struct object *obj)
         me->flags.in_use = 1;
     else if (!me->flags.on_screen) {
         if (spawn_in_view(me) != 0) {
-            flash_type = me->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = me->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, me, 33, &stage_frames[puff_set], 2);
-            FLAGS_LOW(me) |= 0x8A;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->weapon = 1;
             me->damage = 2;
             if (player.x < me->x)
                 me->facing.all = 0x80;
             else
                 me->facing.all = 0;
-            sound_play(76);
+            sound_play(SND_ENEMY_SHOT);
         }
     } else if (me->hits > 0) {
         me->x += (me->facing.b.left) ? (-12) : (12);
         object_set_frame(me, &stage_frames[puff_set]);
         me->steps += 2;
         if (me->steps > (short)4) {
-            object_spawn(me, 22);
+            object_spawn(me, OBJ_HOTARION_TRAIL);
             me->steps = 0;
         }
-        game_flags |= 0x10;
+        game_flags |= G_SEEN;
         object_hurt_player(me);
     } else {
-        object_spawn(me, 0);
+        object_spawn(me, OBJ_EXPLOSION);
         drop_random_item(me);
-        FLAGS_LOW(me) &= ~0x8A;
+        FLAGS_LOW(me) &= ~(F_SHOOTABLE | F_DRAWN | F_ON_SCREEN);
     }
 }

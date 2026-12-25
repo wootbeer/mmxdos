@@ -2,10 +2,10 @@
 #include "enemy.h"
 
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
-extern unsigned char game_flags;        /* 8: the camera is held (objects aren't spawned or removed) */
+extern unsigned char game_flags;        /* G_ in names.h */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern char ray_trap_script[];
-extern int fuse_set, flash_type;
+extern int fuse_set, scratch;
 extern void object_save_box(struct object *obj);
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern void object_aim_at(struct object *obj, int x, int y, int speed);
@@ -27,10 +27,10 @@ void enemy_3D_ray_trap(struct object *obj)
         me->flags.in_use = 1;
     else if (!me->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, obj, 61, &stage_frames[fuse_set], 1);
-            FLAGS_LOW(me) |= 0x8B;
+            FLAGS_LOW(me) |= F_SOLID | F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->weapon = 0;
             me->hits = 1;
             me->damage = 1;
@@ -66,8 +66,8 @@ void enemy_3D_ray_trap(struct object *obj)
                     spawner.frame = &stage_frames[fuse_set + 5];
                 else if (((aim_x < 0) ? (-aim_x) : (aim_x)) < ((aim_y < 0) ? (-aim_y) : (aim_y)))
                     spawner.frame = &stage_frames[fuse_set + 3];
-                object_spawn(&spawner, 43);
-                sound_play(90);
+                object_spawn(&spawner, OBJ_RAY_TRAP_RAY);
+                sound_play(SND_RAY);
             }
             break;
         case 3:
@@ -88,7 +88,7 @@ void enemy_3D_ray_trap(struct object *obj)
             me->steps--;
             if (me->steps < (short)1) {
                 me->steps = 1;
-                if (AS_INT(game_flags) & 0x10) {
+                if (AS_INT(game_flags) & G_SEEN) {
                     if (((player.x - me->x < 0) ? (-(player.x - me->x)) : (player.x - me->x)) < 0xA0)
                         me->anim_step++;
                 }

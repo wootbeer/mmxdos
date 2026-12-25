@@ -3,11 +3,11 @@
 
 union hit {                             /* layer_render's bits, one by one */
     unsigned short all;
-    struct { unsigned short h0:1, h1:1, h2:1, h3:1, h4:1, h5:1, h6:1, h7:1, h8:1, h9:1, h10:1, h11:1, h12:1, h13:1, h14:1, h15:1; } b;
+    struct { unsigned short head:1, spikes:1, floor:1, left:1, right:1, h5:1, h6:1, h7:1, h8:1, h9:1, pit:1, h11:1, h12:1, h13:1, h14:1, h15:1; } b;
 };
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int flash_type, probe_w, probe_dx, probe_h, probe_dy;
+extern int scratch, probe_w, probe_dx, probe_h, probe_dy;
 extern int roller_set;
 extern struct anim_step rider_script[];
 extern void drop_random_item(struct object *obj);
@@ -45,14 +45,14 @@ void enemy_11_roller_rider(struct object *obj)
     }
     if (!obj->flags.on_screen) {
         if (obj->state.b.s14 || spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, obj, 0x11, &stage_frames[roller_set + 22], 0);
             me->state.b.s15 = 1;
             me->flags.on_screen = 1;
             object_reset(rider, obj, 0x11, &stage_frames[roller_set + 3], 4);
             FLAGS(rider) = 0;
-            FLAGS_LOW(rider) |= 0x8A;
+            FLAGS_LOW(rider) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             rider->state.all = 0;
             rider->speed_x = 0;
             rider->speed_y = 0;
@@ -70,7 +70,7 @@ void enemy_11_roller_rider(struct object *obj)
             obj->x = rider->x;
             n = rider->y;
             obj->y = n;
-            if (hit.b.h2) {
+            if (hit.b.floor) {
                 obj->state.b.s0 = 0;
                 obj->anim_step++;
             }
@@ -84,7 +84,7 @@ void enemy_11_roller_rider(struct object *obj)
             me->x = rider->x;
             me->y = rider->y;
             rider->steps++;
-            if (!hit.b.h2) {
+            if (!hit.b.floor) {
                 GONE(me);
             } else if (rider->steps > (short)31) {
                 me->state.b.s1 = 0;
@@ -99,7 +99,7 @@ void enemy_11_roller_rider(struct object *obj)
             rider->y = obj->boxes[5];
             object_set_frame(rider, &stage_frames[roller_set + 4]);
             obj->steps++;
-            if (!hit.b.h2) {
+            if (!hit.b.floor) {
                 GONE(obj);
             } else if (obj->steps > (short)39) {
                 obj->state.b.s2 = 0;
@@ -114,7 +114,7 @@ void enemy_11_roller_rider(struct object *obj)
             rider->y = obj->boxes[5];
             object_set_frame(rider, &stage_frames[roller_set + 4]);
             obj->steps++;
-            if (!hit.b.h2) {
+            if (!hit.b.floor) {
                 GONE(obj);
             } else if (obj->steps > (short)15) {
                 obj->state.b.s3 = 0;
@@ -181,7 +181,7 @@ void enemy_11_roller_rider(struct object *obj)
         object_hurt_player(rider);
         return;
     }
-    object_spawn(rider, 0);
+    object_spawn(rider, OBJ_EXPLOSION);
     drop_random_item(rider);
     GONE(obj);
 }

@@ -121,7 +121,8 @@ class Scorer:
         self.name, self.before, self.after = name, before, after
         self.img, self.syms = Image(wmatch.EXE), load_symbols()
         self.dir = tempfile.mkdtemp(prefix='permute')
-        shutil.copy(os.path.join(os.path.dirname(os.path.abspath(path)), 'mmx.h'), self.dir)
+        for h in ('mmx.h', 'names.h'):
+            shutil.copy(os.path.join(os.path.dirname(os.path.abspath(path)), h), self.dir)
         self.pool = ThreadPoolExecutor(jobs)
         self.compile = wmatch.compile_c
 

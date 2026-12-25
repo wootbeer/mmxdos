@@ -407,7 +407,7 @@ uint32_t e_ending_x(void)
     if (I16(0x2AFEE4) == (int16_t)(0)) {
         I32(0x29F244) = 16;
         if ((I32(0x2AFE9C) + 16) >= I32(0x137706)) {
-            (int32_t)e_sound_play(23);
+            (int32_t)e_sound_play(0x17);
             I16(0x2AFEE4)++;
             I32(0x2AFE98) += I32(0x29F244);
         } else {

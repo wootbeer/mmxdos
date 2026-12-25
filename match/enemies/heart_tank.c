@@ -5,7 +5,7 @@ extern int hearts_got;                  /* heart tanks, a bit each */
 extern int bit_masks[];                 /* 1, 2, 4... */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern struct object player_shots[5];   /* X's three shots */
-extern int player_energy_max, heart_set, flash_type;
+extern int player_energy_max, heart_set, scratch;
 extern short hitbox_collide(struct object *a, struct object *b);
 extern void palette_set_band(int band, int count, int set);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
@@ -24,10 +24,10 @@ void enemy_55_heart_tank(struct object *obj)
         me->flags.in_use = 1;
     } else if (!me->flags.on_screen) {
         if ((!(hearts_got & bit_masks[stage])) && spawn_in_view(me) != 0) {
-            flash_type = me->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = me->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, me, 85, &stage_frames[heart_set], 0);
-            FLAGS_LOW(me) |= 0x88;
+            FLAGS_LOW(me) |= F_DRAWN | F_ON_SCREEN;
             *((unsigned char *)(&me->y)) &= 0xF0;
             me->timer = 0;
             me->steps = 0;
@@ -41,8 +41,8 @@ void enemy_55_heart_tank(struct object *obj)
             hearts_got |= bit_masks[stage];
             me->timer = 32;
             me->flags.drawn = 0;
-            sound_play(34);
-        } else if (weapon == 7) {
+            sound_play(SND_TANK_FOUND);
+        } else if (weapon == BOOMERANG_CUTTER) {
             for (n = 0; n < 3; n++) {
                 if (player_shots[n].flags.on_screen && hitbox_collide(&player_shots[n], me) != 0) {
                     me->x = player_shots[n].x;
@@ -58,7 +58,7 @@ void enemy_55_heart_tank(struct object *obj)
             player_energy_max++;
             if (player.hits < player_energy_max)
                 player.hits++;
-            sound_play(30);
+            sound_play(SND_ENERGY);
         }
         if (!((unsigned short)me->timer))
             FLAGS(me) = 0;

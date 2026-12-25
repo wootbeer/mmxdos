@@ -3,11 +3,11 @@
 
 union hit {                             /* layer_render's bits, one by one */
     unsigned short all;
-    struct { unsigned short h0:1, h1:1, h2:1, h3:1, h4:1, h5:1, h6:1, h7:1, h8:1, h9:1, h10:1, h11:1, h12:1, h13:1, h14:1, h15:1; } b;
+    struct { unsigned short head:1, spikes:1, floor:1, left:1, right:1, h5:1, h6:1, h7:1, h8:1, h9:1, pit:1, h11:1, h12:1, h13:1, h14:1, h15:1; } b;
 };
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int flash_type, probe_w, probe_dx, probe_h, probe_dy;
+extern int scratch, probe_w, probe_dx, probe_h, probe_dy;
 extern int roller_set;
 extern struct anim_step roller_script[];
 extern void drop_random_item(struct object *obj);
@@ -46,14 +46,14 @@ void enemy_12_ball_de_voux(struct object *obj)
     }
     if (!obj->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(obj, obj, 0x12, &stage_frames[roller_set + 22], 0);
-            FLAGS_LOW(obj) |= 0x88;
+            FLAGS_LOW(obj) |= F_DRAWN | F_ON_SCREEN;
             obj->state.b.s15 = 0;
             object_reset(rider, obj, 0x12, &stage_frames[roller_set + 4], 4);
             FLAGS(rider) = 0;
-            FLAGS_LOW(rider) |= 0x8A;
+            FLAGS_LOW(rider) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             rider->state.all = 0;
             rider->facing.all = obj->facing.all;
             rider->x = obj->boxes[4];
@@ -81,7 +81,7 @@ void enemy_12_ball_de_voux(struct object *obj)
             if (me->steps > (short)63)
                 me->steps = 0;
             me->last_left = me->boxes[6];
-            if (!hit.b.h2) {
+            if (!hit.b.floor) {
                 GONE2();
             } else if ((unsigned char)(hit.all & 0x18) || (me->left < obj->range_left && me->facing.b.left)
                     || (me->right > obj->range_right && !me->facing.b.left)) {
@@ -118,7 +118,7 @@ void enemy_12_ball_de_voux(struct object *obj)
         }
         object_hurt_player(rider);
     } else {
-        object_spawn(rider, 0);
+        object_spawn(rider, OBJ_EXPLOSION);
         drop_random_item(rider);
         GONE();
     }

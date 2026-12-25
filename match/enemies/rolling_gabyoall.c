@@ -2,7 +2,7 @@
 #include "enemy.h"
 
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int pipe_roller_set, flash_type;
+extern int pipe_roller_set, scratch;
 extern short object_hurt_player(struct object *obj);
 extern void palette_set_band(int band, int count, int set);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, int hits);
@@ -21,10 +21,10 @@ void enemy_57_rolling_gabyoall(struct object *obj)
         me->flags.in_use = 1;
     else if (!me->flags.on_screen) {
         if (spawn_in_view(me) != 0) {
-            flash_type = me->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = me->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, me, 87, &stage_frames[pipe_roller_set], 1);
-            FLAGS_LOW(me) |= 0x8A;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->weapon = 0;
             *((unsigned char *)(&me->y)) &= 0xF0;
             me->steps = 0;
@@ -60,9 +60,9 @@ void enemy_57_rolling_gabyoall(struct object *obj)
         if (!me->state.b.s0) {
             steps2 = me->steps / 3 % 8;
             if (steps2 <= 3 && steps2 >= 1)
-                me->flags.f15 = 1;
+                me->flags.list_0 = 1;
             else
-                me->flags.f15 = 0;
+                me->flags.list_0 = 0;
             switch (steps2) {
             case 0:
             case 1:

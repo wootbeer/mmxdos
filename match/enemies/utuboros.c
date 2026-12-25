@@ -13,7 +13,7 @@ extern int camera_target_x;             /* where the camera slides to, 4 pixels 
 extern int utuboros_trail_y[];          /* where the head was, 56 frames back */
 extern char utuboros_trail_facing[], utuboros_trail_dir[];
 extern int eel_set, utuboros_old_left, utuboros_flash, utuboros_burst_x, utuboros_burst_y,
-        dword_2B283C, dword_2B275C, flash_type, utuboros_trail_x[], data_140648[], data_14064C[];
+        dword_2B283C, dword_2B275C, scratch, utuboros_trail_x[], data_140648[], data_14064C[];
 extern unsigned char frame_count, byte_2B28AF, byte_2B2877;
 extern unsigned short layer_render(struct object *obj, int layer, int flags);
 extern void drop_random_item(struct object *obj);
@@ -60,10 +60,10 @@ void enemy_5A_utuboros(struct object *obj)
     if (!me->flags.on_screen) {
         if (player.x >= obj->range_left && player.y >= obj->check_top && player.x <= obj->range_right
                 && player.y <= obj->check_bottom) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, obj, 90, &stage_frames[eel_set], 72);
-            FLAGS_LOW(me) |= 0x82;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_ON_SCREEN;
             me->state.all = 0;
             me->weapon = 6;
             me->hits = 72;
@@ -79,12 +79,12 @@ void enemy_5A_utuboros(struct object *obj)
             utuboros_trail_start(me);
             for (j = 0; j < 6; j++) {
                 at[j]->type = obj->type;
-                FLAGS_LOW(at[j]) |= 3;
+                FLAGS_LOW(at[j]) |= F_SOLID | F_SHOOTABLE;
                 at[j]->state.all = 0;
                 at[j]->weapon = 0;
                 at[j]->hits = 1;
             }
-            base->flags.f1 = 1;
+            base->flags.shootable = 1;
             base->state.all = 0;
             base->weapon = 6;
             base->hits = 72;
@@ -99,7 +99,7 @@ void enemy_5A_utuboros(struct object *obj)
     } else if (base->hits + me->hits > 72) {
         if ((me->flags.hurt || base->flags.hurt) && (!utuboros_flash)) {
             utuboros_flash = 8;
-            sound_play(73);
+            sound_play(SND_UTUBOROS_HURT);
         } else if (utuboros_flash)
             utuboros_flash--;
         if (me->state.b.s15 && (!camera_sliding)) {
@@ -116,7 +116,7 @@ void enemy_5A_utuboros(struct object *obj)
                 spawner.facing.all = 0;
                 spawner.aim_x = 0;
                 spawner.aim_y = 0;
-                object_spawn(&spawner, 4);
+                object_spawn(&spawner, OBJ_SMOKE);
             }
             if (obj->check_bottom + 23 < base->y) {
                 *((unsigned char *)(((char *)(&me->state)) + 1)) &= ~6;
@@ -149,7 +149,7 @@ void enemy_5A_utuboros(struct object *obj)
                 spawner.facing.all = 0;
                 spawner.aim_x = 0;
                 spawner.aim_y = 0;
-                object_spawn(&spawner, 4);
+                object_spawn(&spawner, OBJ_SMOKE);
             }
             if (me->steps <= (short)0)
                 me->state.all = 0x800;
@@ -271,7 +271,7 @@ void enemy_5A_utuboros(struct object *obj)
                 spawner.facing.all = 0;
                 spawner.aim_x = 0;
                 spawner.aim_y = 0;
-                object_spawn(&spawner, 4);
+                object_spawn(&spawner, OBJ_SMOKE);
             }
         }
         if (!me->state.b.s10) {
@@ -330,13 +330,13 @@ void enemy_5A_utuboros(struct object *obj)
         object_set_frame(me, me->frame);
         if (obj->check_bottom + 23 < me->y) {
             if (me->flags.drawn) {
-                sound_play(72);
+                sound_play(SND_UTUBOROS_WATER);
                 shake = 4;
             }
             me->flags.drawn = 0;
         } else {
             if ((!me->flags.drawn) && me->state.b.s11) {
-                sound_play(72);
+                sound_play(SND_UTUBOROS_WATER);
                 shake = 4;
             }
             me->flags.drawn = 1;
@@ -385,7 +385,7 @@ void enemy_5A_utuboros(struct object *obj)
             object_set_frame(at[j], at[j]->frame);
             if (obj->check_bottom + 23 < at[j]->y) {
                 if (at[j]->flags.drawn) {
-                    sound_play(72);
+                    sound_play(SND_UTUBOROS_WATER);
                     shake = 4;
                 }
                 at[j]->flags.drawn = 0;
@@ -395,7 +395,7 @@ void enemy_5A_utuboros(struct object *obj)
                 if ((!at[j]->flags.drawn) && me->state.b.s11) {
                     at[j]->speed_x = 0;
                     at[j]->speed_y = 0;
-                    sound_play(72);
+                    sound_play(SND_UTUBOROS_WATER);
                     shake = 4;
                 }
                 at[j]->flags.drawn = 1;
@@ -446,13 +446,13 @@ void enemy_5A_utuboros(struct object *obj)
         object_set_frame(base, base->frame);
         if (obj->check_bottom + 23 < base->y) {
             if (base->flags.drawn) {
-                sound_play(72);
+                sound_play(SND_UTUBOROS_WATER);
                 shake = 4;
             }
             base->flags.drawn = 0;
         } else {
             if ((!base->flags.drawn) && me->state.b.s11) {
-                sound_play(72);
+                sound_play(SND_UTUBOROS_WATER);
                 shake = 4;
             }
             base->flags.drawn = 1;
@@ -463,11 +463,11 @@ void enemy_5A_utuboros(struct object *obj)
             object_hurt_player(base);
     } else if (me->timer > (short)0) {
         if (me->timer == (short)16)
-            object_spawn(base, 0);
+            object_spawn(base, OBJ_EXPLOSION);
         else if (me->timer == (short)2)
-            object_spawn(me, 0);
+            object_spawn(me, OBJ_EXPLOSION);
         else if (!((unsigned char)(me->timer & 1)))
-            object_spawn(at[7 - (me->timer >> 1)], 0);
+            object_spawn(at[7 - (me->timer >> 1)], OBJ_EXPLOSION);
         me->timer--;
     } else {
         count = 0;
@@ -480,15 +480,15 @@ void enemy_5A_utuboros(struct object *obj)
             me->y += push_y;
             me->frame = &stage_frames[eel_set];
             object_set_frame(me, me->frame);
-            if ((unsigned short)(hit & 4)) {
+            if ((unsigned short)(hit & MET_FLOOR)) {
                 me->flags.drawn = 0;
                 drop_random_item(me);
-                object_spawn(me, 0);
+                object_spawn(me, OBJ_EXPLOSION);
                 shake = 4;
             }
         }
         for (j = 0; j < 6; j++) {
-            at[j]->flags.f0 = 0;
+            at[j]->flags.solid = 0;
             if (at[j]->flags.drawn) {
                 push_x = 0;
                 push_y = 0;
@@ -499,10 +499,10 @@ void enemy_5A_utuboros(struct object *obj)
                 at[j]->y += push_y;
                 at[j]->frame = &stage_frames[eel_set + 5];
                 object_set_frame(at[j], at[j]->frame);
-                if ((unsigned short)(hit & 4)) {
+                if ((unsigned short)(hit & MET_FLOOR)) {
                     at[j]->flags.drawn = 0;
                     drop_random_item(at[j]);
-                    object_spawn(at[j], 0);
+                    object_spawn(at[j], OBJ_EXPLOSION);
                     shake = 4;
                 }
             }
@@ -516,10 +516,10 @@ void enemy_5A_utuboros(struct object *obj)
             base->y += push_y;
             base->frame = &stage_frames[eel_set + 13];
             object_set_frame(base, base->frame);
-            if ((unsigned short)(hit & 4)) {
+            if ((unsigned short)(hit & MET_FLOOR)) {
                 base->flags.drawn = 0;
                 drop_random_item(base);
-                object_spawn(base, 0);
+                object_spawn(base, OBJ_EXPLOSION);
                 shake = 4;
             }
         }

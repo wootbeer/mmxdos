@@ -14,7 +14,7 @@ void enemy_47_ice_statue(struct object *obj)
     probe_h = 4;
     if (!obj->flags.on_screen) {
         object_reset(obj, obj, 71, &stage_frames[ice_set + 19], 8);
-        FLAGS_LOW(obj) |= 0x8A;
+        FLAGS_LOW(obj) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
         obj->state.all = 0;
         obj->state.b.s1 = 1;
         obj->weapon = 3;
@@ -45,7 +45,7 @@ void enemy_47_ice_statue(struct object *obj)
             object_set_frame(obj, obj->frame);
             if (AS_INT((*(unsigned char *)&land_hit)) & 0x4) {
                 obj->state.b.s3 = 0;
-                obj->flags.f1 = 1;
+                obj->flags.shootable = 1;
             }
         } else {
             land_hit = layer_render(obj, 1, 1);
@@ -67,15 +67,15 @@ void enemy_47_ice_statue(struct object *obj)
         spawner.frame = &stage_frames[ice_set + 28];
         spawner.aim_x = -4;
         spawner.aim_y = -4;
-        object_spawn(&spawner, 1);
+        object_spawn(&spawner, OBJ_DEBRIS);
         spawner.aim_x = 4;
         spawner.aim_y = -4;
-        object_spawn(&spawner, 1);
+        object_spawn(&spawner, OBJ_DEBRIS);
         spawner.aim_x = -4;
         spawner.aim_y = 0;
-        object_spawn(&spawner, 1);
+        object_spawn(&spawner, OBJ_DEBRIS);
         spawner.aim_x = 4;
         spawner.aim_y = 0;
-        object_spawn(&spawner, 1);
+        object_spawn(&spawner, OBJ_DEBRIS);
     }
 }

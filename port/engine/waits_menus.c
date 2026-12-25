@@ -179,7 +179,7 @@ void w_title_menu(uint32_t base)
     v->idle = U32(0x29F23C);
     do {
         if (((!(v->chosen)) && (uint8_t)(U8(0x9291C) & 4)) && (!(v->held & 4))) {
-            STEP(10, 0x189C6 /* sound_play */, 17);
+            STEP(10, 0x189C6 /* sound_play */, 0x11);
             v->held = 4;
             v->choice++;
             if (v->choice > 3) {
@@ -188,7 +188,7 @@ void w_title_menu(uint32_t base)
             v->idle = U32(0x29F23C);
         } else {
             if (((!(v->chosen)) && (uint8_t)(U8(0x9291C) & 8)) && (!(v->held & 8))) {
-                STEP(11, 0x189C6 /* sound_play */, 17);
+                STEP(11, 0x189C6 /* sound_play */, 0x11);
                 v->held = 8;
                 v->choice--;
                 if (v->choice < 0) {
@@ -1045,7 +1045,7 @@ void w_options_menu(uint32_t base)
             U8(0x9291F) &= (~0x80);
             U8(0x92920) &= (~0x80);
             U8(0x9291B) = 0;
-            STEP(38, 0x189C6 /* sound_play */, 15);
+            STEP(38, 0x189C6 /* sound_play */, 0xF);
             v->done = 1;
         }
     } while (!(v->done));
@@ -1481,7 +1481,7 @@ void w_credits(uint32_t base)
             I32(0x1376E6) = (I32(0x29F204) & 0xF);
             STEP0(22, 0x3377B /* screen_present */);
             switch (v->i) {
-            case 0x00:
+            case 0:
                 STEP(23, 0x12BB4 /* palette_set_band */, 36, 2, 3);
                 break;
             case 0x10:
@@ -1798,12 +1798,12 @@ void w_save_screen(uint32_t base)
             U8(0x92920) &= (~0x80);
             U8(0x9291B) = 0;
             if (v->cursor >= 0) {
-                STEP(22, 0x189C6 /* sound_play */, 15);
+                STEP(22, 0x189C6 /* sound_play */, 0xF);
                 STEP0(23, 0x2BD3F /* saves_write */);
                 v->cursor = (-1);
                 v->line = 0;
             } else {
-                STEP(24, 0x189C6 /* sound_play */, 15);
+                STEP(24, 0x189C6 /* sound_play */, 0xF);
                 E_memcpy(at, (0x2B1F60 + (uint32_t)((v->line - 2)) * 0x1F), (uint32_t)(31u));
                 I32((0x2B1F60 + (uint32_t)((v->line - 2)) * 0x1F) + 0xD) = I32(0x29F1F0);
                 U16((0x2B1F60 + (uint32_t)((v->line - 2)) * 0x1F) + 0x11) = (U16(0x2AF790) & 0xF);
@@ -1825,7 +1825,7 @@ void w_save_screen(uint32_t base)
         } else {
             if (((I16(0x2AF7A4) && (v->line > 1)) && (v->cursor >= 0)) && (U8(0x9291B) == (uint8_t)(1))) {
                 U8(0x9291B) = 0;
-                STEP(25, 0x189C6 /* sound_play */, 15);
+                STEP(25, 0x189C6 /* sound_play */, 0xF);
                 E_memcpy((0x2B1F60 + (uint32_t)((v->line - 2)) * 0x1F), at, (uint32_t)(31u));
                 v->cursor = (-1);
                 v->line = 0;
@@ -1866,7 +1866,7 @@ void w_save_screen(uint32_t base)
             U8(0x9291F) &= (~0x80);
             U8(0x92920) &= (~0x80);
             U8(0x9291B) = 0;
-            STEP(36, 0x189C6 /* sound_play */, 15);
+            STEP(36, 0x189C6 /* sound_play */, 0xF);
             v->done = 1;
             if (!(v->line)) {
                 I32(0x29F200) = 0;
@@ -1998,7 +1998,7 @@ void w_load_screen(uint32_t base)
             U8(0x9291F) &= (~0x80);
             U8(0x92920) &= (~0x80);
             U8(0x9291B) = 0;
-            STEP(15, 0x189C6 /* sound_play */, 15);
+            STEP(15, 0x189C6 /* sound_play */, 0xF);
             if (v->line > 0) {
                 v->stages = (-(I32((0x2B1F60 + (uint32_t)((v->line - 1)) * 0x1F) + 0xD)));
                 I32(0x29F1F0) = v->stages;

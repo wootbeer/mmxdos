@@ -276,7 +276,7 @@
 0366D1 dpmi_lock_region   ; DPMI 0600h, lock a linear range
 0121C4 wait_key_or_time   ; until a key or 200 ticks
 29F23C ticks              ; timer ticks
-09291C last_key           ; scan code of the last key
+09291C keys_held           ; the keys held now, keyboard and joystick (K_ in match/names.h); fire's and jump's 0x80 and 0x40 only until they're acted on
 
 # Screen and palette
 03377B screen_present     ; the frame to VGA memory, a plane at a time (mode X)
@@ -456,10 +456,10 @@
 143540 rand_seed
 01BC6D sprite_list_4      ; the status display's list (meters)
 01BCC9 meter_draw         ; (x, y, units, max, icon frame): an energy bar
-0232A1 type_01_update     ; thrown debris: falls, x speed runs down
-0234C2 type_04_update     ; 0x18 frames, moving by its aim
-023ABF type_06_update     ; the stage's effect frames 0xA on, 8 frames
-023B37 type_07_update     ; the stage's effect frames 0xF on, 4 frames
+0232A1 object_01_debris     ; thrown debris: falls, x speed runs down
+0234C2 object_04_smoke     ; 0x18 frames, moving by its aim
+023ABF object_06_missile_trail     ; the stage's effect frames 0xA on, 8 frames
+023B37 object_07_piece_landing     ; the stage's effect frames 0xF on, 4 frames
 04FB6F effect_rider_update ; a piece riding the next object, sound 0x32
 022BE5 energy_pickup_update ; gives 6 units: X's energy, then the stores
 29F168 effect_set         ; the stage's first effect frame
@@ -480,21 +480,21 @@
 01D7C5 buster_shot_update ; a shot from X's buster
 04BD48 bomb_update        ; falls, lands or meets a wall, goes off after 30 frames
 0592CB scripted_group_update ; parts moved by an animation script's commands
-023226 type_00_update     ; an explosion, sound 0x26
-023337 type_02_update     ; a thrown piece, five frames
-023401 type_03_update     ; a thrown piece, two frames
-023A47 type_05_update
-023BAD type_08_update
-024101 type_0E_update
-024166 type_0F_update     ; a 4 by 4 block of sprites around X until he's hit
-024263 type_10_update     ; an enemy shot flying left, with a trail
-024307 type_1D_update
-024379 type_1E_update     ; the trail of type 0x10
-0243EB type_11_update     ; an enemy shot rolling down, then along the floor
-0244F8 type_12_update     ; an enemy shot flying left
-024597 type_13_update     ; an enemy shot by its aim, bursting on X
-023548 type_2E_update
-023819 type_2F_update     ; shown while X has his buster
+023226 object_00_explosion     ; an explosion, sound 0x26
+023337 object_02_debris_turning     ; a thrown piece, five frames
+023401 object_03_debris_flickering     ; a thrown piece, two frames
+023A47 object_05_crusher_dust
+023BAD object_08_shot_stopped
+024101 object_0E_ride_armor_dust
+024166 object_0F_stun_field     ; a 4 by 4 block of sprites around X until he's hit
+024263 object_10_gun_volt_shell     ; an enemy shot flying left, with a trail
+024307 object_1D_gun_volt_flash
+024379 object_1E_gun_volt_trail     ; the trail of type 0x10
+0243EB object_11_gun_volt_floor_shot     ; an enemy shot rolling down, then along the floor
+0244F8 object_12_ground_spark_shot     ; an enemy shot flying left
+024597 object_13_turn_cannon_shot     ; an enemy shot by its aim, bursting on X
+023548 object_2E_torpedo_trail
+023819 object_2F_buster_mark     ; shown while X has his buster
 023D7D item_update        ; types 9-0xD: the items enemies drop
 0910C0 block_patterns     ; type 0xF's 4 by 4 frames
 090D28 item_kinds         ; per kind (0xB8): gives, units, frames (0x12 each: frame, flags)
@@ -522,46 +522,46 @@
 29F240 push_x             ; how far a platform moved its rider
 2AFEE0 hurt_time
 2AFEB0 buster_x           ; where X's shots start; y at 2AFEB4
-0248EF type_15_update
-024966 type_16_update
-0249DB type_17_update     ; an enemy shot flying the way it faces
-024A86 type_18_update
-024AF9 type_19_update
-024B51 type_1A_update     ; thrown, falling up to 8 a frame
-024BC3 type_1B_update     ; an enemy shot aimed at X
-024CB6 type_1C_update
-024D28 type_1F_update     ; an explosion that hurts X
-024DB7 type_20_update     ; an enemy shot homing on X
-024EC8 type_21_update
-024F3E type_22_update     ; a burst, sound 0x26
-024FBE type_23_update     ; falls 8 a frame
-025454 type_25_update     ; hops along the ground
-02558C type_26_update     ; falls from a place
-02563B type_27_update     ; an enemy shot aimed at X, 9 a move
-0256D7 type_28_update     ; thrown, falling
-025722 type_29_update     ; an enemy shot along the ground
-0257C9 type_2A_update     ; an enemy shot, waits, then flies right
-025858 type_2B_update     ; an enemy shot, until it meets the map; then type 0x2C
-025912 type_2C_update
-0259EE type_2D_update
-025C68 type_31_update
-025CCD type_32_update     ; an enemy shot by its aim
-025FFA type_34_update     ; an enemy shot that breaks into four pieces
-0261D0 type_35_update     ; freezes X (his state 0x10)
-0262A7 type_36_update     ; nothing
-0262AC type_37_update     ; a falling piece that hurts X
-02630C type_38_update
-02636C type_39_update
-0263CC type_3A_update
-026429 type_3B_update
-0264AE type_3C_update     ; rises, sound 0x5C
-026536 type_3D_update
-0265EE type_3E_update     ; drifts in a zigzag
-026706 type_3F_update
-024653 type_14_update     ; a grenade: arcs, bounces, bursts
-025026 type_24_update
-025A65 type_30_update     ; a homing missile (its trail, type 0x31)
-025D5C type_33_update     ; a bouncing shot that breaks on blocks
+0248EF object_15_tortoise_smoke
+024966 object_16_hotarion_trail
+0249DB object_17_ray_bit_bolt     ; an enemy shot flying the way it faces
+024A86 object_18_batton_ring
+024AF9 object_19_snowball_mark
+024B51 object_1A_snowball_piece     ; thrown, falling up to 8 a frame
+024BC3 object_1B_snow_shooter_shot     ; an enemy shot aimed at X
+024CB6 object_1C_snow_shooter_puff
+024D28 object_1F_grenade_explosion     ; an explosion that hurts X
+024DB7 object_20_metall_shot     ; an enemy shot homing on X
+024EC8 object_21_gulpfer_burst_1
+024F3E object_22_gulpfer_burst_2     ; a burst, sound 0x26
+024FBE object_23_capsule_drop     ; falls 8 a frame
+025454 object_25_planty_seedling     ; hops along the ground
+02558C object_26_crag_man_rock     ; falls from a place
+02563B object_27_crag_man_rock_thrown     ; an enemy shot aimed at X, 9 a move
+0256D7 object_28_debris_falling     ; thrown, falling
+025722 object_29_wall_cannon_wave     ; an enemy shot along the ground
+0257C9 object_2A_slide_cannon_shot     ; an enemy shot, waits, then flies right
+025858 object_2B_ray_trap_ray     ; an enemy shot, until it meets the map; then type 0x2C
+025912 object_2C_ray_trap_ray_end
+0259EE object_2D_cart_landing
+025C68 object_31_octopus_missile_puff
+025CCD object_32_sea_attacker_missile     ; an enemy shot by its aim
+025FFA object_34_penguin_ice_flying     ; an enemy shot that breaks into four pieces
+0261D0 object_35_penguin_breath     ; freezes X (his state 0x10)
+0262A7 object_36_nothing     ; nothing
+0262AC object_37_chameleon_ceiling_spike     ; a falling piece that hurts X
+02630C object_38_chameleon_dart
+02636C object_39_scrap_robo_shot
+0263CC object_3A_factory_fire_spark
+026429 object_3B_factory_fire_piece
+0264AE object_3C_lava_steam     ; rises, sound 0x5C
+026536 object_3D_armadillo_shot
+0265EE object_3E_leaf     ; drifts in a zigzag
+026706 object_3F_oil_flame
+024653 object_14_tortoise_grenade     ; a grenade: arcs, bounces, bursts
+025026 object_24_capsule_drop_2
+025A65 object_30_octopus_missile     ; a homing missile (its trail, type 0x31)
+025D5C object_33_penguin_ice_bouncing     ; a bouncing shot that breaks on blocks
 05591D enemy_04_shot              ; a straight shot
 04F742 enemy_0A_falling_piece     ; a piece sliding down-left, bursting on landing
 04F62E enemy_09_missile           ; a missile turning once at X
@@ -651,7 +651,7 @@
 29F1AC shot_level         ; the shot's strength: the charge level, 4 the biggest
 29F238 special_count      ; counts towards the special shot's pose (frames 140-142)
 2AFF26 dash_fx            ; object: the dash's burst behind X
-09291D byte_09291D
+09291D keys2_held          ; the second set: the weapon and status keys (K2_)
 247390 sprites_0          ; sprite lists: 0x22 bytes an entry
 2475B0 sprites_1
 248490 sprites_top        ; the single sprite (X), then up to 15 more
@@ -683,7 +683,7 @@
 09036E beam_part_scripts  ; 0xB4 bytes each
 2AF796 anim_args          ; anim_run's command's arguments (words)
 29F1B0 anim_frame         ; the frame anim_run chose
-2B080E dword_2B080E
+2B080E beam_count          ; cleared as X beams in, never read
 01C002 player_beam_land   ; X type 2: down from the beam, landing; 1 when done
 01C1C2 player_drop        ; X type 5: dropped in, out of control until he lands
 01C27C player_stand       ; X type 4: standing, facing right
@@ -780,17 +780,17 @@
 022B2F object_flash       ; a hurt object's palette band, white and back
 022DA7 weapon_pickup_update
 022F12 life_pickup_update
-0235CD type_4C_update     ; the splash where X meets water
-023703 type_4D_update     ; a bubble
-02378A type_52_update     ; eight frames at X's place, sound 0xF
-023899 type_45_update     ; a flame going out
-023916 type_46_update     ; mist off the shotgun ice
-0239BA type_47_update     ; (and 0x48) a chip of the ice sled
-023C18 type_49_update     ; a charged shot stopped
-023C83 type_4A_update     ; the second charge's mark
-023D00 type_4B_update     ; the third charge's mark
+0235CD object_4C_splash     ; the splash where X meets water
+023703 object_4D_bubble     ; a bubble
+02378A object_52_x_sparkle     ; eight frames at X's place, sound 0xF
+023899 object_45_fire_wave_end     ; a flame going out
+023916 object_46_shotgun_ice_mist     ; mist off the shotgun ice
+0239BA object_47_ice_sled_chip     ; (and 0x48) a chip of the ice sled
+023C18 object_49_charged_shot_stopped     ; a charged shot stopped
+023C83 object_4A_charge_2_mark     ; the second charge's mark
+023D00 object_4B_charge_3_mark     ; the third charge's mark
 29F198 debris_set         ; (where the debris starts in stage_frames)
-29EFD4 flash_type
+29EFD4 scratch             ; one number every enemy's routine uses for its own ends: a type, a step, an index
 29F160 block_set          ; these: where a kind's frames start in stage_frames
 29F090 arrow_set
 29F088 star_set
@@ -803,9 +803,9 @@
 29F080 seeker_set
 29F17C burst_set
 29F10C drip_set
-0250AB type_4F_update     ; at X's place, by stage, 14 frames
-0251E9 type_50_update     ; the same, 6 frames
-0253BC type_51_update     ; two pictures that fall
+0250AB object_4F_capsule_light     ; at X's place, by stage, 14 frames
+0251E9 object_50_capsule_light_end     ; the same, 6 frames
+0253BC object_51_capsule_beam     ; two pictures that fall
 29F0E0 capsule_set
 29F02C hop_set
 29F014 rock_set
@@ -820,40 +820,40 @@
 29F0C8 leaf_set
 29F0D4 flare_set
 091180 missile_frames     ; [2][16] words: by facing, by direction
-0267B6 type_40_update
-026A9E type_41_update
-026CCC type_42_update
-026ED4 type_43_update
-026F5A type_44_update
-027089 type_65_update
-02710F type_64_update
-0271F8 type_4E_update
-0272E1 type_53_update
-02737A type_54_update
-0273ED type_55_update
-027498 type_56_update
-027548 type_57_update
-0277BD type_58_update
-0278CC type_59_update
-027944 type_5A_update
-027A97 type_5B_update
-027B18 type_5C_update
-027BA0 type_5D_update
-027E34 type_5E_update
-027EAE type_5F_update
-027F7E type_60_update
-02809B type_61_update
-028126 type_62_update
-028430 type_63_update
-0284AB type_66_update
-028524 type_67_update
-02859D type_68_update
-028676 type_69_update
-028715 type_6A_update
-028801 type_6B_update
-028994 type_6C_update
-028B1B type_6D_update
-028BDF type_6E_update
+0267B6 object_40_mammoth_flame
+026A9E object_41_mammoth_oil
+026CCC object_42_cruiziler_bomb
+026ED4 object_43_anglerge_suction
+026F5A object_44_amenhopper_mine
+027089 object_65_gulpfer_suction
+02710F object_64_gulpfer_bubble
+0271F8 object_4E_sea_attacker_bubble
+0272E1 object_53_cannon_disc
+02737A object_54_airship_blast
+0273ED object_55_gun_volt_wall
+027498 object_56_glass_breaking
+027548 object_57_eagle_egg
+0277BD object_58_eagle_chick
+0278CC object_59_slimer_flash
+027944 object_5A_slimer_foam
+027A97 object_5B_slimer_splash
+027B18 object_5C_slimer_drop
+027BA0 object_5D_slimer_foam_trap
+027E34 object_5E_vile_net
+027EAE object_5F_vile_stun_shot
+027F7E object_60_vile_bomb
+02809B object_61_vile_floor_fire
+028126 object_62_bospider_crawler
+028430 object_63_rangda_shot
+0284AB object_66_d_rex_vent
+028524 object_67_d_rex_vent_2
+02859D object_68_velguarder_flame
+028676 object_69_velguarder_flame_2
+028715 object_6A_sigma_shot
+028801 object_6B_wolf_hand_beam_up
+028994 object_6C_wolf_hand_beam_down
+028B1B object_6D_wolf_sigma_flame
+028BDF object_6E_wolf_sigma_shot
 29F150 blob_set
 29F13C ember_set
 29F054 ball_set
@@ -1131,8 +1131,8 @@
 29EF58 box_w
 29EF5C box_h
 2AF78E anim_label
-092921 byte_092921
-092922 byte_092922
+092921 keys2_kbd           ; the keyboard's part of keys2_held
+092922 keys2_joy           ; the joystick's
 1DAB18 palette_now
 01341F boss_text_draw     ; a letter of what's said of a boss
 01507F status_bar         ; an energy bar on its side
@@ -1191,7 +1191,7 @@
 29EF44 sky_y
 29EF80 shake_x
 29F18C leap_frames
-2AF7AA word_2AF7AA
+2AF7AA start_mode          ; set to 2 once, never read
 2AF7A8 game_on
 29EF9C clock_now
 072944 _bios_timeofday
@@ -1208,7 +1208,7 @@
 082ACA skip_now
 082ACD skip_even
 082ACE skip_odd
-082ACF byte_082ACF
+082ACF skip_spare          ; cleared each stage, never read
 082AE4 layer2_shown
 2AF7A6 last_flags
 29F1E0 room_left
@@ -1477,3 +1477,35 @@
 142D70 sigma_script
 142FD4 sigma_script2
 1431F0 sigma_script3
+
+0338C9 picture_unpack_fine ; picture_unpack by screen_fine_y: the status screen, where the camera stopped
+0350E5 block_picture_copy  ; (from, to, layer) one block's 0x200 bytes of picture over another's
+09291F keys_held_kbd       ; the keyboard's part of keys_held
+092920 keys_held_joy       ; the joystick's
+2AFFE6 dash_taps           ; a direction pressed twice: 1, 2 then 0x10 right; 4, 8 then 0x20 left; 0x40 the dash key
+2B0374 wall_kick_dy        ; X's push off a wall, up
+2B0378 wall_kick_dx        ; and sideways
+2B037C wall_kick           ; (word) frames since X kicked off a wall
+2B0380 ladder_from_above   ; (word) X gets on a ladder below him
+0923B7 opening_sample_1    ; the opening's sound playing (its sample, 8: none)
+0923BB opening_sample_2    ; and its second
+2AF7AE vile_scene          ; set as Vile grabs X in the intro, never read
+29F1C9 stages_done_high   
+2AF795 land_hit_high      
+2AF798 anim_arg_2         
+2AF79A anim_arg_3         
+2AF79C anim_arg_4         
+2AF79E anim_arg_5         
+2AFAC7 player_shot_flags  
+082B1E aim_directions_y   
+288420 boss_bar_frame     
+2888F0 fx_frame_16        
+291FD8 x_frame_72         
+292030 x_frame_73         
+2920E0 x_frame_75         
+292138 x_frame_76         
+292298 x_frame_80         
+2922F0 x_frame_81         
+14353E sigma_saber_y      
+2AF790 upgrade_bits also
+2AF796 anim_arg_1 also

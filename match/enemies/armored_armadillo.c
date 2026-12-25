@@ -14,9 +14,9 @@ extern unsigned short camera_free;      /* (word) 0 while a fight holds the came
 extern int stage_load_boss[];           /* 13 routines */
 extern unsigned char stages_done;       /* a bit per stage beaten (0: the intro) */
 extern unsigned short camera_sliding;   /* (word) set while it slides there */
-extern int probe_dy, probe_h, camera_x, wheel_set, flash_type, light_next, room_right,
+extern int probe_dy, probe_h, camera_x, wheel_set, scratch, light_next, room_right,
         sprites_loaded;
-extern char armored_armadillo_script[], data_288420[];
+extern char armored_armadillo_script[], boss_bar_frame[];
 extern unsigned short land_hit, camera_free_y;
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern void music_play(int song, int loops), music_stop(void), music_set_volume(int volume, int ms);
@@ -36,7 +36,7 @@ short armadillo_shot_near(struct object *obj, long b)
 {
     long n;
 
-    if ((!armadillo_armor) || weapon == 6 || (!(b & rand())))
+    if ((!armadillo_armor) || weapon == ELECTRIC_SPARK || (!(b & rand())))
         return 0;
     for (n = 0; n < 3; n++) {
         if (player_shots[n].flags.on_screen && obj->left - 20 <= player_shots[n].right
@@ -61,12 +61,12 @@ void enemy_48_armored_armadillo(struct object *obj)
     if (!me->flags.on_screen) {
         if (player.x >= obj->range_left && player.x <= obj->range_right && player.y >= obj->check_top
                 && player.y <= obj->check_bottom && (!camera_sliding)) {
-            if ((!((unsigned char)(stages_done & 8))) || stage > 8) {
-                flash_type = obj->type;
-                palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-                palette_set_band(type_bands[flash_type].first + 1, type_bands[flash_type].count + 1, 3);
+            if ((!((unsigned char)(stages_done & DONE(STAGE_ARMORED_ARMADILLO)))) || stage > 8) {
+                scratch = obj->type;
+                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+                palette_set_band(type_bands[scratch].first + 1, type_bands[scratch].count + 1, 3);
                 object_reset(me, obj, 72, &stage_frames[wheel_set + 21], 33);
-                FLAGS_LOW(me) |= 0x8A;
+                FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
                 me->state.all = 0;
                 me->state.b.s0 = 1;
                 me->weapon = 0;
@@ -75,9 +75,9 @@ void enemy_48_armored_armadillo(struct object *obj)
                 camera_free_y = 0;
                 armadillo_armor = 1;
                 armadillo_guard = 0;
-            } else if (player.type == 3) {
+            } else if (player.type == XT_PLAY) {
                 FLAGS(me) = 0;
-                player.type = 9;
+                player.type = XT_BEAM_OUT;
                 player.anim_step = 0;
             }
         }
@@ -86,8 +86,8 @@ void enemy_48_armored_armadillo(struct object *obj)
             anim_run(armored_armadillo_script, obj);
             switch (anim_cmd) {
             case 1:
-                if (player.type == 3) {
-                    player.type = 18;
+                if (player.type == XT_PLAY) {
+                    player.type = XT_SCENE;
                     player.anim_step = 0;
                     x_posed = 0;
                     obj->anim_step++;
@@ -106,7 +106,7 @@ void enemy_48_armored_armadillo(struct object *obj)
                 break;
             case 4:
                 me->state.b.s4 = 1;
-                player.type = 3;
+                player.type = XT_PLAY;
                 music_play(2, 0);
                 break;
             case 5:
@@ -167,8 +167,8 @@ void enemy_48_armored_armadillo(struct object *obj)
                 break;
             }
         }
-        if (me->flags.hurt && (me->state.b.s15 || weapon == 6) && me->count == (short)22) {
-            if (armadillo_armor && weapon == 6) {
+        if (me->flags.hurt && (me->state.b.s15 || weapon == ELECTRIC_SPARK) && me->count == (short)22) {
+            if (armadillo_armor && weapon == ELECTRIC_SPARK) {
                 me->state.all &= ~0x801;
                 me->state.b.s11 = 1;
                 me->weapon = 11;
@@ -176,7 +176,7 @@ void enemy_48_armored_armadillo(struct object *obj)
             } else if (!me->state.b.s8) {
                 me->state.all &= ~0x401;
                 me->state.b.s10 = 1;
-                if (armadillo_armor && weapon != 6)
+                if (armadillo_armor && weapon != ELECTRIC_SPARK)
                     me->weapon = 0;
                 else
                     me->weapon = 11;
@@ -199,10 +199,10 @@ void enemy_48_armored_armadillo(struct object *obj)
                         spawner.facing.all = 0;
                         spawner.aim_x = 0;
                         spawner.aim_y = 0;
-                        object_spawn(&spawner, 4);
+                        object_spawn(&spawner, OBJ_SMOKE);
                     }
                     shake = 15;
-                    sound_play(86);
+                    sound_play(SND_HEAVY_LANDING);
                 }
                 land_hit = 0;
             } else {
@@ -214,7 +214,7 @@ void enemy_48_armored_armadillo(struct object *obj)
             me->steps++;
             if (me->steps > (short)7)
                 me->steps = 0;
-            if ((unsigned short)(land_hit & 4)) {
+            if ((unsigned short)(land_hit & MET_FLOOR)) {
                 me->state.all &= ~0x3;
                 me->state.b.s0 = 1;
                 me->speed_y = -8;
@@ -235,14 +235,14 @@ void enemy_48_armored_armadillo(struct object *obj)
                 me->state.all &= ~0x5;
                 me->state.b.s0 = 1;
                 me->weapon = 11;
-                player.type = 3;
+                player.type = XT_PLAY;
             }
             if (me->hits > (short)32 && me->steps > (short)7) {
                 me->hits = 1;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             } else if (me->hits < (short)32) {
                 me->hits++;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             }
         } else if (me->state.b.s3) {
             land_hit = layer_render(me, 1, 3);
@@ -254,7 +254,7 @@ void enemy_48_armored_armadillo(struct object *obj)
                 object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 8]) : (&stage_frames[wheel_set + 16]));
             else
                 object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 10]) : (&stage_frames[wheel_set + 18]));
-            if ((unsigned short)(land_hit & 4)) {
+            if ((unsigned short)(land_hit & MET_FLOOR)) {
                 if (armadillo_armor)
                     object_set_frame(me, &stage_frames[wheel_set]);
                 else
@@ -267,7 +267,7 @@ void enemy_48_armored_armadillo(struct object *obj)
             me->x += push_x;
             me->y += push_y;
             object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 11]) : (&stage_frames[wheel_set + 19]));
-            if ((unsigned short)(land_hit & 4)) {
+            if ((unsigned short)(land_hit & MET_FLOOR)) {
                 me->state.b.s0 = 1;
                 me->state.b.s10 = 0;
                 me->weapon = 11;
@@ -283,7 +283,7 @@ void enemy_48_armored_armadillo(struct object *obj)
             else
                 object_set_frame(me, &stage_frames[wheel_set + 11]);
             if (!((unsigned char)(me->steps & 7)))
-                sound_play(87);
+                sound_play(SND_ROLLING);
             if (!(me->steps--)) {
                 me->state.all &= ~0x801;
                 me->state.b.s0 = 1;
@@ -296,19 +296,19 @@ void enemy_48_armored_armadillo(struct object *obj)
                 spawner.frame = &stage_frames[wheel_set + 26];
                 spawner.aim_x = (spawner.facing.b.left) ? (8) : (-8);
                 spawner.aim_y = -4;
-                object_spawn(&spawner, 40);
+                object_spawn(&spawner, OBJ_DEBRIS_FALLING);
                 spawner.frame = &stage_frames[wheel_set + 27];
                 spawner.aim_x = (spawner.facing.b.left) ? (8) : (-8);
                 spawner.aim_y = -4;
-                object_spawn(&spawner, 40);
+                object_spawn(&spawner, OBJ_DEBRIS_FALLING);
                 spawner.frame = &stage_frames[wheel_set + 28];
                 spawner.aim_x = (spawner.facing.b.left) ? (8) : (-8);
                 spawner.aim_y = -4;
-                object_spawn(&spawner, 40);
+                object_spawn(&spawner, OBJ_DEBRIS_FALLING);
                 spawner.frame = &stage_frames[wheel_set + 29];
                 spawner.aim_x = (spawner.facing.b.left) ? (-8) : (8);
                 spawner.aim_y = -4;
-                object_spawn(&spawner, 40);
+                object_spawn(&spawner, OBJ_DEBRIS_FALLING);
             }
         } else if (me->state.b.s5) {
             if (player.x < me->x)
@@ -340,8 +340,8 @@ void enemy_48_armored_armadillo(struct object *obj)
             land_hit = layer_render(me, 1, 3);
             me->x += push_x;
             me->y += push_y;
-            flash_type = (me->steps++) >> 1;
-            switch (flash_type) {
+            scratch = (me->steps++) >> 1;
+            switch (scratch) {
             case 0:
                 object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 11]) : (&stage_frames[wheel_set + 19]));
                 break;
@@ -353,7 +353,7 @@ void enemy_48_armored_armadillo(struct object *obj)
                 break;
             default:
                 object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 9]) : (&stage_frames[wheel_set + 17]));
-                if ((unsigned short)(land_hit & 4)) {
+                if ((unsigned short)(land_hit & MET_FLOOR)) {
                     me->state.all &= ~0x81;
                     me->state.b.s0 = 1;
                 }
@@ -374,17 +374,17 @@ void enemy_48_armored_armadillo(struct object *obj)
                     spawner.y = me->top;
                     me->aim_y = 7;
                 } else if (me->state.b.s4 || (!((unsigned char)(rand() & 3)))
-                        && ((unsigned short)(land_hit & 4))) {
+                        && ((unsigned short)(land_hit & MET_FLOOR))) {
                     me->state.b.s4 = 0;
-                    if ((unsigned short)(land_hit & 0x18))
+                    if ((unsigned short)(land_hit & MET_SIDE))
                         me->speed_x = (me->facing.b.left) ? (8) : (-8);
-                    if ((unsigned short)(land_hit & 8)) {
+                    if ((unsigned short)(land_hit & MET_LEFT)) {
                         spawner.x = me->left;
                         spawner.y = me->y;
-                    } else if ((unsigned short)(land_hit & 16)) {
+                    } else if ((unsigned short)(land_hit & MET_RIGHT)) {
                         spawner.x = me->right;
                         spawner.y = me->y;
-                    } else if ((unsigned short)(land_hit & 4)) {
+                    } else if ((unsigned short)(land_hit & MET_FLOOR)) {
                         spawner.x = me->x;
                         spawner.y = me->bottom;
                     }
@@ -392,30 +392,30 @@ void enemy_48_armored_armadillo(struct object *obj)
                     me->state.b.s8 = 0;
                     me->weapon = 11;
                     me->speed_y -= 8;
-                } else if ((unsigned short)(land_hit & 4)) {
+                } else if ((unsigned short)(land_hit & MET_FLOOR)) {
                     spawner.x = me->x;
                     spawner.y = me->bottom;
                     me->aim_y = -7;
-                } else if ((unsigned short)(land_hit & 0x18)) {
+                } else if ((unsigned short)(land_hit & MET_SIDE)) {
                     if (!me->aim_y)
                         me->aim_y = -7;
-                    spawner.x = ((unsigned short)(land_hit & 8)) ? (me->left) : (me->right);
+                    spawner.x = ((unsigned short)(land_hit & MET_LEFT)) ? (me->left) : (me->right);
                     spawner.y = me->y;
                     me->facing.all ^= 0x80;
                 }
                 spawner.facing.all = 0;
                 spawner.aim_x = 0;
                 spawner.aim_y = 0;
-                object_spawn(&spawner, 4);
-                flash_type = (rand() & 3) + 2;
-                for (m = 0; m < flash_type; m++) {
+                object_spawn(&spawner, OBJ_SMOKE);
+                scratch = (rand() & 3) + 2;
+                for (m = 0; m < scratch; m++) {
                     spawner.aim_x = (rand() & 0x1F) - 16;
                     spawner.aim_y = -8;
                     spawner.frame = &stage_frames[wheel_set + 33 + rand() % 3];
-                    object_spawn(&spawner, 40);
+                    object_spawn(&spawner, OBJ_DEBRIS_FALLING);
                 }
                 shake = 15;
-                sound_play(86);
+                sound_play(SND_HEAVY_LANDING);
             }
         } else if (me->state.b.s9) {
             if (player.x < me->x)
@@ -436,8 +436,8 @@ void enemy_48_armored_armadillo(struct object *obj)
                 spawner.y = me->boxes[5];
                 spawner.facing.all = me->facing.all;
                 spawner.aim_x = 4;
-                object_spawn(&spawner, 61);
-                sound_play(85);
+                object_spawn(&spawner, OBJ_ARMADILLO_SHOT);
+                sound_play(SND_ARMADILLO_SHOT);
             } else if (me->steps > (short)23) {
                 me->state.b.s0 = 1;
                 me->state.b.s9 = 0;
@@ -466,7 +466,7 @@ void enemy_48_armored_armadillo(struct object *obj)
             me->weapon = 11;
             if (armadillo_armor) {
                 if (armadillo_guard) {
-                    if (weapon != 6)
+                    if (weapon != ELECTRIC_SPARK)
                         me->weapon = 0;
                     if (armadillo_guard > (short)1)
                         object_set_frame(me, &stage_frames[wheel_set + 3]);
@@ -493,24 +493,24 @@ void enemy_48_armored_armadillo(struct object *obj)
             }
         }
         if (me->hits <= (short)32)
-            meter_draw(0x12C, 56, me->hits, 32, data_288420);
+            meter_draw(0x12C, 56, me->hits, 32, boss_bar_frame);
         object_flash(me);
         object_hurt_player(me);
-    } else if (!me->flags.f4) {
+    } else if (!me->flags.spent) {
         me->wreck_time = 0;
-        me->flags.f4 = 1;
+        me->flags.spent = 1;
         object_set_frame(me, (armadillo_armor) ? (&stage_frames[wheel_set + 11]) : (&stage_frames[wheel_set + 19]));
-        player.type = 18;
+        player.type = XT_SCENE;
         player.anim_step = 0;
         x_posed = 0;
-        flash_type = obj->type;
-        palette_set_band(-1, type_bands[flash_type].count, 3);
-        palette_set_band(-1, type_bands[flash_type].count + 1, 3);
+        scratch = obj->type;
+        palette_set_band(-1, type_bands[scratch].count, 3);
+        palette_set_band(-1, type_bands[scratch].count + 1, 3);
         music_set_volume(0, 0x3E8);
     } else if (me->wreck_time < 96) {
         spawner.x = me->x + ((rand() & 0x7F) - 64);
         spawner.y = me->y + ((rand() & 0x3F) - 32);
-        object_spawn(&spawner, 0);
+        object_spawn(&spawner, OBJ_EXPLOSION);
         if (me->wreck_time < 32)
             light_next = (31 - me->wreck_time >> 1) + 16;
         else if (me->wreck_time == 48)
@@ -528,14 +528,14 @@ void enemy_48_armored_armadillo(struct object *obj)
             *((int *)(stage_scroll + 28)) = room_right;
             camera_free = 1;
             camera_free_y = 1;
-            part1->flags.f4 = 1;
+            part1->flags.spent = 1;
             sprites_loaded = ((int (*)()) stage_load_boss[stage])();
-            player.type = 3;
+            player.type = XT_PLAY;
             player.anim_step = 0;
             music_play(0, 0);
         } else {
-            stages_done |= 8;
-            player.type = 14;
+            stages_done |= DONE(STAGE_ARMORED_ARMADILLO);
+            player.type = XT_WIN;
             player.anim_step = 0;
         }
     }

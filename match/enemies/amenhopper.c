@@ -4,8 +4,8 @@
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern unsigned short land_hit;
-extern int ball_set, probe_dy, probe_h, flash_type;
-extern unsigned char byte_2AF795;
+extern int ball_set, probe_dy, probe_h, scratch;
+extern unsigned char land_hit_high;
 extern char amenhopper_script[];
 extern void drop_random_item(struct object *obj);
 extern unsigned short layer_render(struct object *obj, int layer, int flags);
@@ -28,10 +28,10 @@ void enemy_34_amenhopper(struct object *obj)
         me->flags.in_use = 1;
     else if (!me->flags.on_screen) {
         if (spawn_in_view(me) != 0) {
-            flash_type = me->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = me->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, me, 52, &stage_frames[ball_set], 2);
-            FLAGS_LOW(me) |= 0x8A;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->state.all = 0;
             me->weapon = 3;
             me->damage = 2;
@@ -59,7 +59,7 @@ void enemy_34_amenhopper(struct object *obj)
                 object_set_frame(me, &stage_frames[ball_set + 3]);
             if (AS_INT((*(unsigned char *)&land_hit)) & 0x4) {
                 me->state.b.s0 = 0;
-                if (AS_INT(byte_2AF795) & 0x10)
+                if (AS_INT(land_hit_high) & 0x10)
                     object_set_frame(me, &stage_frames[ball_set + 5]);
                 else
                     object_set_frame(me, &stage_frames[ball_set + 4]);
@@ -96,7 +96,7 @@ void enemy_34_amenhopper(struct object *obj)
                     me->facing.all = 0x80;
                 object_set_frame(me, &stage_frames[ball_set]);
                 if (!(((unsigned char)(rand() & 0x1F)) != 0))
-                    object_spawn(me, 68);
+                    object_spawn(me, OBJ_AMENHOPPER_MINE);
                 break;
             case 2:
                 land_hit = map_attr_at(me->x, me->bottom, 1).all & 0x1000;
@@ -104,7 +104,7 @@ void enemy_34_amenhopper(struct object *obj)
                     land_hit |= map_attr_at(me->left - 8, me->bottom - 1, 1).all & 0x80;
                 else
                     land_hit |= map_attr_at(me->right + 8, me->bottom - 1, 1).all & 0x80;
-                if ((!(AS_INT(byte_2AF795) & 0x10)) || AS_INT((*(unsigned char *)&land_hit)) & 0x80) {
+                if ((!(AS_INT(land_hit_high) & 0x10)) || AS_INT((*(unsigned char *)&land_hit)) & 0x80) {
                     push_x = (me->facing.b.left) ? (-4) : (4);
                     push_y = -10;
                     layer_render(me, 1, 1);
@@ -130,8 +130,8 @@ void enemy_34_amenhopper(struct object *obj)
         }
         object_hurt_player(me);
     } else {
-        object_spawn(me, 0);
+        object_spawn(me, OBJ_EXPLOSION);
         drop_random_item(me);
-        FLAGS_LOW(me) &= ~0x8A;
+        FLAGS_LOW(me) &= ~(F_SHOOTABLE | F_DRAWN | F_ON_SCREEN);
     }
 }

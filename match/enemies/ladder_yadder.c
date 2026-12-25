@@ -4,7 +4,7 @@
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern char yadder_script[];
-extern int flash_type, yaddar_set;
+extern int scratch, yaddar_set;
 extern void drop_random_item(struct object *obj);
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern short object_hurt_player(struct object *obj);
@@ -24,10 +24,10 @@ void enemy_38_ladder_yadder(struct object *obj)
         me->flags.in_use = 1;
     else if (!me->flags.on_screen) {
         if (spawn_in_view(me) != 0) {
-            flash_type = me->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = me->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, me, 56, &stage_frames[yaddar_set], 3);
-            FLAGS_LOW(me) |= 0x8A;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->state.b.s0 = 1;
             me->weapon = 3;
             me->damage = 2;
@@ -53,8 +53,8 @@ void enemy_38_ladder_yadder(struct object *obj)
         }
         object_hurt_player(me);
     } else {
-        object_spawn(me, 0);
+        object_spawn(me, OBJ_EXPLOSION);
         drop_random_item(me);
-        FLAGS_LOW(me) &= ~0x8A;
+        FLAGS_LOW(me) &= ~(F_SHOOTABLE | F_DRAWN | F_ON_SCREEN);
     }
 }

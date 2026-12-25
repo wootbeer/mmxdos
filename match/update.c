@@ -10,7 +10,7 @@ extern int weapon_bands[];              /* each weapon's colours (a palette band
 extern unsigned sparkle_time;           /* counts the sparkles out, 2 a frame on even ones */
 extern short charge_flash;              /* X flashes with the charge */
 extern int charge_level;                /* 1-3: the sparkles' colour, the shot's strength */
-extern volatile unsigned char last_key, byte_09291F, byte_092920, byte_2AFFE6;
+extern volatile unsigned char keys_held, keys_held_kbd, keys_held_joy, dash_taps;
 
 /* player.c */
 extern void rubble_throw(int x, int y);
@@ -29,7 +29,7 @@ extern unsigned char script_keys, script_keys2;  /* the keys while X walks by hi
 extern int probe_w, probe_dx, probe_h, probe_dy;
 extern unsigned short layer_render(struct object *obj, int layer, int flags);
 extern int stage, stages_done, frame_count, shot_level, shake_time;
-extern short word_082AEE;
+extern short x_posed;
 extern int last_x, last_y, last_bottom;   /* X's place the frame before */
 extern int game_flags;
 extern int sprite_single(int camera_x, int camera_y, struct object *obj, struct frame *frame);
@@ -51,14 +51,14 @@ void player_update(void)
     unsigned short hit;
 
     frame = player.frame;
-    keys.all = last_key;
-    keys2.all = byte_2AFFE6;
+    keys.all = keys_held;
+    keys2.all = dash_taps;
     if (player.hits <= (short)0)
-        player.type = 8;
-    if (player.type == 0x12) {
+        player.type = XT_DIE;
+    if (player.type == XT_SCENE) {
         keys.all = 0;
         keys2.all = 0;
-    } else if (player.type == 0xA || player.type == 0xF || player.type == 0x14) {
+    } else if (player.type == XT_BEAM_OUT_WALK || player.type == XT_WIN_WALK || player.type == XT_SCRIPTED) {
         keys.all = script_keys;
         keys2.all = script_keys2;
     }
@@ -67,7 +67,7 @@ void player_update(void)
     else
         probe_w = 6;
     probe_dx = -16;
-    if (AS_INT(player.state) & 0x40) {
+    if (AS_INT(player.state) & X_LIFTED) {
         player_speed_limit[0] = -3;
         player_speed_limit[1] = 3;
         probe_h = 2;
@@ -82,15 +82,15 @@ void player_update(void)
     sprite_single_set = 1;
     if (shooting)
         shooting--;
-    if (AS_INT(status) & 0xC0)
+    if (AS_INT(status) & X_CHARGE)
         buster_charge(keys.b, keys2.b);
-    if (AS_INT(player.state) & 0x10)
+    if (AS_INT(player.state) & X_GRABBED)
         player_grabbed(keys.all, keys2.all);
     else if (player.count >= (short)0x30)
         player_hurt();
-    else if (AS_INT(status) & 0x200)
+    else if (AS_INT(status) & X_LADDER)
         player_climb(keys.b, keys2.b);
-    else if (AS_INT(status) & 0x1F)
+    else if (AS_INT(status) & X_OFF_GROUND)
         player_air(keys.all, keys2.all);
     else if (shooting > 9)
         player_shot_pose();
@@ -100,30 +100,30 @@ void player_update(void)
         player_hurt();
     if (player.count != (short)0)
         player.count--;
-    if (player.type == 0x15) {
+    if (player.type == XT_TRAPPED) {
         push_x = 0;
         if (push_y < 0)
             push_y = 0;
     }
-    if (AS_INT(player.state) & 8) {
+    if (AS_INT(player.state) & X_HELD) {
         push_x = 0;
         push_y = 0;
         hit = 0;
-    } else if ((AS_INT(player.status.all) & 0xE00) || (AS_INT(player.state) & 0x10))
+    } else if ((AS_INT(player.status.all) & X_CLIMBING) || (AS_INT(player.state) & X_GRABBED))
         hit = layer_render(&player, 1, 0);
-    else if (AS_INT(player.state) & 0x60) {
+    else if (AS_INT(player.state) & (X_PULLED | X_LIFTED)) {
         hit = layer_render(&player, 1, 1);
-        player.state &= ~0x60;
+        player.state &= ~(X_PULLED | X_LIFTED);
     } else
         hit = layer_render(&player, 1, 3);
-    if ((AS_INT(status) & 0x1F) && (AS_INT(hit) & 4)) {
-        player.status.all |= 0x2000;
+    if ((AS_INT(status) & X_OFF_GROUND) && (AS_INT(hit) & MET_FLOOR)) {
+        player.status.all |= X_LANDING;
         player.steps = 0;
-        sound_play(0x17);
+        sound_play(SND_LAND);
     }
-    if (!(AS_INT(player.flags) & 0x120) && (AS_INT(hit) & 0x402) && (!(stages_done & 4) || stage != 4)) {
+    if (!(AS_INT(player.flags) & (F_HURT | F_SHIELDED)) && (AS_INT(hit) & (MET_SPIKES | MET_PIT)) && (!(stages_done & DONE(STAGE_CHILL_PENGUIN)) || stage != STAGE_FLAME_MAMMOTH)) {
         player.flags.hurt = 1;
-        if (AS_INT(hit) & 0x400)
+        if (AS_INT(hit) & MET_PIT)
             player.hits = 0;
         else if (upgrades.body)
             player.hits -= 4;
@@ -133,10 +133,10 @@ void player_update(void)
     player.x += push_x;
     player.y += push_y;
     object_set_frame(&player, player.frame);
-    if (AS_INT(hit) & 1) {
+    if (AS_INT(hit) & MET_HEAD) {
         if (!shake_time)
             shake_time = 15;
-        sound_play(0x28);
+        sound_play(SND_THUD);
         if (map_attr_at(player.left, player.top, 1).b.breakable) {
             map_set_block(player.left, player.top, 1, map_get_block(player.left, player.top, 1) + 1);
             rubble_throw(player.left, player.top);
@@ -151,21 +151,21 @@ void player_update(void)
         }
     }
     camera_update(push_y);
-    if ((keys.b.fire || player.type == 0x12) && (unsigned short)(status & 0xC0) == (unsigned short)0x40)
+    if ((keys.b.fire_held || player.type == XT_SCENE) && (unsigned short)(status & X_CHARGE) == (unsigned short)X_CHARGING)
         buster_sparkles();
-    if (player.type != 0x12 && !(AS_INT(hit) & 4) && !(AS_INT(player.flags) & 0x400)
-        && !(AS_INT(player.status.all) & 0xE1F) && !(AS_INT(player.state) & 8)) {
+    if (player.type != XT_SCENE && !(AS_INT(hit) & MET_FLOOR) && !(AS_INT(player.flags) & F_LANDED)
+        && !(AS_INT(player.status.all) & (X_OFF_GROUND | X_CLIMBING)) && !(AS_INT(player.state) & X_HELD)) {
         union attr a;
 
         a = map_attr_at(player.left, player.bottom + 8, 1);
         if (!((map_attr_at(player.right, player.bottom + 8, 1).all | a.all) & 0x20F1)) {
-            player.status.all &= 0xC0;
-            player.status.all |= 0x10;
-            byte_2AFFE6 &= 0xC0;
+            player.status.all &= X_CHARGE;
+            player.status.all |= X_AIR;
+            dash_taps &= DASH_KEY;
         }
     }
     if (player.count == (short)0 && player.flags.hurt) {
-        player.state &= 0x80;
+        player.state &= X_HURT_LEFT;
         player.facing.all ^= player.state;
         player_hurt();
     }
@@ -175,34 +175,34 @@ void player_update(void)
     } else if (shooting == 9) {
         shot_level = charge_level;
         charge_level = 0;
-    } else if (weapon == 4 && keys.b.fire && charge_level < 3) {
+    } else if (weapon == FIRE_WAVE && keys.b.fire_held && charge_level < 3) {
         shot_level = charge_level;
         shooting = 9;
     }
-    if (player.type == 0x12 && word_082AEE)
+    if (player.type == XT_SCENE && x_posed)
         object_set_frame(&player, frame);
     if (sprite_single_set)
         sprite_single(camera_x, camera_y, &player, player.frame);
-    if ((AS_INT(player.status.all) & 0x1F) && push_y > 0
+    if ((AS_INT(player.status.all) & X_OFF_GROUND) && push_y > 0
         && !map_attr_at(last_x, last_bottom - 1, 1).b.water
         && map_attr_at(player.x, player.bottom - 1, 1).b.water) {
         spawner.x = (player.x + last_x) >> 1;
         spawner.y = (player.bottom - 1) & ~0xF;
         spawner.facing.all = 0;
-        object_spawn(&spawner, 0x4C);
-    } else if ((AS_INT(player.status.all) & 0x1F) && push_y < 0
+        object_spawn(&spawner, OBJ_SPLASH);
+    } else if ((AS_INT(player.status.all) & X_OFF_GROUND) && push_y < 0
         && map_attr_at(last_x, last_y, 1).b.water
         && !map_attr_at(player.x, player.y, 1).b.water) {
         spawner.x = (player.x + last_x) >> 1;
         spawner.y = last_y & ~0xF;
         spawner.facing.all = 0;
-        object_spawn(&spawner, 0x4C);
+        object_spawn(&spawner, OBJ_SPLASH);
     }
-    if (map_attr_at(player.x, player.y - 16, 1).b.water && !(frame_count & 0x3F) && !(game_flags & 0x20)) {
+    if (map_attr_at(player.x, player.y - 16, 1).b.water && !(frame_count & 0x3F) && !(game_flags & G_WON)) {
         spawner.x = (player.facing.b.left ? -6 : 6) + player.x;
         spawner.y = player.y - 8;
         spawner.facing.all = 0;
-        object_spawn(&spawner, 0x4D);
+        object_spawn(&spawner, OBJ_BUBBLE);
     }
 }
 
@@ -213,7 +213,7 @@ int solid_at(int x, int y)
 
     solid = 0;
     for (i = 0; i < enemy_count; i++)
-        solid = (enemies[i].flags.f0 && x >= enemies[i].left && x <= enemies[i].right
+        solid = (enemies[i].flags.solid && x >= enemies[i].left && x <= enemies[i].right
                  && y >= enemies[i].top && y <= enemies[i].bottom) ? 0x80 : solid;
     return solid;
 }
@@ -221,9 +221,9 @@ int solid_at(int x, int y)
 /* X shoots: the fire keys taken, and his shooting pose for 9 frames */
 void player_shoot(void)
 {
-    last_key &= ~0x80;
-    byte_09291F &= ~0x80;
-    byte_092920 &= ~0x80;
+    keys_held &= ~K_FIRE;
+    keys_held_kbd &= ~K_FIRE;
+    keys_held_joy &= ~K_FIRE;
     charge_level = 0;
     shooting = 9;
 }
@@ -341,14 +341,14 @@ void player_grabbed(unsigned keys, unsigned keys2)
             player.hits -= 2;
         else
             player.hits -= 4;
-        sound_play(0x19);
+        sound_play(SND_X_HURT);
     }
-    if (keys & 0x80) {
-        player.status.all &= ~0x1080;
-        player.status.all |= 0x80;
-        last_key &= ~0x80;
-        byte_09291F &= ~0x80;
-        byte_092920 &= ~0x80;
+    if (keys & K_FIRE) {
+        player.status.all &= ~(X_CHARGED | X_STANDING);
+        player.status.all |= X_CHARGED;
+        keys_held &= ~K_FIRE;
+        keys_held_kbd &= ~K_FIRE;
+        keys_held_joy &= ~K_FIRE;
         shot_level = charge_level;
         charge_level = 0;
     }

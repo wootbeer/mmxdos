@@ -21,7 +21,7 @@ void enemy_37_planty_seed(struct object *obj)
     if (object_despawn_off(obj, 0) == 0) {
         if (!obj->flags.on_screen) {
             object_reset(obj, obj, 55, &stage_frames[hop_set + 5], 1);
-            FLAGS_LOW(obj) |= 0x8A;
+            FLAGS_LOW(obj) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             obj->state.b.s1 = 1;
             obj->weapon = 1;
             obj->speed_x = 0;
@@ -45,7 +45,7 @@ void enemy_37_planty_seed(struct object *obj)
                 me->x += push_x;
                 me->y += push_y;
                 object_set_frame(me, &stage_frames[hop_set + 5]);
-                if ((unsigned short)(land_hit & 0x4)) {
+                if ((unsigned short)(land_hit & MET_FLOOR)) {
                     object_face_player(me);
                     me->state.b.s1 = 0;
                 }
@@ -56,9 +56,9 @@ void enemy_37_planty_seed(struct object *obj)
                 land_hit = layer_render(me, 1, 1);
                 me->x += push_x;
                 me->y += push_y;
-                if ((unsigned short)(((unsigned short)land_hit) & 0x18))
+                if ((unsigned short)(((unsigned short)land_hit) & MET_SIDE))
                     me->facing.all ^= 0x80;
-                if (!((unsigned short)(land_hit & 0x4)))
+                if (!((unsigned short)(land_hit & MET_FLOOR)))
                     me->state.b.s1 = 1;
                 me->steps++;
                 object_set_frame(me, &stage_frames[hop_set + 6 + (me->steps >> 1 & 1)]);
@@ -66,7 +66,7 @@ void enemy_37_planty_seed(struct object *obj)
             object_hurt_player(me);
             return;
         }
-        object_spawn(obj, 0);
+        object_spawn(obj, OBJ_EXPLOSION);
         drop_random_item(obj);
     }
     FLAGS(obj) = 0;

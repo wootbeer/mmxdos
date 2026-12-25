@@ -63,11 +63,11 @@ static void explosion(uint32_t obj, int hurts)
     }
 }
 
-void type_00_update(uint32_t obj) { explosion(obj, 0); }
-void type_1F_update(uint32_t obj) { explosion(obj, 1); }
+void object_00_explosion(uint32_t obj) { explosion(obj, 0); }
+void object_1F_grenade_explosion(uint32_t obj) { explosion(obj, 1); }
 
 /* Type 1: thrown, with its aim as its speed; then it falls, and its x speed runs down to 0. */
-void type_01_update(uint32_t obj)
+void object_01_debris(uint32_t obj)
 {
     U32(PUSH_X) = 0;
     U32(PUSH_Y) = 0;
@@ -84,7 +84,7 @@ void type_01_update(uint32_t obj)
 
 /* Types 2 and 3: thrown like type 1, playing the stage's frames from PIECE_SET + first: type 2
    five of them, type 3 two, flipping. */
-void type_02_update(uint32_t obj)
+void object_02_debris_turning(uint32_t obj)
 {
     U32(PUSH_X) = 0;
     U32(PUSH_Y) = 0;
@@ -106,7 +106,7 @@ void type_02_update(uint32_t obj)
     draw_if_on(obj, 1);
 }
 
-void type_03_update(uint32_t obj)
+void object_03_debris_flickering(uint32_t obj)
 {
     U32(PUSH_X) = 0;
     U32(PUSH_Y) = 0;
@@ -127,7 +127,7 @@ void type_03_update(uint32_t obj)
 }
 
 /* Type 4: 0x18 frames, four each, moving by its aim every other pair of frames; then gone. */
-void type_04_update(uint32_t obj)
+void object_04_smoke(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -148,7 +148,7 @@ void type_04_update(uint32_t obj)
 }
 
 /* Type 0x2E: eight frames, two each, moving by its aim every other frame; then gone. */
-void type_2E_update(uint32_t obj)
+void object_2E_torpedo_trail(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -170,7 +170,7 @@ void type_2E_update(uint32_t obj)
 
 /* Type 0x2F: three frames (4, 2 and 2 frames long) while X has his buster; gone as soon as he
    has another weapon. */
-void type_2F_update(uint32_t obj)
+void object_2F_buster_mark(uint32_t obj)
 {
     if (U32(WEAPON) != 0) {
         U16(obj + OBJ_FLAGS) = 0;
@@ -227,22 +227,22 @@ static void effect_at(uint32_t obj, uint32_t type, uint32_t base, int shift, int
 }
 
 
-void type_05_update(uint32_t obj) { effect_at(obj, 5, stage_frames(0x29F134, 0x0E), 1, 8, 1, 0); }
-void type_06_update(uint32_t obj) { effect_at(obj, 6, stage_frames(EFFECT_SET, 0x0A), 1, 8, 1, 0); }
-void type_07_update(uint32_t obj) { effect_at(obj, 7, stage_frames(EFFECT_SET, 0x0F), 0, 4, 1, 0); }
-void type_08_update(uint32_t obj) { effect_at(obj, 8, COMMON_FRAMES + 9 * FRAME_SIZE, 0, 3, 2, 0); }
-void type_0E_update(uint32_t obj) { effect_at(obj, 0xE, stage_frames(0x29F160, 0x10), 1, 0xA, 1, 1); }
+void object_05_crusher_dust(uint32_t obj) { effect_at(obj, 5, stage_frames(0x29F134, 0x0E), 1, 8, 1, 0); }
+void object_06_missile_trail(uint32_t obj) { effect_at(obj, 6, stage_frames(EFFECT_SET, 0x0A), 1, 8, 1, 0); }
+void object_07_piece_landing(uint32_t obj) { effect_at(obj, 7, stage_frames(EFFECT_SET, 0x0F), 0, 4, 1, 0); }
+void object_08_shot_stopped(uint32_t obj) { effect_at(obj, 8, COMMON_FRAMES + 9 * FRAME_SIZE, 0, 3, 2, 0); }
+void object_0E_ride_armor_dust(uint32_t obj) { effect_at(obj, 0xE, stage_frames(0x29F160, 0x10), 1, 0xA, 1, 1); }
 
 #define SHOT_SET2   0x29F090
 #define SHOT_SET3   0x29F088
 #define LAST_MAP_HIT 0x2AF794    /* (word) type 0x11's last layer_render answer */
 
-void type_1D_update(uint32_t obj) { effect_run(obj, -1, OBJ_TIMER, stage_frames(SHOT_SET, 0x0D), 1, 8, 1, 0); }
-void type_1E_update(uint32_t obj) { effect_run(obj, -1, OBJ_TIMER, stage_frames(SHOT_SET, 0x12), 1, 8, 1, 0); }
+void object_1D_gun_volt_flash(uint32_t obj) { effect_run(obj, -1, OBJ_TIMER, stage_frames(SHOT_SET, 0x0D), 1, 8, 1, 0); }
+void object_1E_gun_volt_trail(uint32_t obj) { effect_run(obj, -1, OBJ_TIMER, stage_frames(SHOT_SET, 0x12), 1, 8, 1, 0); }
 
 /* Type 0x10: an enemy shot flying left, 6 pixels a frame, with sound 0x30, leaving a trail
    (type 0x1E) every other frame. It hurts X (2 units). */
-void type_10_update(uint32_t obj)
+void object_10_gun_volt_shell(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE | 2;
@@ -274,7 +274,7 @@ static void hurt_and_draw(uint32_t obj, uint32_t priority)
 
 /* Type 0x11: an enemy shot that rolls down and left until it lands, then slides left 6 pixels
    a frame; three frames in turn, sound 0x31. It hurts X (2 units). */
-void type_11_update(uint32_t obj)
+void object_11_gun_volt_floor_shot(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -310,7 +310,7 @@ void type_11_update(uint32_t obj)
 
 /* Type 0x12: an enemy shot flying left 8 pixels a frame, its frames from SHOT_SET2 (0, 0, 1,
    1, 2, 2, 1, 1). It hurts X (1 unit). */
-void type_12_update(uint32_t obj)
+void object_12_ground_spark_shot(uint32_t obj)
 {
     uint32_t base = EFFECT_FRAMES + I32(SHOT_SET2) * FRAME_SIZE;
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
@@ -332,7 +332,7 @@ void type_12_update(uint32_t obj)
 
 /* Type 0x13: an enemy shot moving by its aim until it hits X (1 unit); then a burst of two
    frames, two each. */
-void type_13_update(uint32_t obj)
+void object_13_turn_cannon_shot(uint32_t obj)
 {
     int32_t first = I32(SHOT_SET3) + 8;
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
@@ -361,7 +361,7 @@ void type_13_update(uint32_t obj)
 /* Type 0xF: a 4 by 4 block of sprites around X (three patterns of it in turn, from
    BLOCK_PATTERNS: a frame each, 0 none; the right half flipped), until X is hit. Drawn through
    an object on the stack, as in the original. */
-void type_0F_update(uint32_t obj)
+void object_0F_stun_field(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -611,13 +611,13 @@ void item_update(uint32_t obj)
     U16(obj + OBJ_GIVE)--;
 }
 
-void type_15_update(uint32_t obj) { effect_run(obj, -1, OBJ_STEPS, stage_frames(0x29F034, 0x0B), 2, 0x10, 1, 0); }
-void type_16_update(uint32_t obj) { effect_run(obj, -1, OBJ_STEPS, stage_frames(0x29F01C, 0x01), 2, 0x10, 1, 0); }
-void type_18_update(uint32_t obj) { effect_run(obj, -1, OBJ_TIMER, stage_frames(0x29F110, 0x09), 3, 0x18, 1, 0); }
+void object_15_tortoise_smoke(uint32_t obj) { effect_run(obj, -1, OBJ_STEPS, stage_frames(0x29F034, 0x0B), 2, 0x10, 1, 0); }
+void object_16_hotarion_trail(uint32_t obj) { effect_run(obj, -1, OBJ_STEPS, stage_frames(0x29F01C, 0x01), 2, 0x10, 1, 0); }
+void object_18_batton_ring(uint32_t obj) { effect_run(obj, -1, OBJ_TIMER, stage_frames(0x29F110, 0x09), 3, 0x18, 1, 0); }
 
 /* Type 0x17: an enemy shot flying the way it faces, 8 pixels a frame, with sound 0x4C; its
    frames run 0 to 3, then 2 and 3 over. It hurts X (1 unit). */
-void type_17_update(uint32_t obj)
+void object_17_ray_bit_bolt(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -636,7 +636,7 @@ void type_17_update(uint32_t obj)
 }
 
 /* Type 0x19: still, for 0x10 frames. */
-void type_19_update(uint32_t obj)
+void object_19_snowball_mark(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -651,7 +651,7 @@ void type_19_update(uint32_t obj)
 }
 
 /* Type 0x1A: thrown by its aim, falling up to 8 pixels a frame. */
-void type_1A_update(uint32_t obj)
+void object_1A_snowball_piece(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U16(obj + OBJ_FLAGS) |= 0x20C0;
@@ -671,7 +671,7 @@ void type_1A_update(uint32_t obj)
 /* Type 0x1B: an enemy shot aimed at X, 8 pixels a move (sound 0x4C): straight at him, or
    when he's further away up or down than across, at a point 8 pixels from itself towards him
    both ways. It hurts X (2 units). */
-void type_1B_update(uint32_t obj)
+void object_1B_snow_shooter_shot(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -694,12 +694,12 @@ void type_1B_update(uint32_t obj)
     hurt_and_draw(obj, 1);
 }
 
-void type_1C_update(uint32_t obj) { effect_run(obj, -1, OBJ_TIMER, stage_frames(0x29F0E8, 0x0D), 1, 6, 1, 0); }
+void object_1C_snow_shooter_puff(uint32_t obj) { effect_run(obj, -1, OBJ_TIMER, stage_frames(0x29F0E8, 0x0D), 1, 6, 1, 0); }
 
 /* Type 0x20: an enemy shot homing on X, 4 pixels a move, while it has hits left (+0x15). Aimed
    from its start: across at X's x when he's not above it; when he's above and nearer across
    than twice up, 4 across and 2 up towards him; else straight at him. It hurts X (1 unit). */
-void type_20_update(uint32_t obj)
+void object_20_metall_shot(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE | 2;
@@ -725,10 +725,10 @@ void type_20_update(uint32_t obj)
     hurt_and_draw(obj, 1);
 }
 
-void type_21_update(uint32_t obj) { effect_run(obj, -1, OBJ_STEPS, stage_frames(0x29F17C, 0x0F), 1, 4, 1, 0); }
+void object_21_gulpfer_burst_1(uint32_t obj) { effect_run(obj, -1, OBJ_STEPS, stage_frames(0x29F17C, 0x0F), 1, 4, 1, 0); }
 
 /* Type 0x22: a burst, with sound 0x26: three frames, two each. */
-void type_22_update(uint32_t obj)
+void object_22_gulpfer_burst_2(uint32_t obj)
 {
     int starting = !(U8(obj + OBJ_FLAGS) & ON_SCREEN);
     if (starting) {
@@ -746,7 +746,7 @@ void type_22_update(uint32_t obj)
 }
 
 /* Type 0x23: falls 8 pixels a frame for 6 frames. */
-void type_23_update(uint32_t obj)
+void object_23_capsule_drop(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -764,7 +764,7 @@ void type_23_update(uint32_t obj)
 
 /* Type 0x25: hops along the ground in a loop (left down, left up, right down, right up, 4
    and 2 pixels, a hop each 3 frames while it isn't pushed up), until the map's floor takes it. */
-void type_25_update(uint32_t obj)
+void object_25_planty_seedling(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -803,7 +803,7 @@ void type_25_update(uint32_t obj)
 
 /* Type 0x26: placed at its aim (a place, here), it falls up to 12 pixels a frame for 0x12
    frames. */
-void type_26_update(uint32_t obj)
+void object_26_crag_man_rock(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -827,7 +827,7 @@ void type_26_update(uint32_t obj)
 }
 
 /* Type 0x27: an enemy shot aimed at X from its start, 9 pixels a move. It hurts X (1 unit). */
-void type_27_update(uint32_t obj)
+void object_27_crag_man_rock_thrown(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -845,7 +845,7 @@ void type_27_update(uint32_t obj)
 }
 
 /* Type 0x28: thrown by its aim, falling (its aim's y grows). */
-void type_28_update(uint32_t obj)
+void object_28_debris_falling(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN))
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -860,7 +860,7 @@ void type_28_update(uint32_t obj)
 
 /* Type 0x29: an enemy shot along the ground by its aim, starting 6 moves out, for 0x2A
    frames; three frames, three each. It hurts X (1 unit). */
-void type_29_update(uint32_t obj)
+void object_29_wall_cannon_wave(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -885,7 +885,7 @@ void type_29_update(uint32_t obj)
 
 /* Type 0x2A: an enemy shot that starts 0x19 pixels to the right (sound 0x4C), waits two
    frames, then flies right 4 pixels a frame. It hurts X (1 unit). */
-void type_2A_update(uint32_t obj)
+void object_2A_slide_cannon_shot(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -904,7 +904,7 @@ void type_2A_update(uint32_t obj)
 
 /* Type 0x2B: an enemy shot by its aim (times 7) until it meets the map; then type 0x2C takes
    its place. It hurts X (1 unit). */
-void type_2B_update(uint32_t obj)
+void object_2B_ray_trap_ray(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -930,7 +930,7 @@ void type_2B_update(uint32_t obj)
 
 /* Type 0x2C: where type 0x2B met the map: one more move by its aim (as far as the map lets
    it), then four frames, five each. It hurts X (1 unit, as it was). */
-void type_2C_update(uint32_t obj)
+void object_2C_ray_trap_ray_end(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -952,10 +952,10 @@ void type_2C_update(uint32_t obj)
     hurt_and_draw(obj, 1);
 }
 
-void type_2D_update(uint32_t obj) { effect_run(obj, -1, OBJ_STEPS, stage_frames(0x29F0E4, 3), 2, 8, 1, 0); }
+void object_2D_cart_landing(uint32_t obj) { effect_run(obj, -1, OBJ_STEPS, stage_frames(0x29F0E4, 3), 2, 8, 1, 0); }
 
 /* Type 0x31: three frames, four each (set up the frame it starts, shown from the next). */
-void type_31_update(uint32_t obj)
+void object_31_octopus_missile_puff(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -972,7 +972,7 @@ void type_31_update(uint32_t obj)
 
 /* Type 0x32: an enemy shot by its aim, mirrored when it faces left, while it has hits left.
    It hurts X (2 units). */
-void type_32_update(uint32_t obj)
+void object_32_sea_attacker_missile(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE | 2;
@@ -991,7 +991,7 @@ void type_32_update(uint32_t obj)
 }
 
 /* Type 0x36: nothing. */
-void type_36_update(uint32_t obj) { (void)obj; }
+void object_36_nothing(uint32_t obj) { (void)obj; }
 
 /* Types 0x37 to 0x39: enemy pieces that hurt X (2 units): 0x37 falls 8 pixels a frame (its
    frame the stage's), 0x38 and 0x39 move by their aim. */
@@ -1014,12 +1014,12 @@ static void hurting_piece(uint32_t obj, uint32_t first_frame, int falls)
     draw_if_on(obj, 1);
 }
 
-void type_37_update(uint32_t obj) { hurting_piece(obj, stage_frames(0x29F020, 0x2D), 1); }
-void type_38_update(uint32_t obj) { hurting_piece(obj, U32(obj + OBJ_FRAME), 0); }
-void type_39_update(uint32_t obj) { hurting_piece(obj, U32(obj + OBJ_FRAME), 0); }
+void object_37_chameleon_ceiling_spike(uint32_t obj) { hurting_piece(obj, stage_frames(0x29F020, 0x2D), 1); }
+void object_38_chameleon_dart(uint32_t obj) { hurting_piece(obj, U32(obj + OBJ_FRAME), 0); }
+void object_39_scrap_robo_shot(uint32_t obj) { hurting_piece(obj, U32(obj + OBJ_FRAME), 0); }
 
 /* Type 0x3A: moves down by its aim's y for as many frames as its aim's x. */
-void type_3A_update(uint32_t obj)
+void object_3A_factory_fire_spark(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -1036,7 +1036,7 @@ void type_3A_update(uint32_t obj)
 
 /* Type 0x3B: thrown by its aim, moving and falling every other frame, until it's back below
    where it started (kept at +8). */
-void type_3B_update(uint32_t obj)
+void object_3B_factory_fire_piece(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -1058,7 +1058,7 @@ void type_3B_update(uint32_t obj)
 }
 
 /* Type 0x3C: rises a pixel a frame, with sound 0x5C: four frames, five each. */
-void type_3C_update(uint32_t obj)
+void object_3C_lava_steam(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -1077,7 +1077,7 @@ void type_3C_update(uint32_t obj)
 
 /* Type 0x3D: an enemy shot by its aim's x, mirrored when it faces left; three frames, two
    each. It hurts X (2 units). */
-void type_3D_update(uint32_t obj)
+void object_3D_armadillo_shot(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -1100,7 +1100,7 @@ void type_3D_update(uint32_t obj)
    along an 8-step loop (2 or 5 pixels across, right for the first four steps and left for the
    rest, sinking 0 to 3; facing left on steps 3 to 6), its frame from ZIGZAG_FRAMES. The loop
    always has a step 0-7 here: its count stays above 0. */
-void type_3E_update(uint32_t obj)
+void object_3E_leaf(uint32_t obj)
 {
     static const int8_t across[4] = {2, 5, 5, 2}, sink[4] = {0, 3, 2, 1};
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
@@ -1134,7 +1134,7 @@ void type_3E_update(uint32_t obj)
 
 /* Type 0x3F: an enemy shot that stays put (a pixel aside to start, by BELT_LEFT) for as many
    frames as its aim's x, three frames in turn, two each. It hurts X (2 units). */
-void type_3F_update(uint32_t obj)
+void object_3F_oil_flame(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -1188,7 +1188,7 @@ static void break_shot(uint32_t obj)
 
 /* Type 0x34: an enemy shot flying 12 pixels a frame the way it faces, until it meets a wall
    or an enemy of type 0x47; then it breaks. It hurts X (2 units). */
-void type_34_update(uint32_t obj)
+void object_34_penguin_ice_flying(uint32_t obj)
 {
     I32(PROBE_DY) = -0x20;
     I32(PROBE_H) = 0x20;
@@ -1212,7 +1212,7 @@ void type_34_update(uint32_t obj)
 
 /* Type 0x35: an enemy shot by its aim's x, mirrored when it faces left, for 0x1F frames; four
    frames, two each. Touching X, it freezes him (his state 0x10). */
-void type_35_update(uint32_t obj)
+void object_35_penguin_breath(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;
@@ -1239,7 +1239,7 @@ void type_35_update(uint32_t obj)
 
 /* Type 0x33: as type 0x34, but bouncing: a hop up and forward, then it falls (the map's
    collision with gravity) until it lands and hops again, 4 up. It hurts X (2 units). */
-void type_33_update(uint32_t obj)
+void object_33_penguin_ice_bouncing(uint32_t obj)
 {
     I32(PROBE_DY) = -0x20;
     I32(PROBE_H) = 0x20;
@@ -1279,7 +1279,7 @@ void type_33_update(uint32_t obj)
    its heading, up to 0x20; its frame by its direction and facing (MISSILE_FRAMES). It spawns
    type 0x31 at its start. It hurts X (2 units). Its aim's x is its direction, its aim's y its
    speed, its steps its last direction. */
-void type_30_update(uint32_t obj)
+void object_30_octopus_missile(uint32_t obj)
 {
     int starting = !(U8(obj + OBJ_FLAGS) & ON_SCREEN);
     if (starting) {
@@ -1334,7 +1334,7 @@ void type_30_update(uint32_t obj)
    the rest as a fraction (1/256ths, carried in GRENADE_CARRY: a pixel more each time it
    overflows); then it falls (the map's collision with gravity), its x speed running down by
    0x10 a frame. Landing or hitting X it explodes (type 0x1F, its damage 4). Sound 0x41. */
-void type_14_update(uint32_t obj)
+void object_14_tortoise_grenade(uint32_t obj)
 {
     I32(PROBE_H) = 0x20;
     I32(PROBE_DY) = -0x20;
@@ -1412,7 +1412,7 @@ void type_14_update(uint32_t obj)
 }
 
 /* Type 0x24: falls 6 pixels a frame for 10 frames, flipping between two frames every two. */
-void type_24_update(uint32_t obj)
+void object_24_capsule_drop_2(uint32_t obj)
 {
     if (!(U8(obj + OBJ_FLAGS) & ON_SCREEN)) {
         U8(obj + OBJ_FLAGS) |= ON_SCREEN | IN_USE;

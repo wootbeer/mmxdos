@@ -6,9 +6,9 @@ extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern unsigned short camera_free;      /* (word) 0 while a fight holds the camera */
 extern unsigned short camera_sliding;   /* (word) set while it slides there */
-extern int light_next, crawler_set, probe_dy, probe_h, flash_type;
-extern unsigned char byte_29F1C9;
-extern char bospider_script[], data_288420[];
+extern int light_next, crawler_set, probe_dy, probe_h, scratch;
+extern unsigned char stages_done_high;
+extern char bospider_script[], boss_bar_frame[];
 extern unsigned short land_hit, camera_free_y;
 extern void palette_set_band(int band, int count, short set);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, short hits);
@@ -32,11 +32,11 @@ void enemy_78_bospider(struct object *obj)
         at[n] = &obj[n + 1];
     if (!me->flags.on_screen) {
         if (player.x > obj->range_left && (!camera_sliding)) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-            palette_set_band(type_bands[flash_type].first + 1, type_bands[flash_type].count + 1, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].first + 1, type_bands[scratch].count + 1, 3);
             object_reset(me, obj, 0x78, &stage_frames[crawler_set], 33);
-            FLAGS_LOW(me) |= 0x82;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_ON_SCREEN;
             me->state.all = 0;
             me->state.b.s15 = 1;
             me->weapon = 10;
@@ -46,7 +46,7 @@ void enemy_78_bospider(struct object *obj)
             me->facing.all = 0;
             for (n = 0; n < 8; n++) {
                 FLAGS(at[n]) = 0;
-                at[n]->flags.f15 = 1;
+                at[n]->flags.list_0 = 1;
                 at[n]->state.all = 0;
                 at[n]->facing.all = 0;
                 at[n]->y = obj->check_top + n * 16;
@@ -59,8 +59,8 @@ void enemy_78_bospider(struct object *obj)
             anim_run(bospider_script, obj);
             switch (anim_cmd) {
             case 1:
-                if (player.type == 3) {
-                    player.type = 13;
+                if (player.type == XT_PLAY) {
+                    player.type = XT_SHOW;
                     obj->anim_step++;
                     music_play(1, 0);
                 }
@@ -71,7 +71,7 @@ void enemy_78_bospider(struct object *obj)
                 me->steps = 0;
                 break;
             case 3:
-                player.type = 3;
+                player.type = XT_PLAY;
                 music_play(7, 0);
                 break;
             case 4:
@@ -118,14 +118,14 @@ void enemy_78_bospider(struct object *obj)
                 me->state.b.s0 = 0;
                 me->state.b.s15 = 1;
                 me->weapon = 0;
-                player.type = 3;
+                player.type = XT_PLAY;
             }
             if (me->hits > (short)32 && me->steps > (short)7) {
                 me->hits = 1;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             } else if (me->hits < (short)32) {
                 me->hits++;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             }
         } else if (me->state.b.s1) {
             me->steps++;
@@ -146,14 +146,14 @@ void enemy_78_bospider(struct object *obj)
                     spawner.facing.all = 0;
                     spawner.aim_y = 3;
                     spawner.aim_x = -2;
-                    object_spawn(&spawner, 98);
+                    object_spawn(&spawner, OBJ_BOSPIDER_CRAWLER);
                     spawner.aim_x = 2;
-                    object_spawn(&spawner, 98);
+                    object_spawn(&spawner, OBJ_BOSPIDER_CRAWLER);
                     spawner.aim_y = -3;
                     spawner.aim_x = -7;
-                    object_spawn(&spawner, 98);
+                    object_spawn(&spawner, OBJ_BOSPIDER_CRAWLER);
                     spawner.aim_x = 7;
-                    object_spawn(&spawner, 98);
+                    object_spawn(&spawner, OBJ_BOSPIDER_CRAWLER);
                 }
                 me->y -= 4;
                 object_set_frame(me, &stage_frames[crawler_set]);
@@ -191,14 +191,14 @@ void enemy_78_bospider(struct object *obj)
                     spawner.facing.all = 0;
                     spawner.aim_y = 3;
                     spawner.aim_x = -2;
-                    object_spawn(&spawner, 98);
+                    object_spawn(&spawner, OBJ_BOSPIDER_CRAWLER);
                     spawner.aim_x = 2;
-                    object_spawn(&spawner, 98);
+                    object_spawn(&spawner, OBJ_BOSPIDER_CRAWLER);
                     spawner.aim_y = -3;
                     spawner.aim_x = -7;
-                    object_spawn(&spawner, 98);
+                    object_spawn(&spawner, OBJ_BOSPIDER_CRAWLER);
                     spawner.aim_x = 7;
-                    object_spawn(&spawner, 98);
+                    object_spawn(&spawner, OBJ_BOSPIDER_CRAWLER);
                 } else if (me->timer > (short)15)
                     me->state.b.s14 = 0;
                 land_hit = 0;
@@ -235,12 +235,12 @@ void enemy_78_bospider(struct object *obj)
                 object_set_frame(me, &stage_frames[(me->steps >> 1 & 3) + crawler_set]);
             else
                 object_set_frame(me, &stage_frames[crawler_set]);
-            if ((!me->state.b.s14) && (!((unsigned short)(land_hit & 4))) && me->timer > (short)0xFF
+            if ((!me->state.b.s14) && (!((unsigned short)(land_hit & MET_FLOOR))) && me->timer > (short)0xFF
                     && (!((unsigned char)(rand() & 0x3F)))) {
                 me->state.b.s14 = 1;
                 me->timer = 0;
             }
-            if ((unsigned short)(land_hit & 4)) {
+            if ((unsigned short)(land_hit & MET_FLOOR)) {
                 me->state.all &= ~0x8010;
                 me->state.b.s15 = 1;
                 me->weapon = 10;
@@ -276,12 +276,12 @@ void enemy_78_bospider(struct object *obj)
         }
         me->timer++;
         if (me->hits <= (short)32)
-            meter_draw(0x12C, 56, me->hits, 32, data_288420);
+            meter_draw(0x12C, 56, me->hits, 32, boss_bar_frame);
         object_flash(me);
         object_hurt_player(me);
-    } else if (!me->flags.f4) {
+    } else if (!me->flags.spent) {
         me->wreck_time = 0;
-        me->flags.f4 = 1;
+        me->flags.spent = 1;
         for (n = 0; n < 8; n++)
             FLAGS(at[n]) = 0;
         music_set_volume(0, 0x3E8);
@@ -291,11 +291,11 @@ void enemy_78_bospider(struct object *obj)
         else if (me->wreck_time > 47) {
             light_next = (79 - me->wreck_time >> 1) + 32;
             if (me->wreck_time == 56)
-                sound_play(0x73);
+                sound_play(SND_BIG_EXPLOSION);
         } else {
             spawner.x = me->x + ((rand() & 0x7F) - 64);
             spawner.y = me->y + ((rand() & 0x3F) - 32);
-            object_spawn(&spawner, 0);
+            object_spawn(&spawner, OBJ_EXPLOSION);
         }
         me->wreck_time++;
     } else if (me->wreck_time < 0x80) {
@@ -307,8 +307,8 @@ void enemy_78_bospider(struct object *obj)
             FLAGS(&obj[n]) = 0;
             obj[n].state.all = 0;
         }
-        byte_29F1C9 |= 2;
-        player.type = 14;
+        stages_done_high |= 2;
+        player.type = XT_WIN;
         player.anim_step = 0;
     }
 }

@@ -11,7 +11,7 @@ void enemy_6C_eagle_wind(struct object *obj)
     long timer;
 
     if (!obj->flags.on_screen) {
-        FLAGS_LOW(obj) |= 0xC8;
+        FLAGS_LOW(obj) |= F_DRAWN | F_IN_USE | F_ON_SCREEN;
         obj->timer = 0;
         obj->steps = 0;
         sound_play((short)99);
@@ -30,15 +30,15 @@ void enemy_6C_eagle_wind(struct object *obj)
             sprite_list_2(camera_x, camera_y, &spawner, spawner.frame);
         for (i = 0; i < obj->steps; i++) {
             object_set_frame(&spawner, &stage_frames[egg_set + 21 + (timer + 1)]);
-            if (!player.state.b.s5) {
+            if (!player.state.x.pulled) {
                 if (player.x >= spawner.left) {
                     if (player.x <= spawner.right) {
                         if (player.y >= spawner.top) {
                             player.speed_x += (obj->facing.b.left) ? (-3) : (3);
-                            player.state.b.s5 = 1;
+                            player.state.x.pulled = 1;
                         } else {
                             player.speed_x += (obj->facing.b.left) ? (-1) : (1);
-                            player.state.b.s5 = 1;
+                            player.state.x.pulled = 1;
                         }
                     }
                 }

@@ -71,7 +71,7 @@ void enemy_35_crag_man(uint32_t obj)
                 U8(obj + OBJ_FACING) = 0;
             else
                 U8(obj + OBJ_FACING) = 0x80;
-            e_anim_run(0x13FF60, obj);
+            e_anim_run(CRAG_MAN_SCRIPT, obj);
             int32_t anim_cmd = U16(ANIM_CMD) - 1;
             if ((uint16_t)anim_cmd <= 3) {
                 switch ((uint16_t)anim_cmd) {
@@ -199,7 +199,7 @@ void enemy_36_planty(uint32_t obj)
             }
             U8(obj + OBJ_FLAGS) &= ~0x8A;
         } else {
-            e_anim_run(0x14017C, obj);
+            e_anim_run(PLANTY_SCRIPT, obj);
             object_set_frame(obj, U32(obj + OBJ_FRAME));
             int32_t anim_cmd = U16(ANIM_CMD) - 1;
             if ((uint16_t)anim_cmd <= 6) {
@@ -276,7 +276,7 @@ void enemy_36_planty(uint32_t obj)
                     planty_throw(obj, -8, -1, -7);
                     planty_throw(obj, 7, -4, -5);
                     planty_throw(obj, 11, 1, -8);
-                    anim_goto(0x14017C, obj, 0x8000);
+                    anim_goto(PLANTY_SCRIPT, obj, 0x8000);
                     goto L1;
                 }
                 case 6:
@@ -390,7 +390,7 @@ void enemy_54_lift_cannon(uint32_t obj)
             palette_set_band(U16(TYPE_BANDS + type * 4), U16(TYPE_BANDS + 2 + type * 4));
         }
         object_save_box(obj);
-        e_anim_run(0x1405C8, obj);
+        e_anim_run(LIFT_CANNON_SCRIPT, obj);
         if (I16(obj + OBJ_STEPS) <= 0 && !(U8(part1 + OBJ_STATE) & 4)) {
             U8(part1 + OBJ_STATE) &= ~1;
             if (U8(obj + OBJ_STATE) & 1) {
@@ -476,7 +476,7 @@ void enemy_55_heart_tank(uint32_t obj)
                 e_sound_play(34);
             } else if (I32(WEAPON) == 7) {
                 for (int32_t n = 0; n < 0x23D; n += OBJ_SIZE) {
-                    if (U8(PLAYER_SHOTS + OBJ_FLAGS + n) & 0x80 && (uint16_t)hitbox_collide(PLAYER_SHOTS + n, obj) != 0) {
+                    if (U8(PLAYER_SHOT_FLAGS + n) & 0x80 && (uint16_t)hitbox_collide(PLAYER_SHOTS + n, obj) != 0) {
                         I32(obj + OBJ_X) = I32(PLAYER_SHOTS + OBJ_X + n);
                         I32(obj + OBJ_Y) = I32(PLAYER_SHOTS + OBJ_Y + n);
                         object_set_frame(obj, U32(obj + OBJ_FRAME));
@@ -2430,7 +2430,7 @@ void enemy_5E_whirlpool(uint32_t obj)
                 I32(obj + OBJ_ANIM_STEP)++;
             }
         } else {
-            e_anim_run(0x140B3C, obj);
+            e_anim_run(WHIRLPOOL_SCRIPT, obj);
             int32_t anim_cmd = U16(ANIM_CMD);
             switch ((uint16_t)anim_cmd) {
             case 0:
@@ -2605,7 +2605,7 @@ void enemy_63_boss_bat(uint32_t obj)
                 if (!(U8(obj + OBJ_FLAGS) & 8))
                     U8(obj + OBJ_FLAGS) &= ~0x8A;
             } else {
-                e_anim_run(0x140C58, obj);
+                e_anim_run(BOSS_BAT_SCRIPT, obj);
                 int32_t anim_cmd = U16(ANIM_CMD);
                 switch ((uint16_t)anim_cmd) {
                 case 0:
@@ -2644,7 +2644,7 @@ void enemy_63_boss_bat(uint32_t obj)
                 }
             }
             U8(obj + OBJ_STATE) &= ~3;
-            anim_goto(0x140C58, obj, 0x8001);
+            anim_goto(BOSS_BAT_SCRIPT, obj, 0x8001);
         }
     } else if ((uint16_t)spawn_in_view(obj) != 0) {
         int32_t type = I32(obj + OBJ_TYPE);
@@ -2683,7 +2683,7 @@ void enemy_64_sub_tank(uint32_t obj)
             e_sound_play(34);
         } else if (I32(WEAPON) == 7) {
             for (int32_t n = 0; n < 0x23D; n += OBJ_SIZE) {
-                if (U8(PLAYER_SHOTS + OBJ_FLAGS + n) & 0x80 && (uint16_t)hitbox_collide(PLAYER_SHOTS + n, obj) != 0) {
+                if (U8(PLAYER_SHOT_FLAGS + n) & 0x80 && (uint16_t)hitbox_collide(PLAYER_SHOTS + n, obj) != 0) {
                     I32(obj + OBJ_X) = I32(PLAYER_SHOTS + OBJ_X + n);
                     I32(obj + OBJ_Y) = I32(PLAYER_SHOTS + OBJ_Y + n);
                     object_set_frame(obj, U32(obj + OBJ_FRAME));
@@ -2904,7 +2904,7 @@ void enemy_69_cannon(uint32_t obj)
             }
             U8(obj + OBJ_FLAGS) &= ~2;
         } else {
-            e_anim_run(0x140DE4, obj);
+            e_anim_run(CANNON_SCRIPT, obj);
             int32_t anim_cmd = U16(ANIM_CMD);
             int32_t n = EFFECT_FRAMES + I32(CANNON_SET) * FRAME_SIZE;
             switch ((uint16_t)anim_cmd) {
@@ -2927,7 +2927,7 @@ void enemy_69_cannon(uint32_t obj)
                     I32(obj + OBJ_ANIM_STEP)++;
                     goto L1;
                 }
-                anim_goto(0x140DE4, obj, 0x8002);
+                anim_goto(CANNON_SCRIPT, obj, 0x8002);
                 goto L1;
             case 4:
                 I32(SPAWNER + OBJ_X) = I32(obj + OBJ_BOXES + 0x10);
@@ -2972,7 +2972,7 @@ void enemy_6A_airship(uint32_t obj)
     int32_t n = 0, random7 = 0, random9 = 0;
 
     if (U8(obj + OBJ_FLAGS) & 0x80) {
-        e_anim_run(0x140F3C, obj);
+        e_anim_run(AIRSHIP_SCRIPT, obj);
         int32_t anim_cmd = U16(ANIM_CMD) - 1;
         if ((uint16_t)anim_cmd <= 4) {
             switch ((uint16_t)anim_cmd) {
@@ -3176,7 +3176,7 @@ void enemy_6B_storm_eagle(uint32_t obj)
             I32(PUSH_X) = 0;
             I32(PUSH_Y) = 0;
             if (U8(obj + OBJ_STATE + 1) & 0x80) {
-                e_anim_run(0x140F98, obj);
+                e_anim_run(STORM_EAGLE_SCRIPT, obj);
                 int32_t anim_cmd = U16(ANIM_CMD) - 1;
                 if ((uint16_t)anim_cmd <= 11) {
                     switch ((uint16_t)anim_cmd) {
@@ -3238,7 +3238,7 @@ L3:;
                             n = 0x8001;
 L5:;
 L6:;
-                            anim_call(0x140F98, obj, n);
+                            anim_call(STORM_EAGLE_SCRIPT, obj, n);
                         }
 L2:;
                         if (I16(obj + OBJ_TIMER) >= 12)
@@ -3561,7 +3561,7 @@ L10:;
             U8(obj + OBJ_STATE + 1) |= 0x80;
 L7:;
             if (I16(obj + OBJ_HITS) <= 32)
-                meter_draw(0x12C, 56, I16(obj + OBJ_HITS), 32, 0x288420);
+                meter_draw(0x12C, 56, I16(obj + OBJ_HITS), 32, BOSS_BAR_FRAME);
             e_object_flash(obj);
             object_hurt_player(obj);
             return;
@@ -3621,7 +3621,7 @@ L7:;
         I32(I32(STAGE_SCROLL) + 0x1C) = I32(ROOM_RIGHT);
         U16(CAMERA_FREE) = 1;
         U16(CAMERA_FREE_Y) = 1;
-        U8(STAGES_DONE + 2) |= 1;
+        U8(STAGES_DONE_HIGH + 1) |= 1;
         U8(part2 + OBJ_FLAGS) |= 0x10;
         U8(GAME_FLAGS) |= 2;
         I32(RESTART_X) = I32(part3 + OBJ_SPAWN_X) - 8;
@@ -3723,7 +3723,7 @@ void enemy_6C_eagle_wind(uint32_t obj)
 /* brings the camera to Storm Eagle's arena, holding X */
 void enemy_6E_eagle_arena(uint32_t obj)
 {
-    e_anim_run(0x14116C, obj);
+    e_anim_run(EAGLE_ARENA_SCRIPT, obj);
     int32_t anim_cmd = U16(ANIM_CMD);
     switch ((uint16_t)anim_cmd) {
     case 0:
@@ -3746,7 +3746,7 @@ void enemy_6E_eagle_arena(uint32_t obj)
                 U16(CAMERA_SLIDING_Y) = 1;
                 I32(CAMERA_TARGET_Y) = I32(obj + OBJ_CHECK_TOP);
             } else {
-                if (I32(PLAYER + OBJ_X) < I32(obj + OBJ_SPAWN_X) || I32(STAGE) <= 8 || U8(STAGES_DONE + 2) & 1)
+                if (I32(PLAYER + OBJ_X) < I32(obj + OBJ_SPAWN_X) || I32(STAGE) <= 8 || U8(STAGES_DONE_HIGH + 1) & 1)
                     return;
                 U16(CAMERA_FREE) = 0;
                 U16(CAMERA_SLIDING) = 1;
@@ -3780,7 +3780,7 @@ void enemy_6D_airship_door(uint32_t obj)
 
     if (U8(obj + OBJ_FLAGS) & 0x80) {
         object_save_box(obj);
-        e_anim_run(0x1411A4, obj);
+        e_anim_run(AIRSHIP_DOOR_SCRIPT, obj);
         int32_t anim_cmd = U16(ANIM_CMD) - 1;
         if ((uint16_t)anim_cmd <= 10) {
             switch ((uint16_t)anim_cmd) {
@@ -3896,12 +3896,12 @@ void slimer_draw(uint32_t obj)
     I32(obj + OBJ_X) = I32(part4 + OBJ_BOXES + 0x10);
     I32(obj + OBJ_Y) = I32(part4 + OBJ_BOXES + 0x14);
     if (!(U8(obj + OBJ_STATE) & 2) || I32(part4 + OBJ_X) != I32(obj + OBJ_SPAWN_X))
-        I32(obj + OBJ_Y) += I32(0x1416FC + (((I32(FRAME_COUNT) >> 1) & 7) << 2));
+        I32(obj + OBJ_Y) += I32(SLIMER_BOB + (((I32(FRAME_COUNT) >> 1) & 7) << 2));
     object_set_frame(obj, EFFECT_FRAMES + I32(SLIMER_SET) * FRAME_SIZE);
     if (I16(part1 + OBJ_STEPS) >= 12)
         U16(part1 + OBJ_TIMER) = 0;
     else
-        U16(part1 + OBJ_TIMER) = U16(0x14171C + (I16(part1 + OBJ_STEPS) >> 1) * 4);
+        U16(part1 + OBJ_TIMER) = U16(SLIMER_ARM_FRAMES + (I16(part1 + OBJ_STEPS) >> 1) * 4);
     object_spawn_at(part1, obj, 0, 0, EFFECT_FRAMES + (I32(SLIMER_SET) + I16(part1 + OBJ_TIMER) + 1) * FRAME_SIZE);
     object_spawn_at(part2, obj, 0, 0, EFFECT_FRAMES + (I16(part2 + OBJ_TIMER) + I32(SLIMER_SET) + 5) * FRAME_SIZE);
     object_spawn_at(part3, obj, 0, 0, EFFECT_FRAMES + (I16(part3 + OBJ_TIMER) + I32(SLIMER_SET) + 5) * FRAME_SIZE);
@@ -3966,7 +3966,7 @@ void enemy_70_thunder_slimer(uint32_t obj)
             }
         } else {
             if (U8(obj + OBJ_STATE + 1) & 0x80) {
-                e_anim_run(0x141528, obj);
+                e_anim_run(THUNDER_SLIMER_SCRIPT, obj);
                 int32_t anim_cmd = U16(ANIM_CMD) - 1;
                 if ((uint16_t)anim_cmd <= 8) {
                     switch ((uint16_t)anim_cmd) {
@@ -3986,7 +3986,7 @@ void enemy_70_thunder_slimer(uint32_t obj)
                             n = 0x8002;
                         } else
                             n = 0x8001;
-                        anim_call(0x141528, obj, n);
+                        anim_call(THUNDER_SLIMER_SCRIPT, obj, n);
                         goto L1;
                     }
                     case 1:
@@ -4399,7 +4399,7 @@ L2:;
             }
         } else {
             if (U8(obj + OBJ_STATE + 1) & 0x80) {
-                e_anim_run(0x141744, obj);
+                e_anim_run(SPARK_MANDRILL_SCRIPT, obj);
                 int32_t anim_cmd = U16(ANIM_CMD) - 1;
                 if ((uint16_t)anim_cmd <= 14) {
                     switch ((uint16_t)anim_cmd) {
@@ -4463,7 +4463,7 @@ L2:;
                         }
                         n5 = 0x8003;
 L6:;
-                        anim_call(0x141744, obj, n5);
+                        anim_call(SPARK_MANDRILL_SCRIPT, obj, n5);
                         goto L3;
                     }
                     case 5:
@@ -4753,7 +4753,7 @@ L14:;
                     if (I16(obj + OBJ_STEPS) >= 64) {
                         U8(obj + OBJ_STATE + 1) &= ~0xC4;
                         U8(obj + OBJ_STATE + 1) |= 0xC0;
-                        anim_goto(0x141744, obj, 0x8007);
+                        anim_goto(SPARK_MANDRILL_SCRIPT, obj, 0x8007);
                         U16(obj + OBJ_GIVE) = 1;
                         goto L8;
                     }
@@ -4893,7 +4893,7 @@ L21:;
             object_set_frame(obj, frame);
 L8:;
             if (I16(obj + OBJ_HITS) <= 32)
-                meter_draw(0x12C, 56, I16(obj + OBJ_HITS), 32, 0x288420);
+                meter_draw(0x12C, 56, I16(obj + OBJ_HITS), 32, BOSS_BAR_FRAME);
             if (!(U8(obj + OBJ_STATE + 1) & 4))
                 e_object_flash(obj);
             object_hurt_player(obj);
@@ -4943,7 +4943,7 @@ L1:;
                     I32(PLAYER + OBJ_SPEED_X) = 0;
                     I32(PLAYER + OBJ_SPEED_Y) = -6;
                     I32(PLAYER + OBJ_Y) -= 12;
-                    object_set_frame(PLAYER, 0x2920E0);
+                    object_set_frame(PLAYER, X_FRAME_75);
                     U16(X_POSED) = 1;
                     goto L27;
                 }
@@ -5185,7 +5185,7 @@ void enemy_73_sigma_door(uint32_t obj)
     int32_t n3 = 0, check_left = 0, got5 = 0;
 
     if (U8(obj + OBJ_FLAGS) & 0x80) {
-        e_anim_run(0x141A04, obj);
+        e_anim_run(SIGMA_DOOR_SCRIPT, obj);
         int32_t anim_cmd = U16(ANIM_CMD) - 1;
         if ((uint16_t)anim_cmd <= 13) {
             switch ((uint16_t)anim_cmd) {
@@ -5341,11 +5341,11 @@ void enemy_74_zero_leaves(uint32_t obj)
                 U8(part1 + OBJ_STATE) &= ~2;
                 U8(obj + OBJ_FLAGS) &= ~8;
                 U8(part2 + OBJ_FLAGS) &= ~8;
-                U8(STAGES_DONE + 1) |= 0x20;
+                U8(STAGES_DONE_HIGH) |= 0x20;
                 I32(PLAYER) = 3;
             }
         } else {
-            e_anim_run(0x141DAC, obj);
+            e_anim_run(ZERO_LEAVES_SCRIPT, obj);
             int32_t anim_cmd = U16(ANIM_CMD);
             switch ((uint16_t)anim_cmd) {
             case 0:
@@ -5384,7 +5384,7 @@ void enemy_74_zero_leaves(uint32_t obj)
                 break;
             }
         }
-    } else if (I32(PLAYER) == 2 && !(U8(STAGES_DONE + 1) & 0x20)) {
+    } else if (I32(PLAYER) == 2 && !(U8(STAGES_DONE_HIGH) & 0x20)) {
         int32_t type = I32(obj + OBJ_TYPE);
         I32(PALETTE_TYPE) = type;
         palette_set_band(U16(TYPE_BANDS + type * 4), U16(TYPE_BANDS + 2 + type * 4));
@@ -5475,7 +5475,7 @@ void enemy_75_vile_runs(uint32_t obj)
 L1:;
             e_sound_play(n2);
         } else {
-            e_anim_run(0x141E08, obj);
+            e_anim_run(VILE_RUNS_SCRIPT, obj);
             int32_t anim_cmd = U16(ANIM_CMD) - 1;
             if ((uint16_t)anim_cmd <= 8) {
                 switch ((uint16_t)anim_cmd) {
@@ -5562,7 +5562,7 @@ L1:;
                 object_set_frame(obj, n3);
             }
         }
-    } else if (!(U8(STAGES_DONE + 1) & 0x40)) {
+    } else if (!(U8(STAGES_DONE_HIGH) & 0x40)) {
         int32_t player_x = I32(PLAYER + OBJ_X);
         if (player_x >= I32(obj + OBJ_CHECK_LEFT) && player_x <= I32(obj + OBJ_CHECK_RIGHT)) {
             int32_t player_y = I32(PLAYER + OBJ_Y);
@@ -5642,7 +5642,7 @@ void enemy_76_vile(uint32_t obj)
     I32(PUSH_X) = 0;
     I32(PUSH_Y) = 0;
     if (!(U8(part3 + OBJ_FLAGS) & 0x80) && !(U8(part1 + OBJ_FLAGS) & 0x80)) {
-        if (!(U8(STAGES_DONE + 1) & 0x80) && I32(obj + OBJ_CHECK_LEFT) + 24 <= I32(PLAYER + OBJ_X) && I32(PLAYER + OBJ_X) <= I32(obj + OBJ_CHECK_RIGHT)) {
+        if (!(U8(STAGES_DONE_HIGH) & 0x80) && I32(obj + OBJ_CHECK_LEFT) + 24 <= I32(PLAYER + OBJ_X) && I32(PLAYER + OBJ_X) <= I32(obj + OBJ_CHECK_RIGHT)) {
             int32_t player_y = I32(PLAYER + OBJ_Y);
             if (player_y >= I32(obj + OBJ_CHECK_TOP) && player_y <= I32(obj + OBJ_CHECK_BOTTOM)) {
                 int32_t type = I32(obj + OBJ_TYPE);
@@ -5652,7 +5652,7 @@ void enemy_76_vile(uint32_t obj)
                 palette_set_band(U16(TYPE_BANDS + palette_type * 4) + 1, U16(TYPE_BANDS + 2 + palette_type * 4) - 1);
                 int32_t palette_type2 = I32(PALETTE_TYPE);
                 palette_set_band(U16(TYPE_BANDS + palette_type2 * 4) - 1, U16(TYPE_BANDS + 2 + palette_type2 * 4) + 2);
-                if (U8(STAGES_DONE + 1) & 0x40) {
+                if (U8(STAGES_DONE_HIGH) & 0x40) {
                     U8(part3 + OBJ_FLAGS) &= ~0x80;
                     U8(part3 + OBJ_STATE) &= ~0x20;
                     object_reset(part1, obj, 0x76, EFFECT_FRAMES + I32(VILE_SET) * FRAME_SIZE, 33);
@@ -5703,7 +5703,7 @@ void enemy_76_vile(uint32_t obj)
                 goto L1;
             }
         }
-        if (U8(STAGES_DONE + 1) & 0x80 && I32(STAGE_PART) <= 1 && I32(obj + OBJ_CHECK_LEFT) + 24 <= I32(PLAYER + OBJ_X) && I32(PLAYER + OBJ_X) <= I32(obj + OBJ_CHECK_RIGHT)) {
+        if (U8(STAGES_DONE_HIGH) & 0x80 && I32(STAGE_PART) <= 1 && I32(obj + OBJ_CHECK_LEFT) + 24 <= I32(PLAYER + OBJ_X) && I32(PLAYER + OBJ_X) <= I32(obj + OBJ_CHECK_RIGHT)) {
             int32_t player_y2 = I32(PLAYER + OBJ_Y);
             if (player_y2 >= I32(obj + OBJ_CHECK_TOP) && player_y2 <= I32(obj + OBJ_CHECK_BOTTOM)) {
                 I32(STAGE_PART) = 1;
@@ -5911,7 +5911,7 @@ L5:;
                                     goto L2;
                                 }
                                 if (!(U8(part3 + 0x80) & 0x20)) {
-                                    e_anim_run(0x142100, obj);
+                                    e_anim_run(VILE_SCRIPT, obj);
                                     int32_t anim_cmd = U16(ANIM_CMD) - 1;
                                     if ((uint16_t)anim_cmd > 18) {
                                         palette_type3 = part1;
@@ -6192,7 +6192,7 @@ L5:;
                                         U8(PLAYER_STATUS) &= ~0x20;
                                         U16(HURT_TIME) = 0;
                                         U16(X_POSED) = 1;
-                                        object_set_frame(PLAYER, 0x292298);
+                                        object_set_frame(PLAYER, X_FRAME_80);
                                         U8(PLAYER_HIT_SIDE) |= 1;
                                         vile_net(0, -10);
                                         vile_net(-7, -7);
@@ -6214,8 +6214,8 @@ L5:;
                                         U16(part1 + OBJ_WEAPON) = 3;
                                         U16(part1 + OBJ_DAMAGE) = 8;
                                         U8(part1 + OBJ_FACING) = 0x80;
-                                        U8(STAGES_DONE + 1) |= 0x40;
-                                        anim_goto(0x1423BE, obj, 0x8000);
+                                        U8(STAGES_DONE_HIGH) |= 0x40;
+                                        anim_goto(VILE_SCRIPT2, obj, 0x8000);
                                         break;
                                     case 19:
                                         goto L16;
@@ -6580,7 +6580,7 @@ L33:;
             palette_type3 = part1;
             goto L38;
         }
-        e_anim_run(0x1423BE, obj);
+        e_anim_run(VILE_SCRIPT2, obj);
         int32_t anim_cmd2 = U16(ANIM_CMD) - 1;
         if ((uint16_t)anim_cmd2 > 9) {
             palette_type3 = part1;
@@ -6690,7 +6690,7 @@ L25:;
         }
         n19 = 0x8005;
 L40:;
-        anim_call(0x1423BE, obj, n19);
+        anim_call(VILE_SCRIPT2, obj, n19);
         goto L38;
 L24:;
         I32(PLAYER) = 3;
@@ -6975,7 +6975,7 @@ L42:;
             }
         }
         if (I16(palette_type3 + OBJ_HITS) <= 32)
-            meter_draw(0x12C, 56, I16(palette_type3 + OBJ_HITS), 32, 0x288420);
+            meter_draw(0x12C, 56, I16(palette_type3 + OBJ_HITS), 32, BOSS_BAR_FRAME);
         e_object_flash(palette_type3);
         object_hurt_player(palette_type3);
 L37:;
@@ -7008,7 +7008,7 @@ void enemy_77_zero_dies(uint32_t obj)
     int32_t n = 0, zero_set = 0;
 
     if (U8(obj + OBJ_FLAGS) & 0x80) {
-        e_anim_run(0x142588, obj);
+        e_anim_run(ZERO_DIES_SCRIPT, obj);
         int32_t anim_cmd = U16(ANIM_CMD);
         switch ((uint16_t)anim_cmd) {
         case 0:
@@ -7030,7 +7030,7 @@ void enemy_77_zero_dies(uint32_t obj)
         }
         case 2: {
             if (!U16(X_POSED) && !(U8(PLAYER + 0x80) & 0x1F)) {
-                object_set_frame(PLAYER, 0x292138);
+                object_set_frame(PLAYER, X_FRAME_76);
                 U16(X_POSED) = 1;
             }
             uint32_t said = ASM(0x015248 /* dialog_run */, I16(ANIM_PART), U16(ANIM_FRAME));
@@ -7061,7 +7061,7 @@ void enemy_77_zero_dies(uint32_t obj)
                                 U16(obj + OBJ_STATE) = 0;
                                 I32(PLAYER) = 3;
                                 U16(X_POSED) = 0;
-                                U8(STAGES_DONE + 1) |= 0x80;
+                                U8(STAGES_DONE_HIGH) |= 0x80;
                                 e_music_play(0, 0);
                                 goto L1;
                             }
@@ -7081,7 +7081,7 @@ void enemy_77_zero_dies(uint32_t obj)
         }
         object_set_frame(obj, n);
 L1:;
-    } else if (!(U8(STAGES_DONE + 1) & 0x80)) {
+    } else if (!(U8(STAGES_DONE_HIGH) & 0x80)) {
         int32_t type = I32(obj + OBJ_TYPE);
         I32(PALETTE_TYPE) = type;
         palette_set_band(U16(TYPE_BANDS + type * 4), U16(TYPE_BANDS + 2 + type * 4));
@@ -7126,7 +7126,7 @@ void enemy_78_bospider(uint32_t obj)
                             i++;
                             part_ += OBJ_SIZE;
                         }
-                        U8(STAGES_DONE + 1) |= 2;
+                        U8(STAGES_DONE_HIGH) |= 2;
                         I32(PLAYER) = 14;
                         I32(PLAYER + OBJ_ANIM_STEP) = 0;
                         { FREE(FRAME); return; }
@@ -7156,7 +7156,7 @@ void enemy_78_bospider(uint32_t obj)
             }
         } else {
             if (U8(obj + OBJ_STATE + 1) & 0x80) {
-                e_anim_run(0x1425E4, obj);
+                e_anim_run(BOSPIDER_SCRIPT, obj);
                 int32_t anim_cmd = U16(ANIM_CMD) - 1;
                 if ((uint16_t)anim_cmd <= 8) {
                     switch ((uint16_t)anim_cmd) {
@@ -7184,7 +7184,7 @@ void enemy_78_bospider(uint32_t obj)
                         goto L3;
                     case 4:
                         if (I16(obj + OBJ_TIMER) > 0xFF && !(ASM0(0x072981 /* rand */) & 7)) {
-                            anim_goto(0x1425E4, obj, 0x8000);
+                            anim_goto(BOSPIDER_SCRIPT, obj, 0x8000);
                             goto L1;
                         }
                         goto L1;
@@ -7439,7 +7439,7 @@ L8:;
 L4:;
             U16(obj + OBJ_TIMER)++;
             if (I16(obj + OBJ_HITS) <= 32)
-                meter_draw(0x12C, 56, I16(obj + OBJ_HITS), 32, 0x288420);
+                meter_draw(0x12C, 56, I16(obj + OBJ_HITS), 32, BOSS_BAR_FRAME);
             e_object_flash(obj);
             object_hurt_player(obj);
         }
@@ -7520,7 +7520,7 @@ void enemy_79_rangda_bangda(uint32_t obj)
     uint32_t part3 = obj + 3 * OBJ_SIZE;
     uint32_t at = LOCALS(FRAME);
     memset(M + at, 0, FRAME);
-    int32_t n5 = 0, random3 = 0, n6 = 0, n7 = 0, n8 = 0, anim_frame = 0, eyeboss_set = 0, eyeboss_set2 = 0;
+    int32_t n5 = 0, random3 = 0, n6 = 0, n7 = 0, n8 = 0, anim_arg_4 = 0, eyeboss_set = 0, eyeboss_set2 = 0;
     int32_t n10 = 0, n11 = 0, eyeboss_set3 = 0, n13 = 0;
     uint32_t part_n17 = 0, part_n24 = 0;
 
@@ -7549,7 +7549,7 @@ void enemy_79_rangda_bangda(uint32_t obj)
                     if (I32(obj + 0xF) >= 0x80) {
                         I32(LIGHT_NEXT) = 15;
                         U16(obj + OBJ_FLAGS) = 0;
-                        U8(STAGES_DONE + 1) |= 4;
+                        U8(STAGES_DONE_HIGH) |= 4;
                         I32(PLAYER) = 14;
                         I32(PLAYER + OBJ_ANIM_STEP) = 0;
                         { FREE(FRAME); return; }
@@ -7596,7 +7596,7 @@ void enemy_79_rangda_bangda(uint32_t obj)
                 U8(obj + OBJ_STATE) = 0;
                 U8(obj + OBJ_STATE + 1) &= 0x40;
                 U8(obj + OBJ_STATE + 1) |= 0x80;
-                anim_goto(0x1426D0, obj, 0x8007);
+                anim_goto(RANGDA_BANGDA_SCRIPT, obj, 0x8007);
             }
             uint32_t part_n3 = U32(at + 0x10);
             if (I16(part_n3 + OBJ_HITS) <= 0 && U8(part_n3 + OBJ_FLAGS) & 0x20 && !(U8(part_n3 + OBJ_FLAGS) & 0x10)) {
@@ -7613,7 +7613,7 @@ void enemy_79_rangda_bangda(uint32_t obj)
                 U8(obj + OBJ_STATE) = 0;
                 U8(obj + OBJ_STATE + 1) &= 0x40;
                 U8(obj + OBJ_STATE + 1) |= 0x80;
-                anim_goto(0x1426D0, obj, 0x8000);
+                anim_goto(RANGDA_BANGDA_SCRIPT, obj, 0x8000);
             }
             uint32_t part_n5 = U32(at + 0x14);
             if (I16(part_n5 + OBJ_HITS) <= 0 && U8(part_n5 + OBJ_FLAGS) & 0x20 && !(U8(part_n5 + OBJ_FLAGS) & 0x10)) {
@@ -7630,10 +7630,10 @@ void enemy_79_rangda_bangda(uint32_t obj)
                 U8(obj + OBJ_STATE) = 0;
                 U8(obj + OBJ_STATE + 1) &= 0x40;
                 U8(obj + OBJ_STATE + 1) |= 0x80;
-                anim_goto(0x1426D0, obj, 0x8000);
+                anim_goto(RANGDA_BANGDA_SCRIPT, obj, 0x8000);
             }
             if (U8(obj + OBJ_STATE + 1) & 0x80) {
-                e_anim_run(0x1426D0, obj);
+                e_anim_run(RANGDA_BANGDA_SCRIPT, obj);
                 int32_t anim_cmd = U16(ANIM_CMD) - 1;
                 if ((uint16_t)anim_cmd <= 13) {
                     switch ((uint16_t)anim_cmd) {
@@ -7680,7 +7680,7 @@ void enemy_79_rangda_bangda(uint32_t obj)
                                 n6 = 0x8002;
                         } else
                             n6 = 0x8001;
-                        anim_call(0x1426D0, obj, n6);
+                        anim_call(RANGDA_BANGDA_SCRIPT, obj, n6);
                         goto L4;
                     case 5: {
                         U16(obj + OBJ_STATE) &= ~0x8004;
@@ -7720,7 +7720,7 @@ void enemy_79_rangda_bangda(uint32_t obj)
                         object_aim_at(I32(at + I16(obj + OBJ_TIMER) * 4 + 0x10), (I16(ANIM_PART) & random5) - I16(ANIM_FRAME) + I32(PLAYER + OBJ_X), n9, (int16_t)anim_dx);
                         uint32_t part_n8 = U32(at + I16(obj + OBJ_TIMER) * 4 + 0x10);
                         U16(part_n8 + OBJ_TIMER) = U16(part_n8 + OBJ_STEPS);
-                        anim_frame = I16(ANIM_DX + 2);
+                        anim_arg_4 = I16(ANIM_ARG_4);
                         break;
                     }
                     case 8: {
@@ -7743,7 +7743,7 @@ void enemy_79_rangda_bangda(uint32_t obj)
 L6:;
                         U16(I32(at + I16(obj + OBJ_TIMER) * 4 + 0x10) + OBJ_STEPS) = dir & 0xF;
                         U16(I32(at + I16(obj + OBJ_TIMER) * 4 + 0x10) + OBJ_TIMER) = U16(ANIM_PART);
-                        anim_frame = I16(ANIM_FRAME);
+                        anim_arg_4 = I16(ANIM_FRAME);
                         break;
                     }
                     case 9:
@@ -7787,14 +7787,14 @@ L6:;
                     }
                     case 13:
                         if (I16(I32(at + 0x10) + OBJ_HITS) <= 0 && I16(I32(at + 0x14) + OBJ_HITS) <= 0) {
-                            anim_goto(0x1426D0, obj, 0x8006);
+                            anim_goto(RANGDA_BANGDA_SCRIPT, obj, 0x8006);
                             goto L4;
                         }
                         U8(obj + OBJ_STATE + 1) &= ~0x84;
                         U8(obj + OBJ_STATE + 1) |= 4;
                         goto L3;
                     }
-                    I32(I32(at + I16(obj + OBJ_TIMER) * 4 + 0x10) + 0xF) = anim_frame;
+                    I32(I32(at + I16(obj + OBJ_TIMER) * 4 + 0x10) + 0xF) = anim_arg_4;
                     goto L1;
 L5:;
                     object_set_frame(n7, n8);
@@ -8071,7 +8071,7 @@ L15:;
                         int32_t steps = U16(part_n37 + OBJ_STEPS);
                         int32_t n16 = I32(AIM_DIRECTIONS + (int16_t)steps * 8);
                         I32(SPAWNER + OBJ_AIM_X) = n16 + n16 * 4;
-                        int32_t n17 = I32(AIM_DIRECTIONS + 4 + (int16_t)steps * 8);
+                        int32_t n17 = I32(AIM_DIRECTIONS_Y + (int16_t)steps * 8);
                         I32(SPAWNER + OBJ_AIM_Y) = n17 + n17 * 4;
                         object_spawn(SPAWNER, 99);
                         uint32_t part_n38 = U32(at + I16(obj + OBJ_TIMER) * 4 + 0x10);
@@ -8125,7 +8125,7 @@ L8:;
                 U16(part_n40 + OBJ_HITS) = 0;
             int32_t n18 = I16(I32(at + 0x14) + OBJ_HITS) + (I16(obj + OBJ_HITS) + I16(I32(at + 0x10) + OBJ_HITS));
             if (n18 <= 32)
-                meter_draw(0x12C, 56, n18, 32, 0x288420);
+                meter_draw(0x12C, 56, n18, 32, BOSS_BAR_FRAME);
             rangda_flash(obj);
             rangda_flash(I32(at + 0x10));
             rangda_flash(I32(at + 0x14));
@@ -8241,7 +8241,7 @@ void enemy_7A_d_rex(uint32_t obj)
                             i++;
                             part_ += OBJ_SIZE;
                         }
-                        U8(STAGES_DONE + 1) |= 8;
+                        U8(STAGES_DONE_HIGH) |= 8;
                         I32(PLAYER) = 14;
                         I32(PLAYER + OBJ_ANIM_STEP) = 0;
                     } else {
@@ -8287,7 +8287,7 @@ void enemy_7A_d_rex(uint32_t obj)
             }
         } else {
             if (U8(obj + OBJ_STATE + 1) & 0x80) {
-                e_anim_run(0x14296C, obj);
+                e_anim_run(D_REX_SCRIPT, obj);
                 int32_t anim_cmd = U16(ANIM_CMD) - 1;
                 if ((uint16_t)anim_cmd <= 15) {
                     switch ((uint16_t)anim_cmd) {
@@ -8706,7 +8706,7 @@ L20:;
                             U16(obj + OBJ_STEPS) = 0;
                             n4 = 0x8006;
                         }
-                        anim_goto(0x14296C, obj, n4);
+                        anim_goto(D_REX_SCRIPT, obj, n4);
                         goto L9;
                     }
                     if (I32(obj + OBJ_CHECK_TOP) + 42 < I32(obj + OBJ_Y)) {
@@ -8854,7 +8854,7 @@ L9:;
             I32(part3 + OBJ_LAST_SPEED_X) = I32(part3 + OBJ_SPEED_X);
             U16(part2 + OBJ_TIMER)++;
             if (I16(obj + OBJ_HITS) <= 32)
-                meter_draw(0x12C, 56, I16(obj + OBJ_HITS), 32, 0x288420);
+                meter_draw(0x12C, 56, I16(obj + OBJ_HITS), 32, BOSS_BAR_FRAME);
             e_object_flash(obj);
             object_hurt_player(obj);
             if (I32(PLAYER + OBJ_BOTTOM) > I32(part3 + OBJ_TOP))
@@ -8918,7 +8918,7 @@ L9:;
                 I32(PLAYER + OBJ_SPEED_X) = 0;
                 I32(PLAYER + OBJ_SPEED_Y) = -6;
                 I32(PLAYER + OBJ_Y) -= 12;
-                object_set_frame(PLAYER, 0x2920E0);
+                object_set_frame(PLAYER, X_FRAME_75);
                 U16(X_POSED) = 1;
             }
         } else {
@@ -8955,7 +8955,7 @@ void enemy_7B_shaft_worm(uint32_t obj)
                 e_drop_item(part1);
                 U16(part1 + OBJ_FLAGS) = 0;
             } else {
-                e_anim_run(0x142B54, part1);
+                e_anim_run(WORM_SCRIPT, part1);
                 int32_t anim_cmd = U16(ANIM_CMD);
                 switch ((uint16_t)anim_cmd) {
                 case 0:
@@ -8977,7 +8977,7 @@ void enemy_7B_shaft_worm(uint32_t obj)
                 default:
                     goto L1;
                 }
-                anim_goto(0x142B54, part1, n);
+                anim_goto(WORM_SCRIPT, part1, n);
 L1:;
                 object_set_frame(part1, U32(part1 + OBJ_FRAME));
                 object_hurt_player(part1);

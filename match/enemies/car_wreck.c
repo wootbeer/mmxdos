@@ -56,7 +56,7 @@ void enemy_03_car_wreck(struct object *obj)
         return;
     }
     if (!part4->flags.on_screen) {
-        FLAGS_LOW(part4) |= 0x8B;
+        FLAGS_LOW(part4) |= F_SOLID | F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
         part4->type = 3;
         part4->hits = 3;
         part4->wreck_time = 0x384;
@@ -101,27 +101,27 @@ void enemy_03_car_wreck(struct object *obj)
         object_set_frame(part1, &stage_frames[debris_set + 7 + (part4->timer & 1)]);
         part4->wreck_time--;
     } else {
-        object_spawn(part4, 0);
+        object_spawn(part4, OBJ_EXPLOSION);
         drop_random_item(part4);
         part1->aim_x = ((long)rand()) % 21 - 10;
         part1->aim_y = -10;
-        object_spawn(part1, 3);
+        object_spawn(part1, OBJ_DEBRIS_FLICKERING);
         for (i = 0; i < 3; i++) {
             part8->x = rand() % 41 + part4->x - 20;
             part8->y = part4->y;
             part8->aim_x = ((long)rand()) % 21 - 10;
             part8->aim_y = -10;
             part8->frame = &stage_frames[debris_set + 31];
-            object_spawn(part8, 2);
+            object_spawn(part8, OBJ_DEBRIS_TURNING);
         }
         part8->aim_x = 0;
         part8->aim_y = -10;
         object_spawn_at(part8, part4, 0, 0, &stage_frames[debris_set + 11]);
-        object_spawn(part8, 1);
+        object_spawn(part8, OBJ_DEBRIS);
         obj->type = 1;
         if (obj->state.b.s2)
             obj->flags.in_use = 0;
-        FLAGS_LOW(part4) &= 0x74;
+        FLAGS_LOW(part4) &= ~(F_SOLID | F_SHOOTABLE | F_DRAWN | F_ON_SCREEN);
         part1->flags.drawn = 0;
         part8->flags.drawn = 0;
     }

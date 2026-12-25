@@ -40,7 +40,7 @@ extern int type_slots[];
 extern int start_x, beam_floor;         /* where X starts */
 extern int start_x_kept, beam_floor_kept;
 extern struct { int unknown_00[6], left, right; } *stage_scroll;
-extern short word_082AE4;
+extern short layer2_shown;
 extern int stages_done;                 /* a bit per boss beaten */
 extern int game_flags;
 extern int stage_part;                  /* the part of a fortress stage being loaded */
@@ -109,7 +109,7 @@ int stage_sigma3_part(void);
         enemies_most = enemy_count; \
     copy_layer(2, 1); \
     load_stage_map(stage "L2" part ".SCS", 2, 0); \
-    word_082AE4 = 1
+    layer2_shown = 1
 #define BANDS() \
     for (i = 0; i < (unsigned short)8; i++) \
         palette_set_band(i + 32, i, 2)
@@ -467,7 +467,7 @@ void stage_mammoth_maps(void)
     stage_scroll->right = 0x1d00;
     BANDS();
     START_BACK();
-    if (stages_done & 4)
+    if (stages_done & DONE(STAGE_CHILL_PENGUIN))
         map_copy_area(0, 0x300, 0x10, 0x10, 0, 0x200, 1);
 }
 
@@ -719,7 +719,7 @@ void stage_mandrill_maps(void)
     LAYERS_2("STG7", "");
     stage_scroll->right = 0x1c40;
     BANDS();
-    if (stages_done & 0x20)
+    if (stages_done & DONE(STAGE_STORM_EAGLE))
         map_copy_area(0, 0x200, 0x10, 0x10, 0, 0x100, 1);
     START_BACK();
 }
@@ -797,7 +797,7 @@ void stage_chameleon_maps(void)
     stage_scroll->right = 0x1e00;
     LAYERS_2("STG8", "");
     BANDS();
-    if (stages_done & 2) {
+    if (stages_done & DONE(STAGE_LAUNCH_OCTOPUS)) {
         map_copy_area(0x110, 0x200, 8, 3, 0x110, 0x1b0, 1);
         map_copy_area(0x110, 0x200, 8, 3, 0x110, 0x1b0, 2);
         map_copy_area(0x250, 0x200, 0xc, 3, 0x250, 0x1a0, 1);
@@ -900,11 +900,11 @@ int stage_sigma1_sprites(void)
     MUSIC(6, "OP_TALK.XMI");
     MUSIC(7, "OP_BOSS.XMI");
     MUSIC(4, "S_CLR.XMI");
-    if (!(game_flags & 6))
+    if (!(game_flags & (G_HALFWAY | G_AT_BOSS)))
         stage_part = 0;
-    else if (!(game_flags & 4) && !(stages_done & 0x8000))
+    else if (!(game_flags & G_AT_BOSS) && !(stages_done & DONE_ZERO_DIES))
         stage_part = 0;
-    else if (!(game_flags & 4))
+    else if (!(game_flags & G_AT_BOSS))
         stage_part = 1;
     else
         stage_part = 2;
@@ -1030,9 +1030,9 @@ int stage_sigma2_sprites(void)
     MUSIC(7, "OP_BOSS.XMI");
     MUSIC(4, "S_CLR.XMI");
     part = stage_part;
-    if (!(game_flags & 6))
+    if (!(game_flags & (G_HALFWAY | G_AT_BOSS)))
         stage_part = 0;
-    else if (!(game_flags & 4))
+    else if (!(game_flags & G_AT_BOSS))
         stage_part = part - 1;
     else
         stage_part = 2;
@@ -1130,9 +1130,9 @@ int stage_sigma3_sprites(void)
     MUSIC(7, "OP_BOSS.XMI");
     MUSIC(4, "S_CLR.XMI");
     part = stage_part;
-    if (!(game_flags & 6))
+    if (!(game_flags & (G_HALFWAY | G_AT_BOSS)))
         stage_part = 0;
-    else if (!(game_flags & 4))
+    else if (!(game_flags & G_AT_BOSS))
         stage_part = part - 1;
     else
         stage_part = 5;

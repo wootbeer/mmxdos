@@ -10,7 +10,7 @@ void enemy_58_blown_gate(struct object *obj)
 
     me = obj;
     if (!obj->flags.on_screen) {
-        if (me->flags.f4) {
+        if (me->flags.spent) {
             me->flags.on_screen = 1;
             me->timer = 96;
             me->steps = 0;
@@ -24,11 +24,11 @@ void enemy_58_blown_gate(struct object *obj)
         if (!(AS_INT(obj->steps) & 0x7)) {
             map_copy_area(me->range_left, me->check_top, 1, (me->steps >> 3) + 1, me->spawn_x - 8,
                     me->spawn_y - 16, 1);
-            object_spawn(&spawner, 8);
+            object_spawn(&spawner, OBJ_SHOT_STOPPED);
         } else {
             switch (((unsigned short)me->steps) & 7) {
             case 4:
-                object_spawn(&spawner, 0);
+                object_spawn(&spawner, OBJ_EXPLOSION);
                 break;
             }
         }

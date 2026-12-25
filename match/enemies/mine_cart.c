@@ -7,9 +7,9 @@ extern int shake;                       /* the screen shakes this many frames */
 extern int player_shots;                /* X's three shots */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern unsigned short screen_lit;       /* the picture is faded in */
-extern int probe_h, probe_dy, wisp_set, flash_type;
+extern int probe_h, probe_dy, wisp_set, scratch;
 extern unsigned short cart_rolling, land_hit;
-extern unsigned char byte_2AFAC7;
+extern unsigned char player_shot_flags;
 extern short object_despawn_off_x(struct object *obj, struct object *group);
 extern void object_save_box(struct object *obj);
 extern unsigned short layer_render(struct object *obj, int layer, int flags);
@@ -23,8 +23,8 @@ extern short spawn_in_view_x(struct object *spot, short again);
 /* the mine cart's sound, on and on while it rolls */
 void cart_sound_next(int sample)
 {
-    if (sound_effects_on && cart_sample < 8 && (player.type == 3 || player.type == 20))
-        sound_replay(sample, 82, cart_sound_next);
+    if (sound_effects_on && cart_sample < 8 && (player.type == XT_PLAY || player.type == XT_SCRIPTED))
+        sound_replay(sample, SND_CART, cart_sound_next);
     else
         cart_sample = 8;
 }
@@ -50,10 +50,10 @@ void enemy_40_mine_cart(struct object *obj)
         if (!me->flags.on_screen) {
             if ((short)0 != spawn_in_view_x(obj, 0) || obj->spawn_x < (short)0x1E0 && player.x < 0x1E0
                     && (!screen_lit)) {
-                flash_type = obj->type;
-                palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+                scratch = obj->type;
+                palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
                 object_reset(me, obj, 64, &stage_frames[wisp_set], 1);
-                FLAGS_LOW(me) |= 0x88;
+                FLAGS_LOW(me) |= F_DRAWN | F_ON_SCREEN;
                 me->state.all = 0;
                 me->state.b.s0 = 1;
                 me->speed_x = 0;
@@ -65,7 +65,7 @@ void enemy_40_mine_cart(struct object *obj)
                 me->damage = 0;
                 object_spawn_at(part1, me, 0, 0, &stage_frames[wisp_set + 2]);
                 part1->type = obj->type;
-                FLAGS_LOW(part1) |= 9;
+                FLAGS_LOW(part1) |= F_SOLID | F_DRAWN;
                 part1->state.all = 0;
                 part1->damage = 2;
             }
@@ -79,9 +79,9 @@ void enemy_40_mine_cart(struct object *obj)
                 land_hit = h9 = layer_render(me, 1, 1);
                 me->y += push_y;
                 object_set_frame(me, &stage_frames[wisp_set]);
-                if ((unsigned short)(land_hit & 0x4))
+                if ((unsigned short)(land_hit & MET_FLOOR))
                     me->state.b.s2 = 1;
-                if (part1->flags.f11) {
+                if (part1->flags.ridden) {
                     me->aim_x = 1;
                     *((unsigned char *)(&me->state)) &= ~3;
                     me->state.b.s1 = 1;
@@ -100,7 +100,7 @@ void enemy_40_mine_cart(struct object *obj)
                 land_hit = h9 = layer_render(me, 1, 1);
                 if (((unsigned char)(h9 & 4)) == 0 || me->state.b.s2 && me->aim_y < (unsigned short)0
                         && push_y >= 0) {
-                    if (((unsigned char)(land_hit & 0x4)) != 0) {
+                    if (((unsigned char)(land_hit & MET_FLOOR)) != 0) {
                         if (me->aim_y < (-3))
                             push_y = -4;
                         else
@@ -112,11 +112,11 @@ void enemy_40_mine_cart(struct object *obj)
                     cart_rolling = 0;
                 } else if (0x4 & AS_INT((*(unsigned char *)&land_hit))) {
                     if (!me->state.b.s2)
-                        object_spawn(me, 45);
+                        object_spawn(me, OBJ_CART_LANDING);
                     me->state.b.s2 = 1;
                     cart_rolling = 1;
                 }
-                if ((unsigned short)(land_hit & 0x18)) {
+                if ((unsigned short)(land_hit & MET_SIDE)) {
                     n9 = -me->last_speed_x;
                     me->speed_x = n9;
                     me->aim_x = -me->aim_x;
@@ -128,11 +128,11 @@ void enemy_40_mine_cart(struct object *obj)
                 me->steps++;
                 if (me->steps > (short)3)
                     me->steps = 0;
-                if ((!shake) && part1->flags.f11)
+                if ((!shake) && part1->flags.ridden)
                     shake = 15;
-                if ((unsigned short)(land_hit & 0x400))
+                if ((unsigned short)(land_hit & MET_PIT))
                     me->hits = 0;
-                if (part1->flags.f11) {
+                if (part1->flags.ridden) {
                     player.speed_y = push_y;
                     player_speed_limit[0] = -10;
                     player_speed_limit[1] = 10;
@@ -144,13 +144,13 @@ void enemy_40_mine_cart(struct object *obj)
             part1->speed_x = push_x;
             part1->speed_y = push_y;
             for (i = 0; (unsigned short)i < enemy_count; i++) {
-                if (enemies[(unsigned short)i].flags.f1) {
+                if (enemies[(unsigned short)i].flags.shootable) {
                     if (&enemies[(unsigned short)i] != obj
                             && 0 != hitbox_collide(&enemies[(unsigned short)i], part1))
                         enemies[(unsigned short)i].hits = 0;
                 }
             }
-            if (player.bottom >= part1->bottom && (weapon != 3 || (!(AS_INT(byte_2AFAC7) & 0x80))
+            if (player.bottom >= part1->bottom && (weapon != ROLLING_SHIELD || (!(AS_INT(player_shot_flags) & 0x80))
                     || player_shots != 15)) {
                 player.left -= 6;
                 player.right += 6;
@@ -160,14 +160,14 @@ void enemy_40_mine_cart(struct object *obj)
             }
         } else {
             cart_rolling = 0;
-            object_spawn(obj, 0);
-            FLAGS_LOW(obj) &= ~0x88;
+            object_spawn(obj, OBJ_EXPLOSION);
+            FLAGS_LOW(obj) &= ~(F_DRAWN | F_ON_SCREEN);
             me->state.all = 0;
             FLAGS(part1) = 0;
             part1->state.all = 0;
         }
         if (cart_rolling && cart_sample >= (short)8)
-            cart_sample = sound_play_then(82, cart_sound_next);
+            cart_sample = sound_play_then(SND_CART, cart_sound_next);
         else if ((!cart_rolling) && cart_sample < 8)
             cart_sample = 8;
     }

@@ -3,7 +3,7 @@
 
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int whirl_set, flash_type;
+extern int whirl_set, scratch;
 extern char whirlpool_script[];
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern void palette_set_band(int band, int count, int set);
@@ -27,8 +27,8 @@ void enemy_5E_whirlpool(struct object *obj)
         me->flags.in_use = 1;
     else if (!me->flags.on_screen) {
         if (spawn_in_view_x(me, 1) != 0) {
-            flash_type = me->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = me->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, me, 94, &stage_frames[whirl_set], 0);
             me->flags.on_screen = 1;
             me->state.all = 0;
@@ -49,16 +49,16 @@ void enemy_5E_whirlpool(struct object *obj)
         if (obj->timer > (short)5) {
             obj->timer = 0;
             if (camera_y < obj->check_bottom)
-                sound_play(69);
+                sound_play(SND_WHIRLPOOL);
         }
         if (player.x >= obj->range_left && player.x <= obj->range_right) {
             if (player.y >= obj->check_top && player.y <= obj->check_bottom) {
-                player.state.b.s6 = 1;
+                player.state.x.lifted = 1;
                 if (!(AS_INT(player.status.all) & 0x1f)) {
                     player.speed_y = 0;
                     player.steps = 0;
-                    player.status.all &= 0x8FC0;
-                    *((unsigned char *)(&player.status.all)) |= 0x10;
+                    player.status.all &= NOT16(X_OFF_GROUND | X_DASHING | X_STANDING | X_LANDING | X_DASH_ENDS);
+                    *((unsigned char *)(&player.status.all)) |= X_AIR;
                 }
                 if (player.speed_y > (-3))
                     player.speed_y--;

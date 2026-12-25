@@ -22,7 +22,7 @@ uint32_t e_objects_restart(void)
     return 0;
 }
 
-uint32_t e_type_4C_update(uint32_t obj)
+uint32_t e_object_4C_splash(uint32_t obj)
 {
     int32_t i = 0;
     int32_t n = 0;
@@ -32,7 +32,7 @@ uint32_t e_type_4C_update(uint32_t obj)
         I16(obj + 0x7D) = 1;
         I16(obj + 0x7B) = 0;
         CALL(0x121E9 /* object_set_frame */, obj, 0x2927C0);
-        (int32_t)e_sound_play(26);
+        (int32_t)e_sound_play(0x1A);
         return 0;
     }
     if (I16(obj + 0x7D) < (int16_t)(14)) {
@@ -63,7 +63,7 @@ uint32_t e_type_4C_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_4D_update(uint32_t obj)
+uint32_t e_object_4D_bubble(uint32_t obj)
 {
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
         U16(obj + 0x1B) |= 0xC0;
@@ -92,7 +92,7 @@ uint32_t e_type_4D_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_52_update(uint32_t obj)
+uint32_t e_object_52_x_sparkle(uint32_t obj)
 {
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
         U16(obj + 0x1B) |= 0xC0;
@@ -102,7 +102,7 @@ uint32_t e_type_52_update(uint32_t obj)
         COPY(obj + 0x7F, 0x2AFEE6, 0x1);
         CALL(0x121E9 /* object_set_frame */, obj, 0x292EF8);
         I16(obj + 0x7D) = 0;
-        (int32_t)e_sound_play(15);
+        (int32_t)e_sound_play(0xF);
     } else {
         CALL(0x121E9 /* object_set_frame */, obj, (0x290718 + (uint32_t)(((I16(obj + 0x7D) >> 1) + 116)) * 0x58));
         I16(obj + 0x7D)++;
@@ -116,7 +116,7 @@ uint32_t e_type_52_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_45_update(uint32_t obj)
+uint32_t e_object_45_fire_wave_end(uint32_t obj)
 {
     if (I32(0x29F19C) != 4) {
         U16(obj + 0x1B) = 0;
@@ -140,7 +140,7 @@ uint32_t e_type_45_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_46_update(uint32_t obj)
+uint32_t e_object_46_shotgun_ice_mist(uint32_t obj)
 {
     if (I32(0x29F19C) != 8) {
         U16(obj + 0x1B) = 0;
@@ -169,7 +169,7 @@ uint32_t e_type_46_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_47_update(uint32_t obj)
+uint32_t e_object_47_ice_sled_chip(uint32_t obj)
 {
     if (I32(0x29F19C) != 8) {
         U16(obj + 0x1B) = 0;
@@ -199,7 +199,7 @@ uint32_t e_type_47_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_49_update(uint32_t obj)
+uint32_t e_object_49_charged_shot_stopped(uint32_t obj)
 {
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
         U16(obj + 0x1B) |= 0xC0;
@@ -219,7 +219,7 @@ uint32_t e_type_49_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_4A_update(uint32_t obj)
+uint32_t e_object_4A_charge_2_mark(uint32_t obj)
 {
     if (I32(0x29F19C) != 0) {
         U16(obj + 0x1B) = 0;
@@ -243,7 +243,7 @@ uint32_t e_type_4A_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_4B_update(uint32_t obj)
+uint32_t e_object_4B_charge_3_mark(uint32_t obj)
 {
     if (I32(0x29F19C) != 0) {
         U16(obj + 0x1B) = 0;
@@ -267,7 +267,7 @@ uint32_t e_type_4B_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_4F_update(uint32_t obj)
+uint32_t e_object_4F_capsule_light(uint32_t obj)
 {
     int32_t second = 0;
     int32_t third = 0;
@@ -322,7 +322,7 @@ uint32_t e_type_4F_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_50_update(uint32_t obj)
+uint32_t e_object_50_capsule_light_end(uint32_t obj)
 {
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
         U16(obj + 0x1B) |= 0xC0;
@@ -404,12 +404,12 @@ uint32_t e_type_50_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_51_update(uint32_t obj)
+uint32_t e_object_51_capsule_beam(uint32_t obj)
 {
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
         U16(obj + 0x1B) |= 0xC0;
         I16(obj + 0x7D) = 0;
-        (int32_t)e_sound_play(64);
+        (int32_t)e_sound_play(0x40);
     } else {
         if (I16(obj + 0x7D) < (int16_t)(6)) {
             I32(obj + 0x31) += 12;
@@ -427,7 +427,7 @@ uint32_t e_type_51_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_40_update(uint32_t obj)
+uint32_t e_object_40_mammoth_flame(uint32_t obj)
 {
     int32_t i = 0;
     int32_t j = 0;
@@ -442,7 +442,7 @@ uint32_t e_type_40_update(uint32_t obj)
         I16(obj + 0x7B) = 0;
         I32(obj + 0x82) = I32(obj + 0xA2);
         CALL(0x121E9 /* object_set_frame */, obj, (0x28A1C8 + (uint32_t)(first) * 0x58));
-        (int32_t)e_sound_play(93);
+        (int32_t)e_sound_play(0x5D);
     } else {
         if (U16(obj + 0x19) == (uint16_t)(0)) {
             I16(obj + 0x7B)++;
@@ -464,7 +464,7 @@ uint32_t e_type_40_update(uint32_t obj)
                                 I32((0x2B25E8 + (uint32_t)(j) * 0x8) + 0x4) = 0;
                                 CALL(0x121E9 /* object_set_frame */, obj, (0x28A1C8 + (uint32_t)((I32(0x29F0D4) + 38)) * 0x58));
                                 U16(obj + 0x19) = 2;
-                                (int32_t)e_sound_play(94);
+                                (int32_t)e_sound_play(0x5E);
                             }
                         }
                     }
@@ -521,7 +521,7 @@ uint32_t e_type_40_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_41_update(uint32_t obj)
+uint32_t e_object_41_mammoth_oil(uint32_t obj)
 {
     /* a flare has burnt it: the original writes over that, and the oil stays */
     if (MENDS && U16(obj + 0x1B) >> 7 & 1 && U16(obj + 0x19) == 1 && !I32(0x2B25E8 + (uint32_t)I16(obj + 0x79) * 8)) {
@@ -567,7 +567,7 @@ uint32_t e_type_41_update(uint32_t obj)
             if (hit & 4) {
                 U16(obj + 0x19) = 1;
                 I16(obj + 0x7B) = 0;
-                (int32_t)e_sound_play(92);
+                (int32_t)e_sound_play(0x5C);
             }
         } else {
             I16(obj + 0x7B)++;
@@ -596,7 +596,7 @@ uint32_t e_type_41_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_42_update(uint32_t obj)
+uint32_t e_object_42_cruiziler_bomb(uint32_t obj)
 {
     int32_t hit = 0;
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
@@ -661,7 +661,7 @@ uint32_t e_type_42_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_43_update(uint32_t obj)
+uint32_t e_object_43_anglerge_suction(uint32_t obj)
 {
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
         U16(obj + 0x1B) |= 0xC0;
@@ -682,7 +682,7 @@ uint32_t e_type_43_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_44_update(uint32_t obj)
+uint32_t e_object_44_amenhopper_mine(uint32_t obj)
 {
     int32_t hit = 0;
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
@@ -728,7 +728,7 @@ uint32_t e_type_44_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_65_update(uint32_t obj)
+uint32_t e_object_65_gulpfer_suction(uint32_t obj)
 {
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
         U16(obj + 0x1B) |= 0xC0;
@@ -749,7 +749,7 @@ uint32_t e_type_65_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_64_update(uint32_t obj)
+uint32_t e_object_64_gulpfer_bubble(uint32_t obj)
 {
     uint32_t frame = 0;
     frame = (0x28A1C8 + (uint32_t)((I32(0x29F17C) + 18)) * 0x58);
@@ -788,7 +788,7 @@ uint32_t e_type_64_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_4E_update(uint32_t obj)
+uint32_t e_object_4E_sea_attacker_bubble(uint32_t obj)
 {
     uint32_t frame = 0;
     frame = (0x28A1C8 + (uint32_t)((I32(0x29F184) + 8)) * 0x58);
@@ -827,7 +827,7 @@ uint32_t e_type_4E_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_53_update(uint32_t obj)
+uint32_t e_object_53_cannon_disc(uint32_t obj)
 {
     int32_t first = 0;
     first = (I32(0x29F078) + 5);
@@ -852,7 +852,7 @@ uint32_t e_type_53_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_54_update(uint32_t obj)
+uint32_t e_object_54_airship_blast(uint32_t obj)
 {
     int32_t first = 0;
     first = (I32(0x29F09C) + 7);
@@ -873,7 +873,7 @@ uint32_t e_type_54_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_55_update(uint32_t obj)
+uint32_t e_object_55_gun_volt_wall(uint32_t obj)
 {
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
         U16(obj + 0x1B) |= 0xC0;
@@ -896,7 +896,7 @@ uint32_t e_type_55_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_56_update(uint32_t obj)
+uint32_t e_object_56_glass_breaking(uint32_t obj)
 {
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
         U16(obj + 0x1B) |= 0xC0;
@@ -919,7 +919,7 @@ uint32_t e_type_56_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_57_update(uint32_t obj)
+uint32_t e_object_57_eagle_egg(uint32_t obj)
 {
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
         U16(obj + 0x1B) |= 0xC0;
@@ -983,7 +983,7 @@ uint32_t e_type_57_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_58_update(uint32_t obj)
+uint32_t e_object_58_eagle_chick(uint32_t obj)
 {
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
         U16(obj + 0x1B) |= 0xC2;
@@ -1029,7 +1029,7 @@ uint32_t e_type_58_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_59_update(uint32_t obj)
+uint32_t e_object_59_slimer_flash(uint32_t obj)
 {
     int32_t first = 0;
     first = (I32(0x29F044) + 16);
@@ -1051,7 +1051,7 @@ uint32_t e_type_59_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_5A_update(uint32_t obj)
+uint32_t e_object_5A_slimer_foam(uint32_t obj)
 {
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
         U16(obj + 0x1B) |= 0xC0;
@@ -1061,7 +1061,7 @@ uint32_t e_type_5A_update(uint32_t obj)
         I32(obj + 0x82) = 0;
         I32(obj + 0x86) = 0;
         CALL(0x121E9 /* object_set_frame */, obj, (0x28A1C8 + (uint32_t)((I32(0x29F044) + 18)) * 0x58));
-        (int32_t)e_sound_play(49);
+        (int32_t)e_sound_play(0x31);
     } else {
         I32(0x29F258) = 32;
         I32(0x29F244) = 32;
@@ -1094,7 +1094,7 @@ uint32_t e_type_5A_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_5B_update(uint32_t obj)
+uint32_t e_object_5B_slimer_splash(uint32_t obj)
 {
     int32_t first = 0;
     first = (I32(0x29F044) + 11);
@@ -1117,7 +1117,7 @@ uint32_t e_type_5B_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_5C_update(uint32_t obj)
+uint32_t e_object_5C_slimer_drop(uint32_t obj)
 {
     uint32_t frame = 0;
     frame = (0x28A1C8 + (uint32_t)((I32(0x29F044) + 23)) * 0x58);
@@ -1141,7 +1141,7 @@ uint32_t e_type_5C_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_5D_update(uint32_t obj)
+uint32_t e_object_5D_slimer_foam_trap(uint32_t obj)
 {
     int16_t hit = 0;
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
@@ -1170,7 +1170,7 @@ uint32_t e_type_5D_update(uint32_t obj)
                         I32(obj + 0x25) = I32(0x2AFE8C);
                         I32(obj + 0x31) = I32(0x2AFE98);
                         I32(obj + 0xA2) = 0;
-                        I32(0x2AFE67) = 0x15;
+                        I32(0x2AFE67) = 21;
                         if (I32(0x2AFEE7) & 0x1F) {
                             I32(obj + 0x86) = I32(0x2AFEED);
                         }
@@ -1191,7 +1191,7 @@ uint32_t e_type_5D_update(uint32_t obj)
             if (I16(obj + 0x7B) < (int16_t)(72)) {
                 if ((int16_t)((int16_t)CALL(0x3617B /* hitbox_collide */, 0x2AFE67, obj) & 2)) {
                     if (I32(0x2AFE67) == 3) {
-                        I32(0x2AFE67) = 0x15;
+                        I32(0x2AFE67) = 21;
                         I32(obj + 0x25) = I32(0x2AFE8C);
                     }
                     CALL(0x121E9 /* object_set_frame */, obj, (0x28A1C8 + (uint32_t)(((I32(0x29F044) + 29) + ((I16(obj + 0x7B) >> 2) & 1))) * 0x58));
@@ -1199,11 +1199,11 @@ uint32_t e_type_5D_update(uint32_t obj)
                     CALL(0x121E9 /* object_set_frame */, obj, (0x28A1C8 + (uint32_t)(((I32(0x29F044) + 26) + I32(0x91204 + (uint32_t)(((I16(obj + 0x7B) >> 2) & 3)) * 0x4))) * 0x58));
                 }
                 I16(obj + 0x7B)++;
-                if (((I32(0x2AFE67) == 0x15) && (int16_t)((int16_t)CALL(0x3617B /* hitbox_collide */, 0x2AFE67, obj) & 2)) && (uint8_t)(U8(0x9291C) & 3)) {
+                if (((I32(0x2AFE67) == 21) && (int16_t)((int16_t)CALL(0x3617B /* hitbox_collide */, 0x2AFE67, obj) & 2)) && (uint8_t)(U8(0x9291C) & 3)) {
                     I16(obj + 0x7B)++;
                 }
             } else {
-                if ((I32(0x2AFE67) == 0x15) && (int16_t)((int16_t)CALL(0x3617B /* hitbox_collide */, 0x2AFE67, obj) & 2)) {
+                if ((I32(0x2AFE67) == 21) && (int16_t)((int16_t)CALL(0x3617B /* hitbox_collide */, 0x2AFE67, obj) & 2)) {
                     I32(0x2AFE67) = 3;
                 }
                 CALL(0x121E9 /* object_set_frame */, obj, (0x28A1C8 + (uint32_t)(((I32(0x29F044) + 31) + ((I16(obj + 0x7B) - 72) >> 1))) * 0x58));
@@ -1220,7 +1220,7 @@ uint32_t e_type_5D_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_5E_update(uint32_t obj)
+uint32_t e_object_5E_vile_net(uint32_t obj)
 {
     int32_t first = 0;
     first = (I32(0x29F03C) + 12);
@@ -1240,7 +1240,7 @@ uint32_t e_type_5E_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_5F_update(uint32_t obj)
+uint32_t e_object_5F_vile_stun_shot(uint32_t obj)
 {
     int32_t first = 0;
     first = (I32(0x29F03C) + 12);
@@ -1252,9 +1252,9 @@ uint32_t e_type_5F_update(uint32_t obj)
         I32(obj + 0x25) += I32(obj + 0xA2);
         CALL(0x121E9 /* object_set_frame */, obj, (0x28A1C8 + (uint32_t)((first + ((I16(obj + 0x7D) >> 1) & 1))) * 0x58));
         I16(obj + 0x7D)++;
-        if ((int16_t)((int16_t)CALL(0x3617B /* hitbox_collide */, 0x2AFE67, obj) & 2) && (I32(0x2AFE67) != 0x16)) {
+        if ((int16_t)((int16_t)CALL(0x3617B /* hitbox_collide */, 0x2AFE67, obj) & 2) && (I32(0x2AFE67) != 22)) {
             U16(obj + 0x1B) = 0;
-            I32(0x2AFE67) = 0x16;
+            I32(0x2AFE67) = 22;
             I16(0x2AFEE2) = 0;
             CALL(0x230B0 /* object_spawn */, 0x2AFE67, 0xF);
             if ((int32_t)(U16(0x2AFE82) >> 5 & 0x1)) {
@@ -1269,7 +1269,7 @@ uint32_t e_type_5F_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_60_update(uint32_t obj)
+uint32_t e_object_60_vile_bomb(uint32_t obj)
 {
     I32(0x29F240) = 0;
     I32(0x29F244) = 0;
@@ -1304,7 +1304,7 @@ uint32_t e_type_60_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_61_update(uint32_t obj)
+uint32_t e_object_61_vile_floor_fire(uint32_t obj)
 {
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
         U16(obj + 0x1B) |= 0xC0;
@@ -1327,7 +1327,7 @@ uint32_t e_type_61_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_62_update(uint32_t obj)
+uint32_t e_object_62_bospider_crawler(uint32_t obj)
 {
     int32_t step = 0;
     I32(0x29F240) = 0;
@@ -1426,7 +1426,7 @@ uint32_t e_type_62_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_63_update(uint32_t obj)
+uint32_t e_object_63_rangda_shot(uint32_t obj)
 {
     int32_t first = 0;
     first = (I32(0x29F048) + 10);
@@ -1449,7 +1449,7 @@ uint32_t e_type_63_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_66_update(uint32_t obj)
+uint32_t e_object_66_d_rex_vent(uint32_t obj)
 {
     int32_t first = 0;
     first = (I32(0x29F058) + 17);
@@ -1471,7 +1471,7 @@ uint32_t e_type_66_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_67_update(uint32_t obj)
+uint32_t e_object_67_d_rex_vent_2(uint32_t obj)
 {
     int32_t first = 0;
     first = (I32(0x29F058) + 21);
@@ -1493,7 +1493,7 @@ uint32_t e_type_67_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_68_update(uint32_t obj)
+uint32_t e_object_68_velguarder_flame(uint32_t obj)
 {
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
         U16(obj + 0x1B) |= 0xC0;
@@ -1523,7 +1523,7 @@ uint32_t e_type_68_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_69_update(uint32_t obj)
+uint32_t e_object_69_velguarder_flame_2(uint32_t obj)
 {
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
         U16(obj + 0x1B) |= 0xC0;
@@ -1548,7 +1548,7 @@ uint32_t e_type_69_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_6A_update(uint32_t obj)
+uint32_t e_object_6A_sigma_shot(uint32_t obj)
 {
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
         U16(obj + 0x1B) |= 0xC0;
@@ -1557,7 +1557,7 @@ uint32_t e_type_6A_update(uint32_t obj)
         I16(obj + 0x7D) = 0;
         CALL(0x223B2 /* object_aim_at */, obj, I32(obj + 0xA2), I32(obj + 0xA6), 9);
         CALL(0x121E9 /* object_set_frame */, obj, (0x28A1C8 + (uint32_t)((I32(0x29F04C) + 18)) * 0x58));
-        (int32_t)e_sound_play(76);
+        (int32_t)e_sound_play(0x4C);
     } else {
         I16(obj + 0x7D)++;
         if (I16(obj + 0x7D) < (int16_t)(2)) {
@@ -1584,7 +1584,7 @@ uint32_t e_type_6A_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_6B_update(uint32_t obj)
+uint32_t e_object_6B_wolf_hand_beam_up(uint32_t obj)
 {
     int32_t first = 0;
     first = (I32(0x29F018) + 3);
@@ -1601,7 +1601,7 @@ uint32_t e_type_6B_update(uint32_t obj)
             if (I16(obj + 0x7D) > (int16_t)(15)) {
                 I16(obj + 0x7D) = 0;
                 I16(obj + 0x7B) = 1;
-                (int32_t)e_sound_play(64);
+                (int32_t)e_sound_play(0x40);
             }
         } else {
             if (I16(obj + 0x7B) == (int16_t)(1)) {
@@ -1640,7 +1640,7 @@ uint32_t e_type_6B_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_6C_update(uint32_t obj)
+uint32_t e_object_6C_wolf_hand_beam_down(uint32_t obj)
 {
     int32_t first = 0;
     first = (I32(0x29F018) + 15);
@@ -1695,7 +1695,7 @@ uint32_t e_type_6C_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_6D_update(uint32_t obj)
+uint32_t e_object_6D_wolf_sigma_flame(uint32_t obj)
 {
     if (!((int32_t)(U16(obj + 0x1B) >> 7 & 0x1))) {
         U16(obj + 0x1B) |= 0xC0;
@@ -1721,7 +1721,7 @@ uint32_t e_type_6D_update(uint32_t obj)
     return 0;
 }
 
-uint32_t e_type_6E_update(uint32_t obj)
+uint32_t e_object_6E_wolf_sigma_shot(uint32_t obj)
 {
     int32_t first = 0;
     first = (I32(0x29F018) + 27);

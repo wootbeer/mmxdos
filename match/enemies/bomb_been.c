@@ -3,10 +3,10 @@
 
 union hit {                             /* layer_render's bits, one by one */
     unsigned short all;
-    struct { unsigned short h0:1, h1:1, h2:1, h3:1, h4:1, h5:1, h6:1, h7:1, h8:1, h9:1, h10:1, h11:1, h12:1, h13:1, h14:1, h15:1; } b;
+    struct { unsigned short head:1, spikes:1, floor:1, left:1, right:1, h5:1, h6:1, h7:1, h8:1, h9:1, pit:1, h11:1, h12:1, h13:1, h14:1, h15:1; } b;
 };
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int flash_type, probe_w, probe_dx, probe_h, probe_dy, camera_y;
+extern int scratch, probe_w, probe_dx, probe_h, probe_dy, camera_y;
 extern int enemy_set, player_distance;
 extern void drop_random_item(struct object *obj);
 extern unsigned short layer_render(struct object *obj, int layer, int flags);
@@ -33,9 +33,9 @@ void enemy_0F_bomb_been(struct object *obj)
     }
     if (!body->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-            FLAGS_LOW(body) |= 0x8A;
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            FLAGS_LOW(body) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             body->weapon = 1;
             body->hits = 4;
             body->damage = 2;
@@ -75,7 +75,7 @@ void enemy_0F_bomb_been(struct object *obj)
             i = body->timer;
             if (!bombs[i]->flags.in_use) {
                 bombs[i]->state.all = 0;
-                FLAGS_LOW(bombs[i]) |= 0x48;
+                FLAGS_LOW(bombs[i]) |= F_DRAWN | F_IN_USE;
                 bombs[i]->type = obj->type + 1;
                 bombs[i]->x = body->x;
                 bombs[i]->y = body->y;
@@ -118,7 +118,7 @@ void enemy_0F_bomb_been(struct object *obj)
             me->steps = 0;
         object_hurt_player(body);
     } else {
-        object_spawn(body, 0);
+        object_spawn(body, OBJ_EXPLOSION);
         drop_random_item(body);
         body->state.all = 0;
         FLAGS(body) = 0;
@@ -142,13 +142,13 @@ void bomb_update(struct object *obj)
         hit = layer_render(obj, 1, 3);
         obj->x += push_x;
         obj->y += push_y;
-        if ((unsigned char)(hit & 0x1C)) {
+        if ((unsigned char)(hit & (MET_FLOOR | MET_SIDE))) {
             obj->state.b.s0 = 1;
-            if ((unsigned char)(hit & 4))
+            if ((unsigned char)(hit & MET_FLOOR))
                 obj->state.b.s1 = 1;
             else {
                 obj->state.b.s2 = 1;
-                obj->facing.all = (unsigned char)(hit & 8) ? 0 : -0x80;
+                obj->facing.all = (unsigned char)(hit & MET_LEFT) ? 0 : -0x80;
             }
         } else if (camera_y + 200 < obj->y)
             obj->state.all |= 9;
@@ -172,7 +172,7 @@ void bomb_update(struct object *obj)
         obj->state.all = 0;
         FLAGS(obj) = 0;
         obj->aim_x = 1;
-        object_spawn(obj, 31);
+        object_spawn(obj, OBJ_GRENADE_EXPLOSION);
     }
     obj->steps++;
     if (obj->steps > (short)3)

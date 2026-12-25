@@ -3,7 +3,7 @@
 
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern unsigned short camera_free;      /* (word) 0 while a fight holds the camera */
-extern int game_flags;                  /* 8: the camera is held (objects aren't spawned or removed) */
+extern int game_flags;                  /* G_ in names.h */
 extern int stage_scroll;                /* -> the stage's scroll: +0x18 its left, +0x1C its right */
 extern unsigned short camera_sliding;   /* (word) set while it slides there */
 extern int camera_target_x;             /* where the camera slides to, 4 pixels a frame */
@@ -11,7 +11,7 @@ extern int type_slots[];                /* objects in a group, by type */
 extern int stage_load_boss[];           /* 13 routines */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern char boss_door_script[];
-extern int sprites_loaded, flash_type, boss_door_set, camera_x;
+extern int sprites_loaded, scratch, boss_door_set, camera_x;
 extern void object_save_box(struct object *obj);
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern short hitbox_collide(struct object *a, struct object *b);
@@ -37,8 +37,8 @@ void enemy_44_boss_door(struct object *obj)
     if (!obj->flags.on_screen) {
         if (camera_x - 32 <= obj->spawn_x && camera_x + 0x15F >= obj->spawn_x
                 && camera_y - 32 <= me->spawn_y && camera_y + 0xE7 >= me->spawn_y) {
-            flash_type = me->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = me->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, obj, 68, &stage_frames[boss_door_set], 0);
             me->steps = 0;
             me->x = me->spawn_x - 8;
@@ -46,7 +46,7 @@ void enemy_44_boss_door(struct object *obj)
             me->spawn_facing = 0;
             object_set_frame(me, obj->frame);
             object_spawn_at(part1, me, 0, 0, &stage_frames[boss_door_set + 3]);
-            FLAGS_LOW(me) |= 0x88;
+            FLAGS_LOW(me) |= F_DRAWN | F_ON_SCREEN;
         }
     } else {
         object_save_box(me);
@@ -56,18 +56,18 @@ void enemy_44_boss_door(struct object *obj)
             if (hitbox_collide(&player, obj) != 0) {
                 camera_free = 0;
                 obj->steps = 0;
-                (*(unsigned char *)&game_flags) |= 8;
+                (*(unsigned char *)&game_flags) |= G_HELD;
                 me->anim_step++;
-                player.type = 13;
+                player.type = XT_SHOW;
             }
             return;
         case 8:
             map_copy_area(me->range_left, obj->check_top, 2, 3, obj->spawn_x - 8, obj->spawn_y - 16, 1);
-            if (stage == 10)
+            if (stage == STAGE_SIGMA_2)
                 map_copy_area(me->range_left, me->check_top, 2, 3, obj->spawn_x - 8, me->spawn_y - 16, 2);
             return;
         case 14:
-            sound_play(61);
+            sound_play(SND_DOOR_OPENS);
             break;
         case 3:
             *((int *)(stage_scroll + 28)) = me->spawn_x + 0x148;
@@ -75,7 +75,7 @@ void enemy_44_boss_door(struct object *obj)
         case 4:
             camera_sliding = 1;
             camera_target_x = obj->spawn_x + 8;
-            player.type = 19;
+            player.type = XT_DOOR;
             return;
         case 5:
             if (camera_sliding) {
@@ -95,15 +95,15 @@ void enemy_44_boss_door(struct object *obj)
             object_set_frame(me, obj->frame);
             part1->x += 16;
             object_set_frame(part1, part1->frame);
-            if (AS_INT((*(unsigned char *)&game_flags)) & 0x4) {
-                sound_play(62);
+            if (AS_INT((*(unsigned char *)&game_flags)) & G_AT_BOSS) {
+                sound_play(SND_DOOR_SHUTS);
                 return;
             }
-            sound_play(61);
+            sound_play(SND_DOOR_OPENS);
             break;
         case 9:
             map_copy_area(me->range_right + 1, me->check_top, 2, 3, me->spawn_x - 8, me->spawn_y - 16, 1);
-            if (stage == 10)
+            if (stage == STAGE_SIGMA_2)
                 map_copy_area(obj->range_right + 1, me->check_top, 2, 3, obj->spawn_x - 8, me->spawn_y - 16,
                         2);
             return;
@@ -112,11 +112,11 @@ void enemy_44_boss_door(struct object *obj)
                 *((unsigned short *)(&obj[(unsigned short)i].flags)) = 0;
                 obj[(unsigned short)i].state.all = 0;
             }
-            if ((!(AS_INT((*(unsigned char *)&game_flags)) & 0x4)) && stage < (unsigned short)9)
+            if ((!(AS_INT((*(unsigned char *)&game_flags)) & G_AT_BOSS)) && stage < (unsigned short)9)
                 sprites_loaded = ((int (*)()) stage_load_boss[stage])();
-            (*(unsigned char *)&game_flags) |= 4;
-            player.type = 3;
-            game_flags &= 0xFFF7;
+            (*(unsigned char *)&game_flags) |= G_AT_BOSS;
+            player.type = XT_PLAY;
+            game_flags &= NOT16(G_HELD);
             return;
         case 12:
             part1->flags.drawn = 1;

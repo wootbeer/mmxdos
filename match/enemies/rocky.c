@@ -3,7 +3,7 @@
 
 extern int shake;                       /* the screen shakes this many frames */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int probe_h, probe_dy, rocky_set, flash_type, data_140B24[];
+extern int probe_h, probe_dy, rocky_set, scratch, data_140B24[];
 extern long rocky_can_dig(int x, int y);
 extern int rocky_dug(int x, int y);
 extern void rocky_dig(long a, long b, long c);
@@ -109,10 +109,10 @@ void enemy_5C_rocky(struct object *obj)
     probe_dy = -2;
     if (!me->flags.on_screen) {
         if (spawn_in_view(me) != 0) {
-            flash_type = me->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = me->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, me, 92, &stage_frames[rocky_set], 40);
-            FLAGS_LOW(me) |= 0x8A;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->steps = 1;
             me->timer = 0;
             me->speed_x = 0;
@@ -134,7 +134,7 @@ void enemy_5C_rocky(struct object *obj)
                         spawner.aim_x = (rand() & 7) - 3;
                         spawner.aim_y = (rand() & 3) - 3;
                         spawner.frame = &stage_frames[rocky_set + 4 + i];
-                        object_spawn(&spawner, 40);
+                        object_spawn(&spawner, OBJ_DEBRIS_FALLING);
                     }
                     if (!shake)
                         shake = 15;
@@ -163,14 +163,14 @@ void enemy_5C_rocky(struct object *obj)
         hit = (unsigned short)layer_render(me, 1, 1);
         me->x += push_x;
         me->y += push_y;
-        if (hit & 0x400) {
+        if (hit & MET_PIT) {
             me->steps = 0;
             me->timer = 0;
             me->state.b.s1 = 1;
         }
         object_set_frame(me, &stage_frames[rocky_set + (data_140B24[me->steps >> 1])]);
         if (me->steps == (short)6)
-            sound_play(84);
+            sound_play(SND_ROCKY_DIGS);
         spawner.left = me->boxes[0];
         spawner.right = me->boxes[1];
         spawner.top = me->boxes[2];
@@ -184,7 +184,7 @@ void enemy_5C_rocky(struct object *obj)
             FLAGS_LOW(me) ^= 8;
             spawner.x = me->x - 24 + rand() % 50;
             spawner.y = me->y - 20 + rand() % 40;
-            object_spawn(&spawner, 0);
+            object_spawn(&spawner, OBJ_EXPLOSION);
         }
         me->steps++;
         if (me->steps >= (short)70)

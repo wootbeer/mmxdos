@@ -21,16 +21,16 @@ void scrap_robo_burst(struct object *obj)
     spawner.frame = &stage_frames[press_set + 12];
     spawner.aim_x = -7;
     spawner.aim_y = -7;
-    object_spawn(&spawner, 40);
+    object_spawn(&spawner, OBJ_DEBRIS_FALLING);
     spawner.frame = &stage_frames[press_set + 13];
     spawner.aim_x = -1;
     spawner.aim_y = -9;
-    object_spawn(&spawner, 40);
+    object_spawn(&spawner, OBJ_DEBRIS_FALLING);
     spawner.frame = &stage_frames[press_set + 14];
     spawner.aim_x = 6;
     spawner.aim_y = -8;
-    object_spawn(&spawner, 40);
-    sound_play(89);
+    object_spawn(&spawner, OBJ_DEBRIS_FALLING);
+    sound_play(SND_SCRAP_BREAKS);
 }
 
 /* throws the broken robot's three pieces */
@@ -41,16 +41,16 @@ void scrap_robo_half_burst(struct object *obj)
     spawner.frame = &stage_frames[press_set + 18];
     spawner.aim_x = -7;
     spawner.aim_y = -7;
-    object_spawn(&spawner, 40);
+    object_spawn(&spawner, OBJ_DEBRIS_FALLING);
     spawner.frame = &stage_frames[press_set + 19];
     spawner.aim_x = -1;
     spawner.aim_y = -9;
-    object_spawn(&spawner, 40);
+    object_spawn(&spawner, OBJ_DEBRIS_FALLING);
     spawner.frame = &stage_frames[press_set + 20];
     spawner.aim_x = 6;
     spawner.aim_y = -8;
-    object_spawn(&spawner, 40);
-    sound_play(89);
+    object_spawn(&spawner, OBJ_DEBRIS_FALLING);
+    sound_play(SND_SCRAP_BREAKS);
 }
 
 /* a robot from the scrap (0x50 lets them out) */
@@ -64,7 +64,7 @@ void enemy_4E_scrap_robo(struct object *obj)
     part1 = &obj[1];
     if (!obj->flags.on_screen) {
         FLAGS(obj) = 0;
-        FLAGS_LOW(obj) |= 0xCA;
+        FLAGS_LOW(obj) |= F_SHOOTABLE | F_DRAWN | F_IN_USE | F_ON_SCREEN;
         obj->state.all = 0;
         obj->state.b.s1 = 1;
         obj->weapon = 1;
@@ -81,7 +81,7 @@ void enemy_4E_scrap_robo(struct object *obj)
             hit = (unsigned short)layer_render(obj, 1, 1);
             obj->y += push_y;
             object_set_frame(obj, obj->frame);
-            if (hit & 4) {
+            if (hit & MET_FLOOR) {
                 if (obj->state.b.s2) {
                     obj->state.b.s2 = 0;
                     obj->anim_step++;
@@ -101,7 +101,7 @@ void enemy_4E_scrap_robo(struct object *obj)
             obj->x += push_x;
             obj->y += push_y;
             object_set_frame(obj, &stage_frames[press_set + 11]);
-            if (!(hit & 4))
+            if (!(hit & MET_FLOOR))
                 anim_goto(scrap_robo_script, obj, 0x8003);
             break;
         case 2:
@@ -126,7 +126,7 @@ void enemy_4E_scrap_robo(struct object *obj)
                     me->frame = &stage_frames[press_set + 4];
             }
             object_set_frame(me, me->frame);
-            if (!(hit & 4))
+            if (!(hit & MET_FLOOR))
                 anim_goto(scrap_robo_script, me, 0x8003);
             if (anim_cmd == (unsigned short)4) {
                 object_set_frame(me, &stage_frames[press_set + 3]);
@@ -164,10 +164,10 @@ void enemy_4E_scrap_robo(struct object *obj)
                         part1->aim_x = 8;
                     part1->aim_y = 0;
                     part1->frame = &stage_frames[press_set + 10];
-                    object_spawn(part1, 57);
+                    object_spawn(part1, OBJ_SCRAP_ROBO_SHOT);
                     me->steps = 0;
                     me->anim_step++;
-                    sound_play(90);
+                    sound_play(SND_RAY);
                 }
             } else if (anim_cmd == (unsigned short)8) {
                 if (me->steps < (short)3 || me->steps > (short)8)
@@ -187,8 +187,8 @@ void enemy_4E_scrap_robo(struct object *obj)
             FLAGS(part1) = 0;
             hit = (unsigned short)layer_render(obj, 1, 1);
             obj->speed_x = 0;
-            if (hit & 4) {
-                if (AS_INT(stages_done) & 0x4)
+            if (hit & MET_FLOOR) {
+                if (AS_INT(stages_done) & DONE(STAGE_CHILL_PENGUIN))
                     obj->hits = 0;
                 else if (obj->timer >= obj->bottom - obj->top) {
                     FLAGS(obj) = 0;
@@ -199,13 +199,13 @@ void enemy_4E_scrap_robo(struct object *obj)
                     spawner.aim_y = -2;
                     spawner.x = obj->x;
                     spawner.y = obj->top + 4;
-                    object_spawn(&spawner, 4);
+                    object_spawn(&spawner, OBJ_SMOKE);
                     spawner.x = obj->x - 10;
                     spawner.y = obj->top + 8;
-                    object_spawn(&spawner, 4);
+                    object_spawn(&spawner, OBJ_SMOKE);
                     spawner.x = obj->x + 10;
                     spawner.y = obj->top + 8;
-                    object_spawn(&spawner, 4);
+                    object_spawn(&spawner, OBJ_SMOKE);
                     obj->state.b.s5 = 1;
                 }
                 if (!me->state.b.s4) {
@@ -227,7 +227,7 @@ void enemy_4E_scrap_robo(struct object *obj)
             break;
         }
     } else {
-        object_spawn(obj, 0);
+        object_spawn(obj, OBJ_EXPLOSION);
         scrap_robo_burst(obj);
         FLAGS(obj) = 0;
         obj->state.all = 0;

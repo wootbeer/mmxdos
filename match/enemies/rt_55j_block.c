@@ -17,13 +17,13 @@ void enemy_4A_rt_55j_block(struct object *obj)
         object_set_frame(obj, obj->frame);
         if (AS_INT((*(unsigned char *)&land_hit)) & 0x4) {
             if (obj->state.b.s0) {
-                FLAGS_LOW(obj) &= ~0x88;
+                FLAGS_LOW(obj) &= ~(F_DRAWN | F_ON_SCREEN);
                 map_copy_area(obj->range_left, obj->check_top, 2, 2, obj->x, obj->y, 1);
             } else {
                 obj->state.b.s0 = 1;
                 obj->speed_y = -5;
                 shake = 16;
-                sound_play(0x71);
+                sound_play(SND_ROCKS);
             }
         }
     }

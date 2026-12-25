@@ -3,10 +3,10 @@
 
 union hit {                             /* layer_render's bits, one by one */
     unsigned short all;
-    struct { unsigned short h0:1, h1:1, h2:1, h3:1, h4:1, h5:1, h6:1, h7:1, h8:1, h9:1, h10:1, h11:1, h12:1, h13:1, h14:1, h15:1; } b;
+    struct { unsigned short head:1, spikes:1, floor:1, left:1, right:1, h5:1, h6:1, h7:1, h8:1, h9:1, pit:1, h11:1, h12:1, h13:1, h14:1, h15:1; } b;
 };
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int flash_type;
+extern int scratch;
 extern int swooper_set;
 extern void drop_random_item(struct object *obj);
 extern unsigned short layer_render(struct object *obj, int layer, int flags);
@@ -31,9 +31,9 @@ void enemy_0E_jamminger(struct object *obj)
     }
     if (!body->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-            FLAGS_LOW(body) |= 0x8A;
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            FLAGS_LOW(body) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             body->weapon = 3;
             body->hits = 2;
             body->damage = 1;
@@ -148,7 +148,7 @@ void enemy_0E_jamminger(struct object *obj)
         if (me->steps > (short)4)
             me->steps -= 5;
     } else {
-        object_spawn(body, 0);
+        object_spawn(body, OBJ_EXPLOSION);
         drop_random_item(body);
         FLAGS(body) = 0;
         body->flags.in_use = 1;

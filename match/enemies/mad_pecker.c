@@ -4,7 +4,7 @@
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern char mad_pecker_script[];
-extern int flash_type, pecker_set;
+extern int scratch, pecker_set;
 extern void drop_random_item(struct object *obj);
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern void anim_call(struct anim_step *script, struct object *obj, unsigned short label);
@@ -28,14 +28,14 @@ void enemy_32_mad_pecker(struct object *obj)
     at00[1] = &obj[2];
     if (object_despawn_off(me, 0) != 0) {
         *((unsigned char *)(((char *)(&me->flags)) + 1)) = 0;
-        FLAGS_LOW(me) &= 0x40;
+        FLAGS_LOW(me) &= F_IN_USE;
         me->state.all = 0;
     } else if (!me->flags.on_screen) {
         if (spawn_in_view(me) != 0) {
-            flash_type = me->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = me->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, me, 50, &stage_frames[pecker_set], 6);
-            FLAGS_LOW(me) |= 0x8A;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->weapon = 3;
             me->damage = 2;
             me->steps = 0;
@@ -69,7 +69,7 @@ void enemy_32_mad_pecker(struct object *obj)
             else
                 check_left = 1;
             at00[check_left]->type = 51;
-            FLAGS(at00[check_left]) = 64;
+            FLAGS(at00[check_left]) = F_IN_USE;
             at00[check_left]->state.all = 1;
             at00[check_left]->spawn_x = me->boxes[4];
             at00[check_left]->spawn_y = me->boxes[5];
@@ -89,8 +89,8 @@ void enemy_32_mad_pecker(struct object *obj)
         }
         object_hurt_player(me);
     } else {
-        object_spawn(me, 0);
+        object_spawn(me, OBJ_EXPLOSION);
         drop_random_item(me);
-        FLAGS_LOW(me) &= ~0x8A;
+        FLAGS_LOW(me) &= ~(F_SHOOTABLE | F_DRAWN | F_ON_SCREEN);
     }
 }

@@ -4,7 +4,7 @@
 extern int type_slots[];                /* objects in a group, by type */
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int burner_set, flash_type;
+extern int burner_set, scratch;
 extern char flamer_script[];
 extern short object_hurt_player(struct object *obj);
 extern void anim_run(struct anim_step *script, struct object *obj);
@@ -25,9 +25,9 @@ void enemy_25_flamer(struct object *obj)
         flames[n] = part;
     if (!me->flags.on_screen) {
         type = obj->type;
-        flash_type = type;
-        palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-        FLAGS_LOW(me) |= 0x8A;
+        scratch = type;
+        palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+        FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
         me->weapon = 1;
         me->hits = 6;
         me->damage = 3;
@@ -90,7 +90,7 @@ void enemy_25_flamer(struct object *obj)
         }
         object_hurt_player(me);
     } else {
-        object_spawn(me, (short)0);
+        object_spawn(me, (short)OBJ_EXPLOSION);
         for (n = 0; n < type_slots[obj->type]; n++) {
             FLAGS(&obj[n]) = 0;
             obj[n].state.all = 0;

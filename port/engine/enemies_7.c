@@ -38,10 +38,10 @@ void enemy_7C_sigma(uint32_t obj)
                 I32(PLAYER) = 18;
                 I32(PLAYER + OBJ_ANIM_STEP) = 0;
                 U16(X_POSED) = 0;
-                anim_goto(0x142D70, obj, 0x8009);
+                anim_goto(SIGMA_SCRIPT, obj, 0x8009);
             }
             if (U8(obj + OBJ_STATE + 1) & 0x80) {
-                e_anim_run(0x142D70, obj);
+                e_anim_run(SIGMA_SCRIPT, obj);
                 int32_t anim_cmd = U16(ANIM_CMD) - 1;
                 if ((uint16_t)anim_cmd <= 14) {
                     int32_t player_x = I32(PLAYER + OBJ_X);
@@ -479,7 +479,7 @@ L31:;
                         } else
                             n5 = 0x8002;
 L28:;
-                        anim_goto(0x142D70, obj, n5);
+                        anim_goto(SIGMA_SCRIPT, obj, n5);
                         goto L30;
 L27:;
                         dog_set = I32(DOG_SET) + 2;
@@ -579,13 +579,13 @@ L34:;
             }
 L30:;
             if (I16(obj + OBJ_HITS) <= 32)
-                meter_draw(0x12C, 56, I16(obj + OBJ_HITS), 32, 0x288420);
+                meter_draw(0x12C, 56, I16(obj + OBJ_HITS), 32, BOSS_BAR_FRAME);
             sigma_flash(obj, 0, 11);
             if ((uint16_t)object_hurt_player(obj) == 0 || !(U8(obj + OBJ_STATE + 1) & 0x10))
                 { FREE(FRAME); return; }
             U8(obj + OBJ_STATE + 1) |= 0x80;
             U16(obj + OBJ_STATE) &= ~0x1010;
-            anim_goto(0x142D70, obj, 0x8004);
+            anim_goto(SIGMA_SCRIPT, obj, 0x8004);
             { FREE(FRAME); return; }
         }
         if (U8(SIGMA_PROGRESS) & 0x40) {
@@ -615,7 +615,7 @@ L30:;
                                 j++;
                                 part_ += OBJ_SIZE;
                             }
-                            U8(STAGES_DONE + 1) |= 0x10;
+                            U8(STAGES_DONE_HIGH) |= 0x10;
                             I32(PLAYER) = 10;
                             I32(PLAYER + OBJ_ANIM_STEP) = 1;
                             { FREE(FRAME); return; }
@@ -704,7 +704,7 @@ L30:;
                 }
                 if (!(U8(obj + OBJ_STATE + 1) & 0x80))
                     goto L24;
-                e_anim_run(0x1431F0, obj);
+                e_anim_run(SIGMA_SCRIPT3, obj);
                 int32_t anim_cmd2 = U16(ANIM_CMD) - 1;
                 if ((uint16_t)anim_cmd2 > 8)
                     goto L24;
@@ -736,11 +736,11 @@ L30:;
                 I32(PLAYER) = 18;
                 I32(PLAYER + OBJ_ANIM_STEP) = 0;
                 U16(X_POSED) = 0;
-                anim_goto(0x142FD4, obj, 0x8009);
+                anim_goto(SIGMA_SCRIPT2, obj, 0x8009);
             }
             if (!(U8(obj + OBJ_STATE + 1) & 0x80))
                 goto L41;
-            e_anim_run(0x142FD4, obj);
+            e_anim_run(SIGMA_SCRIPT2, obj);
             int32_t anim_cmd3 = U16(ANIM_CMD) - 1;
             if ((uint16_t)anim_cmd3 > 12)
                 goto L41;
@@ -812,7 +812,7 @@ L15:;
         goto L41;
 L14:;
         if (I32(PLAYER + OBJ_Y) <= I32(obj + OBJ_Y)) {
-            anim_goto(0x142FD4, obj, 0x8003);
+            anim_goto(SIGMA_SCRIPT2, obj, 0x8003);
             goto L41;
         }
         U8(obj + OBJ_STATE + 1) &= ~0x81;
@@ -1284,7 +1284,7 @@ L53:;
                 n21 = 0x8000;
 L50:;
 L49:;
-                anim_goto(0x142FD4, obj, n21);
+                anim_goto(SIGMA_SCRIPT2, obj, n21);
                 goto L47;
 L48:;
                 sigma_set4 = I32(SIGMA_SET) + 8;
@@ -1315,7 +1315,7 @@ L55:;
         }
 L47:;
         if (I16(obj + OBJ_HITS) <= 32)
-            meter_draw(0x12C, 56, I16(obj + OBJ_HITS), 32, 0x288420);
+            meter_draw(0x12C, 56, I16(obj + OBJ_HITS), 32, BOSS_BAR_FRAME);
         int32_t n29 = 3;
         int32_t n30 = 14;
         goto L60;
@@ -1342,7 +1342,7 @@ L21:;
             n31 = 0x8002;
         } else
             n31 = 0x8001;
-        anim_goto(0x1431F0, obj, n31);
+        anim_goto(SIGMA_SCRIPT3, obj, n31);
         goto L24;
 L20:;
         I32(PLAYER) = 3;
@@ -1632,7 +1632,7 @@ L69:;
             n36 += 4;
         }
         if (I16(obj + OBJ_HITS) <= 32)
-            meter_draw(0x12C, 56, I16(obj + OBJ_HITS), 32, 0x288420);
+            meter_draw(0x12C, 56, I16(obj + OBJ_HITS), 32, BOSS_BAR_FRAME);
         n29 = 9;
         n30 = 11;
 L60:;
@@ -1666,7 +1666,7 @@ L60:;
         U16(CAMERA_SLIDING_Y) = 1;
         I32(CAMERA_TARGET_Y) = I32(obj + OBJ_CHECK_TOP);
         e_music_set_volume(0, 0x3E8);
-        U16(0x14353E) = 0;
+        U16(SIGMA_SABER_Y) = 0;
     }
     FREE(FRAME);
 }

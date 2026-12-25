@@ -13,7 +13,7 @@ void enemy_6F_closing_gate(struct object *obj)
         if (player.x > me->range_right && me->range_right + 17 > player.x && player.y > me->check_top) {
             me->flags.on_screen = 1;
             me->steps = 0;
-            sound_play(62);
+            sound_play(SND_DOOR_SHUTS);
         }
     } else {
         if (!(AS_INT(me->steps) & 0x3))

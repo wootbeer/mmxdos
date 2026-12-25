@@ -10,11 +10,11 @@ extern unsigned char script_keys;       /* the keys while X walks by himself (ty
 extern unsigned char sigma_progress;    /* 0x20 Velguarder beaten, 0x40 Sigma beaten, 0x80 Wolf Sigma's here */
 extern int type_slots[];                /* objects in a group, by type */
 extern unsigned short camera_free;      /* (word) 0 while a fight holds the camera */
-extern int flash_type, probe_dy, probe_h, probe_dx, flame_set, beam_set, light_next, spike_set,
+extern int scratch, probe_dy, probe_h, probe_dx, flame_set, beam_set, light_next, spike_set,
         camera_target_y, dword_1432FE[];
-extern char sigma_script[], data_288420[], sigma_script3[], sigma_script2[];
-extern unsigned short camera_sliding_y, word_2AF798, land_hit, camera_free_y, word_14353E;
-extern unsigned char script_keys2, byte_29F1C9;
+extern char sigma_script[], boss_bar_frame[], sigma_script3[], sigma_script2[];
+extern unsigned short camera_sliding_y, anim_arg_2, land_hit, camera_free_y, sigma_saber_y;
+extern unsigned char script_keys2, stages_done_high;
 extern void palette_set_band(int band, int count, short set);
 extern void anim_goto(struct anim_step *script, struct object *obj, unsigned short label);
 extern void anim_run(struct anim_step *script, struct object *obj);
@@ -44,7 +44,7 @@ void sigma_flash(struct object *obj, long b, long c)
     if (obj->flags.hurt && ((unsigned short)obj->count)) {
         if (!(AS_INT(obj->count) & 0x2)) {
             type = obj->type;
-            flash_type = type;
+            scratch = type;
             palette_set_band(type_bands[type].first + b, c, 3);
         } else {
             n = c << 4;
@@ -63,7 +63,7 @@ void sigma_piece(int dx, int dy, struct frame *frame)
     spawner.frame = frame;
     spawner.aim_x = dx;
     spawner.aim_y = dy;
-    object_spawn(&spawner, 40);
+    object_spawn(&spawner, OBJ_DEBRIS_FALLING);
 }
 
 /* NOT YET MATCHING: 18 of 2632 instructions differ. */
@@ -86,35 +86,35 @@ void enemy_7C_sigma(struct object *obj)
     hands[1] = &obj[3];
     if (!obj->flags.on_screen) {
         if (obj->check_bottom + 1 >= player.bottom) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-            palette_set_band(type_bands[flash_type].first + 1, type_bands[flash_type].count + 1, 3);
-            palette_set_band(type_bands[flash_type].first + 3, type_bands[flash_type].count + 3, 3);
-            palette_set_band(type_bands[flash_type].first + 4, type_bands[flash_type].count + 4, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].first + 1, type_bands[scratch].count + 1, 3);
+            palette_set_band(type_bands[scratch].first + 3, type_bands[scratch].count + 3, 3);
+            palette_set_band(type_bands[scratch].first + 4, type_bands[scratch].count + 4, 3);
             object_reset(obj, obj, 0x7C, &stage_frames[flame_set + 3], 33);
-            FLAGS_LOW(obj) |= 0x82;
+            FLAGS_LOW(obj) |= F_SHOOTABLE | F_ON_SCREEN;
             obj->state.all = 0;
             obj->state.b.s15 = 1;
             obj->weapon = 10;
             obj->damage = 6;
-            body->flags.f15 = 1;
+            body->flags.list_0 = 1;
             body->frame = &stage_frames[beam_set + 3];
             hands[0]->type = obj->type;
             hands[1]->type = obj->type;
-            player.type = 13;
+            player.type = XT_SHOW;
             player.anim_step = 0;
             camera_free = 0;
             camera_free_y = 0;
             camera_sliding_y = 1;
             camera_target_y = obj->check_top;
             music_set_volume(0, 0x3E8);
-            word_14353E = 0;
+            sigma_saber_y = 0;
         }
     } else if (!((unsigned char)(sigma_progress & 0x20))) {
-        if ((!obj->flags.f4) && obj->hits <= (short)0) {
-            obj->flags.f4 = 1;
+        if ((!obj->flags.spent) && obj->hits <= (short)0) {
+            obj->flags.spent = 1;
             obj->state.all = 0x8000;
-            player.type = 18;
+            player.type = XT_SCENE;
             player.anim_step = 0;
             x_posed = 0;
             anim_goto(sigma_script, obj, 0x8009);
@@ -139,7 +139,7 @@ void enemy_7C_sigma(struct object *obj)
                 music_play(3, 0);
                 break;
             case 3:
-                if (dialog_run(anim_args, word_2AF798) & 0x8000) {
+                if (dialog_run(anim_args, anim_arg_2) & 0x8000) {
                     me->steps = 0;
                     obj->anim_step++;
                 }
@@ -150,7 +150,7 @@ void enemy_7C_sigma(struct object *obj)
                 me->steps = 0;
                 break;
             case 5:
-                player.type = 3;
+                player.type = XT_PLAY;
                 music_play(2, 0);
                 break;
             case 6:
@@ -237,19 +237,19 @@ void enemy_7C_sigma(struct object *obj)
             } else if (me->steps == (short)7) {
                 map_set_block(0x90, 0xD0, 1, 0x34);
                 map_set_block(0xA0, 0xD0, 1, 0x35);
-                player.type = 20;
+                player.type = XT_SCRIPTED;
                 player.anim_step = 0;
                 script_keys = 0;
                 script_keys2 = 0;
             } else if (me->steps > (short)7) {
                 if (obj->range_left + 48 < player.x) {
-                    script_keys = 2;
+                    script_keys = K_LEFT;
                 } else {
                     me->state.b.s0 = 0;
                     me->state.b.s15 = 1;
                     me->steps = 0;
                     script_keys = 0;
-                    player.type = 18;
+                    player.type = XT_SCENE;
                     player.facing.all = 0;
                     player.anim_step = 0;
                     x_posed = 0;
@@ -283,7 +283,7 @@ void enemy_7C_sigma(struct object *obj)
             } else if (me->steps < (short)32) {
                 if (me->steps == (short)8) {
                     body->flags.drawn = 0;
-                    sound_play(0x75);
+                    sound_play(SND_SIGMA_CLOAK);
                 }
                 object_set_frame(me, &stage_frames[flame_set + (me->steps >> 2 & 1)]);
             } else if (me->steps < (short)36)
@@ -302,10 +302,10 @@ void enemy_7C_sigma(struct object *obj)
             }
             if (me->hits > (short)32 && me->steps > (short)31) {
                 me->hits = 1;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             } else if (me->hits < (short)32) {
                 me->hits++;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             }
         } else if (me->state.b.s3) {
             object_face_player(me);
@@ -343,12 +343,12 @@ void enemy_7C_sigma(struct object *obj)
                 land_hit = layer_render(me, 1, 1);
                 me->x += push_x;
                 me->y += push_y;
-                if ((unsigned short)(land_hit & 0x18)) {
+                if ((unsigned short)(land_hit & MET_SIDE)) {
                     me->state.b.s15 = 1;
                     me->state.b.s4 = 0;
                     object_set_frame(me, &stage_frames[flame_set + 11]);
                     anim_goto(sigma_script, obj, 0x8003);
-                } else if ((unsigned short)(land_hit & 4)) {
+                } else if ((unsigned short)(land_hit & MET_FLOOR)) {
                     me->speed_x = 0;
                     me->steps++;
                     if (me->steps < (short)7) {
@@ -392,7 +392,7 @@ void enemy_7C_sigma(struct object *obj)
             me->y += push_y;
             me->steps++;
             object_set_frame(me, &stage_frames[flame_set + 15 + (me->steps >> 1 & 7)]);
-            if ((unsigned short)(land_hit & 4)) {
+            if ((unsigned short)(land_hit & MET_FLOOR)) {
                 me->speed_x = 0;
                 me->state.b.s15 = 1;
                 me->state.b.s6 = 0;
@@ -409,7 +409,7 @@ void enemy_7C_sigma(struct object *obj)
             if (me->steps > (short)9)
                 me->steps = 0;
             me->timer--;
-            if (me->timer <= (short)0 || ((unsigned char)(land_hit & 0x18))) {
+            if (me->timer <= (short)0 || ((unsigned char)(land_hit & MET_SIDE))) {
                 me->state.b.s15 = 1;
                 me->state.b.s7 = 0;
                 object_set_frame(me, &stage_frames[flame_set + 2]);
@@ -426,7 +426,7 @@ void enemy_7C_sigma(struct object *obj)
                     spawner.facing.all = me->facing.all;
                     spawner.aim_x = me->aim_x;
                     spawner.aim_y = 7;
-                    object_spawn(&spawner, 0x68);
+                    object_spawn(&spawner, OBJ_VELGUARDER_FLAME);
                 }
             } else if (me->steps < (short)24) {
                 object_set_frame(me, &stage_frames[flame_set + 3 + (me->steps >> 1 & 1)]);
@@ -434,7 +434,7 @@ void enemy_7C_sigma(struct object *obj)
                 me->state.b.s8 = 0;
                 me->state.b.s15 = 1;
                 me->steps = 0;
-                sound_play(0x5E);
+                sound_play(SND_BURNING);
             }
         } else if (me->state.b.s9) {
             me->steps++;
@@ -446,7 +446,7 @@ void enemy_7C_sigma(struct object *obj)
                     spawner.facing.all = me->facing.all;
                     spawner.aim_x = (player.x - me->x) / 19;
                     spawner.aim_y = -8;
-                    object_spawn(&spawner, 0x69);
+                    object_spawn(&spawner, OBJ_VELGUARDER_FLAME_2);
                 }
             } else {
                 me->state.b.s9 = 0;
@@ -460,11 +460,11 @@ void enemy_7C_sigma(struct object *obj)
             me->x += push_x;
             me->y += push_y;
             object_set_frame(me, &stage_frames[flame_set + 14]);
-            if ((unsigned short)(land_hit & 4)) {
+            if ((unsigned short)(land_hit & MET_FLOOR)) {
                 me->state.b.s13 = 0;
                 me->state.b.s15 = 1;
                 me->steps = 0;
-            } else if ((unsigned short)(land_hit & 0x18))
+            } else if ((unsigned short)(land_hit & MET_SIDE))
                 me->aim_x = -me->aim_x;
         } else if (me->state.b.s14) {
             me->flags.drawn = 0;
@@ -475,13 +475,13 @@ void enemy_7C_sigma(struct object *obj)
                 spawner.y = me->y;
                 for (c2 = 0; c2 < 5; c2++)
                     sigma_piece((rand() & 0xF) - 8, (rand() & 7) - 8, &stage_frames[flame_set + 23 + c2]);
-                sound_play(0x27);
+                sound_play(SND_BREAK);
             } else if (me->steps < (short)32) {
                 spawner.x = me->x + ((rand() & 0x3F) - 32);
                 spawner.y = me->y + ((rand() & 0x3F) - 32);
-                object_spawn(&spawner, 0);
+                object_spawn(&spawner, OBJ_EXPLOSION);
             } else {
-                me->flags.f4 = 0;
+                me->flags.spent = 0;
                 me->state.all = 0;
                 me->state.b.s15 = 1;
                 me->hits = 33;
@@ -492,7 +492,7 @@ void enemy_7C_sigma(struct object *obj)
             }
         }
         if (me->hits <= (short)32)
-            meter_draw(0x12C, 56, me->hits, 32, data_288420);
+            meter_draw(0x12C, 56, me->hits, 32, boss_bar_frame);
         sigma_flash(me, 0, 11);
         if (object_hurt_player(me) && me->state.b.s12) {
             me->state.b.s15 = 1;
@@ -500,10 +500,10 @@ void enemy_7C_sigma(struct object *obj)
             anim_goto(sigma_script, obj, 0x8004);
         }
     } else if (!((unsigned char)(sigma_progress & 0x40))) {
-        if ((!obj->flags.f4) && obj->hits <= (short)0) {
-            obj->flags.f4 = 1;
+        if ((!obj->flags.spent) && obj->hits <= (short)0) {
+            obj->flags.spent = 1;
             obj->state.all = 0x8000;
-            player.type = 18;
+            player.type = XT_SCENE;
             player.anim_step = 0;
             x_posed = 0;
             anim_goto(sigma_script2, obj, 0x8009);
@@ -518,8 +518,8 @@ void enemy_7C_sigma(struct object *obj)
                 me->state.all &= ~0x8001;
                 me->state.b.s0 = 1;
                 me->steps = 0;
-                body->flags.f15 = 0;
-                player.type = 20;
+                body->flags.list_0 = 0;
+                player.type = XT_SCRIPTED;
                 player.anim_step = 0;
                 script_keys = 0;
                 script_keys2 = 0;
@@ -534,7 +534,7 @@ void enemy_7C_sigma(struct object *obj)
                 music_play(1, 0);
                 break;
             case 3:
-                if (dialog_run(anim_args, word_2AF798) & 0x8000) {
+                if (dialog_run(anim_args, anim_arg_2) & 0x8000) {
                     me->steps = 0;
                     obj->anim_step++;
                 }
@@ -545,7 +545,7 @@ void enemy_7C_sigma(struct object *obj)
                 me->steps = 0;
                 break;
             case 5:
-                player.type = 3;
+                player.type = XT_PLAY;
                 music_play(7, 0);
                 break;
             case 6:
@@ -563,7 +563,7 @@ void enemy_7C_sigma(struct object *obj)
                 me->state.b.s5 = 1;
                 me->steps = 0;
                 me->damage = 14;
-                sound_play(0x57);
+                sound_play(SND_ROLLING);
                 break;
             case 9:
                 if ((rand() & 0xFF) < 0x50) {
@@ -600,11 +600,11 @@ void enemy_7C_sigma(struct object *obj)
                 me->steps = 0;
                 music_set_volume(0, 0x3E8);
                 object_set_frame(me, &stage_frames[beam_set + 15]);
-                player.type = 20;
+                player.type = XT_SCRIPTED;
                 player.anim_step = 0;
                 script_keys = 0;
                 script_keys2 = 0;
-                sound_play(0x73);
+                sound_play(SND_BIG_EXPLOSION);
                 break;
             }
         }
@@ -616,15 +616,15 @@ void enemy_7C_sigma(struct object *obj)
         push_y = 0;
         if (me->state.b.s0) {
             if (obj->range_left + 52 < player.x)
-                script_keys = 2;
+                script_keys = K_LEFT;
             else if (obj->range_left + 44 > player.x) {
-                script_keys = 1;
+                script_keys = K_RIGHT;
             } else {
                 me->state.b.s0 = 0;
                 me->state.b.s15 = 1;
                 me->steps = 0;
                 script_keys = 0;
-                player.type = 18;
+                player.type = XT_SCENE;
                 player.facing.all = 0;
                 player.anim_step = 0;
                 x_posed = 0;
@@ -667,7 +667,7 @@ void enemy_7C_sigma(struct object *obj)
                 else if (me->steps < (short)16) {
                     object_set_frame(me, &stage_frames[beam_set + 4]);
                     if (me->steps == (short)12)
-                        sound_play(0x76);
+                        sound_play(SND_SABER);
                 } else if (me->steps < (short)18)
                     object_set_frame(me, &stage_frames[beam_set + 5]);
                 else if (me->steps < (short)20)
@@ -682,10 +682,10 @@ void enemy_7C_sigma(struct object *obj)
             }
             if (me->hits > (short)32 && me->steps > (short)31) {
                 me->hits = 1;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             } else if (me->hits < (short)32) {
                 me->hits++;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             }
         } else if (me->state.b.s3) {
             object_face_player(me);
@@ -721,7 +721,7 @@ void enemy_7C_sigma(struct object *obj)
             me->x += push_x;
             me->y += push_y;
             object_set_frame(me, &stage_frames[beam_set + 12]);
-            if ((unsigned short)(land_hit & 0x18)) {
+            if ((unsigned short)(land_hit & MET_SIDE)) {
                 me->state.all &= ~0x8010;
                 me->state.b.s15 = 1;
                 me->steps = 0;
@@ -766,7 +766,7 @@ void enemy_7C_sigma(struct object *obj)
                 me->x += push_x;
                 me->y += push_y;
                 object_set_frame(me, &stage_frames[beam_set + 12]);
-                if ((unsigned short)(land_hit & 0x18))
+                if ((unsigned short)(land_hit & MET_SIDE))
                     me->steps++;
             } else if ((me->steps++) < (short)4) {
                 object_set_frame(me, &stage_frames[beam_set + 14]);
@@ -788,11 +788,11 @@ void enemy_7C_sigma(struct object *obj)
                 me->x += push_x;
                 me->y += push_y;
                 object_set_frame(me, &stage_frames[beam_set + 12]);
-                if ((unsigned short)(land_hit & 4)) {
+                if ((unsigned short)(land_hit & MET_FLOOR)) {
                     me->state.b.s8 = 0;
                     me->state.b.s15 = 1;
                     me->steps = 0;
-                } else if ((unsigned short)(land_hit & 0x18))
+                } else if ((unsigned short)(land_hit & MET_SIDE))
                     me->steps++;
             } else if ((me->steps++) < (short)4) {
                 object_set_frame(me, &stage_frames[beam_set + 14]);
@@ -818,7 +818,7 @@ void enemy_7C_sigma(struct object *obj)
                     spawner.y = me->boxes[5];
                     spawner.aim_x = me->aim_x;
                     spawner.aim_y = me->aim_y + 64;
-                    object_spawn(&spawner, 0x6A);
+                    object_spawn(&spawner, OBJ_SIGMA_SHOT);
                 }
             } else if (me->steps < (short)10)
                 object_set_frame(me, &stage_frames[beam_set + 8]);
@@ -829,7 +829,7 @@ void enemy_7C_sigma(struct object *obj)
                     spawner.y = me->boxes[5];
                     spawner.aim_x = me->aim_x;
                     spawner.aim_y = me->aim_y + 32;
-                    object_spawn(&spawner, 0x6A);
+                    object_spawn(&spawner, OBJ_SIGMA_SHOT);
                 }
             } else if (me->steps < (short)16)
                 object_set_frame(me, &stage_frames[beam_set + 8]);
@@ -840,7 +840,7 @@ void enemy_7C_sigma(struct object *obj)
                     spawner.y = me->boxes[5];
                     spawner.aim_x = me->aim_x;
                     spawner.aim_y = me->aim_y;
-                    object_spawn(&spawner, 0x6A);
+                    object_spawn(&spawner, OBJ_SIGMA_SHOT);
                 }
             } else if (me->steps < (short)22)
                 object_set_frame(me, &stage_frames[beam_set + 8]);
@@ -851,7 +851,7 @@ void enemy_7C_sigma(struct object *obj)
                     spawner.y = me->boxes[5];
                     spawner.aim_x = me->aim_x;
                     spawner.aim_y = me->aim_y - 20;
-                    object_spawn(&spawner, 0x6A);
+                    object_spawn(&spawner, OBJ_SIGMA_SHOT);
                 }
             } else if (me->steps < (short)28)
                 object_set_frame(me, &stage_frames[beam_set + 8]);
@@ -862,7 +862,7 @@ void enemy_7C_sigma(struct object *obj)
                     spawner.y = me->boxes[5];
                     spawner.aim_x = me->aim_x;
                     spawner.aim_y = me->aim_y - 40;
-                    object_spawn(&spawner, 0x6A);
+                    object_spawn(&spawner, OBJ_SIGMA_SHOT);
                 }
             } else {
                 me->state.b.s9 = 0;
@@ -871,12 +871,12 @@ void enemy_7C_sigma(struct object *obj)
             }
         } else if (me->state.b.s14) {
             if (obj->range_left + 52 < player.x)
-                script_keys = 2;
+                script_keys = K_LEFT;
             else if (obj->range_left + 44 > player.x) {
-                script_keys = 1;
+                script_keys = K_RIGHT;
             } else {
                 script_keys = 0;
-                player.type = 18;
+                player.type = XT_SCENE;
                 player.facing.all = 0;
                 player.anim_step = 0;
                 x_posed = 0;
@@ -884,13 +884,13 @@ void enemy_7C_sigma(struct object *obj)
             if (me->steps < (short)96) {
                 spawner.x = me->x + ((rand() & 0x7F) - 64);
                 spawner.y = me->y + ((rand() & 0x3F) - 32);
-                object_spawn(&spawner, 0);
+                object_spawn(&spawner, OBJ_EXPLOSION);
             }
             if (me->steps > (short)63 && me->steps < (short)96)
                 light_next = (95 - me->steps >> 1) + 32;
             else if (me->steps == (short)96) {
-                palette_set_band(type_bands[flash_type].first + 5, type_bands[flash_type].count, 3);
-                palette_set_band(type_bands[flash_type].first + 10, type_bands[flash_type].count + 1, 3);
+                palette_set_band(type_bands[scratch].first + 5, type_bands[scratch].count, 3);
+                palette_set_band(type_bands[scratch].first + 10, type_bands[scratch].count + 1, 3);
                 palette_set_band(0x28, 4, 3);
                 palette_set_band(0x29, 5, 3);
                 palette_set_band(0x2A, 6, 3);
@@ -904,13 +904,13 @@ void enemy_7C_sigma(struct object *obj)
                 base->y = obj->check_bottom + 6;
                 base->facing.all = 0;
                 object_set_frame(base, &stage_frames[spike_set + 47]);
-                FLAGS_LOW(hands[0]) |= 9;
+                FLAGS_LOW(hands[0]) |= F_SOLID | F_DRAWN;
                 hands[0]->facing.all = 0;
                 *((unsigned short *)hands[0]->_0d) = 16;
                 hands[0]->x = obj->range_left + 44 + dword_14333E[*((unsigned short *)hands[0]->_0d)][0];
                 hands[0]->y = obj->check_top + 96 + dword_143342[*((unsigned short *)hands[0]->_0d)][0];
                 object_set_frame(hands[0], &stage_frames[spike_set]);
-                FLAGS_LOW(hands[1]) |= 9;
+                FLAGS_LOW(hands[1]) |= F_SOLID | F_DRAWN;
                 hands[1]->facing.all = 0;
                 *((unsigned short *)hands[1]->_0d) = 16;
                 hands[1]->x = obj->range_right - 45 + dword_14333E[*((unsigned short *)hands[1]->_0d)][0];
@@ -920,7 +920,7 @@ void enemy_7C_sigma(struct object *obj)
                 light_next = (me->steps - 112 >> 1) + 32;
             else if (me->steps > (short)143) {
                 light_next = 15;
-                me->flags.f4 = 0;
+                me->flags.spent = 0;
                 me->state.all = 0;
                 me->state.b.s15 = 1;
                 me->hits = 33;
@@ -932,14 +932,14 @@ void enemy_7C_sigma(struct object *obj)
             me->steps++;
         }
         if (me->hits <= (short)32)
-            meter_draw(0x12C, 56, me->hits, 32, data_288420);
+            meter_draw(0x12C, 56, me->hits, 32, boss_bar_frame);
         sigma_flash(me, 3, 14);
         object_hurt_player(me);
     } else if (!((unsigned char)(sigma_progress & 0x80))) {
         if (obj->hits <= (short)0) {
             obj->state.all = 0;
             obj->steps = 0;
-            player.type = 18;
+            player.type = XT_SCENE;
             player.anim_step = 0;
             x_posed = 0;
             sigma_progress |= 0x80;
@@ -968,7 +968,7 @@ void enemy_7C_sigma(struct object *obj)
                 me->steps = 0;
                 break;
             case 4:
-                player.type = 3;
+                player.type = XT_PLAY;
                 music_play(6, 0);
                 break;
             case 5:
@@ -1012,27 +1012,27 @@ void enemy_7C_sigma(struct object *obj)
                 if (me->steps < (short)16) {
                     object_set_frame(me, &stage_frames[spike_set + 43 + (me->steps >> 2)]);
                     if (me->steps == (short)12)
-                        sound_play(0x6C);
+                        sound_play(SND_LIGHTNING);
                 } else if (me->steps == (short)17) {
-                    palette_set_band(type_bands[flash_type].first + 6, type_bands[flash_type].count, 3);
+                    palette_set_band(type_bands[scratch].first + 6, type_bands[scratch].count, 3);
                     palette_set_band(0x2C, 4, 3);
                     palette_set_band(0x2D, 5, 3);
                     palette_set_band(0x2E, 6, 3);
                     palette_set_band(0x2F, 7, 3);
                 } else if (me->steps == (short)33) {
-                    palette_set_band(type_bands[flash_type].first + 7, type_bands[flash_type].count, 3);
+                    palette_set_band(type_bands[scratch].first + 7, type_bands[scratch].count, 3);
                     palette_set_band(0x34, 4, 3);
                     palette_set_band(0x35, 5, 3);
                     palette_set_band(0x36, 6, 3);
                     palette_set_band(0x37, 7, 3);
                 } else if (me->steps == (short)49) {
-                    palette_set_band(type_bands[flash_type].first + 8, type_bands[flash_type].count, 3);
+                    palette_set_band(type_bands[scratch].first + 8, type_bands[scratch].count, 3);
                     palette_set_band(0x38, 4, 3);
                     palette_set_band(0x39, 5, 3);
                     palette_set_band(0x3A, 6, 3);
                     palette_set_band(0x3B, 7, 3);
                 } else if (me->steps == (short)65) {
-                    palette_set_band(type_bands[flash_type].first + 9, type_bands[flash_type].count, 3);
+                    palette_set_band(type_bands[scratch].first + 9, type_bands[scratch].count, 3);
                     palette_set_band(0x3C, 4, 3);
                     palette_set_band(0x3D, 5, 3);
                     palette_set_band(0x3E, 6, 3);
@@ -1052,10 +1052,10 @@ void enemy_7C_sigma(struct object *obj)
             }
             if (me->hits > (short)32 && me->steps > (short)31) {
                 me->hits = 1;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             } else if (me->hits < (short)32) {
                 me->hits++;
-                sound_play(30);
+                sound_play(SND_ENERGY);
             }
         } else if (me->state.b.s2) {
             if ((unsigned char)(me->steps & 2))
@@ -1078,7 +1078,7 @@ void enemy_7C_sigma(struct object *obj)
                     if (me->timer)
                         spawner.aim_x = -spawner.aim_x;
                     spawner.aim_y = obj->check_bottom;
-                    object_spawn(&spawner, 0x6D);
+                    object_spawn(&spawner, OBJ_WOLF_SIGMA_FLAME);
                 }
             } else {
                 me->state.all &= ~0x8008;
@@ -1094,7 +1094,7 @@ void enemy_7C_sigma(struct object *obj)
                     if (me->timer)
                         spawner.aim_x = -spawner.aim_x;
                     spawner.aim_y = obj->check_bottom;
-                    object_spawn(&spawner, 0x6E);
+                    object_spawn(&spawner, OBJ_WOLF_SIGMA_SHOT);
                 }
                 me->steps++;
             } else {
@@ -1140,11 +1140,11 @@ void enemy_7C_sigma(struct object *obj)
                     spawner.x = hands[c1]->boxes[6];
                     spawner.y = hands[c1]->boxes[7];
                     spawner.aim_y = obj->check_top;
-                    object_spawn(&spawner, 0x6B);
+                    object_spawn(&spawner, OBJ_WOLF_HAND_BEAM_UP);
                     spawner.x = hands[c1]->boxes[4];
                     spawner.y = hands[c1]->boxes[5];
                     spawner.aim_y = obj->check_bottom + 1;
-                    object_spawn(&spawner, 0x6C);
+                    object_spawn(&spawner, OBJ_WOLF_HAND_BEAM_DOWN);
                 } else if (hands[c1]->steps > (short)63) {
                     hands[c1]->state.b.s10 = 0;
                     hands[c1]->steps = 0;
@@ -1160,7 +1160,7 @@ void enemy_7C_sigma(struct object *obj)
                 hands[c1]->y = obj->check_top + 96 + dword_143342[*((unsigned short *)hands[c1]->_0d)][0];
                 object_set_frame(hands[c1], &stage_frames[spike_set]);
                 random = rand() & 0xFF;
-                if (player.type != 3)
+                if (player.type != XT_PLAY)
                     random = 0xFF;
                 if (random < 1) {
                     hands[c1]->state.b.s8 = 1;
@@ -1179,12 +1179,12 @@ void enemy_7C_sigma(struct object *obj)
                 object_hurt_player(hands[c1]);
         }
         if (me->hits <= (short)32)
-            meter_draw(0x12C, 56, me->hits, 32, data_288420);
+            meter_draw(0x12C, 56, me->hits, 32, boss_bar_frame);
         sigma_flash(me, 9, 11);
         object_hurt_player(me);
-    } else if (!obj->flags.f4) {
+    } else if (!obj->flags.spent) {
         obj->wreck_time = 0;
-        obj->flags.f4 = 1;
+        obj->flags.spent = 1;
         music_set_volume(0, 0x3E8);
     } else if (obj->wreck_time < 188) {
         if (obj->wreck_time > 95) {
@@ -1202,7 +1202,7 @@ void enemy_7C_sigma(struct object *obj)
         if ((me->wreck_time & 3) == 3) {
             spawner.x = me->x + ((rand() & 0x3F) - 32);
             spawner.y = me->y + ((rand() & 0x3F) - 32);
-            object_spawn(&spawner, 0);
+            object_spawn(&spawner, OBJ_EXPLOSION);
         }
         for (c0 = 0; 2 > c0; c0++) {
             push_x = 0;
@@ -1212,10 +1212,10 @@ void enemy_7C_sigma(struct object *obj)
             hands[c0]->x += push_x;
             hands[c0]->y += push_y;
             object_set_frame(hands[c0], &stage_frames[spike_set]);
-            if (((unsigned short)(land_hit & 4)) && (me->wreck_time & 3) == c0) {
+            if (((unsigned short)(land_hit & MET_FLOOR)) && (me->wreck_time & 3) == c0) {
                 spawner.x = hands[c0]->x + ((rand() & 0x3F) - 32);
                 spawner.y = (rand() & 0x3F) - 32 + hands[c0]->y;
-                object_spawn(&spawner, 0);
+                object_spawn(&spawner, OBJ_EXPLOSION);
             }
         }
         me->wreck_time++;
@@ -1223,13 +1223,13 @@ void enemy_7C_sigma(struct object *obj)
         FLAGS(hands[0]) = 0;
         FLAGS(hands[1]) = 0;
         dialog_run(0x13, 0);
-        sound_play(0x73);
+        sound_play(SND_BIG_EXPLOSION);
         obj->wreck_time++;
     } else if (obj->wreck_time < 192) {
         if ((obj->wreck_time & 3) == 3) {
             spawner.x = obj->x + ((rand() & 0x3F) - 32);
             spawner.y = obj->y + ((rand() & 0x3F) - 32);
-            object_spawn(&spawner, 0);
+            object_spawn(&spawner, OBJ_EXPLOSION);
         }
         me->wreck_time++;
         if (me->wreck_time > 191)
@@ -1240,7 +1240,7 @@ void enemy_7C_sigma(struct object *obj)
         if ((unsigned char)(obj->wreck_time & 1)) {
             spawner.x = obj->x + ((rand() & 0x7F) - 64);
             spawner.y = obj->y + ((rand() & 0x3F) - 32);
-            object_spawn(&spawner, 0);
+            object_spawn(&spawner, OBJ_EXPLOSION);
         }
         light_next = (223 - me->wreck_time >> 1) + 32;
         me->wreck_time++;
@@ -1249,8 +1249,8 @@ void enemy_7C_sigma(struct object *obj)
             FLAGS(&obj[c4]) = 0;
             obj[c4].state.all = 0;
         }
-        byte_29F1C9 |= 0x10;
-        player.type = 10;
+        stages_done_high |= 0x10;
+        player.type = XT_BEAM_OUT_WALK;
         player.anim_step = 1;
     }
 }

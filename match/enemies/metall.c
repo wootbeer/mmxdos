@@ -3,7 +3,7 @@
 
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int seeker_set, probe_dy, probe_h, flash_type;
+extern int seeker_set, probe_dy, probe_h, scratch;
 extern char metall_script[];
 extern void drop_random_item(struct object *obj);
 extern unsigned short layer_render(struct object *obj, int layer, int flags);
@@ -26,10 +26,10 @@ void enemy_2D_metall(struct object *obj)
         me->flags.in_use = 1;
     else if (!me->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, obj, 45, &stage_frames[seeker_set], 2);
-            FLAGS_LOW(me) |= 0x8A;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->weapon = 0;
             me->damage = 2;
             me->timer = 0;
@@ -94,7 +94,7 @@ void enemy_2D_metall(struct object *obj)
                 me->steps = 0;
                 break;
             case 4:
-                object_spawn(me, 32);
+                object_spawn(me, OBJ_METALL_SHOT);
                 break;
             case 5:
                 if (player.x > me->x)
@@ -128,7 +128,7 @@ L1:
         ;
         object_hurt_player(me);
     } else {
-        object_spawn(me, 0);
+        object_spawn(me, OBJ_EXPLOSION);
         drop_random_item(obj);
         FLAGS(me) = 0;
         me->flags.in_use = 1;

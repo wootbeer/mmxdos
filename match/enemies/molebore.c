@@ -2,7 +2,7 @@
 #include "enemy.h"
 
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int probe_h, probe_dy, mole_set, flash_type;
+extern int probe_h, probe_dy, mole_set, scratch;
 extern unsigned short land_hit;
 extern void palette_set_band(int band, int count, short set);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, short hits);
@@ -23,10 +23,10 @@ void enemy_1C_molebore(struct object *obj)
         me->flags.in_use = 1;
     else if (!me->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, obj, 28, &stage_frames[mole_set], 6);
-            FLAGS_LOW(me) |= 0x8A;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->state.all = 0;
             me->weapon = 3;
             me->damage = 2;
@@ -159,8 +159,8 @@ void enemy_1C_molebore(struct object *obj)
         }
         object_hurt_player(me);
     } else {
-        object_spawn(me, 0);
+        object_spawn(me, OBJ_EXPLOSION);
         drop_random_item(obj);
-        FLAGS_LOW(me) &= ~0x8A;
+        FLAGS_LOW(me) &= ~(F_SHOOTABLE | F_DRAWN | F_ON_SCREEN);
     }
 }

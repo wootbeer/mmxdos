@@ -6,8 +6,8 @@ extern unsigned short anim_args;        /* anim_run's command's arguments (words
 extern unsigned short camera_sliding;   /* (word) set while it slides there */
 extern int camera_target_x;             /* where the camera slides to, 4 pixels a frame */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int zero_sample, zero_set, flash_type;
-extern unsigned short zero_charging, word_2AF798;
+extern int zero_sample, zero_set, scratch;
+extern unsigned short zero_charging, anim_arg_2;
 extern char zero_intro_script[];
 extern void palette_set_band(int band, int count, short set);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, short hits);
@@ -20,7 +20,7 @@ extern void object_spawn_at(struct object *obj, struct object *from, int dx, int
 void zero_sound_next(int sample)
 {
     if (sound_effects_on && zero_sample < 8)
-        sound_replay(sample, 21, zero_sound_next);
+        sound_replay(sample, SND_CHARGE_HUM, zero_sound_next);
     else
         zero_sample = 8;
 }
@@ -39,9 +39,9 @@ void enemy_18_zero_intro(struct object *obj)
     part2 = &obj[2];
     part3 = &obj[3];
     if (!part1->flags.on_screen) {
-        flash_type = obj->type;
-        palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-        FLAGS_LOW(part1) |= 0x88;
+        scratch = obj->type;
+        palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+        FLAGS_LOW(part1) |= F_DRAWN | F_ON_SCREEN;
         object_reset(part1, obj, 24, &stage_frames[zero_set + 4], 0);
         zero_charging = 0;
     } else if (part1->state.b.s0) {
@@ -67,7 +67,7 @@ void enemy_18_zero_intro(struct object *obj)
         part3->spawn_facing = part1->facing.all;
         part3->flags.in_use = 1;
         zero_charging = 0;
-        sound_play(2);
+        sound_play(SND_X_SHOT_1);
     } else if (part1->state.b.s1) {
         part1->x += part1->aim_x;
         object_set_frame(part1, &stage_frames[zero_set + 13]);
@@ -94,7 +94,7 @@ void enemy_18_zero_intro(struct object *obj)
             if (obj->state.b.s3) {
                 obj->state.b.s3 = 0;
                 obj->anim_step++;
-                sound_play(24);
+                sound_play(SND_DASH);
             }
             break;
         case 1:
@@ -140,18 +140,18 @@ void enemy_18_zero_intro(struct object *obj)
             player.anim_step++;
             break;
         case 13:
-            if (player.state.b.s1) {
-                player.state.b.s1 = 0;
+            if (player.state.x.cue) {
+                player.state.x.cue = 0;
                 obj->anim_step++;
             }
             break;
         case 14:
-            said = dialog_run(anim_args, word_2AF798);
+            said = dialog_run(anim_args, anim_arg_2);
             if (said & 0x4000)
                 object_set_frame(part1, &stage_frames[zero_set + 4 + (said & 0x3FFF)]);
             if (said & 0x8000) {
                 obj->anim_step++;
-                sound_play(29);
+                sound_play(SND_BEAM_OUT);
             }
             break;
         case 15:
@@ -163,13 +163,13 @@ void enemy_18_zero_intro(struct object *obj)
             }
             break;
         case 16:
-            player.type = 9;
-            FLAGS_LOW(me) &= ~0xC0;
+            player.type = XT_BEAM_OUT;
+            FLAGS_LOW(me) &= ~(F_IN_USE | F_ON_SCREEN);
             break;
         }
     }
     if (zero_charging && zero_sample >= 8)
-        zero_sample = sound_play_then(20, zero_sound_next);
+        zero_sample = sound_play_then(SND_CHARGE, zero_sound_next);
     else if ((!zero_charging) && zero_sample < 8)
         zero_sample = 8;
 }

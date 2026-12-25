@@ -2631,7 +2631,7 @@ void w_load_common_assets(uint32_t base)
     U32(0x29EFCC) = U32(0x29EFF0);
     STEP(4, 0x188BD /* sound_load */, 0x811B9, 1, 0x2486B0, 0x3B800);
     U32(0x29EFF0) = RESULT;
-    STEP(5, 0x188BD /* sound_load */, 0x811C3, 0x02, U32(0x29EFF0), ((int32_t)(0x283EB0 - U32(0x29EFF0))));
+    STEP(5, 0x188BD /* sound_load */, 0x811C3, 2, U32(0x29EFF0), ((int32_t)(0x283EB0 - U32(0x29EFF0))));
     U32(0x29EFF0) = RESULT;
     STEP(6, 0x188BD /* sound_load */, 0x811CD, 0x14, U32(0x29EFF0), ((int32_t)(0x283EB0 - U32(0x29EFF0))));
     U32(0x29EFF0) = RESULT;

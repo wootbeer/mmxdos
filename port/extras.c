@@ -16,7 +16,7 @@
 #define SAVE_SCREEN     0x02BEACu
 #define X_FRAMES_LOAD   0x033230u
 #define TICKS           0x29F23Cu   /* 120 a second, from each life's start */
-#define KEYS            0x09291Cu   /* last_key: 0x80 fire as it goes down, 0x20 while it's held */
+#define KEYS            0x09291Cu   /* keys_held: 0x80 fire as it goes down, 0x20 while it's held */
 #define KEYS_BOARD      0x09291Fu   /* what it's made of each time: the keyboard's, */
 #define KEYS_PAD        0x092920u   /* and the joystick's */
 #define X_STATUS        0x2AFEE7u   /* 0x80, then 0xC0, then 0x40: the buster charges */

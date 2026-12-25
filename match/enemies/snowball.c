@@ -4,7 +4,7 @@
 extern int probe_w;                     /* layer_render's probe: w, then dx at 29F230, h 29F25C, dy 29F234 */
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int probe_dy, probe_h, probe_dx, hold_set, flash_type;
+extern int probe_dy, probe_h, probe_dx, hold_set, scratch;
 extern char snowball_script[];
 extern void drop_random_item(struct object *obj);
 extern unsigned short layer_render(struct object *obj, int layer, int flags);
@@ -25,11 +25,11 @@ void enemy_2B_snowball(struct object *obj)
     hurt = 0;
     if (!me->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, obj, 43, &stage_frames[hold_set], 4);
             me->state.all = 0;
-            FLAGS_LOW(me) |= 0x8A;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->speed_y = 0;
             *((unsigned char *)(((char *)me) + 174)) = 4;
             me->timer = 0;
@@ -50,8 +50,8 @@ void enemy_2B_snowball(struct object *obj)
             me->y += push_y;
             object_set_frame(me, &stage_frames[((me->timer & 7 | (me->timer & 0x30) >> 1) >> 1) + hold_set]);
             if ((!((unsigned short)(((unsigned short)me->timer) & 0x7)))
-                    && ((unsigned short)((unsigned short)hit & 4)))
-                object_spawn(me, 25);
+                    && ((unsigned short)((unsigned short)hit & MET_FLOOR)))
+                object_spawn(me, OBJ_SNOWBALL_MARK);
             me->timer++;
             if (me->timer < (short)16)
                 me->damage = 1;
@@ -62,39 +62,39 @@ void enemy_2B_snowball(struct object *obj)
             else
                 me->timer = 32;
             if ((!((*((int *)((unsigned char *)(((char *)me) + 174)))) & 0x4))
-                    && ((unsigned short)((unsigned short)hit & 4)) && me->state.b.s0) {
+                    && ((unsigned short)((unsigned short)hit & MET_FLOOR)) && me->state.b.s0) {
                 *((unsigned char *)(&me->state)) &= ~3;
                 me->state.b.s1 = 1;
                 me->speed_y = -6;
-            } else if (me->state.b.s1 && ((unsigned short)((unsigned short)hit & 4))) {
+            } else if (me->state.b.s1 && ((unsigned short)((unsigned short)hit & MET_FLOOR))) {
                 *((unsigned char *)(&me->state)) &= ~3;
                 me->state.b.s0 = 1;
                 obj->anim_step++;
             }
             *((unsigned char *)(((char *)me) + 174)) = hit;
-            if ((unsigned short)((unsigned short)hit & 0x18)) {
+            if ((unsigned short)((unsigned short)hit & MET_SIDE)) {
                 me->frame = &stage_frames[hold_set + 13];
                 me->aim_x = (me->facing.b.left) ? (4) : (-4);
                 me->aim_y = -2;
-                object_spawn(me, 26);
+                object_spawn(me, OBJ_SNOWBALL_PIECE);
                 me->frame = &stage_frames[hold_set + 14];
                 me->aim_x = (me->facing.b.left) ? (6) : (-6);
                 me->aim_y = -2;
-                object_spawn(me, 26);
+                object_spawn(me, OBJ_SNOWBALL_PIECE);
                 me->frame = &stage_frames[hold_set + 14];
                 me->aim_x = (me->facing.b.left) ? (2) : (-2);
                 me->aim_y = -6;
-                object_spawn(me, 26);
+                object_spawn(me, OBJ_SNOWBALL_PIECE);
                 me->frame = &stage_frames[hold_set + 15];
                 me->aim_x = (me->facing.b.left) ? (8) : (-8);
                 me->aim_y = 0;
-                object_spawn(me, 26);
+                object_spawn(me, OBJ_SNOWBALL_PIECE);
                 me->frame = &stage_frames[hold_set + 15];
                 me->aim_x = (me->facing.b.left) ? (1) : (-1);
                 me->aim_y = -10;
-                object_spawn(me, 26);
-                FLAGS_LOW(me) &= ~0x8A;
-                sound_play(78);
+                object_spawn(me, OBJ_SNOWBALL_PIECE);
+                FLAGS_LOW(me) &= ~(F_SHOOTABLE | F_DRAWN | F_ON_SCREEN);
+                sound_play(SND_SNOWBALL_BREAKS);
             }
         } else {
             anim_run(snowball_script, obj);
@@ -106,8 +106,8 @@ void enemy_2B_snowball(struct object *obj)
         }
         object_hurt_player(me);
     } else {
-        object_spawn(me, 0);
+        object_spawn(me, OBJ_EXPLOSION);
         drop_random_item(obj);
-        FLAGS_LOW(me) &= ~0x8A;
+        FLAGS_LOW(me) &= ~(F_SHOOTABLE | F_DRAWN | F_ON_SCREEN);
     }
 }

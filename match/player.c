@@ -35,29 +35,29 @@ void rubble_throw(int x, int y)
     spawner.aim_x = (rand() & 0xF) - 8;
     spawner.aim_y = (rand() & 7) - 8;
     spawner.frame = &stage_frames[rubble_set];
-    object_spawn(&spawner, 0x28);
+    object_spawn(&spawner, OBJ_DEBRIS_FALLING);
     spawner.aim_x = (rand() & 0xF) - 8;
     spawner.aim_y = (rand() & 7) - 8;
     spawner.frame = &stage_frames[rubble_set + 1];
-    object_spawn(&spawner, 0x28);
+    object_spawn(&spawner, OBJ_DEBRIS_FALLING);
     spawner.aim_x = (rand() & 0xF) - 8;
     spawner.aim_y = (rand() & 7) - 8;
     spawner.frame = &stage_frames[rubble_set + 2];
-    object_spawn(&spawner, 0x28);
+    object_spawn(&spawner, OBJ_DEBRIS_FALLING);
     spawner.aim_x = (rand() & 0xF) - 8;
     spawner.aim_y = (rand() & 7) - 8;
     spawner.frame = &stage_frames[rubble_set + 3];
-    object_spawn(&spawner, 0x28);
+    object_spawn(&spawner, OBJ_DEBRIS_FALLING);
 }
 
 /* The charging sound (0x15) again each time it ends, while X charges; else the sample is let
  * go. */
 void charge_sound(int sample)
 {
-    if (sound_effects_on && charge_sample < 8 && CHARGE(0x40)
-        && (player.type == 3 || player.type == 0x10 || player.type == 0x11
-            || player.type == 0x14)) {
-        sound_replay(sample, 0x15, charge_sound);
+    if (sound_effects_on && charge_sample < 8 && CHARGE(X_CHARGING)
+        && (player.type == XT_PLAY || player.type == XT_FROZEN || player.type == XT_FROZEN_2
+            || player.type == XT_SCRIPTED)) {
+        sound_replay(sample, SND_CHARGE_HUM, charge_sound);
         return;
     }
     charge_sample = 8;
@@ -69,20 +69,20 @@ void buster_charge(struct keys keys, struct keys keys2)
 {
     long i;
 
-    if (keys.fire && CHARGE(0x80) && (weapon == 0 || upgrades.arms)) {
-        if (!player.flags.f8) {
-            player.status.all |= 0x40;
+    if (keys.fire_held && CHARGE(X_CHARGED) && (weapon == BUSTER || upgrades.arms)) {
+        if (!player.flags.shielded) {
+            player.status.all |= X_CHARGING;
             charge_time = 0;
         }
-    } else if (keys.fire && CHARGE(0xC0)) {
+    } else if (keys.fire_held && CHARGE(X_CHARGE)) {
         if (charge_time >= 60) {
-            player.status.all &= ~0x80;
+            player.status.all &= ~X_CHARGED;
             charge_time = 0;
             for (i = 0; i < 16; i++)
                 sparkles[i].flags.on_screen = 0;
             sparkle_time = 0;
         }
-    } else if (!keys.fire && player.type != 0x12) {
+    } else if (!keys.fire_held && player.type != XT_SCENE) {
         palette_set_band(weapon_bands[weapon], 8, 3);
         charge_flash = 0;
         if (charge_level) {
@@ -92,11 +92,11 @@ void buster_charge(struct keys keys, struct keys keys2)
                 player.facing.all = 0x80;
             shooting = 9;
         }
-        player.status.all &= ~0xC0;
+        player.status.all &= ~X_CHARGE;
     }
-    if (CHARGE(0x40)) {
+    if (CHARGE(X_CHARGING)) {
         if (charge_sample >= 8)
-            charge_sample = sound_play_then(0x14, charge_sound);
+            charge_sample = sound_play_then(SND_CHARGE, charge_sound);
     } else if (charge_sample < 8) {
         sound_stop(charge_sample);
         charge_sample = 8;
@@ -109,12 +109,12 @@ void player_hurt(void)
     if (player.count == (short)0) {
         player_speed_limit[0] = -3;
         player_speed_limit[1] = 3;
-        player.status.all &= 0xC0;
+        player.status.all &= X_CHARGE;
         shooting = 0;
-        word_2B037C = 0;
+        wall_kick = 0;
         player.count = 0x40;
         object_set_frame(&player, upgrades.body ? &x_frames[69 + 0] : &x_frames[69 + 3]);
-        sound_play(0x19);
+        sound_play(SND_X_HURT);
         return;
     }
     if (player.count <= (short)1) {
@@ -159,20 +159,20 @@ void player_climb(struct keys keys, struct keys keys2)
             } else if (player.steps < (short)8) {
                 frame = &x_frames[57];
             } else {
-                player.status.all &= ~0xC00;
+                player.status.all &= ~(X_GETTING_ON | X_GETTING_OFF);
                 player.steps = 0;
                 push_y = player.bottom - player.y;
                 frame = shooting ? &x_frames[59] : climb_frames[0];
             }
-        } else if (word_2B0380) {
+        } else if (ladder_from_above) {
             player.steps++;
             if (player.steps < (short)4) {
                 frame = &x_frames[57];
             } else if (player.steps < (short)8) {
                 frame = &x_frames[58];
             } else {
-                word_2B0380 = 0;
-                player.status.all &= ~0x600;
+                ladder_from_above = 0;
+                player.status.all &= ~(X_LADDER | X_GETTING_ON);
                 player.steps = 0;
                 frame = &x_frames[0];
                 frame = shooting_frame(frame);
@@ -182,18 +182,18 @@ void player_climb(struct keys keys, struct keys keys2)
             if (player.steps < (short)4) {
                 frame = &x_frames[52];
             } else {
-                player.status.all &= ~0x400;
+                player.status.all &= ~X_GETTING_ON;
                 player.steps = 0;
                 frame = shooting ? &x_frames[59] : climb_frames[0];
             }
         }
     } else if (at.b.ladder) {
-        if (keys.k7) {
+        if (keys.fire) {
             if (keys.right)
                 player.facing.all = 0;
             else if (keys.left)
                 player.facing.all = 0x80;
-            player.status.all |= 0x80;
+            player.status.all |= X_CHARGED;
             player_shoot();
             frame = &x_frames[59];
         } else if (shooting) {
@@ -210,7 +210,7 @@ void player_climb(struct keys keys, struct keys keys2)
             frame = climb_frames[player.steps >> 2];
         } else if (keys.down) {
             if ((unsigned short)(below.b.solid & 0x81) && !below.b.ladder) {
-                player.status.all &= ~0xA00;
+                player.status.all &= ~(X_LADDER | X_GETTING_OFF);
                 player.steps = 0;
                 player.timer = 0;
                 frame = &x_frames[52];
@@ -231,31 +231,31 @@ void player_climb(struct keys keys, struct keys keys2)
             frame = climb_frames[player.steps >> 2];
         }
         if (keys.jump) {
-            player.status.all &= 0xC0;
-            player.status.all |= 0x10;
+            player.status.all &= X_CHARGE;
+            player.status.all |= X_AIR;
             frame = shooting ? &x_frames[38] : &x_frames[31];
         }
     } else if (below.b.ladder) {
-        word_2B0380 = 1;
-        player.status.all |= 0x400;
+        ladder_from_above = 1;
+        player.status.all |= X_GETTING_ON;
         player.steps = 0;
         push_y = ((player.y + 0x10) & ~0xF) - player.bottom;
         frame = &x_frames[57];
     } else if (above.b.ladder) {
-        player.status.all &= 0xC0;
-        player.status.all |= 0x10;
+        player.status.all &= X_CHARGE;
+        player.status.all |= X_AIR;
         frame = shooting ? &x_frames[38] : &x_frames[31];
     }
     object_set_frame(&player, frame);
 }
 
-extern volatile unsigned char last_key, byte_09291F, byte_092920;
-extern volatile unsigned char byte_2AFFE6;
-extern int dword_2B0374, dword_2B0378;
-extern short word_2B037C;
+extern volatile unsigned char keys_held, keys_held_kbd, keys_held_joy;
+extern volatile unsigned char dash_taps;
+extern int wall_kick_dy, wall_kick_dx;
+extern short wall_kick;
 
 #define BREAK_BLOCK(x, y) \
-    (map_set_block(x, y, 1, map_get_block(x, y, 1) + 1), rubble_throw(x, y), sound_play(0x28))
+    (map_set_block(x, y, 1, map_get_block(x, y, 1) + 1), rubble_throw(x, y), sound_play(SND_THUD))
 
 /* X in the air: the frames by his speed, sliding down a wall and the dust it raises, grabbing
  * a ladder, the jump held, and kicking off a wall (breaking blocks with the helmet). */
@@ -266,12 +266,12 @@ void player_air(unsigned keys, unsigned keys2)
     unsigned short wall_r, wall_l;
     union { short all; struct { unsigned short b0:1, b1:1, b2:14; } b; } t;
 
-    if (keys & 0x80) {
-        player.status.all |= 0x80;
+    if (keys & K_FIRE) {
+        player.status.all |= X_CHARGED;
         player_shoot();
     }
-    if (word_2B037C) {
-        if (word_2B037C < (short)5)
+    if (wall_kick) {
+        if (wall_kick < (short)5)
             frame = shooting ? &x_frames[50] : &x_frames[48];
         else
             frame = shooting ? &x_frames[51] : &x_frames[49];
@@ -287,8 +287,8 @@ void player_air(unsigned keys, unsigned keys2)
         else
             frame = shooting ? &x_frames[39] : &x_frames[32];
     }
-    if (keys & 3) {
-        if (keys & 1) {
+    if (keys & (K_RIGHT | K_LEFT)) {
+        if (keys & K_RIGHT) {
             wall_r = map_attr_at(player.right + 1, player.y, 1).all;
             wall_r |= solid_at(player.right + 1, player.y);
             wall_r |= map_attr_at(player.right + 1, player.bottom - 1, 1).all;
@@ -303,20 +303,20 @@ void player_air(unsigned keys, unsigned keys2)
             wall_r &= 0x80;
             push_x = -1;
         }
-        if (wall_r && player.status.b.air && !word_2B037C) {
+        if (wall_r && player.status.b.air && !wall_kick) {
             if (!player.status.b.sliding) {
                 player_speed_limit[0] = -3;
                 player_speed_limit[1] = 3;
-                player.status.all |= 0x100;
+                player.status.all |= X_SLIDING;
                 player.timer = 0;
                 player.steps = 0;
                 player.speed_y = 0;
                 frame = shooting ? &x_frames[45] : &x_frames[42];
-                sound_play(0x17);
+                sound_play(SND_LAND);
             } else if (player.timer < (short)4) {
                 player.speed_y = 0;
                 player.timer++;
-                if (keys & 1)
+                if (keys & K_RIGHT)
                     player.facing.all = 0x80;
                 else
                     player.facing.all = 0;
@@ -324,40 +324,40 @@ void player_air(unsigned keys, unsigned keys2)
             } else {
                 if (player.speed_y > 2)
                     player.speed_y = 2;
-                if (keys & 1)
+                if (keys & K_RIGHT)
                     player.facing.all = 0x80;
                 else
                     player.facing.all = 0;
                 frame = shooting ? &x_frames[47] : &x_frames[44];
                 t.all = player.steps; player.steps = t.all + 1; if (t.b.b1) {
-                    dust.x = (keys & 1) ? player.right + 8 : player.left - 8;
+                    dust.x = (keys & K_RIGHT) ? player.right + 8 : player.left - 8;
                     dust.y = player.bottom - 8;
                     dust.aim_x = 0;
                     dust.aim_y = 0;
-                    object_spawn(&dust, 4);
+                    object_spawn(&dust, OBJ_SMOKE);
                 }
             }
         } else {
             if (player.status.b.sliding) {
-                player.status.all &= ~0x100;
+                player.status.all &= ~X_SLIDING;
                 player.timer = 0;
                 player.steps = 0;
                 frame = shooting ? &x_frames[39] : &x_frames[32];
             }
-            if (keys & 1)
+            if (keys & K_RIGHT)
                 player.facing.all = 0;
             else
                 player.facing.all = 0x80;
         }
     } else if (player.status.b.sliding) {
-        player.status.all &= ~0x100;
+        player.status.all &= ~X_SLIDING;
         player.timer = 0;
         player.steps = 0;
         frame = shooting ? &x_frames[39] : &x_frames[32];
     }
-    if ((keys & 8) && map_attr_at(player.x, player.y, 1).b.ladder) {
-        player.status.all &= 0xC0;
-        player.status.all |= 0x600;
+    if ((keys & K_UP) && map_attr_at(player.x, player.y, 1).b.ladder) {
+        player.status.all &= X_CHARGE;
+        player.status.all |= X_LADDER | X_GETTING_ON;
         player.steps = 0;
         player.speed_x = 0;
         player.speed_y = 0;
@@ -366,35 +366,35 @@ void player_air(unsigned keys, unsigned keys2)
         player.x = (player.x & ~0xF) + 8;
         frame = &x_frames[52];
     }
-    if (keys & 0x10) {
+    if (keys & K_JUMP_HELD) {
         if (!player.status.b.air) {
             player.status.all++;
-        } else if (word_2B037C) {
-            word_2B037C++;
-            if (word_2B037C == (short)2) {
-                push_x = dword_2B0378;
-                push_y = dword_2B0374;
-            } else if (word_2B037C > (short)6) {
-                word_2B037C = 0;
+        } else if (wall_kick) {
+            wall_kick++;
+            if (wall_kick == (short)2) {
+                push_x = wall_kick_dx;
+                push_y = wall_kick_dy;
+            } else if (wall_kick > (short)6) {
+                wall_kick = 0;
             }
         }
-    } else if (word_2B037C || !(AS_INT(player.status.all) & 0x210)) {
-        player.status.all &= 0xC0;
-        player.status.all |= 0x10;
+    } else if (wall_kick || !(AS_INT(player.status.all) & (X_AIR | X_LADDER))) {
+        player.status.all &= X_CHARGE;
+        player.status.all |= X_AIR;
         player.speed_y = 0;
-        if (word_2B037C) {
-            if (word_2B037C == (short)1) {
-                push_x = dword_2B0378;
-                push_y = dword_2B0374;
+        if (wall_kick) {
+            if (wall_kick == (short)1) {
+                push_x = wall_kick_dx;
+                push_y = wall_kick_dy;
             }
-            word_2B037C = 0;
+            wall_kick = 0;
         }
     }
-    if (keys & 0x40) {
-        last_key &= ~0x40;
-        byte_09291F &= ~0x40;
-        byte_092920 &= ~0x40;
-        byte_2AFFE6 &= 0xC0;
+    if (keys & K_JUMP) {
+        keys_held &= ~K_JUMP;
+        keys_held_kbd &= ~K_JUMP;
+        keys_held_joy &= ~K_JUMP;
+        dash_taps &= DASH_KEY;
         wall_r = map_attr_at(player.right + 3, player.top, 1).all;
         wall_r |= map_attr_at(player.right + 3, player.y, 1).all;
         wall_r |= map_attr_at(player.right + 3, player.y + 8, 1).all;
@@ -418,21 +418,21 @@ void player_air(unsigned keys, unsigned keys2)
         wall_l |= solid_at(player.left - 3, player.bottom - 1);
         wall_l &= 0x80;
         if (wall_r || wall_l) {
-            if ((wall_r && (keys & 2) || wall_l && (keys & 1)) && upgrades.legs) {
+            if ((wall_r && (keys & K_LEFT) || wall_l && (keys & K_RIGHT)) && upgrades.legs) {
                 player_speed_limit[0] = -7;
                 player_speed_limit[1] = 7;
             } else {
                 player_speed_limit[0] = -3;
                 player_speed_limit[1] = 3;
             }
-            player.status.all &= ~0x100;
-            word_2B037C = 1;
-            dword_2B0374 = -13;
+            player.status.all &= ~X_SLIDING;
+            wall_kick = 1;
+            wall_kick_dy = -13;
             if (wall_r) {
-                if ((keys & 2) && upgrades.legs)
-                    dword_2B0378 = -6;
+                if ((keys & K_LEFT) && upgrades.legs)
+                    wall_kick_dx = -6;
                 else
-                    dword_2B0378 = -3;
+                    wall_kick_dx = -3;
                 player.facing.all = 0;
                 if (upgrades.helmet) {
                     if (map_attr_at(player.right + 3, player.y, 1).b.breakable)
@@ -443,10 +443,10 @@ void player_air(unsigned keys, unsigned keys2)
                         BREAK_BLOCK(player.right + 3, player.top + 8);
                 }
             } else {
-                if ((keys & 1) && upgrades.legs)
-                    dword_2B0378 = 6;
+                if ((keys & K_RIGHT) && upgrades.legs)
+                    wall_kick_dx = 6;
                 else
-                    dword_2B0378 = 3;
+                    wall_kick_dx = 3;
                 player.facing.all = 0x80;
                 if (upgrades.helmet) {
                     if (map_attr_at(player.left - 3, player.y, 1).b.breakable)
@@ -468,16 +468,16 @@ void player_air(unsigned keys, unsigned keys2)
             dust.facing.all = 0;
             object_set_frame(&dust, &fx_frames[7]);
             sprite_list_1(camera_x, camera_y, &dust, dust.frame);
-            sound_play(0x16);
-        } else if (AS_INT(player.state) & 0x40) {
-            byte_2AFFE6 &= 0xC0;
+            sound_play(SND_JUMP);
+        } else if (AS_INT(player.state) & X_LIFTED) {
+            dash_taps &= DASH_KEY;
             push_y = -11;
             player.speed_y = 0;
             player.steps = 0;
-            player.status.all &= 0xC0;
+            player.status.all &= X_CHARGE;
             player.status.all |= 1;
             frame = shooting ? &x_frames[35] : &x_frames[28];
-            sound_play(0x16);
+            sound_play(SND_JUMP);
         }
     }
     object_set_frame(&player, frame);
@@ -500,7 +500,7 @@ void player_shot_pose(void)
 }
 
 extern volatile unsigned special_count;          /* counts towards the special shot's pose */
-extern unsigned byte_09291D;
+extern unsigned keys2_held;
 extern struct object dash_fx;           /* the dash's burst behind X */
 extern int stage;
 
@@ -518,29 +518,29 @@ void player_ground(unsigned keys, unsigned keys2)
     unsigned short wall;
     short n;
 
-    if (((keys & 0x80) && special_count >= 24 || (byte_09291D & 8))
-        && !(AS_INT(player.status.all) & 0x6000)) {
-        byte_09291D &= ~8;
-        last_key &= ~0x80;
-        byte_09291F &= ~0x80;
-        byte_092920 &= ~0x80;
-        last_key &= ~0x40;
-        byte_09291F &= ~0x40;
-        byte_092920 &= ~0x40;
+    if (((keys & K_FIRE) && special_count >= 24 || (keys2_held & 8))
+        && !(AS_INT(player.status.all) & (X_LANDING | X_DASH_ENDS))) {
+        keys2_held &= ~8;
+        keys_held &= ~K_FIRE;
+        keys_held_kbd &= ~K_FIRE;
+        keys_held_joy &= ~K_FIRE;
+        keys_held &= ~K_JUMP;
+        keys_held_kbd &= ~K_JUMP;
+        keys_held_joy &= ~K_JUMP;
         KEYS_CLEAR(keys);
         KEYS_CLEAR(keys2);
         special_count = 0;
         shooting = 33;
         frame = &x_frames[140];
-    } else if (keys & 0x80) {
-        player.status.all |= 0x80;
+    } else if (keys & K_FIRE) {
+        player.status.all |= X_CHARGED;
         player_shoot();
     }
-    if (keys & 0x40) {
-        last_key &= ~0x40;
-        byte_09291F &= ~0x40;
-        byte_092920 &= ~0x40;
-        byte_2AFFE6 &= 0xC0;
+    if (keys & K_JUMP) {
+        keys_held &= ~K_JUMP;
+        keys_held_kbd &= ~K_JUMP;
+        keys_held_joy &= ~K_JUMP;
+        dash_taps &= DASH_KEY;
         if (player.facing.b.left && player_speed_limit[0] < -7)
             push_x = player_speed_limit[0];
         else if (!player.facing.b.left && player_speed_limit[1] > 7)
@@ -548,15 +548,15 @@ void player_ground(unsigned keys, unsigned keys2)
         push_y = -11;
         player.speed_y = 0;
         player.steps = 0;
-        player.status.all &= 0xC0;
+        player.status.all &= X_CHARGE;
         player.status.all |= 1;
         frame = FRAME2(18, 8);
-        sound_play(0x16);
-    } else if ((keys & 3) && !(AS_INT(player.status.all) & 0x20) && !(upgrades.legs && (keys2 & 0x30))) {
+        sound_play(SND_JUMP);
+    } else if ((keys & (K_RIGHT | K_LEFT)) && !(AS_INT(player.status.all) & X_DASHING) && !(upgrades.legs && (keys2 & (DASH_RIGHT | DASH_LEFT)))) {
         player_speed_limit[0] = -3;
         player_speed_limit[1] = 3;
-        player.status.all &= 0xC0;
-        if (keys & 1) {
+        player.status.all &= X_CHARGE;
+        if (keys & K_RIGHT) {
             push_x = 1;
             player.facing.all = 0;
             wall = map_attr_at(player.right + 1, player.y, 1).all & 0x80;
@@ -567,7 +567,7 @@ void player_ground(unsigned keys, unsigned keys2)
         }
         if (wall) {
             player.steps = 0;
-            player.status.all |= 0x1000;
+            player.status.all |= X_STANDING;
             frame = shooting_frame(&x_frames[0]);
         } else if (player.steps++ < (short)4)
             frame = shooting_frame(&x_frames[3]);
@@ -582,12 +582,12 @@ void player_ground(unsigned keys, unsigned keys2)
             frame = shooting ? &x_frames[n + 18] : &x_frames[n + 8];
             player.steps = 4;
         }
-    } else if ((keys2 & 0x30) && upgrades.legs || (AS_INT(player.status.all) & 0x20)) {
-        player.status.all &= 0xE0;
-        if (!(AS_INT(player.status.all) & 0x20)) {
+    } else if ((keys2 & (DASH_RIGHT | DASH_LEFT)) && upgrades.legs || (AS_INT(player.status.all) & X_DASHING)) {
+        player.status.all &= X_CHARGE | X_DASHING;
+        if (!(AS_INT(player.status.all) & X_DASHING)) {
             player_speed_limit[0] = -7;
             player_speed_limit[1] = 7;
-            player.status.all |= 0x20;
+            player.status.all |= X_DASHING;
             player.steps = 0;
             player.timer = 0;
             frame = FRAME2(62, 60);
@@ -596,9 +596,9 @@ void player_ground(unsigned keys, unsigned keys2)
             dash_fx.facing.all = player.facing.all;
             object_set_frame(&dash_fx, &x_frames[104]);
             sprite_list_1(camera_x, camera_y, &dash_fx, dash_fx.frame);
-            sound_play(0x18);
-        } else if ((keys2 & 0x30) && player.steps < (short)20) {
-            if (!player.facing.b.left && (keys2 & 0x10) || player.facing.b.left && (keys2 & 0x20)) {
+            sound_play(SND_DASH);
+        } else if ((keys2 & (DASH_RIGHT | DASH_LEFT)) && player.steps < (short)20) {
+            if (!player.facing.b.left && (keys2 & DASH_RIGHT) || player.facing.b.left && (keys2 & DASH_LEFT)) {
                 if (player.steps < (short)4)
                     frame = FRAME2(62, 60);
                 else
@@ -616,32 +616,32 @@ void player_ground(unsigned keys, unsigned keys2)
                     dust.y = player.bottom;
                     dust.aim_x = 0;
                     dust.aim_y = -1;
-                    object_spawn(&dust, 4);
+                    object_spawn(&dust, OBJ_SMOKE);
                 }
                 player.steps++;
             } else {
-                byte_2AFFE6 &= 0xC0;
-                player.status.all &= ~0x4020;
-                player.status.all |= 0x4000;
+                dash_taps &= DASH_KEY;
+                player.status.all &= ~(X_DASHING | X_DASH_ENDS);
+                player.status.all |= X_DASH_ENDS;
                 player.steps = 0;
                 frame = FRAME2(63, 61);
             }
         } else {
-            byte_2AFFE6 &= 0xC0;
-            player.status.all &= ~0x4020;
-            player.status.all |= 0x4000;
+            dash_taps &= DASH_KEY;
+            player.status.all &= ~(X_DASHING | X_DASH_ENDS);
+            player.status.all |= X_DASH_ENDS;
             player.steps = 0;
             frame = FRAME2(63, 61);
         }
-    } else if (AS_INT(player.status.all) & 0x4000) {
+    } else if (AS_INT(player.status.all) & X_DASH_ENDS) {
         frame = FRAME2(62, 60);
         if (player.steps++ < (short)4) {
             player_speed_limit[0] = -3;
             player_speed_limit[1] = 3;
-            player.status.all &= ~0x4000;
+            player.status.all &= ~X_DASH_ENDS;
             player.steps = 0;
         }
-    } else if (AS_INT(player.status.all) & 0x2000) {
+    } else if (AS_INT(player.status.all) & X_LANDING) {
         player_speed_limit[0] = -3;
         player_speed_limit[1] = 3;
         player.speed_x = 0;
@@ -650,19 +650,19 @@ void player_ground(unsigned keys, unsigned keys2)
         else if (player.steps <= (short)6)
             frame = FRAME2(41, 34);
         else {
-            player.status.all &= ~0x2000;
+            player.status.all &= ~X_LANDING;
             frame = FRAME2(6, 0);
             player.steps = 0;
         }
-    } else if (!(AS_INT(player.status.all) & 0x1000)) {
+    } else if (!(AS_INT(player.status.all) & X_STANDING)) {
         player_speed_limit[0] = -3;
         player_speed_limit[1] = 3;
-        player.status.all |= 0x1000;
+        player.status.all |= X_STANDING;
         player.timer = 0;
         player.steps = 0;
         frame = shooting_frame(&x_frames[0]);
     }
-    if (AS_INT(player.status.all) & 0x1000) {
+    if (AS_INT(player.status.all) & X_STANDING) {
         if (shooting)
             frame = shooting_frame(&x_frames[0]);
         else if (player.hits > (short)4) {
@@ -711,21 +711,21 @@ void player_ground(unsigned keys, unsigned keys2)
                 frame = &x_frames[4];
             else
                 frame = &x_frames[0];
-            if (stage == 2 && (player.timer == (short)25 || player.timer == (short)57 || player.timer == (short)89)) {
+            if (stage == STAGE_CHILL_PENGUIN && (player.timer == (short)25 || player.timer == (short)57 || player.timer == (short)89)) {
                 dust.x = player.boxes[4];
                 dust.y = player.boxes[5];
                 dust.aim_x = 0;
                 dust.aim_y = -1;
-                object_spawn(&dust, 0x2E);
+                object_spawn(&dust, OBJ_TORPEDO_TRAIL);
             }
         }
-        player.status.all &= 0x10C0;
+        player.status.all &= X_CHARGE | X_STANDING;
         player.steps = 0;
     }
-    if (keys & 8) {
+    if (keys & K_UP) {
         if (map_attr_at(player.x, player.y, 1).b.ladder) {
-            player.status.all &= 0xC0;
-            player.status.all |= 0x600;
+            player.status.all &= X_CHARGE;
+            player.status.all |= X_LADDER | X_GETTING_ON;
             player.speed_y = 0;
             player.speed_x = 0;
             player.steps = 0;
@@ -734,10 +734,10 @@ void player_ground(unsigned keys, unsigned keys2)
             push_y = 0;
             frame = &x_frames[52];
         }
-    } else if (keys & 4) {
+    } else if (keys & K_DOWN) {
         if (map_attr_at(player.x, player.bottom, 1).b.ladder) {
-            player.status.all &= 0xC0;
-            player.status.all |= 0xE00;
+            player.status.all &= X_CHARGE;
+            player.status.all |= X_CLIMBING;
             player.speed_y = 0;
             player.speed_x = 0;
             player.steps = 0;

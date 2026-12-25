@@ -22,7 +22,7 @@ AIL_ routines are __cdecl (they may change ebx). See match/mmx.h.
 """
 import argparse, os, re, shutil, struct, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gen_asm import Image, load_symbols, ROOT
+from gen_asm import Image, load_aliases, load_symbols, ROOT
 
 OPTS = '-3s -s -olsa'
 EXE = os.path.join(ROOT, 'gamefiles', 'MMXRUN.EXE')
@@ -77,8 +77,9 @@ def compile_c(src, opts):
     work = tempfile.mkdtemp(prefix='wmatch')
     try:
         shutil.copy(src, os.path.join(work, 'SRC.C'))
-        if os.path.exists(os.path.join(ROOT, 'match', 'mmx.h')):    # for the files in its folders
-            shutil.copy(os.path.join(ROOT, 'match', 'mmx.h'), work)
+        for h in ('mmx.h', 'names.h'):                              # for the files in its folders
+            if os.path.exists(os.path.join(ROOT, 'match', h)):
+                shutil.copy(os.path.join(ROOT, 'match', h), work)
         conf = os.path.join(work, 'dosbox.conf')
         with open(conf, 'w') as f:
             f.write('[cpu]\ncore=dynamic\ncycles=max\n[dosbox]\nmemsize=64\n[mixer]\nnosound=true\n'
@@ -209,6 +210,7 @@ def check(path, opts, syms, img, verbose):
     by_name = {}
     for va, (n, _) in syms.items():
         by_name.setdefault(n, va)
+    by_name.update(load_aliases())
 
     def address(n):
         for s in (n, n.lstrip('_'), n.rstrip('_'), n + '_'):

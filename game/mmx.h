@@ -237,62 +237,62 @@ int view_gives_way(uint32_t obj);
     X(0x04BD48, bomb_update,        void,     (uint32_t obj)) \
     X(0x0192D1, player_hurt,        void,     (void)) \
     X(0x01D7C5, buster_shot_update, void,     (uint32_t obj)) \
-    X(0x023226, type_00_update,     void,     (uint32_t obj)) \
-    X(0x023337, type_02_update,     void,     (uint32_t obj)) \
-    X(0x023401, type_03_update,     void,     (uint32_t obj)) \
-    X(0x023A47, type_05_update,     void,     (uint32_t obj)) \
-    X(0x023BAD, type_08_update,     void,     (uint32_t obj)) \
-    X(0x024101, type_0E_update,     void,     (uint32_t obj)) \
-    X(0x024166, type_0F_update,     void,     (uint32_t obj)) \
-    X(0x024263, type_10_update,     void,     (uint32_t obj)) \
-    X(0x024307, type_1D_update,     void,     (uint32_t obj)) \
-    X(0x024379, type_1E_update,     void,     (uint32_t obj)) \
-    X(0x0243EB, type_11_update,     void,     (uint32_t obj)) \
-    X(0x0244F8, type_12_update,     void,     (uint32_t obj)) \
-    X(0x024597, type_13_update,     void,     (uint32_t obj)) \
-    X(0x023548, type_2E_update,     void,     (uint32_t obj)) \
-    X(0x023819, type_2F_update,     void,     (uint32_t obj)) \
+    X(0x023226, object_00_explosion,     void,     (uint32_t obj)) \
+    X(0x023337, object_02_debris_turning,     void,     (uint32_t obj)) \
+    X(0x023401, object_03_debris_flickering,     void,     (uint32_t obj)) \
+    X(0x023A47, object_05_crusher_dust,     void,     (uint32_t obj)) \
+    X(0x023BAD, object_08_shot_stopped,     void,     (uint32_t obj)) \
+    X(0x024101, object_0E_ride_armor_dust,     void,     (uint32_t obj)) \
+    X(0x024166, object_0F_stun_field,     void,     (uint32_t obj)) \
+    X(0x024263, object_10_gun_volt_shell,     void,     (uint32_t obj)) \
+    X(0x024307, object_1D_gun_volt_flash,     void,     (uint32_t obj)) \
+    X(0x024379, object_1E_gun_volt_trail,     void,     (uint32_t obj)) \
+    X(0x0243EB, object_11_gun_volt_floor_shot,     void,     (uint32_t obj)) \
+    X(0x0244F8, object_12_ground_spark_shot,     void,     (uint32_t obj)) \
+    X(0x024597, object_13_turn_cannon_shot,     void,     (uint32_t obj)) \
+    X(0x023548, object_2E_torpedo_trail,     void,     (uint32_t obj)) \
+    X(0x023819, object_2F_buster_mark,     void,     (uint32_t obj)) \
     X(0x023D7D, item_update,        void,     (uint32_t obj)) \
-    X(0x0248EF, type_15_update,     void,     (uint32_t obj)) \
-    X(0x024966, type_16_update,     void,     (uint32_t obj)) \
-    X(0x0249DB, type_17_update,     void,     (uint32_t obj)) \
-    X(0x024A86, type_18_update,     void,     (uint32_t obj)) \
-    X(0x024AF9, type_19_update,     void,     (uint32_t obj)) \
-    X(0x024B51, type_1A_update,     void,     (uint32_t obj)) \
-    X(0x024BC3, type_1B_update,     void,     (uint32_t obj)) \
-    X(0x024CB6, type_1C_update,     void,     (uint32_t obj)) \
-    X(0x024D28, type_1F_update,     void,     (uint32_t obj)) \
-    X(0x024DB7, type_20_update,     void,     (uint32_t obj)) \
-    X(0x024EC8, type_21_update,     void,     (uint32_t obj)) \
-    X(0x024F3E, type_22_update,     void,     (uint32_t obj)) \
-    X(0x024FBE, type_23_update,     void,     (uint32_t obj)) \
-    X(0x025454, type_25_update,     void,     (uint32_t obj)) \
-    X(0x02558C, type_26_update,     void,     (uint32_t obj)) \
-    X(0x02563B, type_27_update,     void,     (uint32_t obj)) \
-    X(0x0256D7, type_28_update,     void,     (uint32_t obj)) \
-    X(0x025722, type_29_update,     void,     (uint32_t obj)) \
-    X(0x0257C9, type_2A_update,     void,     (uint32_t obj)) \
-    X(0x025858, type_2B_update,     void,     (uint32_t obj)) \
-    X(0x025912, type_2C_update,     void,     (uint32_t obj)) \
-    X(0x0259EE, type_2D_update,     void,     (uint32_t obj)) \
-    X(0x025C68, type_31_update,     void,     (uint32_t obj)) \
-    X(0x025CCD, type_32_update,     void,     (uint32_t obj)) \
-    X(0x0262A7, type_36_update,     void,     (uint32_t obj)) \
-    X(0x0262AC, type_37_update,     void,     (uint32_t obj)) \
-    X(0x02630C, type_38_update,     void,     (uint32_t obj)) \
-    X(0x02636C, type_39_update,     void,     (uint32_t obj)) \
-    X(0x0263CC, type_3A_update,     void,     (uint32_t obj)) \
-    X(0x026429, type_3B_update,     void,     (uint32_t obj)) \
-    X(0x0264AE, type_3C_update,     void,     (uint32_t obj)) \
-    X(0x026536, type_3D_update,     void,     (uint32_t obj)) \
-    X(0x0265EE, type_3E_update,     void,     (uint32_t obj)) \
-    X(0x026706, type_3F_update,     void,     (uint32_t obj)) \
-    X(0x025FFA, type_34_update,     void,     (uint32_t obj)) \
-    X(0x0261D0, type_35_update,     void,     (uint32_t obj)) \
-    X(0x025A65, type_30_update,     void,     (uint32_t obj)) \
-    X(0x025D5C, type_33_update,     void,     (uint32_t obj)) \
-    X(0x024653, type_14_update,     void,     (uint32_t obj)) \
-    X(0x025026, type_24_update,     void,     (uint32_t obj)) \
+    X(0x0248EF, object_15_tortoise_smoke,     void,     (uint32_t obj)) \
+    X(0x024966, object_16_hotarion_trail,     void,     (uint32_t obj)) \
+    X(0x0249DB, object_17_ray_bit_bolt,     void,     (uint32_t obj)) \
+    X(0x024A86, object_18_batton_ring,     void,     (uint32_t obj)) \
+    X(0x024AF9, object_19_snowball_mark,     void,     (uint32_t obj)) \
+    X(0x024B51, object_1A_snowball_piece,     void,     (uint32_t obj)) \
+    X(0x024BC3, object_1B_snow_shooter_shot,     void,     (uint32_t obj)) \
+    X(0x024CB6, object_1C_snow_shooter_puff,     void,     (uint32_t obj)) \
+    X(0x024D28, object_1F_grenade_explosion,     void,     (uint32_t obj)) \
+    X(0x024DB7, object_20_metall_shot,     void,     (uint32_t obj)) \
+    X(0x024EC8, object_21_gulpfer_burst_1,     void,     (uint32_t obj)) \
+    X(0x024F3E, object_22_gulpfer_burst_2,     void,     (uint32_t obj)) \
+    X(0x024FBE, object_23_capsule_drop,     void,     (uint32_t obj)) \
+    X(0x025454, object_25_planty_seedling,     void,     (uint32_t obj)) \
+    X(0x02558C, object_26_crag_man_rock,     void,     (uint32_t obj)) \
+    X(0x02563B, object_27_crag_man_rock_thrown,     void,     (uint32_t obj)) \
+    X(0x0256D7, object_28_debris_falling,     void,     (uint32_t obj)) \
+    X(0x025722, object_29_wall_cannon_wave,     void,     (uint32_t obj)) \
+    X(0x0257C9, object_2A_slide_cannon_shot,     void,     (uint32_t obj)) \
+    X(0x025858, object_2B_ray_trap_ray,     void,     (uint32_t obj)) \
+    X(0x025912, object_2C_ray_trap_ray_end,     void,     (uint32_t obj)) \
+    X(0x0259EE, object_2D_cart_landing,     void,     (uint32_t obj)) \
+    X(0x025C68, object_31_octopus_missile_puff,     void,     (uint32_t obj)) \
+    X(0x025CCD, object_32_sea_attacker_missile,     void,     (uint32_t obj)) \
+    X(0x0262A7, object_36_nothing,     void,     (uint32_t obj)) \
+    X(0x0262AC, object_37_chameleon_ceiling_spike,     void,     (uint32_t obj)) \
+    X(0x02630C, object_38_chameleon_dart,     void,     (uint32_t obj)) \
+    X(0x02636C, object_39_scrap_robo_shot,     void,     (uint32_t obj)) \
+    X(0x0263CC, object_3A_factory_fire_spark,     void,     (uint32_t obj)) \
+    X(0x026429, object_3B_factory_fire_piece,     void,     (uint32_t obj)) \
+    X(0x0264AE, object_3C_lava_steam,     void,     (uint32_t obj)) \
+    X(0x026536, object_3D_armadillo_shot,     void,     (uint32_t obj)) \
+    X(0x0265EE, object_3E_leaf,     void,     (uint32_t obj)) \
+    X(0x026706, object_3F_oil_flame,     void,     (uint32_t obj)) \
+    X(0x025FFA, object_34_penguin_ice_flying,     void,     (uint32_t obj)) \
+    X(0x0261D0, object_35_penguin_breath,     void,     (uint32_t obj)) \
+    X(0x025A65, object_30_octopus_missile,     void,     (uint32_t obj)) \
+    X(0x025D5C, object_33_penguin_ice_bouncing,     void,     (uint32_t obj)) \
+    X(0x024653, object_14_tortoise_grenade,     void,     (uint32_t obj)) \
+    X(0x025026, object_24_capsule_drop_2,     void,     (uint32_t obj)) \
     X(0x05591D, enemy_04_shot,    void,     (uint32_t obj)) \
     X(0x04F742, enemy_0A_falling_piece,    void,     (uint32_t obj)) \
     X(0x04F62E, enemy_09_missile,    void,     (uint32_t obj)) \
@@ -310,10 +310,10 @@ int view_gives_way(uint32_t obj);
     X(0x04BF13, enemy_1A_gun_volt,    void,     (uint32_t obj)) \
     X(0x054748, enemy_01_gun_car,    void,     (uint32_t obj)) \
     X(0x05AEF8, enemy_0D_breaking_floor,    void,     (uint32_t obj)) \
-    X(0x0232A1, type_01_update,     void,     (uint32_t obj)) \
-    X(0x0234C2, type_04_update,     void,     (uint32_t obj)) \
-    X(0x023ABF, type_06_update,     void,     (uint32_t obj)) \
-    X(0x023B37, type_07_update,     void,     (uint32_t obj)) \
+    X(0x0232A1, object_01_debris,     void,     (uint32_t obj)) \
+    X(0x0234C2, object_04_smoke,     void,     (uint32_t obj)) \
+    X(0x023ABF, object_06_missile_trail,     void,     (uint32_t obj)) \
+    X(0x023B37, object_07_piece_landing,     void,     (uint32_t obj)) \
     X(0x022A56, map_copy_area,      void,     (int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t layer))
 
 #define DECLARE(addr, name, ret, args) ret name args;

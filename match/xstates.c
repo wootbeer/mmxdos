@@ -12,7 +12,7 @@ extern int sprite_list_3(int camera_x, int camera_y, struct object *obj, struct 
 /* the beam: its script's object, then the parts it draws, each with its own script */
 extern struct object beam;
 extern struct object beam_parts[5];
-extern int dword_2B080E;
+extern int beam_count;
 extern char beam_script[];
 extern char beam_part_scripts[][0xB4];
 
@@ -24,12 +24,12 @@ void player_beam_in(void)
     long i;
     long parts;
 
-    if (player.type == 0) {
-        dword_2B080E = 0;
+    if (player.type == XT_BEAM_IN) {
+        beam_count = 0;
         beam.anim_step = 0;
         for (parts = 0; parts < 5; parts++)
             beam_parts[parts].anim_step = 0;
-        player.type = 1;
+        player.type = XT_BEAM_IN_2;
     }
     anim_run(beam_script, &beam);
     cmd = anim_cmd;
@@ -48,8 +48,8 @@ void player_beam_in(void)
             sprite_list_3(camera_x, camera_y, &beam_parts[i], beam_parts[i].frame);
         break;
     case 3:
-        player.type = 2;
-        sound_play(0x1C);
+        player.type = XT_BEAM_LAND;
+        sound_play(SND_BEAM_IN);
         break;
     }
 }
@@ -78,7 +78,7 @@ short player_beam_land(void)
         push_y = 16;
         if (player.bottom + 16 >= beam_floor) {
             if ((short)(layer_render(&player, 1, 0) & 4)) {
-                sound_play(0x17);
+                sound_play(SND_LAND);
                 player.steps++;
             }
             player.y += push_y;
@@ -91,7 +91,7 @@ short player_beam_land(void)
             spawner.x = player.x;
             spawner.y = (player.bottom - 1) & ~0xF;
             spawner.facing.all = 0;
-            object_spawn(&spawner, 0x4C);
+            object_spawn(&spawner, OBJ_SPLASH);
         }
     } else if (player.steps < (short)2)
         object_set_frame(&player, &x_frames[player.steps++ + 138]);
@@ -120,7 +120,7 @@ void player_drop(void)
     land_hit = hit = layer_render(&player, 1, 3);
     player.x += push_x;
     player.y += push_y;
-    if ((short)(hit & 4)) {
+    if ((short)(hit & MET_FLOOR)) {
         player.status.all = 0;
         player.steps = 0;
         object_set_frame(&player, &x_frames[76]);
@@ -170,9 +170,9 @@ void player_talk(void)
         player.y += push_y;
         player.facing.all = 0;
         object_set_frame(&player, anim_frame);
-        if ((short)(hit & 4)) {
+        if ((short)(hit & MET_FLOOR)) {
             anim_goto(talk_script, &player, 0x8001);
-            sound_play(0x17);
+            sound_play(SND_LAND);
         }
         break;
     case 1:
@@ -188,7 +188,7 @@ void player_talk(void)
             player.anim_step++;
         break;
     case 5:
-        player.state |= 2;
+        player.state |= X_CUE;
         break;
     }
     sprite_single(camera_x, camera_y, &player, player.frame);
@@ -203,29 +203,29 @@ extern void player_update(void);
  * and out. */
 int player_beam_out(void)
 {
-    if (player.type == 9) {
-        player.type = 10;
+    if (player.type == XT_BEAM_OUT) {
+        player.type = XT_BEAM_OUT_WALK;
         player.anim_step = 0;
         camera_free = 0;
     }
     anim_run(leave_script, &player);
     switch (anim_cmd) {
     case 1:
-        if (AS_INT(player.status) & 0x1F) {
+        if (AS_INT(player.status) & X_OFF_GROUND) {
             script_keys = 0;
             script_keys2 = 0;
             player_update();
         } else if (camera_x + 152 > player.x) {
-            script_keys = 1;
+            script_keys = K_RIGHT;
             script_keys2 = 0;
             player_update();
         } else if (camera_x + 168 < player.x) {
-            script_keys = 2;
+            script_keys = K_LEFT;
             script_keys2 = 0;
             player_update();
         } else {
             player.anim_step++;
-            sound_play(0x1D);
+            sound_play(SND_BEAM_OUT);
         }
         break;
     case 2:
@@ -278,7 +278,7 @@ void player_upgrade(void)
             hit = layer_render(&player, 1, 3);
             player.x += push_x;
             player.y += push_y;
-            if ((short)(hit & 4)) {
+            if ((short)(hit & MET_FLOOR)) {
                 player.flags.landed = 1;
                 object_set_frame(&player, &x_frames[(*(unsigned short *)&upgrades & 0xF) + 143]);
                 player.anim_step++;
@@ -350,7 +350,7 @@ void player_die(void)
                 burst[i][j].steps = 0;
                 burst[i][j].timer = 0;
             }
-        sound_play(0x1B);
+        sound_play(SND_X_DIES);
     } else if (player.steps == (short)0) {
         if (player.timer >= (short)0 && player.timer <= (short)4) {
             object_set_frame(&player, &x_frames[72]);
@@ -404,7 +404,7 @@ void player_die(void)
     }
     camera_update(0);
     sprite_single_set = 0;
-    if (!(AS_INT(player.state) & 0x10))
+    if (!(AS_INT(player.state) & X_GRABBED))
         sprite_single(camera_x, camera_y, &player, player.frame);
     if (fade_time > 0)
         fade_time--;
@@ -417,7 +417,7 @@ extern int sprite_list_0(int camera_x, int camera_y, struct object *obj, struct 
 /* X only drawn, behind the rest if flag 15 says so (type 0xD) */
 void player_show(void)
 {
-    if (!player.flags.f15)
+    if (!player.flags.list_0)
         sprite_single(camera_x, camera_y, &player, player.frame);
     else {
         sprite_list_0(camera_x, camera_y, &player, player.frame);
@@ -440,7 +440,7 @@ void player_door(void)
     push_x = 0;
     push_y = 1;
     if (camera_sliding) {
-        if (!(AS_INT(player.status) & 0x503F)) {
+        if (!(AS_INT(player.status) & (X_OFF_GROUND | X_DASHING | X_STANDING | X_DASH_ENDS))) {
             player.timer++;
             if (player.timer > (short)19)
                 player.timer = 0;
@@ -453,9 +453,9 @@ void player_door(void)
         hit = layer_render(&player, 1, 3);
         player.x += push_x;
         player.y += push_y;
-        if ((short)(hit & 4)) {
+        if ((short)(hit & MET_FLOOR)) {
             object_set_frame(&player, &x_frames[0]);
-            player.status.all &= 0xC0;
+            player.status.all &= X_CHARGE;
         } else
             object_set_frame(&player, &x_frames[32]);
     }
@@ -471,8 +471,8 @@ extern int game_flags;
  * song, his pose with the flash, and up and out; game_flags' 0x20 says a stage was beaten */
 void player_win(void)
 {
-    if (player.type == 14) {
-        player.type = 15;
+    if (player.type == XT_WIN) {
+        player.type = XT_WIN_WALK;
         player.anim_step = 0;
         camera_free = 0;
         win_sound_load();
@@ -481,16 +481,16 @@ void player_win(void)
     anim_run(win_script, &player);
     switch (anim_cmd) {
     case 1:
-        if (AS_INT(player.status) & 0x1F) {
+        if (AS_INT(player.status) & X_OFF_GROUND) {
             script_keys = 0;
             script_keys2 = 0;
             player_update();
         } else if (camera_x + 152 > player.x) {
-            script_keys = 1;
+            script_keys = K_RIGHT;
             script_keys2 = 0;
             player_update();
         } else if (camera_x + 168 < player.x) {
-            script_keys = 2;
+            script_keys = K_LEFT;
             script_keys2 = 0;
             player_update();
         } else {
@@ -504,9 +504,9 @@ void player_win(void)
             player.steps++;
             if (player.steps > (short)40) {
                 player.anim_step++;
-                sound_play(0x1D);
+                sound_play(SND_BEAM_OUT);
             } else if (player.steps == (short)4)
-                object_spawn(&spawner, 0x52);
+                object_spawn(&spawner, OBJ_X_SPARKLE);
         }
         break;
     case 2:
@@ -518,7 +518,7 @@ void player_win(void)
     case 4:
         stage_leave = 1;
         if (stage > 0 && stage < 9)
-            game_flags |= 0x20;
+            game_flags |= G_WON;
         break;
     }
     if (sprite_single_set <= 0)
@@ -527,7 +527,7 @@ void player_win(void)
 
 extern struct object ice;               /* the ice round X: hits to break it, its time in steps */
 extern int ice_set;                     /* its first frame (in stage_frames) */
-extern volatile unsigned char last_key, byte_09291F, byte_092920;
+extern volatile unsigned char keys_held, keys_held_kbd, keys_held_joy;
 extern void player_hurt(void);
 extern int sprite_list_2(int camera_x, int camera_y, struct object *obj, struct frame *frame);
 
@@ -542,10 +542,10 @@ void player_frozen(void)
     probe_dy = -3;
     push_x = 0;
     push_y = 0;
-    if (player.type == 16) {
+    if (player.type == XT_FROZEN) {
         ice.hits = 12;
         ice.steps = 160;
-        player.type = 17;
+        player.type = XT_FROZEN_2;
     }
     if (ice.hits > (short)0) {
         layer_render(&player, 1, 3);
@@ -560,22 +560,22 @@ void player_frozen(void)
         sprite_single(camera_x, camera_y, &player, player.frame);
         if (ice.steps-- == (short)0)
             ice.hits = 0;
-        if (KEY(last_key, 0x83)) {
-            if (KEY(last_key, 0x80)) {
-                last_key &= ~0x80;
-                byte_09291F &= ~0x80;
-                byte_092920 &= ~0x80;
+        if (KEY(keys_held, K_RIGHT | K_LEFT | K_FIRE)) {
+            if (KEY(keys_held, K_FIRE)) {
+                keys_held &= ~K_FIRE;
+                keys_held_kbd &= ~K_FIRE;
+                keys_held_joy &= ~K_FIRE;
             }
             ice.hits--;
         }
         if (player.flags.hurt) {
-            player.state &= 0x80;
+            player.state &= X_HURT_LEFT;
             player.facing.all ^= player.state;
             player_hurt();
             ice.hits = 0;
         }
     } else {
-        player.type = 3;
+        player.type = XT_PLAY;
         player.steps = 0;
         m.x = player.x;
         m.y = player.y;
@@ -583,16 +583,16 @@ void player_frozen(void)
         m.frame = &stage_frames[ice_set + 28];
         m.aim_x = -8;
         m.aim_y = -4;
-        object_spawn(&m, 1);
+        object_spawn(&m, OBJ_DEBRIS);
         m.aim_x = 8;
         m.aim_y = -4;
-        object_spawn(&m, 1);
+        object_spawn(&m, OBJ_DEBRIS);
         m.aim_x = -4;
         m.aim_y = 0;
-        object_spawn(&m, 1);
+        object_spawn(&m, OBJ_DEBRIS);
         m.aim_x = 4;
         m.aim_y = 0;
-        object_spawn(&m, 1);
+        object_spawn(&m, OBJ_DEBRIS);
     }
 }
 
@@ -612,15 +612,15 @@ void player_stunned(void)
     land_hit = hit = layer_render(&player, 1, 3);
     player.x += push_x;
     player.y += push_y;
-    if ((short)(hit & 4)) {
+    if ((short)(hit & MET_FLOOR)) {
         player.status.all = 0;
         player.steps = 0;
         object_set_frame(&player, &x_frames[76]);
     } else
         object_set_frame(&player, &x_frames[73]);
     if (player.flags.hurt || ++player.timer > (short)63) {
-        player.state |= 1;
-        player.type = 3;
+        player.state |= X_LET_GO;
+        player.type = XT_PLAY;
         player.anim_step = 0;
         hurt_time = 0;
         player.steps = 0;

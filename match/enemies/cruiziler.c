@@ -5,7 +5,7 @@ extern int probe_w;                     /* layer_render's probe: w, then dx at 2
 extern unsigned short cruiziler_away;   /* out of sight: its colours are to be set again */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern int shake;                       /* the screen shakes this many frames */
-extern int flash_type, blob_set, dword_140634[];
+extern int scratch, blob_set, dword_140634[];
 extern short object_despawn_off_x(struct object *obj, struct object *group);
 extern void palette_set_band(int band, int count, int set);
 extern short spawn_in_view_x(struct object *spot, short again);
@@ -21,7 +21,7 @@ void cruiziler_burst(int x, int y)
     spawner.x = x;
     spawner.y = y;
     spawner.facing.b.left = 0;
-    object_spawn(&spawner, 0);
+    object_spawn(&spawner, OBJ_EXPLOSION);
 }
 
 void enemy_59_cruiziler(struct object *obj)
@@ -65,27 +65,27 @@ void enemy_59_cruiziler(struct object *obj)
     if (object_despawn_off_x(me, 0) != 0)
         cruiziler_away = 1;
     if (cruiziler_away && me->flags.on_screen && 0 != spawn_in_view_x(obj, 1)) {
-        flash_type = obj->type;
-        palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-        palette_set_band(type_bands[flash_type].first + 1, type_bands[flash_type].count + 1, 3);
+        scratch = obj->type;
+        palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+        palette_set_band(type_bands[scratch].first + 1, type_bands[scratch].count + 1, 3);
         cruiziler_away = 0;
     }
     if (!me->flags.on_screen) {
         if (spawn_in_view_x(obj, 1) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
-            palette_set_band(type_bands[flash_type].first + 1, type_bands[flash_type].count + 1, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
+            palette_set_band(type_bands[scratch].first + 1, type_bands[scratch].count + 1, 3);
             object_reset(me, obj, 89, &stage_frames[blob_set], 0);
             me->type = obj->type;
-            FLAGS_LOW(me) |= 0x89;
+            FLAGS_LOW(me) |= F_SOLID | F_DRAWN | F_ON_SCREEN;
             me->state.all = 0;
             me->timer = 40;
-            FLAGS_LOW(part1) |= 9;
+            FLAGS_LOW(part1) |= F_SOLID | F_DRAWN;
             part1->type = obj->type;
             part1->steps = 10;
             part1->timer = 8;
             object_set_frame(part1, &stage_frames[blob_set + 1]);
-            FLAGS(part7) |= 0x4008;
+            FLAGS(part7) |= F_DRAWN | F_LIST_2;
             part7->frame = &stage_frames[blob_set + 13];
             part2->flags.drawn = 1;
             object_set_frame(part2, &stage_frames[blob_set + 2]);
@@ -95,7 +95,7 @@ void enemy_59_cruiziler(struct object *obj)
             part6->flags.drawn = 1;
             part6->steps = 0;
             object_set_frame(part6, &stage_frames[blob_set + 10]);
-            FLAGS_LOW(part4) |= 0xB;
+            FLAGS_LOW(part4) |= F_SOLID | F_SHOOTABLE | F_DRAWN;
             part4->type = obj->type;
             part4->steps = 0;
             part4->weapon = 8;
@@ -137,7 +137,7 @@ void enemy_59_cruiziler(struct object *obj)
             FLAGS(part7) = 0;
             FLAGS(part5) = 0;
             FLAGS(part6) = 0;
-            sound_play(66);
+            sound_play(SND_SUB_BLAST);
         }
         if (me->steps == (short)0)
             cruiziler_burst(me->left, me->top);
@@ -153,9 +153,9 @@ void enemy_59_cruiziler(struct object *obj)
         }
         if (me->steps == (short)15) {
             part3->frame = &stage_frames[blob_set + 4];
-            FLAGS_LOW(part3) |= 9;
+            FLAGS_LOW(part3) |= F_SOLID | F_DRAWN;
             part3->type = obj->type;
-            part1->flags.f0 = 0;
+            part1->flags.solid = 0;
             FLAGS(part4) = 0;
         }
         if (me->steps == (short)45) {
@@ -168,7 +168,7 @@ void enemy_59_cruiziler(struct object *obj)
         part2->y += push_y;
         me->y = part2->y;
         me->steps++;
-        if (hit & 4) {
+        if (hit & MET_FLOOR) {
             me->state.b.s1 = 1;
             me->steps = 0;
         }
@@ -187,7 +187,7 @@ void enemy_59_cruiziler(struct object *obj)
                 break;
             }
             shake = 8;
-            sound_play(70);
+            sound_play(SND_CRUIZILER_HIT);
         }
         if (!((unsigned short)(((unsigned short)me->steps) & 7))) {
             left = me->left;
@@ -208,11 +208,11 @@ void enemy_59_cruiziler(struct object *obj)
             player.y += push_y;
             object_set_frame(&player, player.frame);
         }
-        if (0 != ((unsigned char)(hit2 & 4))) {
+        if (0 != ((unsigned char)(hit2 & MET_FLOOR))) {
             part2->speed_y = -8;
             me->state.b.s3 = 1;
             shake = 12;
-            sound_play(71);
+            sound_play(SND_CRUIZILER_BREAKS);
         }
         me->steps++;
         if (!((unsigned short)(((unsigned short)me->steps) & 3))) {
@@ -232,7 +232,7 @@ void enemy_59_cruiziler(struct object *obj)
             me->state.b.s4 = 1;
             part2->frame = &stage_frames[3 + blob_set];
             shake = 8;
-            sound_play(71);
+            sound_play(SND_CRUIZILER_BREAKS);
         }
     } else {
         layer_render(part2, (short)1, 1);
@@ -275,7 +275,7 @@ void enemy_59_cruiziler(struct object *obj)
                 part2 = -((rand() & 7) + 1);
                 spawner.aim_x = part2;
                 spawner.aim_y = -12;
-                object_spawn(&spawner, 66);
+                object_spawn(&spawner, OBJ_CRUIZILER_BOMB);
             }
             part1->steps = 10;
         }
@@ -288,7 +288,7 @@ void enemy_59_cruiziler(struct object *obj)
                 spawner.facing.all = 0;
                 spawner.aim_x = 0;
                 spawner.aim_y = 0;
-                object_spawn(&spawner, (short)66);
+                object_spawn(&spawner, (short)OBJ_CRUIZILER_BOMB);
             }
             part1->timer = 7;
         }
@@ -298,7 +298,7 @@ void enemy_59_cruiziler(struct object *obj)
                 if ((!at[0]->flags.drawn) || (!at[1]->flags.drawn)) {
                     h = at[0]->flags.drawn != 0;
                     at[h]->type = 34;
-                    FLAGS(at[h]) = 64;
+                    FLAGS(at[h]) = F_IN_USE;
                     at[h]->spawn_x = part4->boxes[4];
                     at[h]->spawn_y = part4->boxes[5];
                     at[h]->spawn_facing = 0;

@@ -3,7 +3,7 @@
 
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int bolt_set, flash_type;
+extern int bolt_set, scratch;
 extern char ray_bit_script[];
 extern void palette_set_band(int band, int count, short set);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, short hits);
@@ -26,11 +26,11 @@ void enemy_27_ray_bit(struct object *obj)
         me->flags.in_use = 1;
     else if (!me->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, obj, 39, &stage_frames[bolt_set], 4);
             me->state.all = 0;
-            FLAGS_LOW(me) |= 0x8A;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->weapon = 1;
             me->damage = 4;
             obj->anim_step = 0;
@@ -53,7 +53,7 @@ void enemy_27_ray_bit(struct object *obj)
             object_set_frame(me, &stage_frames[bolt_set + 4]);
             me->steps++;
             if (me->steps == (short)2)
-                object_spawn(me, 23);
+                object_spawn(me, OBJ_RAY_BIT_BOLT);
             if (me->steps > (short)8) {
                 me->state.b.s1 = 0;
                 obj->anim_step++;
@@ -82,7 +82,7 @@ void enemy_27_ray_bit(struct object *obj)
                 hit = layer_render(me, 1, 1);
                 me->x += push_x;
                 me->y += push_y;
-                if ((unsigned short)(hit & 4)) {
+                if ((unsigned short)(hit & MET_FLOOR)) {
                     me->state.b.s2 = 0;
                     object_set_frame(me, &stage_frames[bolt_set]);
                     obj->anim_step++;
@@ -112,8 +112,8 @@ void enemy_27_ray_bit(struct object *obj)
         }
         object_hurt_player(me);
     } else {
-        object_spawn(me, 0);
+        object_spawn(me, OBJ_EXPLOSION);
         drop_random_item(obj);
-        FLAGS_LOW(me) &= ~0x8A;
+        FLAGS_LOW(me) &= ~(F_SHOOTABLE | F_DRAWN | F_ON_SCREEN);
     }
 }

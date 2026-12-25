@@ -5,10 +5,10 @@ extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then
 extern unsigned short x_posed;          /* X has his talking pose, set once a scene */
 extern short anim_args;                 /* anim_run's command's arguments (words) */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern char zero_dies_script[], data_292138[];
-extern int zero_set, zero_talk_frame, flash_type;
-extern unsigned short word_2AF798;
-extern unsigned char byte_29F1C9;
+extern char zero_dies_script[], x_frame_76[];
+extern int zero_set, zero_talk_frame, scratch;
+extern unsigned short anim_arg_2;
+extern unsigned char stages_done_high;
 extern void object_spawn_at(struct object *obj, struct object *from, int dx, int dy, struct frame *frame);
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern void music_play(int song, int loops), music_stop(void), music_set_volume(int volume, int ms);
@@ -42,11 +42,11 @@ void enemy_77_zero_dies(struct object *obj)
 
     me = obj;
     if (!me->flags.on_screen) {
-        if (!(AS_INT(byte_29F1C9) & 0x80)) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+        if (!(AS_INT(stages_done_high) & 0x80)) {
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(me, obj, 0x77, &stage_frames[zero_set + 19], 0);
-            FLAGS_LOW(me) |= 0x88;
+            FLAGS_LOW(me) |= F_DRAWN | F_ON_SCREEN;
             me->state.all = 0;
             me->steps = 0;
             zero_talk_frame = 0;
@@ -57,7 +57,7 @@ void enemy_77_zero_dies(struct object *obj)
         case 1:
             if (player.x >= obj->range_left && player.x <= obj->range_right) {
                 if (player.y >= obj->check_top && player.y <= obj->check_bottom) {
-                    player.type = 18;
+                    player.type = XT_SCENE;
                     player.facing.all = 0;
                     music_play(6, 0);
                     obj->anim_step++;
@@ -68,10 +68,10 @@ void enemy_77_zero_dies(struct object *obj)
             break;
         case 2:
             if ((!x_posed) && (!(AS_INT(player.status.all) & 0x1f))) {
-                object_set_frame(&player, data_292138);
+                object_set_frame(&player, x_frame_76);
                 x_posed = 1;
             }
-            said = dialog_run(anim_args, word_2AF798);
+            said = dialog_run(anim_args, anim_arg_2);
             if (said & 0x4000)
                 zero_talk_frame = (said & 0x3FFF) * 2;
             me->steps++;
@@ -100,9 +100,9 @@ void enemy_77_zero_dies(struct object *obj)
                 }
                 FLAGS(me) = 0;
                 me->state.all = 0;
-                player.type = 3;
+                player.type = XT_PLAY;
                 x_posed = 0;
-                byte_29F1C9 |= 0x80;
+                stages_done_high |= 0x80;
                 music_play(0, 0);
             }
             break;

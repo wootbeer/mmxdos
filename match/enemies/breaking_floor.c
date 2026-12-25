@@ -4,7 +4,7 @@
 extern int probe_w;                     /* layer_render's probe: w, then dx at 29F230, h 29F25C, dy 29F234 */
 extern int effect_set;                  /* the stage's first effect frame */
 extern unsigned short break_blocks[12]; /* 12: the blocks a breaking floor puffs and crumbles at */
-extern int flash_type, probe_dx, probe_h, probe_dy;
+extern int scratch, probe_dx, probe_h, probe_dy;
 extern unsigned short layer_render(struct object *obj, int layer, int flags);
 extern void palette_set_band(int band, int count, int set);
 extern struct { unsigned short first; unsigned short count; } type_bands[];
@@ -50,9 +50,9 @@ void enemy_0D_breaking_floor(struct object *obj)
         part[i2] = &obj[i2];
     if (!obj->flags.on_screen) {
         if (player.x >= obj->range_left && player.x <= obj->range_right && player.y < obj->spawn_y
-                && (!((unsigned char)(player.status.all & 0x1F)))) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+                && (!((unsigned char)(player.status.all & X_OFF_GROUND)))) {
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             part[0]->hits = 0;
             part[0]->count = 0;
             part[0]->x = obj->spawn_x - 8;
@@ -81,7 +81,7 @@ void enemy_0D_breaking_floor(struct object *obj)
             FLAGS(part[2]) = 0;
             object_set_frame(part[2], &stage_frames[effect_set + 26]);
             obj->flags.on_screen = 1;
-            sound_play(53);
+            sound_play(SND_FLOOR_BREAKS);
         }
         return;
     }
@@ -99,7 +99,7 @@ void enemy_0D_breaking_floor(struct object *obj)
                 spawner.y = y;
                 spawner.aim_x = 0;
                 spawner.aim_y = 0;
-                object_spawn(&spawner, 4);
+                object_spawn(&spawner, OBJ_SMOKE);
             }
         }
         x2 = obj->spawn_x + 32 + (part[0]->steps << 4);
@@ -115,7 +115,7 @@ void enemy_0D_breaking_floor(struct object *obj)
                 spawner.y = y2;
                 spawner.aim_x = 0;
                 spawner.aim_y = 0;
-                object_spawn(&spawner, 4);
+                object_spawn(&spawner, OBJ_SMOKE);
             }
         }
         part[0]->steps++;
@@ -139,13 +139,13 @@ void enemy_0D_breaking_floor(struct object *obj)
                 spawner.y = y;
                 spawner.aim_x = 0;
                 spawner.aim_y = 0;
-                object_spawn(&spawner, 4);
+                object_spawn(&spawner, OBJ_SMOKE);
                 spawner.x = x2 + 16;
                 spawner.y = y;
                 spawner.aim_x = rand() % 15 - 7;
                 spawner.aim_y = -5;
                 spawner.frame = (&stage_frames[effect_set + 19 + rand() % 2]) + 1;
-                object_spawn(&spawner, 1);
+                object_spawn(&spawner, OBJ_DEBRIS);
             }
         }
         x4 = obj->spawn_x + 32 + (part[0]->steps << 4);
@@ -161,13 +161,13 @@ void enemy_0D_breaking_floor(struct object *obj)
                 spawner.y = y3;
                 spawner.aim_x = 0;
                 spawner.aim_y = 0;
-                object_spawn(&spawner, 4);
+                object_spawn(&spawner, OBJ_SMOKE);
                 spawner.x = x4 - 16;
                 spawner.y = y3;
                 spawner.aim_x = rand() % 15 - 7;
                 spawner.aim_y = -5;
                 spawner.frame = (&stage_frames[effect_set + 19 + rand() % 2]) + 1;
-                object_spawn(&spawner, 1);
+                object_spawn(&spawner, OBJ_DEBRIS);
             }
         }
         part[0]->steps++;

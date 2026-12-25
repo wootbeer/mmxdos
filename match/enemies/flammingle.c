@@ -6,7 +6,7 @@ extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then
 extern unsigned short anim_args;        /* anim_run's command's arguments (words) */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern char flammingle_script[];
-extern int tori_set, flash_type;
+extern int tori_set, scratch;
 extern void anim_goto(struct anim_step *script, struct object *obj, unsigned short label);
 extern void palette_set_band(int band, int count, short set);
 extern void object_reset(struct object *obj, struct object *spot, int type, struct frame *frame, short hits);
@@ -38,11 +38,11 @@ void enemy_1B_flammingle(struct object *obj)
     }
     if (!part1->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             object_reset(part1, obj, 27, &stage_frames[tori_set], 8);
             object_reset(me, obj, 27, &stage_frames[tori_set + 1], 0);
-            FLAGS_LOW(part1) |= 0x8A;
+            FLAGS_LOW(part1) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             part1->state.all = 0;
             me->flags.drawn = 1;
             me->state.all = 0;
@@ -153,7 +153,7 @@ void enemy_1B_flammingle(struct object *obj)
                 break;
             case 8:
                 me->flags.drawn = 0;
-                FLAGS_LOW(part2) |= 0x8A;
+                FLAGS_LOW(part2) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
                 part2->state.b.s12 = 1;
                 part2->weapon = 3;
                 part2->hits = 4;
@@ -186,9 +186,9 @@ void enemy_1B_flammingle(struct object *obj)
         object_hurt_player(part1);
     } else {
         drop_random_item(part1);
-        object_spawn(part1, 0);
+        object_spawn(part1, OBJ_EXPLOSION);
         part1->y = part1->bottom - 12;
-        object_spawn(part1, 0);
+        object_spawn(part1, OBJ_EXPLOSION);
         for (n = 0; n < type_slots[obj->type]; n++) {
             FLAGS(&me[n]) = 0;
             me[n].state.all = 0;

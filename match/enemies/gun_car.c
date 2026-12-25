@@ -59,22 +59,22 @@ void enemy_01_gun_car(struct object *obj)
         if (obj->state.b.s0 || spawn_in_view(obj) != 0) {
             type = obj->type;
             palette_set_band(type_bands[type].first, type_bands[type].count, 3);
-            FLAGS_LOW(car) |= 0x8A;
+            FLAGS_LOW(car) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             car->state.all = 0;
             car->weapon = 3;
             car->damage = 2;
             object_reset(car, obj, 1, &stage_frames[debris_set], 5);
-            FLAGS_LOW(front) |= 0x88;
+            FLAGS_LOW(front) |= F_DRAWN | F_ON_SCREEN;
             object_reset(front, obj, 1, &stage_frames[debris_set + 14], 0);
-            FLAGS_LOW(wheel1) |= 0x88;
+            FLAGS_LOW(wheel1) |= F_DRAWN | F_ON_SCREEN;
             object_reset(wheel1, obj, 1, &stage_frames[debris_set + 14], 0);
-            FLAGS_LOW(me) |= 0x88;
+            FLAGS_LOW(me) |= F_DRAWN | F_ON_SCREEN;
             object_reset(me, obj, 1, &stage_frames[debris_set + 12], 0);
-            FLAGS_LOW(wheel2) |= 0x88;
+            FLAGS_LOW(wheel2) |= F_DRAWN | F_ON_SCREEN;
             object_reset(wheel2, obj, 1, &stage_frames[debris_set + 12], 0);
-            FLAGS_LOW(turret) |= 0x88;
+            FLAGS_LOW(turret) |= F_DRAWN | F_ON_SCREEN;
             object_reset(turret, obj, 1, &stage_frames[debris_set + 18], 0);
-            FLAGS_LOW(gunner) |= 0x88;
+            FLAGS_LOW(gunner) |= F_DRAWN | F_ON_SCREEN;
             object_reset(gunner, obj, 1, &stage_frames[debris_set + 22], 0);
             exhaust->flags.on_screen = 1;
             object_reset(exhaust, obj, 1, &stage_frames[debris_set + 30], 0);
@@ -215,7 +215,7 @@ void enemy_01_gun_car(struct object *obj)
         turret->flags.drawn = 0;
         gunner->flags.drawn = 0;
         exhaust->flags.drawn = 0;
-        object_spawn(car, 0);
+        object_spawn(car, OBJ_EXPLOSION);
         car->state.b.s5 = 1;
         car->wreck_time = 0;
         object_set_frame(car, &stage_frames[debris_set + 3]);
@@ -223,19 +223,19 @@ void enemy_01_gun_car(struct object *obj)
         object_spawn_at(wheel2, car, 0, 0, &stage_frames[debris_set + 12]);
         gunner->aim_x = 0;
         gunner->aim_y = -10;
-        object_spawn(gunner, 1);
+        object_spawn(gunner, OBJ_DEBRIS);
         for (i = 0; i < 3; i++) {
             exhaust->x = car->x + (rand() % 65 - 32);
             exhaust->y = car->y;
             exhaust->aim_x = car->speed_x + (rand() % 33 - 16);
             exhaust->aim_y = rand() % 20 - 20;
             exhaust->frame = &stage_frames[debris_set + 31];
-            object_spawn(exhaust, 2);
+            object_spawn(exhaust, OBJ_DEBRIS_TURNING);
         }
     } else {
         car->wreck_time++;
         if (car->wreck_time > 11) {
-            FLAGS_LOW(car) &= 0x7D;
+            FLAGS_LOW(car) &= ~(F_SHOOTABLE | F_ON_SCREEN);
             obj->type++;
         }
     }
@@ -280,7 +280,7 @@ void enemy_02_car(struct object *obj)
         return;
     }
     if (!car->flags.on_screen) {
-        FLAGS_LOW(car) |= 0x8B;
+        FLAGS_LOW(car) |= F_SOLID | F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
         car->type = 2;
         car->state.b.s5 = 0;
         car->hits = 4;
@@ -344,28 +344,28 @@ void enemy_02_car(struct object *obj)
         object_set_frame(car, &stage_frames[debris_set + 4]);
         object_spawn_at(wheel1, car, 0, 0, &stage_frames[debris_set + 14]);
         object_spawn_at(wheel2, car, 0, 0, &stage_frames[debris_set + 12]);
-        object_spawn(car, 0);
+        object_spawn(car, OBJ_EXPLOSION);
         car->state.b.s5 = 1;
         car->wreck_time = 0;
         wreck->aim_x = 0;
         wreck->aim_y = -10;
         object_spawn_at(wreck, car, 0, 0, &stage_frames[debris_set + 25]);
-        object_spawn(wreck, 2);
+        object_spawn(wreck, OBJ_DEBRIS_TURNING);
         wreck->aim_x = car->speed_x + 2;
         wreck->aim_y = 0;
         object_spawn_at(wreck, car, 0, 0, &stage_frames[debris_set + 26]);
-        object_spawn(wreck, 2);
+        object_spawn(wreck, OBJ_DEBRIS_TURNING);
         for (i = 0; i < 3; i++) {
             wreck->aim_x = rand() % 17 - 8;
             wreck->aim_y = -10;
             object_spawn_at(wreck, car, 0, 0, &stage_frames[debris_set + 31]);
-            object_spawn(wreck, 2);
+            object_spawn(wreck, OBJ_DEBRIS_TURNING);
         }
     } else {
         car->wreck_time++;
         if (car->wreck_time > 11) {
             obj->type++;
-            FLAGS_LOW(car) &= 0x7C;
+            FLAGS_LOW(car) &= ~(F_SOLID | F_SHOOTABLE | F_ON_SCREEN);
             front->flags.drawn = 0;
             me->flags.drawn = 0;
             wheel1->flags.drawn = 0;
@@ -378,11 +378,11 @@ void enemy_02_car(struct object *obj)
 void enemy_04_shot(struct object *obj)
 {
     if (object_despawn_off(obj, 0) != 0) {
-        FLAGS_LOW(obj) &= ~0xC8;
+        FLAGS_LOW(obj) &= ~(F_DRAWN | F_IN_USE | F_ON_SCREEN);
         return;
     }
     if (!obj->flags.on_screen) {
-        FLAGS_LOW(obj) |= 0x88;
+        FLAGS_LOW(obj) |= F_DRAWN | F_ON_SCREEN;
         obj->damage = 1;
     } else {
         obj->x += obj->facing.b.left ? -9 : 9;

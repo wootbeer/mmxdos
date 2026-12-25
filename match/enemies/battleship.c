@@ -2,7 +2,7 @@
 #include "enemy.h"
 
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
-extern int game_flags;                  /* 8: the camera is held (objects aren't spawned or removed) */
+extern int game_flags;                  /* G_ in names.h */
 extern int ship_set;                    /* the stage's first frames for the battleship's parts */
 extern unsigned short camera_free;      /* (word) 0 while a fight holds the camera */
 extern short camera_sliding;            /* (word) set while it slides there */
@@ -16,7 +16,7 @@ extern int shake;                       /* the screen shakes this many frames */
 extern int type_slots[];                /* objects in a group, by type */
 extern short anim_args;                 /* anim_run's command's arguments (words) */
 extern struct anim_step ship_script[];  /* the battleship's animation script */
-extern int camera_x, flash_type, sprites_loaded, layer2_y;
+extern int camera_x, scratch, sprites_loaded, layer2_y;
 extern char dword_245A10[];
 extern void anim_run(struct anim_step *script, struct object *obj);
 extern void anim_call(struct anim_step *script, struct object *obj, unsigned short label);
@@ -102,7 +102,7 @@ void enemy_13_battleship(struct object *obj)
             camera_free = 0;
             stage_scroll->left = me->spawn_x & (~15);
             stage_scroll->right = (me->spawn_x & (~15)) + 640;
-            FLAGS(me) &= 0x40;
+            FLAGS(me) &= F_IN_USE;
             me->state.all = 0;
             me->state.b.s0 = 1;
             me->timer = 0;
@@ -121,8 +121,8 @@ void enemy_13_battleship(struct object *obj)
             palette_set_band(0x38, 6, 3);
             palette_set_band(0x39, 4, 3);
             palette_set_band(0x3A, 1, 3);
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             me->flags.on_screen = 1;
             me->state.all |= 0x102;
             me->anim_step = 0;
@@ -131,7 +131,7 @@ void enemy_13_battleship(struct object *obj)
             me->steps = 0;
             me->timer = 0;
             me->aim_x = -4;
-            game_flags |= 1;
+            game_flags |= G_LAYER2_OWN;
             camera_free = 1;
             deck->aim_x = 0;
             deck->aim_y = 0;
@@ -151,7 +151,7 @@ void enemy_13_battleship(struct object *obj)
                 me->state.all &= ~6;
                 me->state.b.s2 = 1;
                 deck->flags.drawn = 1;
-                FLAGS_LOW(hatch) |= 9;
+                FLAGS_LOW(hatch) |= F_SOLID | F_DRAWN;
                 hatch->type = 0x13;
                 me->timer = 0;
             }
@@ -162,7 +162,7 @@ void enemy_13_battleship(struct object *obj)
         } else if (me->state.b.s3) {
             if (hatch->flags.drawn) {
                 deck->flags.drawn = 0;
-                FLAGS_LOW(hatch) &= ~9;
+                FLAGS_LOW(hatch) &= ~(F_SOLID | F_DRAWN);
             }
             if (me->y > 0) {
                 me->y = me->y - 1;
@@ -195,12 +195,12 @@ void enemy_13_battleship(struct object *obj)
             } else if (hatch->state.b.s2) {
                 if (!car->state.b.s1)
                     car->state.b.s1 = 1;
-                if (!hatch->flags.f11)
+                if (!hatch->flags.ridden)
                     hatch->state.b.s2 = 0;
             } else if (hatch->state.b.s3) {
                 if (vile->state.b.s0)
                     vile->state.b.s0 = 0;
-                if (!hatch->flags.f11)
+                if (!hatch->flags.ridden)
                     hatch->state.b.s3 = 0;
             } else if (hatch->state.b.s4) {
                 if (hatch->aim_y < 64)
@@ -245,7 +245,7 @@ void enemy_13_battleship(struct object *obj)
                     break;
                 case 2:
                     me->state.b.s7 = 1;
-                    player.type = 4;
+                    player.type = XT_STAND;
                     camera_sliding = 1;
                     camera_target_x = player.x - 32 & (~15);
                     stage_scroll->left = camera_target_x;
@@ -333,11 +333,11 @@ void enemy_13_battleship(struct object *obj)
                     ride->status.all |= 2;
                     break;
                 case 13:
-                    if (hatch->flags.f11)
+                    if (hatch->flags.ridden)
                         me->anim_step++;
                     break;
                 case 14:
-                    hatch->flags.f0 = 0;
+                    hatch->flags.solid = 0;
                     break;
                 case 15:
                     vile->state.b.s5 = 0;
@@ -348,7 +348,7 @@ void enemy_13_battleship(struct object *obj)
                     stage_scroll->right = stage_scroll->width << 4;
                     me->y = 0;
                     me->x &= ~15;
-                    stages_done |= 1;
+                    stages_done |= DONE(STAGE_INTRO);
                     ship_engine_on = 0;
                     break;
                 }
@@ -364,7 +364,7 @@ void enemy_13_battleship(struct object *obj)
     layer2_x = camera_x - me->x + 640;
     layer2_y = camera_y - me->y + 80;
     if (ship_engine_on != 0 && ship_sample >= 8)
-        ship_sample = sound_play_then(54, ship_engine);
+        ship_sample = sound_play_then(SND_SHIP_ENGINE, ship_engine);
     else if (0 == ship_engine_on && ship_sample < 8)
         ship_sample = 8;
 }

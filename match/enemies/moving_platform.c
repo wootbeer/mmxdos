@@ -4,9 +4,9 @@
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern short anim_args;                 /* anim_run's command's arguments (words) */
-extern int flash_type, platform2_set;
+extern int scratch, platform2_set;
 extern char moving_platform_script[];
-extern short word_2AF798, word_2AF79C, word_2AF79A, word_2AF79E;
+extern short anim_arg_2, anim_arg_4, anim_arg_3, anim_arg_5;
 extern void palette_set_band(int band, int count, int set);
 extern short spawn_in_view_x(struct object *spot, short again);
 extern short object_despawn_off_x(struct object *obj, struct object *group);
@@ -28,12 +28,12 @@ void enemy_23_moving_platform(struct object *obj)
     if (!me->flags.on_screen) {
         object_reset(me, obj, 35, &stage_frames[platform2_set], 0);
         object_reset(part1, obj, 35, &stage_frames[platform2_set + 3], 0);
-        FLAGS_LOW(me) |= 0x89;
+        FLAGS_LOW(me) |= F_SOLID | F_DRAWN | F_ON_SCREEN;
         me->weapon = 5;
         me->state.b.s15 = 1;
     } else {
         if (me->state.b.s15 && spawn_in_view_x(obj, 0) != 0) {
-            flash_type = obj->type;
+            scratch = obj->type;
             palette_set_band(type_bands[obj->type].first, type_bands[obj->type].count, 3);
             me->state.b.s15 = 0;
         }
@@ -43,8 +43,8 @@ void enemy_23_moving_platform(struct object *obj)
         anim_run(moving_platform_script, obj);
         switch (anim_cmd) {
         case 6:
-            if (word_2AF798 <= obj->spawn_x && word_2AF79C >= obj->spawn_x && word_2AF79A <= obj->spawn_y
-                    && word_2AF79E >= obj->spawn_y && (stage < 9 || anim_args > (short)0x8008))
+            if (anim_arg_2 <= obj->spawn_x && anim_arg_4 >= obj->spawn_x && anim_arg_3 <= obj->spawn_y
+                    && anim_arg_5 >= obj->spawn_y && (stage < 9 || anim_args > (short)0x8008))
                 anim_goto(moving_platform_script, obj, (unsigned short)anim_args);
             break;
         case 1:

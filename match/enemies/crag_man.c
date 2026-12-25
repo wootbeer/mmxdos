@@ -3,7 +3,7 @@
 
 extern unsigned short anim_cmd;         /* anim_run's command: 0x8000 more; then part, frame, dx */
 extern struct { unsigned short first, count; } type_bands[]; /* per type: palette_set_band's arguments */
-extern int dragonfly_set, rock_set, flash_type;
+extern int dragonfly_set, rock_set, scratch;
 extern char crag_man_script[];
 extern unsigned short land_hit;
 extern void drop_random_item(struct object *obj);
@@ -50,7 +50,7 @@ void crag_man_piece(int dx, int dy, struct frame *frame)
     spawner.frame = frame;
     spawner.aim_x = dx;
     spawner.aim_y = dy;
-    object_spawn(&spawner, 40);
+    object_spawn(&spawner, OBJ_DEBRIS_FALLING);
 }
 
 /* a stone man: falls as a rock, then stands up */
@@ -63,11 +63,11 @@ void enemy_35_crag_man(struct object *obj)
         me->flags.in_use = 1;
     else if (!me->flags.on_screen) {
         if (spawn_in_view(obj) != 0) {
-            flash_type = obj->type;
-            palette_set_band(type_bands[flash_type].first, type_bands[flash_type].count, 3);
+            scratch = obj->type;
+            palette_set_band(type_bands[scratch].first, type_bands[scratch].count, 3);
             *((unsigned char *)(&obj->spawn_x)) &= 0xF0;
             object_reset(me, obj, 53, &stage_frames[rock_set], 8);
-            FLAGS_LOW(me) |= 0x8A;
+            FLAGS_LOW(me) |= F_SHOOTABLE | F_DRAWN | F_ON_SCREEN;
             me->state.all = 0;
             me->weapon = 0;
             me->damage = 2;
@@ -88,7 +88,7 @@ void enemy_35_crag_man(struct object *obj)
                 object_set_frame(me, &stage_frames[rock_set + 1]);
             else
                 object_set_frame(me, &stage_frames[rock_set]);
-            if ((unsigned short)(land_hit & 4)) {
+            if ((unsigned short)(land_hit & MET_FLOOR)) {
                 if (me->state.b.s0) {
                     me->state.b.s0 = 1;
                     me->speed_y = -4;
@@ -122,13 +122,13 @@ void enemy_35_crag_man(struct object *obj)
         case 3:
             me->aim_x = me->x;
             me->aim_y = me->top - 0x9E;
-            object_spawn(me, 38);
+            object_spawn(me, OBJ_CRAG_MAN_ROCK);
             break;
         case 4:
             spawner.x = me->boxes[4];
             spawner.y = me->boxes[5];
             spawner.facing.all = me->facing.all;
-            object_spawn(&spawner, 39);
+            object_spawn(&spawner, OBJ_CRAG_MAN_ROCK_THROWN);
             break;
         }
         if (me->state.b.s1) {
@@ -138,7 +138,7 @@ void enemy_35_crag_man(struct object *obj)
         object_set_frame(me, me->frame);
         object_hurt_player(me);
     } else {
-        object_spawn(me, 0);
+        object_spawn(me, OBJ_EXPLOSION);
         drop_random_item(obj);
         spawner.x = me->x;
         spawner.y = me->y;
@@ -149,7 +149,7 @@ void enemy_35_crag_man(struct object *obj)
         crag_man_piece(2, -6, &stage_frames[rock_set + 14]);
         crag_man_piece(4, -4, &stage_frames[rock_set + 15]);
         crag_man_piece(6, -5, &stage_frames[rock_set + 16]);
-        object_spawn(me, 0);
+        object_spawn(me, OBJ_EXPLOSION);
         spawner.facing.all = me->facing.all;
         if (me->facing.b.left) {
             crag_man_piece(-4, -10, &stage_frames[rock_set + 19]);
@@ -158,6 +158,6 @@ void enemy_35_crag_man(struct object *obj)
             crag_man_piece(4, -10, &stage_frames[rock_set + 19]);
             crag_man_piece(-2, -8, &stage_frames[rock_set + 20]);
         }
-        FLAGS_LOW(me) &= ~0x8A;
+        FLAGS_LOW(me) &= ~(F_SHOOTABLE | F_DRAWN | F_ON_SCREEN);
     }
 }
