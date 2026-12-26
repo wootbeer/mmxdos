@@ -657,6 +657,19 @@ static void device_mind(void)
     waited = waits;
 }
 
+/* The settings are open and the game waits, but how its picture is drawn has changed, and what's kept of the
+ * picture is too old for that: it goes on until it has made another, a 35th of a second */
+static int another;
+
+static void another_picture(void)
+{
+    int i;
+
+    another = 0;
+    for (i = 0; i < 150 && !machine_in_menu() && !wide_ready(); i++)
+        machine_run(now + IPS / 1000);
+}
+
 static void art_set(void)
 {
     pack_on = SET(ART);
@@ -957,6 +970,7 @@ void setting_changed(int i)
         break;
     case WIDESCREEN:
         wide_set();
+        another = 1;
         /* fall through */
     case SCALE:
         if (i == SCALE && fitting(SET(i)) != SET(i))
@@ -971,9 +985,11 @@ void setting_changed(int i)
         break;
     case ART: case SAVE_ART:
         art_set();
+        another = 1;
         break;
     case MOTION: case HUD:
         wide_set();
+        another = 1;
         break;
     case LEVEL_X: case LEVEL_OTHERS: case LEVEL_BLASTS: case CHANNELS: case STEREO: case VARIETY: case REVERB: case BASS: case DUCK:
         rich[i - LEVEL_X] = SET(i);
@@ -1465,6 +1481,10 @@ int main(int argc, char **argv)
             if (SET(REWIND) && !rewinding)
                 rewind_keep();
             cleared();
+        }
+        if (another && menu_open) {
+            another_picture();
+            clock = now;
         }
         if (wanted) {
             state_now();

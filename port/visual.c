@@ -162,6 +162,8 @@ static void light(float x, float y, float dx, float dy, float r, const float col
     many_lights++;
 }
 
+#define FAINT 0.2f                  /* the light of shots and of charging is only just to be seen */
+
 static uint32_t at(uint32_t a) { return a < MEM_SIZE - 4 ? mem32(a) : 0; }
 
 /* the map's block at a pixel is solid; as map_attr_at (game/map.c), but that notes its result in the game's
@@ -562,11 +564,11 @@ void visual_draw(uint32_t *picture, int w, int side, int playing, float seconds)
         memset(glow, 0, sizeof glow);
         lit = visual[VISUAL_LIGHT] || visual[VISUAL_MUZZLE] || visual[VISUAL_BLASTS];
         for (i = 0; i < many_lights && visual[VISUAL_LIGHT]; i++)
-            add_light(w, lights[i].x + lights[i].dx * ago + ox, lights[i].y + lights[i].dy * ago + oy, lights[i].r, lights[i].colour, 1);
+            add_light(w, lights[i].x + lights[i].dx * ago + ox, lights[i].y + lights[i].dy * ago + oy, lights[i].r, lights[i].colour, FAINT);
         if (visual[VISUAL_MUZZLE] && muzzle > 0) {
             static const float white[3] = { 1, 1, 1 };
-            add_light(w, muzzle_x + ox, muzzle_y + oy, 46, muzzle_colour, 1.5f * muzzle * calm);
-            add_light(w, muzzle_x + ox, muzzle_y + oy, 11, white, 2.5f * muzzle * calm);
+            add_light(w, muzzle_x + ox, muzzle_y + oy, 34, muzzle_colour, 0.2f * muzzle * calm);
+            add_light(w, muzzle_x + ox, muzzle_y + oy, 11, white, 0.35f * muzzle * calm);
         }
         blasts(w, ox, oy, seconds);
         for (j = 0; j < 200 && lit; j++)        /* light makes what's there brighter, and shows a bit itself */

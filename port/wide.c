@@ -1128,6 +1128,16 @@ static int ours(const uint8_t *index)
     return this_frame->count && (!memcmp(index, finished[finished_is], 64000) || !memcmp(index, finished[!finished_is], 64000));
 }
 
+int wide_ready(void)
+{
+    static uint8_t index[320 * 200];
+
+    if (!is_on)
+        return 1;
+    vga_indexes(index);
+    return made_shown && ours(index);
+}
+
 int wide_indexes(uint8_t *out, int side, int *left, int *right, int active[2], uint8_t *bright)
 {
     static uint8_t index[320 * 200];

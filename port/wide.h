@@ -20,6 +20,7 @@ extern int wide_hud;                /* the energy bars; small: they're for the c
 #define WIDE_BARS 4
 extern struct wide_bar { int x, units, most; } wide_bars[WIDE_BARS];    /* `most` 0: there isn't one */
 extern int wide_art;                /* the frames are kept with the art of pack.h, for wide_large */
+int wide_ready(void);               /* the picture shown can be drawn in another way, or there's no need */
 void wide_forget(void);             /* that art is gone */
 /* After wide_indexes gave 2 or 3: the picture k times as large, in these colours, with the player's art. First
  * all but the energy bars, then those over it */
