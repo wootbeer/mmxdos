@@ -35,6 +35,7 @@ enum { TYPE = 0, STATE = 0x19, HITS = 0x15, FLAGS = 0x1B, LEFT = 0x21, X = 0x25,
 #define STAGE     0x29F1F4u
 #define FRAMES_RUN 0x29EF8Cu
 #define SOLID     0x20F1u
+#define SLOPE_HEIGHTS 0x138A15u     /* seven slopes: where each has its 16 heights */
 #define WIDEST    448
 #define LAYER_TABLE  0x1376AF
 #define LAYER_SIZE   0x0C
@@ -172,7 +173,7 @@ static void light(float x, float y, float dx, float dy, float r, const float col
 
 static uint32_t at(uint32_t a) { return a < MEM_SIZE - 4 ? mem32(a) : 0; }
 
-/* the map's block at a pixel is solid; as map_attr_at (game/map.c), but that notes its result in the game's
+/* the map is solid at a pixel, or for a slope below its surface, as map_meet_slope has it; the block as map_attr_at (game/map.c), but that notes its result in the game's
  * memory */
 static int solid(int x, int y)
 {
@@ -184,6 +185,10 @@ static int solid(int x, int y)
     block = at(at(r + LAYER_BLOCKS) + i * 2) & 0xFFFF;
     a = at(at(r + LAYER_ATTR_A) + block) & 0xFF;
     b = at(at(r + LAYER_ATTR_B) + block) & 0xFF;
+    if (a & 0x70 && !(a & 4)) {                 /* bit 3: it goes the other way */
+        uint32_t heights = at(SLOPE_HEIGHTS + 4 * ((a >> 4 & 7) - 1)), across = ((uint32_t)x & 15) ^ (a & 8 ? 15 : 0);
+        return heights < MEM_SIZE - 20 && (y & 15) > M[heights + across];
+    }
     return ((a | b << 8) & SOLID) != 0;
 }
 
@@ -204,14 +209,10 @@ static void shade(uint32_t obj, float dx)
 
     if (shadows == 64 || wide < 6 || wide > 120)
         return;
-    for (y = bottom - 6; y < bottom + 90; y += 2)
+    for (y = bottom - 6; y < bottom + 90; y++)
         if (solid(x, y)) {
-            while (y > bottom - 6 && solid(x, y - 1))
-                y--;
             if (y == bottom - 6)                /* inside a wall */
                 return;
-            if (y > bottom && y < bottom + 16)  /* he stands on a slope: its block starts lower */
-                y = bottom;
             if (covered(x, y - 2) && covered(x, y + 2)) /* deep snow: it hides their feet */
                 y -= 6;
             shadow[shadows].x = (float)x;
