@@ -1,8 +1,5 @@
-/* Widescreen. A stage's picture is made anew every frame, by a few calls: the background, the
- * sprite lists, the stage and what's before it, then the finished picture goes to the VGA. The
- * port notes the calls as the game makes them, and draws the same things wider. The game runs
- * just the same: a noted call takes no time of its clock, and nothing of it is changed, but in
- * the Wide mode (WIDE_PLAY). */
+/* Widescreen. The calls that make a stage's picture are noted, and the same things drawn wider. The game
+ * itself doesn't change, but in the Wide mode (WIDE_PLAY). */
 #include "machine.h"
 #include "wide.h"
 #include "pack.h"
@@ -50,10 +47,8 @@ static const struct { uint32_t address; uint8_t first; } hooks[] = {
 
 static int is_on;
 
-/* Wide's play. The game measures what's in view from the camera: what appears, what's gone, what's
- * hit, which sprites are on the screen. The C has view_left and view_right for it; the routines still
- * the original's read the camera at these places, and are given another number there: the camera's
- * place less or more those. */
+/* WIDE_PLAY: enemies are active further out. The C has view_left and view_right for that; routines still
+ * the original's are given a moved camera at these reads. */
 extern int32_t view_left, view_right, view_was_left, view_was_right;   /* game/view.c */
 extern uint8_t view_waiting[512];
 enum { NOW_LEFT, NOW_RIGHT, WAS_LEFT, WAS_RIGHT };
@@ -729,9 +724,8 @@ static void draw_bars(void)
     }
 }
 
-/* ---- the other screens: the title, the menus, what's between the stages. They're made of whole pictures,
- * layers and sprites (letters are sprites as well), in the order of the calls. What these don't account
- * for, by the picture the game made, stays the game's. */
+/* ---- the other screens (title, menus, cutscenes), rebuilt from their pictures, layers and sprites. Pixels
+ * these don't account for stay the game's. */
 
 static struct piece {
     int what, x, y, n, fine;                    /* fine: the rows above the screen as it's drawn */

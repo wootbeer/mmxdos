@@ -1,7 +1,6 @@
 /* Made by tools/port_enemies.py from match/enemies/d_rex.c: not to be edited. */
-/* D-Rex, the boss of Sigma 3: a head that flies over its lower half. The lower half rams from wall to
- * wall, shaking the floor, and throws X off his feet; the head crosses the room, swoops, falls on the lower
- * half to crush X between them, or shoots a ball of lightning. Under 16 hits left, both are twice as fast. */
+/* D-Rex: boss of Sigma 3, a flying head and a lower half that rams the walls. Under 16 hits left, both are
+ * twice as fast. */
 #include "enemy.h"
 
 extern int type_slots[];                /* objects in a group, by type */

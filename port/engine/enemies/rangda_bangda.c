@@ -1,7 +1,6 @@
 /* Made by tools/port_enemies.py from match/enemies/rangda_bangda.c: not to be edited. */
-/* Rangda Bangda: boss of Sigma 2, a face in the wall: two eyes and a nose. An eye opens and shoots, or
- * flies at X; the nose comes out and bounces about while the side walls close in. Each has its own energy;
- * it is beaten when all three are out. The nose is the first object, then the eyes, then the walls. */
+/* Rangda Bangda: boss of Sigma 2, a face in the wall. The objects are the nose, the eyes (each with its own
+ * energy) and the side walls. */
 #include "enemy.h"
 
 extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */

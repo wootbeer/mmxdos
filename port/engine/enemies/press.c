@@ -1,7 +1,5 @@
 /* Made by tools/port_enemies.py from match/enemies/press.c: not to be edited. */
-/* The scrap press of stage 4: waits till X or a scrap robot is under it, shakes, comes down on its arm of
- * four pieces and crushes them, and goes up again. One that stands outside its range also lets out scrap
- * robots there. */
+/* The scrap press of stage 4: crushes X or a scrap robot under it; some also let scrap robots out. */
 #include "enemy.h"
 
 extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */

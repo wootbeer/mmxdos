@@ -510,7 +510,7 @@ void menu_draw(uint32_t *out)
         hint = SET(FIRE_BUTTON) == 1 ? "Hold it to shoot on; it doesn't charge" : SET(FIRE_BUTTON) ?
                "The buster charges until you press it" : "Hold it to charge";
     else if (row(at) == MENDS_IT)
-        hint = "Those of the original: see README";
+        hint = "Those of the original: see the manual";
     else if (row(at) == DAMAGE)
         hint = SET(DAMAGE) == 3 ? "Any hit is the last" : "What a hit costs X";
     else if (row(at) == AWAY)

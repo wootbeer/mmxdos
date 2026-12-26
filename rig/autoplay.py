@@ -2,17 +2,9 @@
 
     python3 -I rig/autoplay.py -i tests/start_game.txt -o tests/intro.txt -f 20000
 
-From the start script's last frame on, it plays in windows (120 frames). For each window it tries
-a few input patterns from the same saved state: run right jumping (three jump timings), dash
-jumps, wait, back off left, and turn left firing (the mid-bosses fly in from the left). It
-keeps the one that gets X furthest without losing a life, looking a little further on (90
-frames of running right) so it doesn't keep a pattern that leaves X falling into a pit. When
-none gets X further (the camera is held for a fight), it turns and fires, two windows each
-way. It can carry on from a script it wrote: give that as -i.
-
-X's energy is filled when it gets low (a poke in the script: a test aid, so the script reaches
-the rest of the game; it isn't playing well). Runs are deterministic, so the script it writes
-plays the same with run.py.
+From the end of the start script on, it tries a few patterns for every 120 frames (run and jump, dash, wait,
+back off, fire) and keeps the one that gets X furthest without losing a life. X's energy is filled when it gets
+low (a poke in the script). -i can be a script it wrote. port/play.c does this better, and without the pokes.
 """
 import argparse
 import os

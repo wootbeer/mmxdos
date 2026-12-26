@@ -1,6 +1,4 @@
-/* Gulpfer: a fish that swallows X. It swims at him, stops and sucks him in, 96 frames. With him
- * inside it drifts, and he loses energy; each time he presses jump it loses a hit, and it bursts once
- * it has none left. Its tail and a fin are objects of their own. */
+/* Gulpfer: a fish that swallows X. He loses energy inside; each press of jump costs it a hit. */
 #include "enemy.h"
 
 extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */

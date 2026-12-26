@@ -1,8 +1,6 @@
 /* Made by tools/port_enemies.py from match/enemies/thunder_slimer.c: not to be edited. */
-/* Thunder Slimer, stage 7's mid-boss: a machine in a ball of slime. It goes along the ceiling after X and
- * lets lightning and foam down, drops on him, leaps at him from the floor, and goes back to its place to
- * charge. Foam flies off it all the while and holds X. With Storm Eagle beaten the power is off: only
- * slime, and it drops and leaps more. */
+/* Thunder Slimer: stage 7's mid-boss, a machine in a ball of slime. Lightning and foam, which holds X. With
+ * Storm Eagle beaten the power is off: only slime. */
 #include "enemy.h"
 
 extern int type_slots[];                /* objects in a group, by type */

@@ -1,6 +1,5 @@
-/* Vile: the fight with him, in Sigma's first stage. In his armor he can't be beaten (his hits and X's are
- * kept up): the shot that holds X ends that. Zero, in a capsule meanwhile, breaks out, leaps on the armor and
- * blows himself up with it; X's energy comes back, and Vile fights on foot. */
+/* Vile: the fight in Sigma 1. In his armor he can't be beaten; the shot that holds X ends that, Zero blows up
+ * the armor, and Vile fights on foot. */
 #include "enemy.h"
 
 extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */

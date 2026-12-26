@@ -1,6 +1,4 @@
-/* Zero intro: Zero saves X, at the end of the intro: his charged shot breaks the arm of Vile's armor, he
- * dashes to X, shoots again as the battleship takes Vile away, talks and beams up. The ship starts him and
- * his dash. */
+/* Zero saves X at the end of the intro. The battleship starts him and his dash. */
 #include "enemy.h"
 
 extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */

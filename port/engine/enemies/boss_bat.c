@@ -1,7 +1,5 @@
 /* Made by tools/port_enemies.py from match/enemies/boss_bat.c: not to be edited. */
-/* Boss bat: stage 3's bat. It hangs rolled up like a bomb, opens its wings and flies at X; once it has
- * touched him it goes back up to the ceiling, folds up, and starts again. It may
- * leave an extra life (3 in 8). */
+/* Boss bat: stage 3's bat. Hangs rolled up, flies at X, goes back up. It may leave an extra life (3 in 8). */
 #include "enemy.h"
 
 extern int probe_w;                     /* layer_render's probe: w, then dx at 29F230, h 29F25C, dy 29F234 */

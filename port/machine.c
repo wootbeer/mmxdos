@@ -1,8 +1,5 @@
-/* The machine: runs the game's code, does the C library, DOS and sound library calls it makes,
- * and gives it its timer and keyboard interrupts.
- *
- * Time is the number of instructions run, IPS a second, so the same input always gives the same
- * game. It works as the test rig's (rig/run.py), step for step, and is checked against it. */
+/* The machine: the CPU, the C library, DOS and sound calls, the timer and the keyboard.
+ * Time is instructions run, IPS a second, so the same input always gives the same game. */
 #include "machine.h"
 #include "extras.h"
 #include "waits.h"
@@ -291,10 +288,8 @@ static uint32_t ail_call(const char *name)
 }
 
 /* ---------------------------------------------------------------- routines that wait
- *
- * One is entered as any routine is, by the call of the game's code or of C. It makes its frame on the game's
- * stack and runs up to its first call or wait; what it calls comes back to WAITS_BACK, with ebp as it was,
- * as the game's code keeps it. So nothing of it is on our own stack between two instructions. */
+ * Their frame is on the game's stack, and what they call returns to WAITS_BACK, so nothing of them is on
+ * ours between two instructions: a state can be saved at any moment. */
 
 static void waits_go(int i)
 {
@@ -367,9 +362,8 @@ uint32_t machine_caller(void)
     return to == WAITS_BACK ? mem32(cpu.r[EBP] - 4) ^ WAITS_MARK : to;
 }
 
-/* Checking: the original runs first, then the C from the same state, and everything they leave
- * is compared but the stack below the call. The game goes on from the original's result. The
- * C library and sound calls the C makes aren't made a second time. */
+/* Checking: runs the original, then the C from the same state, and compares all but the stack below the
+ * call. The game goes on from the original's result; the C's library calls aren't made again. */
 int check_c, in_check;
 uint32_t c_checked[1024], c_wrong[1024], c_wrong_at[1024];
 static uint8_t first[4096][2];
@@ -856,9 +850,8 @@ void machine_run(uint64_t until)
     }
 }
 
-/* Is one of the game's screens running? Its routine is then on the stack: a word that points into
- * it, just after a call. In game_loop only what it calls counts: its own unused locals still hold
- * the title's. */
+/* Is a menu or cutscene running? Then its routine is on the stack: a return address inside it. In
+ * game_loop only what it calls counts, as its unused locals still hold the title's. */
 int machine_in_menu(void)
 {
     static const uint32_t screens[][2] = {

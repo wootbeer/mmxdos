@@ -2,16 +2,11 @@
 
   python3 tools/permute.py match/weapons.c sting_update [-t 120] [-j 4] [-o best.c]
 
-For a routine of match/ that has the right instructions but some registers or stack slots the
-other way round. Which of two equal registers Watcom picks depends on things that don't change
-the meaning: the order and the types (int or long) of the locals, which counter a loop uses, the
-order of two statements. This makes such edits at random, compiles each in the routine's real
-place in the file (what comes before it matters too), and keeps those that bring it no further
-from the game's code. The best is written to -o whenever it improves; 0 is a match.
+For a routine whose instructions are right but for registers or stack slots. Makes random edits (the order and
+types of the locals, loop counters, the order of two statements), compiles each in place, and keeps those that
+come no further from the game's code. The best is written to -o; 0 is a match.
 
-An edit may change what the routine does (two statements exchanged, a counter that is still
-needed): only a match shows that it doesn't. Tidy what it finds by hand, then check it with
-tools/wmatch.py. Needs what wmatch.py needs; with DOSBox it is too slow to be of use.
+An edit can change what the routine does: only a match shows that it doesn't.
 """
 import argparse, contextlib, difflib, io, os, random, re, shutil, tempfile, time
 from concurrent.futures import ThreadPoolExecutor

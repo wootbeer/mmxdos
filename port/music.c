@@ -1,6 +1,5 @@
-/* Plays the game's songs (XMIDI) on an OPL3, the way the Miles sound driver the game came with
- * does (OPL3.MDI, SBPRO2.MDI): the same writes to the chip, checked against recordings of the
- * original. The instruments are the game's own, from SAMPLE.OPL. */
+/* Plays the XMIDI songs on an OPL3 as the game's Miles driver does (OPL3.MDI, SBPRO2.MDI), with the
+ * instruments of SAMPLE.OPL. */
 #include "music.h"
 #include "midi.h"
 #include "state.h"
@@ -145,9 +144,8 @@ static int voice_find(void)
     return -1;
 }
 
-/* Too few voices: a channel's notes count for less the more voices it has, as things are before
- * any change. The most important note without a voice takes the least important one's, also when
- * they are equal; of equal ones the last in the table is meant. */
+/* Too few voices: the most important waiting note takes the least important one's (a tie too: the last
+ * in the table). A channel's notes count for less the more voices it has. */
 static void voices_share(void)
 {
     int is[NOTES], i, count = 0;

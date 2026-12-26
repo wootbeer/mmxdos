@@ -1,7 +1,5 @@
 /* Made by tools/port_enemies.py from match/enemies/scrap_robo.c: not to be edited. */
-/* Scrap Robo: a robot from the scrap (0x50 lets them out). It falls onto the belt, loses three pieces,
- * gets up and fires a ray at X, again and again. The press (0x4D) crushes it; where the floor ends it
- * falls, and sinks in the lava. */
+/* Scrap Robo: falls onto the belt, gets up and fires a ray at X. The press (0x4D) crushes it. */
 #include "enemy.h"
 
 extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */

@@ -56,6 +56,8 @@ static int away;                    /* another window is in front, and the game 
 #define FAST 400
 static int speed(void) { return fast ? FAST : SET(SPEED); }
 static int shot_wanted;             /* a screenshot */
+static int running = 1;
+static uint64_t due;                /* the moment of the game that's to be reached */
 static int tone;                    /* samples left of the sound page's */
 
 static void key(int code, int on)
@@ -660,9 +662,8 @@ static void device_mind(void)
     waited = waits;
 }
 
-/* What the port knows of the picture shown, to draw it in its own way, isn't enough: how it's drawn has changed
- * while the game waits for the settings, or the game is at another time. It goes on until it has made another
- * picture, a 35th of a second, and isn't heard */
+/* Runs the game, unheard, until it has made a new picture (1/35 s): after a change to how it's drawn, or
+ * a jump in time, what's kept of the last one isn't enough. */
 static int another;
 
 static void another_picture(void)
@@ -714,8 +715,8 @@ static void small_bars(uint32_t *to, int w, int k)
     }
 }
 
-/* The picture as `now` and before the effects as `was`, `k` times as large with the player's own art */
-static const uint32_t *with_art(const uint32_t *was, const uint32_t *now, int side, int left, int right, const int active[2],
+/* The picture as `shown` and before the effects as `was`, `k` times as large with the player's own art */
+static const uint32_t *with_art(const uint32_t *was, const uint32_t *shown, int side, int left, int right, const int active[2],
                                 const uint32_t *colour, int k)
 {
     static uint32_t *large;
@@ -742,7 +743,7 @@ static const uint32_t *with_art(const uint32_t *was, const uint32_t *now, int si
     wide_large(large, side, k, colour, 1);
     for (y = 0; y < 200; y++)                   /* the effects, as they changed each pixel */
         for (x = 0; x < w; x++) {
-            uint32_t a = was[y * w + x], b = now[y * w + x];
+            uint32_t a = was[y * w + x], b = shown[y * w + x];
             if (a != b)
                 for (j = 0; j < k; j++)
                     for (i = 0; i < k; i++) {
@@ -935,7 +936,7 @@ static void screen_rate(void)
 static void hold_rate(uint64_t second)
 {
     static const int most[] = { 0, 60, 90, 120, 0 };
-    static uint64_t due;
+    static uint64_t next;
     static uint32_t looked;
     static int screen;
     int hz = most[SET(SCREEN_RATE)];
@@ -951,14 +952,14 @@ static void hold_rate(uint64_t second)
     }
     at = SDL_GetPerformanceCounter();
     if (screen && screen <= hz + 3) {
-        due = at;
+        next = at;
         return;
     }
-    due += second / (uint64_t)hz;
-    if (due > at && due - at <= second / 10)
-        SDL_Delay((uint32_t)((due - at) * 1000 / second));
-    else if (due + second / 20 < at || due > at)
-        due = at;
+    next += second / (uint64_t)hz;
+    if (next > at && next - at <= second / 10)
+        SDL_Delay((uint32_t)((next - at) * 1000 / second));
+    else if (next + second / 20 < at || next > at)
+        next = at;
 }
 
 void setting_changed(int i)
@@ -1130,7 +1131,7 @@ static const char *log_text(void)
     SDL_DisplayMode mode;
     int w = 0, h = 0, i, n = 0;
 
-#define ADD(...) (n += snprintf(text + n, sizeof text - (size_t)n, __VA_ARGS__), n = n < (int)sizeof text ? n : (int)sizeof text - 1)
+#define ADD(...) do { n += snprintf(text + n, sizeof text - (size_t)n, __VA_ARGS__); if (n >= (int)sizeof text) n = (int)sizeof text - 1; } while (0)
     SDL_GetVersion(&sdl);
     ADD("mmxdos %s, %s %d-bit%s\n", VERSION, SDL_GetPlatform(), (int)sizeof(void *) * 8, use_c ? "" : ", --original");
     ADD("SDL %d.%d.%d, %d processors\n", sdl.major, sdl.minor, sdl.patch, SDL_GetCPUCount());
@@ -1252,31 +1253,31 @@ static void print_help(void)
     }
 }
 
-int main(int argc, char **argv)
+/* a stage by its name or number; -1: there's none */
+static int stage_named(const char *s)
 {
-    const char *given = 0, *error;
-    char folder[1024], message[1400], path[1200], own_folder[1400];
-    int i, k, mute = 0, running = 1, bad;
-    uint64_t last, clock = 0, back_to = 0;
-    SDL_AudioSpec want = { 0 };
+    int stage = stage_find(s);
 
-    use_c = 1;
-    real_time = 1;
-    M = calloc(1, MEM_SIZE);
-    if (!M)
-        return 1;
-    settings_load();
+    if (stage < 0 && *s && strlen(s) <= 2 && !s[strspn(s, "0123456789")] && atoi(s) <= 12)
+        stage = atoi(s);
+    return stage;
+}
+
+/* The command line. -1: go on; else the program's exit code */
+static int read_arguments(int argc, char **argv, const char **given, int *mute)
+{
+    int i, k, bad;
+
     for (i = 1; i < argc; i++) {
         const char *a = argv[i], *value = i + 1 < argc ? argv[i + 1] : 0;
         if (!strcmp(a, "--original")) use_c = 0;
-        else if (!strcmp(a, "--mute")) mute = 1;
-        else if (!strcmp(a, "--game") && value) given = argv[++i];
+        else if (!strcmp(a, "--mute")) *mute = 1;
+        else if (!strcmp(a, "--game") && value) *given = argv[++i];
         else if (!strcmp(a, "--stage") && value) {
-            if ((begin_stage = stage_find(argv[++i])) < 0 && (value[strspn(value, "0123456789")] || !*value || atoi(value) > 12 || strlen(value) > 2)) {
+            if ((begin_stage = stage_named(argv[++i])) < 0) {
                 fprintf(stderr, "mmxdos: there's no stage \"%s\" (0 to 12, highway, launchoctopus, chillpenguin... sigma.4)\n", value);
                 return 2;
             }
-            begin_stage = begin_stage < 0 ? atoi(value) : begin_stage;
         } else if (!strcmp(a, "--load") && value) {
             if (value[0] < '1' || value[0] > '9' || value[1]) {
                 fprintf(stderr, "mmxdos: --load takes a slot, 1 to 9\n");
@@ -1302,11 +1303,231 @@ int main(int argc, char **argv)
             }
         } else {
             print_help();
-            return strcmp(a, "--help") != 0;
+            return strcmp(a, "--help") ? 1 : 0;
         }
     }
-    for (i = 0; i < 3; i++)
-        sound_level[i] = SET(VOLUME + i);
+    return -1;
+}
+
+static int open_window(void)
+{
+    window = SDL_CreateWindow("Mega Man X", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                              window_width() * SET(SCALE), 240 * SET(SCALE),
+                              SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+    if (!window)
+        return 0;
+    renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_PRESENTVSYNC);
+    if (!renderer)
+        renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
+    if (!renderer)
+        return 0;
+    if (fitting(SET(SCALE)) != SET(SCALE)) {
+        SET(SCALE) = fitting(SET(SCALE));
+        SDL_SetWindowSize(window, window_width() * SET(SCALE), 240 * SET(SCALE));
+        SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+    }
+    if (SET(FULLSCREEN))
+        full_screen(1);
+    screen_rate();
+    return 1;
+}
+
+static void open_sound(void)
+{
+    SDL_AudioSpec want = { 0 };
+
+    want.freq = SOUND_RATE;
+    want.format = AUDIO_S16SYS;
+    want.channels = 2;
+    want.samples = 512;
+    audio = SDL_OpenAudioDevice(0, 0, &want, 0, 0);
+    if (audio)
+        SDL_PauseAudioDevice(audio, 0);
+    else
+        note("no sound: %s", SDL_GetError());
+}
+
+/* the folders of the player's own files: beside the settings, or in the game's */
+static void own_folders(void)
+{
+    char beside[1400], own_art[1400], path[1200];
+
+    settings_beside("music", beside, sizeof beside);
+    tracks_folders(beside, game_path("music", path, sizeof path));
+    midi_folders(beside, game_path("music", path, sizeof path));
+    settings_beside("pack", beside, sizeof beside);
+    settings_beside("art", own_art, sizeof own_art);
+    pack_folders(beside, game_path("pack", path, sizeof path), own_art);
+}
+
+static void key_down(const SDL_KeyboardEvent *e)
+{
+    int k = e->keysym.scancode;
+
+    touching = 0;
+    if (k == SDL_SCANCODE_AC_BACK) {
+        if (e->repeat)
+            return;
+        if (menu_open)
+            menu_do(MENU_BACK);
+        else
+            menu_toggle();
+        touching = 1;                           /* Android's Back */
+        return;
+    }
+    if (k == SDL_SCANCODE_F11 || (k == SDL_SCANCODE_RETURN && (e->keysym.mod & KMOD_ALT))) {
+        if (!e->repeat) {
+            settings_change(FULLSCREEN, !SET(FULLSCREEN));
+            setting_changed(FULLSCREEN);
+            if (!menu_open)
+                settings_save();
+        }
+    } else if (k == SDL_SCANCODE_F12) {
+        if (!e->repeat)
+            menu_toggle();
+    } else if (menu_open)
+        menu_keyboard(k, e->repeat);
+    else if (!e->repeat && !state_key(k, 1))
+        game_key(k, 1);
+}
+
+static void event(const SDL_Event *e)
+{
+    switch (e->type) {
+    case SDL_QUIT:
+        running = 0;
+        break;
+    case SDL_FINGERDOWN: case SDL_FINGERMOTION: case SDL_FINGERUP:
+        touch_event(&e->tfinger, e->type != SDL_FINGERUP);
+        break;
+    case SDL_KEYDOWN:
+        key_down(&e->key);
+        break;
+    case SDL_KEYUP:
+        state_key(e->key.keysym.scancode, 0);
+        game_key(e->key.keysym.scancode, 0);
+        break;
+    case SDL_APP_WILLENTERBACKGROUND:   /* Android may end it there */
+        settings_save();
+        let_go();
+        leave_off();
+        due = due > now ? due : now;
+        break;
+    case SDL_WINDOWEVENT:
+        if (e->window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+            let_go();
+            rewinding = fast = 0;
+            away = 1;
+        } else if (e->window.event == SDL_WINDOWEVENT_FOCUS_GAINED)
+            away = 0;
+        break;
+    case SDL_CONTROLLERDEVICEADDED:
+        if (!pad)
+            pad = SDL_GameControllerOpen(e->cdevice.which);
+        break;
+    case SDL_CONTROLLERDEVICEREMOVED:
+        if (pad && e->cdevice.which ==
+            SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad))) {
+            SDL_GameControllerClose(pad);
+            memset(pad_on, 0, sizeof pad_on);
+            rewinding = fast = 0;
+            pad = SDL_NumJoysticks() ? SDL_GameControllerOpen(0) : 0;
+            let_go();
+        }
+        break;
+    case SDL_CONTROLLERBUTTONDOWN:
+    case SDL_CONTROLLERBUTTONUP:
+        touching = 0;
+        pad_control(PAD + e->cbutton.button, e->type == SDL_CONTROLLERBUTTONDOWN);
+        break;
+    case SDL_CONTROLLERAXISMOTION:
+        pad_axis(e->caxis.axis, e->caxis.value);
+        break;
+    case SDL_RENDER_TARGETS_RESET:
+    case SDL_RENDER_DEVICE_RESET:
+        filter_reset();
+        touch_draw(0, 0, 0, 0, 0, 0, 0);
+        if (over)
+            SDL_DestroyTexture(over);
+        over = 0;
+        break;
+    }
+}
+
+/* The game goes on (or back) by the time that has passed */
+static void step(uint64_t passed, uint64_t at, uint64_t second)
+{
+    static uint64_t back_to;
+
+    if (rewinding) {                    /* as fast back as it went forward */
+        due = due > passed * IPS / second ? due - passed * IPS / second : 0;
+        if (back_to > due) {
+            while (rewind_back() && now > due)
+                ;
+            back_to = now;              /* the picture is of a moment later */
+            keys_again();
+            another_picture();
+            if (back_to > due)          /* no further */
+                due = back_to;
+        }
+    } else {
+        device_time(due, at, (double)IPS * speed() / 100);
+        due += passed * IPS / second;
+        machine_run(due);
+        back_to = now;
+    }
+    if (SET(REWIND) && !rewinding)
+        rewind_keep();
+    cleared();
+}
+
+static void frame(void)
+{
+    static uint64_t last;
+    uint64_t at, passed, second = SDL_GetPerformanceFrequency();
+
+    touch_now();
+    at = SDL_GetPerformanceCounter();
+    passed = last ? at - last : 0;
+    last = at;
+    if (passed > second / 15)               /* after a stall, don't race to catch up */
+        passed = second / 15;
+    if (menu_quit)
+        running = 0;
+    passed = passed * (uint64_t)speed() / 100;
+    device_mind();
+    if (!menu_open && !(away && SET(AWAY)))         /* the game waits while the settings are open */
+        step(passed, at, second);
+    if (wanted) {
+        state_now();
+        due = now;
+    }
+    if (another) {
+        another_picture();
+        due = due > now ? due : now;
+    }
+    play();
+    draw();
+    if (SDL_GetPerformanceCounter() - at < second / 500)
+        SDL_Delay(2);                       /* no vsync (or a minimized window) */
+    hold_rate(second);
+}
+
+int main(int argc, char **argv)
+{
+    const char *given = 0, *error;
+    char folder[1024], message[1400];
+    int i, mute = 0, code;
+    SDL_Event e;
+
+    use_c = 1;
+    real_time = 1;
+    M = calloc(1, MEM_SIZE);
+    if (!M)
+        return 1;
+    settings_load();
+    if ((code = read_arguments(argc, argv, &given, &mute)) >= 0)
+        return code;
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
@@ -1320,49 +1541,20 @@ int main(int argc, char **argv)
                  error);
         return failed(message);
     }
-    window = SDL_CreateWindow("Mega Man X", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                              window_width() * SET(SCALE), 240 * SET(SCALE),
-                              SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
-    if (!window)
+    if (!open_window())
         return failed(SDL_GetError());
-    renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_PRESENTVSYNC);
-    if (!renderer)
-        renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
-    if (!renderer)
-        return failed(SDL_GetError());
-    if (fitting(SET(SCALE)) != SET(SCALE)) {
-        SET(SCALE) = fitting(SET(SCALE));
-        SDL_SetWindowSize(window, window_width() * SET(SCALE), 240 * SET(SCALE));
-        SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
-    }
-    if (SET(FULLSCREEN))
-        full_screen(1);
-    screen_rate();
-    if (!mute) {
-        want.freq = SOUND_RATE;
-        want.format = AUDIO_S16SYS;
-        want.channels = 2;
-        want.samples = 512;
-        audio = SDL_OpenAudioDevice(0, 0, &want, 0, 0);
-        if (audio)
-            SDL_PauseAudioDevice(audio, 0);
-        else
-            note("no sound: %s", SDL_GetError());
-    }
+    if (!mute)
+        open_sound();
     machine_start(folder);
-    settings_beside("music", message, sizeof message);
-    tracks_folders(message, game_path("music", path, sizeof path));
+    for (i = 0; i < 3; i++)
+        sound_level[i] = SET(VOLUME + i);
+    own_folders();
     sound_own_music(SET(OWN_MUSIC));
-    settings_beside("music", message, sizeof message);
-    midi_folders(message, game_path("music", path, sizeof path));
     card_set();
     for (i = 0; i < RICHES; i++)
         rich[i] = SET(LEVEL_X + i);
     for (i = 0; i < VISUALS; i++)
         visual[i] = SET(SHAKE + i);
-    settings_beside("pack", message, sizeof message);
-    settings_beside("art", own_folder, sizeof own_folder);
-    pack_folders(message, game_path("pack", path, sizeof path), own_folder);
     art_set();
     for (i = 0; i < EXTRAS; i++)
         extra[i] = SET(SKIP_INTRO + i);
@@ -1371,142 +1563,11 @@ int main(int argc, char **argv)
     if (audio && !sound_music())
         note("no music: SAMPLE.OPL isn't in the game's folder");
     carry_on();
-    clock = now;
-    last = SDL_GetPerformanceCounter();
+    due = now;
     while (running && !cpu_stopped) {
-        uint64_t at, second = SDL_GetPerformanceFrequency(), passed;
-        SDL_Event e;
-
         while (SDL_PollEvent(&e))
-            switch (e.type) {
-            case SDL_QUIT:
-                running = 0;
-                break;
-            case SDL_FINGERDOWN: case SDL_FINGERMOTION: case SDL_FINGERUP:
-                touch_event(&e.tfinger, e.type != SDL_FINGERUP);
-                break;
-            case SDL_KEYDOWN:
-                k = e.key.keysym.scancode;
-                touching = 0;
-                if (k == SDL_SCANCODE_AC_BACK) {
-                    if (e.key.repeat)
-                        break;
-                    if (menu_open)
-                        menu_do(MENU_BACK);
-                    else
-                        menu_toggle();
-                    touching = 1;               /* Android's Back */
-                    break;
-                }
-                if (k == SDL_SCANCODE_F11 || (k == SDL_SCANCODE_RETURN && (e.key.keysym.mod & KMOD_ALT))) {
-                    if (!e.key.repeat) {
-                        settings_change(FULLSCREEN, !SET(FULLSCREEN));
-                        setting_changed(FULLSCREEN);
-                        if (!menu_open)
-                            settings_save();
-                    }
-                } else if (k == SDL_SCANCODE_F12) {
-                    if (!e.key.repeat)
-                        menu_toggle();
-                } else if (menu_open)
-                    menu_keyboard(k, e.key.repeat);
-                else if (!e.key.repeat && !state_key(k, 1))
-                    game_key(k, 1);
-                break;
-            case SDL_KEYUP:
-                state_key(e.key.keysym.scancode, 0);
-                game_key(e.key.keysym.scancode, 0);
-                break;
-            case SDL_APP_WILLENTERBACKGROUND:   /* Android may end it there */
-                settings_save();
-                let_go();
-                leave_off();
-                clock = clock > now ? clock : now;
-                break;
-            case SDL_WINDOWEVENT:
-                if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
-                    let_go();
-                    rewinding = fast = 0;
-                    away = 1;
-                } else if (e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED)
-                    away = 0;
-                break;
-            case SDL_CONTROLLERDEVICEADDED:
-                if (!pad)
-                    pad = SDL_GameControllerOpen(e.cdevice.which);
-                break;
-            case SDL_CONTROLLERDEVICEREMOVED:
-                if (pad && e.cdevice.which ==
-                    SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad))) {
-                    SDL_GameControllerClose(pad);
-                    memset(pad_on, 0, sizeof pad_on);
-                    rewinding = fast = 0;
-                    pad = SDL_NumJoysticks() ? SDL_GameControllerOpen(0) : 0;
-                    let_go();
-                }
-                break;
-            case SDL_CONTROLLERBUTTONDOWN:
-            case SDL_CONTROLLERBUTTONUP:
-                touching = 0;
-                pad_control(PAD + e.cbutton.button, e.type == SDL_CONTROLLERBUTTONDOWN);
-                break;
-            case SDL_CONTROLLERAXISMOTION:
-                pad_axis(e.caxis.axis, e.caxis.value);
-                break;
-            case SDL_RENDER_TARGETS_RESET:
-            case SDL_RENDER_DEVICE_RESET:
-                filter_reset();
-                touch_draw(0, 0, 0, 0, 0, 0, 0);
-                if (over)
-                    SDL_DestroyTexture(over);
-                over = 0;
-                break;
-            }
-        touch_now();
-        at = SDL_GetPerformanceCounter();
-        passed = at - last;
-        last = at;
-        if (passed > second / 15)               /* after a stall, don't race to catch up */
-            passed = second / 15;
-        if (menu_quit)
-            running = 0;
-        passed = passed * (uint64_t)speed() / 100;
-        device_mind();
-        if (!menu_open && !(away && SET(AWAY))) {       /* the game waits while the settings are open */
-            if (rewinding) {                    /* as fast back as it went forward */
-                clock = clock > passed * IPS / second ? clock - passed * IPS / second : 0;
-                if (back_to > clock) {
-                    while (rewind_back() && now > clock)
-                        ;
-                    back_to = now;              /* the picture is of a moment later */
-                    keys_again();
-                    another_picture();
-                    if (back_to > clock)        /* no further */
-                        clock = back_to;
-                }
-            } else {
-                device_time(clock, at, (double)IPS * speed() / 100);
-                clock += passed * IPS / second;
-                machine_run(clock);
-                back_to = now;
-            }
-            if (SET(REWIND) && !rewinding)
-                rewind_keep();
-            cleared();
-        }
-        if (wanted) {
-            state_now();
-            clock = now;
-        }
-        if (another) {
-            another_picture();
-            clock = clock > now ? clock : now;
-        }
-        play();
-        draw();
-        if (SDL_GetPerformanceCounter() - at < second / 500)
-            SDL_Delay(2);                       /* no vsync (or a minimized window) */
-        hold_rate(second);
+            event(&e);
+        frame();
     }
     device_open(0);
     settings_save();

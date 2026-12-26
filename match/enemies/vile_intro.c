@@ -1,6 +1,5 @@
-/* Vile intro: Vile in his ride armor, at the end of the intro. The battleship's lift brings him; he fights X
- * till a shot of his holds X, then takes X in the armor's hand and talks. Zero's shot breaks that arm off;
- * when the ship is back he jumps up to it. The first object is Vile himself and has the state of it all. */
+/* Vile in his ride armor, at the end of the intro: he fights till a shot holds X, and Zero's shot breaks the
+ * arm that grabs him. The first object is Vile and has the state of it all. */
 #include "enemy.h"
 
 extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */

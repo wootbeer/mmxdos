@@ -1,6 +1,5 @@
-/* Trying the routines made from match/ one by one (mmxdos-check -t): from the game as it is, with
- * what they take and use set to other values, the original's result against the C's. What a routine
- * uses and the numbers it compares with are from its source (engine/tries.inc). */
+/* mmxdos-check -t: tries routines one by one, original against C, with what they use set to other
+ * values (engine/tries.inc). */
 #include <stdio.h>
 #include <string.h>
 #include "machine.h"

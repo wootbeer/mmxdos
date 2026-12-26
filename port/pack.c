@@ -1,7 +1,5 @@
-/* Replacement art. The dump writes each sprite's frame and each block of the stages it sees as a PNG,
- * named by its pixels, with the colours it had in colours.txt. Painted over, at the same size or 2, 3 or 4
- * times as large, they're drawn in the game's place. The game changes its colours all the time: it fades,
- * a hurt enemy flashes, X takes his weapon's. The painted colours change as the original's do. */
+/* Your own art. The dump writes each sprite and block as a PNG named by its pixels; painted ones are
+ * drawn in their place. colours.txt has the colours at the time, so that fades and flashes apply too. */
 #include "log.h"
 #include "machine.h"
 #include "pack.h"

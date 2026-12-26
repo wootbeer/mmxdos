@@ -1,6 +1,4 @@
-/* Axe Max: a woodcutter beside a stump. Two logs come up out of it, one on the other; two swings knock them
- * at X, the lower first. A log that hits him makes the woodcutter laugh. He can ride the logs,
- * or shoot them. */
+/* Axe Max: a woodcutter who knocks two logs at X from a stump. X can ride or shoot them. */
 #include "enemy.h"
 
 extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */

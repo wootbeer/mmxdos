@@ -8,11 +8,10 @@
 
 enum { WIDE_OFF, WIDE_DIMMED, WIDE_BRIGHT, WIDE_PLAY };
 void wide_on(int how);              /* WIDE_PLAY: what's at the sides is active too; it changes the game */
-/* The screen with `side` more pixels left and right, a colour number a pixel. Of those, the first
- * *left and the last *right are nothing: black. 0: there's no stage to be seen, and all of them are.
- * The *active ones next to the 320, left and right, are where things are active. `bright`, or 0: 1 at
- * the pixels of an energy bar. 2: it's drawn again here, as wide_smooth and wide_hud say. 3: another screen,
- * that wide_large can draw */
+/* The screen with `side` more pixels left and right, as colour numbers.
+ * left, right: columns that are black. active: columns next to the 320 where things are active.
+ * bright (or 0): 1 at an energy bar's pixels.
+ * Returns 0 no stage, 1 a stage, 2 one drawn again here, 3 another screen that wide_large can draw. */
 int wide_indexes(uint8_t *out, int side, int *left, int *right, int active[2], uint8_t *bright);
 extern int wide_smooth;             /* pictures between the game's own; they're a picture behind it */
 enum { WIDE_HUD_USUAL, WIDE_HUD_EDGES, WIDE_HUD_SMALL, WIDE_HUD_NONE };

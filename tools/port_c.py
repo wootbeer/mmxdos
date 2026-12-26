@@ -2,19 +2,14 @@
 
   python3 tools/port_c.py            writes port/engine/ (needs gcc, pycparser and your MMXRUN.EXE)
 
-match/*.c is the game's source as its compiler wants it: 32-bit pointers, its own variables, its
-own stack. This reads it and writes the same routines on the port's block of memory: each variable is
-its address (decomp/symbols.txt), a pointer is a 32-bit address, a structure's member an offset, and
-the locals that are passed by address are on the game's stack. match/ stays as it is; what's written
-isn't edited.
+match/*.c is written for the game's compiler: 32-bit pointers, its own variables and stack. This writes the same
+routines on the port's block of memory: a variable is its address (decomp/symbols.txt), a pointer a 32-bit
+address, a member an offset, and locals passed by address are on the game's stack. Don't edit the output.
 
-A routine isn't written when it's in game/ already, or when it's in LEAVE. The C calls those through
-the interpreter, as the original's calls reach the C. mmxdos-check -v compares every call.
+Left out: routines that are in game/ already, and those in LEAVE; the C calls them through the interpreter.
 
-The port's clock only runs between two calls of C, so a routine that waits (for a tick, a key, the
-screen), or calls one that does, is written another way (waits_*.c): it goes back to the interpreter at
-every call it makes and wherever it waits, and goes on from there later. Its variables, and where it is, are
-in a frame on the game's stack, so save states have them.
+Routines that wait (for a tick, a key, the screen), or call one that does, go to waits_*.c: they return to the
+interpreter at every call and wait, with their variables in a frame on the game's stack, so save states have them.
 """
 import glob, os, re, subprocess, sys, tempfile, zlib
 from pycparser import c_parser, c_ast as A

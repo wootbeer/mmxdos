@@ -1,7 +1,5 @@
 /* Made by tools/port_enemies.py from match/enemies/scrap_robo_half.c: not to be edited. */
-/* Scrap Robo's half: a broken one, from the chute or the press. It falls, bounces once, lies there as the
- * belt carries it, falls off its end and sinks in the lava; that is frozen once Chill Penguin is beaten: it
- * breaks on it. */
+/* Scrap Robo's half: a broken one, carried by the belt into the lava (frozen once Chill Penguin is beaten). */
 #include "enemy.h"
 
 extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */

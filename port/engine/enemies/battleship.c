@@ -1,7 +1,6 @@
 /* Made by tools/port_enemies.py from match/enemies/battleship.c: not to be edited. */
-/* Battleship: what ends the intro. It is the map's second layer, moved, and comes down over the road; its
- * lift lets out three cars, each again if it left the screen, and once all are destroyed Vile. It goes, comes
- * back to take him, and goes for good. What it lets out are the objects after its own three. */
+/* Battleship: ends the intro. It is the map's second layer, moved. Its lift lets out three cars, then Vile;
+ * they are the objects after its own three. */
 #include "enemy.h"
 
 extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */

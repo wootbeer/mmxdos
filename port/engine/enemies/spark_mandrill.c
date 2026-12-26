@@ -1,7 +1,6 @@
 /* Made by tools/port_enemies.py from match/enemies/spark_mandrill.c: not to be edited. */
-/* Spark Mandrill: boss of stage 7. He punches, rushes from wall to wall, leaps, goes along the ceiling, and
- * slams the floor: two sparks run up the walls and along the ceiling. A wall he hits shakes the ground, which
- * throws X off his feet. The Shotgun Ice freezes him for a while. */
+/* Spark Mandrill: boss of stage 7. Punches, rushes, leaps, climbs along the ceiling, and slams out sparks.
+ * The Shotgun Ice freezes him for a while. */
 #include "enemy.h"
 
 extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */

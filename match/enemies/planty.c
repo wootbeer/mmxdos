@@ -1,6 +1,4 @@
-/* Planty: a bush that hides something with feet. With X in its range it jumps out of the ground, its
- * leaves flying, and throws its seeds (0x37, they crawl), up to six at a time. It can't be hit before
- * that. */
+/* Planty: a bush with feet. It jumps out of the ground when X is near and throws up to six seeds (0x37). */
 #include "enemy.h"
 
 extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */

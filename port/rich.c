@@ -6,7 +6,6 @@
 #include <string.h>
 
 #define PLAYER   0x2AFE67u          /* the X object, and what's after it is his shots' and his */
-#define ENEMIES  0x29F266u
 #define PLAYERS  0x2AFAACu          /* his shots */
 #define CAMERA_X 0x29F214u
 #define OBJ_X    0x25

@@ -7,6 +7,8 @@
 #define DISC 128
 #define LEAST 40                    /* milliseconds a tap is held: the game looks 35 times a second */
 
+static float distance(float x, float y) { return sqrtf(x * x + y * y); }     /* hypotf asks for a newer glibc */
+
 static struct { SDL_FingerID id; float x, y; int down, lifted; uint32_t since; } finger[FINGERS];
 static const struct { const char *text, *in_menu; } names[TOUCHES] = {
     { "FIRE", "OK" }, { "JUMP", 0 }, { "DASH", 0 }, { "WEAPON", 0 }, { "STATUS", "BACK" },
@@ -74,7 +76,7 @@ unsigned touch_held(int w, int h, int size, int menu)
             if (!shown(i, menu))
                 continue;
             place(i, w, h, size, &x, &y, &r);
-            d = hypotf(fx - x, fy - y) / r;
+            d = distance(fx - x, fy - y) / r;
             if (d < nearest) {
                 nearest = d;
                 at = i;
@@ -84,7 +86,7 @@ unsigned touch_held(int w, int h, int size, int menu)
             place(at, w, h, size, &x, &y, &r);
             fx = (fx - x) / r;
             fy = (fy - y) / r;
-            d = hypotf(fx, fy);
+            d = distance(fx, fy);
             if (d < 0.2f)
                 continue;
             if (fabsf(fx) > 0.38f * d)
@@ -110,7 +112,7 @@ static SDL_Texture *round_one(SDL_Renderer *r, float hole)
 
     for (j = 0; j < DISC; j++)
         for (i = 0; i < DISC; i++) {
-            float d = hypotf((float)i - DISC / 2 + 0.5f, (float)j - DISC / 2 + 0.5f), a = DISC / 2 - 1 - d;
+            float d = distance((float)i - DISC / 2 + 0.5f, (float)j - DISC / 2 + 0.5f), a = DISC / 2 - 1 - d;
             if (hole > 0 && d - hole * DISC / 2 < a)
                 a = d - hole * DISC / 2;
             a = a < 0 ? 0 : a > 1 ? 1 : a;

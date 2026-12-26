@@ -1,6 +1,5 @@
-/* Bee Blader, the intro's mid-boss, and its missile, the pieces it drops, its rotor and the floor. It holds
- * the camera and hovers up and down, firing and letting out two rollers' riders; beaten, it falls, breaks
- * through the floor, and its wreck becomes part of the map. */
+/* Bee Blader, the intro's mid-boss: hovers, fires and lets out two riders; beaten, it falls through the floor
+ * and its wreck becomes part of the map. */
 #include "enemy.h"
 
 union hit {                             /* layer_render's bits, one by one */

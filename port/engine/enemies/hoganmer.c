@@ -1,7 +1,5 @@
 /* Made by tools/port_enemies.py from match/enemies/hoganmer.c: not to be edited. */
-/* Hoganmer: a guard behind a shield, which shots bounce off. With X in its range it swings a ball on a
- * chain of six links and throws it at him, pulls it back and takes up the shield again: that is when
- * shots reach it. */
+/* Hoganmer: a guard behind a shield, open to shots while it throws its ball and chain. */
 #include "enemy.h"
 
 extern int type_slots[];                /* objects in a group, by type */

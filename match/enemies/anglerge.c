@@ -1,6 +1,5 @@
-/* Anglerge: a big machine like a fish, in stage 1. It rises out of the ground, and the
- * camera stops there. By turns it sucks X in with its mouth (or blows him away), and lets out four
- * chains, two over it and two under, which creep round corners at X with a claw at their front. */
+/* Anglerge: a fish machine in stage 1. It rises from the ground and stops the camera; by turns it sucks X
+ * in (or blows him away) and sends out four chains with claws. */
 #include "enemy.h"
 
 extern int shake;                       /* the screen shakes this many frames */

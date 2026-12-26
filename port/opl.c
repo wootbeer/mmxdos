@@ -1,7 +1,5 @@
-/* A Yamaha YMF262 (OPL3), the sound chip of a Sound Blaster Pro 2 or 16. All of it but the drum
- * mode, the timers and the test bits, which the game doesn't use. It works as the chip does, in
- * its own numbers: sines and levels are logarithms from two small tables, an envelope is an
- * attenuation of 0 (loud) to 511 (off). */
+/* A Yamaha YMF262 (OPL3), without the drum mode, timers and test bits. Sines and levels are logarithms
+ * from two tables, as in the chip; an envelope is an attenuation, 0 (loud) to 511 (off). */
 #include "music.h"
 #include "state.h"
 #include <math.h>

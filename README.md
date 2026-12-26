@@ -1,67 +1,79 @@
-# Mega Man X DOS Decomp
+# Mega Man X DOS
 
-A decomp of Mega Man X for DOS (Capcom / Rainbow Arts, 1995), and a native port of it
-for Windows, Linux, the Steam Deck and Android, in the style of
-[mmdos-duo](https://github.com/wootbeer/mmdos-duo) and
-[opcarnagedecomp](https://github.com/wootbeer/opcarnagedecomp).
+A decompilation of Mega Man X for DOS (Capcom / Rainbow Arts, 1995), and a native port of it for Windows,
+Linux, the Steam Deck and Android.
 
-Unofficial fan project, not affiliated with Capcom. **No game files are included.** You need
-your own copy of the game.
+Out of the box it looks, sounds and plays like the original. Everything else is optional and off until you
+switch it on.
 
-## Status
-The port plays the whole game, from the opening to the credits. Nothing is released yet, and no person has played it
-through yet. See [docs/PLAN.md](docs/PLAN.md).
+**No game files are included.** You need your own copy of the game. This is an unofficial fan project, not
+affiliated with or endorsed by Capcom.
 
-- **Done:** the whole of `MMXRUN.EXE` builds from NASM source back to the original, byte for
-  byte (SHA-1 match), with every relocation made from the source.
-- **Done:** every routine of the game's own has a name, and so do some 760 of its variables and tables (`decomp/symbols.txt`); the routines still numbered are the C and sound libraries'. The enemies and bosses are in [ENEMIES.md](docs/ENEMIES.md): what each is, and which stages it's in. A test rig (`rig/`) runs the original
-  code on an emulated 386 and checks C routines against it: every stage loads with the game's
-  own code, and the C routines (`game/`) match the original on every check.
-- **Done:** the rig plays the game from `main`: logos, intro, title, stages, with scripted
-  input and screenshots, the same every run.
-- **Done:** the C runs in the game in the rig (`-c`) and is checked call by call against the
-  original (`-v`): 125 routines so far, each the same as the original on 300 random states, and
-  checked in play through most of the intro stage, every call the original code still makes to
-  them (47 routines; C calling C isn't counted): all 60 shared object types (effects, enemy
-  shots, dropped items), X's shots and his being hurt, 23 of the intro's enemies (the battleship
-  that ends it, its mid-boss, walkers, the bomber, the swooper, the roller and its rider, the
-  car and the armoured car, the crusher that cracks the floor, the crane that drops blocks, the
-  wall cannon, the floor that breaks, the falling block, missiles), the energy meters. The C can
-  call the original's routines it needs that aren't C yet (`ASM()` in `game/mmx.h`).
-- **Done:** the rig records the game's sound: every effect and song by frame, and the effects as
-  a WAV. With the C in, the sound log is the same as the original's.
-- **Done:** the game's compiler found and run: Watcom C/C++ 10.0a (`wcc386 -3s -s -olsa`), in
-  DOSBox. C written in `match/` compiles to the original byte for byte (`tools/wmatch.py`, see
-  [BUILDING.md](BUILDING.md)): 506 routines so far, among them the whole of the sound source file
-  (start-up, loading, effects, music) and its strings, most of X's, his shots and weapons, and what all objects share.
-- **Done:** an app icon for the port, original art (pixel letters, no game graphics):
-  `icon/`, drawn by `tools/make_icon.py` (PNGs from 16 to 1024 pixels, and a Windows `.ico`).
-- **Playable:** the port ([port/](port)): a native Windows, Linux and Android program that plays from your own
-  copy, with music, sound effects, keyboard, gamepad, a settings menu, save states and
-  rewind, and optional screen filters, widescreen, game speed, cheats, visual effects, sound extras,
-  General MIDI, your own music and art, and fixes for the original's own bugs. 530 routines run as C, among them every enemy and boss, the menus, the opening, the ending and the main loop
-  (`game/`, and `port/engine/`, made from `match/`), and the rest from your `MMXRUN.EXE`. All 13 stages have been played through to the credits, by a program that finds its own way (`tests/play/`), and the music plays note for note as its driver did.
-- **Not matching yet:** 25 routines of the C in `match/`; each says at its top how many instructions are off. The port
-  has all of them as C that does the same.
-- **Next:** play by people on real devices; releases to download.
+## Features
+- **The whole game**, from the opening to the credits, with OPL3 music and the original's saves
+- **Picture:** 4:3, stretched or integer scaling, widescreen, CRT/LCD/scanline filters, upscaling, colour looks,
+  smooth motion for fast screens
+- **Effects:** screen shake, rumble, sparks, muzzle flash, light from shots, glow, shadows, energy over enemies,
+  and settings to reduce flashing and motion
+- **Sound:** more channels, stereo, reverb, bass boost, separate volumes, General MIDI with a SoundFont, MIDI
+  devices (MT-32)
+- **Your own music and art:** OGG, FLAC, MP3 or WAV for any song; PNGs for sprites, stages and screens
+- **Play:** save states, rewind, fast forward, game speed, rapid or self-charging fire, stage restart, best times,
+  damage settings, cheats, any stage
+- **Controls:** keyboard, gamepad and touch, with remappable keys and buttons
+- **Fixes** for nine of the original's bugs
 
-## Game Files
-Copy your installed `MMX` folder into `gamefiles/` (or just `MMXRUN.EXE` for the decomp).
+All of it is explained in the [manual](docs/MANUAL.md). What's new or different from the original is in the
+[changelog](CHANGELOG.md).
+
+## Install
+Downloads are on the [Releases](https://github.com/wootbeer/mmxdos/releases) page, once there is a release.
+Until then, [build it](BUILDING.md).
+
+| | Needs | Install |
+|---|---|---|
+| **Windows** | Windows 10 or newer, 64-bit. Nothing else to install | Unzip, copy your game into `gamefiles`, run `mmxdos.exe` |
+| **Linux** | 64-bit x86, glibc 2.34 or newer (Ubuntu 22.04, Debian 12, Fedora 35...). SDL2 is included | Unpack, copy your game into `gamefiles`, run `./mmxdos` |
+| **Steam Deck** | SteamOS 3 | As Linux, in desktop mode; then add `mmxdos` to Steam as a non-Steam game. Don't force a compatibility tool |
+| **Android** | Android 5.0 or newer | Install the APK. It asks for your game's folder the first time |
+
+`F12` opens the settings (Back on a gamepad, MENU on touch).
+
+### Game files
+Copy your whole installed `MMX` folder; letter case doesn't matter. One version of the game is supported:
 
 | File | SHA-1 |
 |---|---|
 | `MMXRUN.EXE` | `f416de3dce75c5e42ff5356a80ee0698ce6e35b7` |
 
-Folder and file names can be in any letter case.
+The game writes its saves and options there, so use a copy, not your only one.
 
-## Building
-See [BUILDING.md](BUILDING.md).
+## The decompilation
+- `MMXRUN.EXE` builds from generated assembly back to the original, byte for byte. The assembly is made from your
+  own copy and isn't in this repository.
+- Every routine of the game has a name ([symbols.txt](decomp/symbols.txt)).
+- 506 routines in [match/](match) compile to the original's exact bytes with its own compiler, Watcom C/C++
+  10.0a. 25 more do the same thing but aren't byte-exact yet; each says so at its top.
+- The port runs 530 routines as C. The rest, mostly hand-written assembly, runs from your `MMXRUN.EXE` on a
+  small built-in 386 interpreter.
 
-## Docs
-- [docs/PLAN.md](docs/PLAN.md): the road map and where things are
-- [docs/EXE.md](docs/EXE.md): how MMXRUN.EXE is put together
-- [docs/FORMATS.md](docs/FORMATS.md): the game's data files
+## Known limits
+- All 13 stages were won, on to the credits, by an automated player; play by people has only begun.
+- Rumble and the Steam Deck haven't been tried on real hardware yet.
 
-## License
-The decomp tools and the port's code are under the GNU GPL 3.0, see [COPYING](COPYING). The
-game itself, its code and its data, belong to Capcom and are not part of this.
+Found a bug? Open an [issue](https://github.com/wootbeer/mmxdos/issues) with the log from the settings' About page.
+
+## Documents
+- [Manual](docs/MANUAL.md): controls, settings, your own music and art
+- [Changelog](CHANGELOG.md)
+- [Building](BUILDING.md): the port, the packages and the decompilation
+- [How the port works](port/README.md), and [how it's tested](docs/TESTING.md)
+- [Plan](docs/PLAN.md), [the EXE](docs/EXE.md), [file formats](docs/FORMATS.md), [enemies](docs/ENEMIES.md)
+
+## Licence
+This project's own work is under the [GNU GPL 3.0](COPYING). What it uses by others is in
+[LICENSES.txt](port/decoders/LICENSES.txt).
+
+The C in `match/`, `game/` and `port/engine/` was reconstructed from the game's program. The licence covers our work
+on it, and gives no rights to the game: Mega Man X, its code, art, music and names belong to Capcom. Don't share
+game files, save states or art saved from the game here or in issues.

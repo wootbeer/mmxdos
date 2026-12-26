@@ -60,11 +60,8 @@ void buster_shot_update(uint32_t obj)
         U16(obj + OBJ_FLAGS) = 0;
 }
 
-/* X hurt: a 0x40-frame timer (HURT_TIME). On the first frame he stops, loses his dash and
-   shooting state, takes the hurt frame and plays sound 0x19; from 0x30 he's knocked back away
-   from where he faces (PUSH_X); from 0x3E he holds the hurt frame, from 0x30 the knocked one
-   (flashing, every other frame), and the last frame clears his hurt status bit. The frames
-   are the armor's with the armor upgrade (bit 4). */
+/* X hurt: 0x40 frames (HURT_TIME). He is knocked back from 0x30 on; the last frame clears his hurt status
+   bit. The frames are the armor's with the armor upgrade (bit 4). */
 void player_hurt(void)
 {
     int16_t t = I16(HURT_TIME);

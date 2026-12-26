@@ -1,7 +1,6 @@
 /* Made by tools/port_enemies.py from match/enemies/flame_mammoth.c: not to be edited. */
-/* Flame Mammoth: boss of stage 4, on a belt that carries X and the oil. He jumps at X, and his landing
- * throws X down if he stands; he fires flames, and throws oil from his trunk (an object of its own),
- * which his flames set alight. Now and then he roars, with his arms up. */
+/* Flame Mammoth: boss of stage 4, on a belt. His landings throw X down; he fires flames and throws oil (an
+ * object of its own), which they set alight. */
 #include "enemy.h"
 
 extern int belt_left;                   /* the belt he fights on runs left */

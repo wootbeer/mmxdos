@@ -1,7 +1,6 @@
 /* Made by tools/port_enemies.py from match/enemies/chill_penguin.c: not to be edited. */
-/* Chill Penguin, boss of stage 2 (and once more in Sigma 2): throws ice, slides on his belly, jumps at X,
- * breathes a mist that freezes him and leaves two statues of ice in it, and starts a blizzard by a pull
- * at the ring under the ceiling. Fire Wave sets him alight. Also Dr. Light's capsule, drawn. */
+/* Chill Penguin: boss of stage 2 (and in Sigma 2): ice, belly slide, jump, freezing breath, blizzard. Fire Wave
+ * sets him alight. Also draws Dr. Light's capsule. */
 #include "enemy.h"
 
 extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */

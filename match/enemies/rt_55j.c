@@ -1,7 +1,5 @@
-/* RT-55J: stage 8's mid-boss. Six boulders fall and shut the way, then it drops in. It jumps at X, or
- * throws its hand on a chain: X caught by it is brought back, swung round and thrown at the wall; a hand that
- * meets the wall sticks there and pulls the rest of it over. Once it's beaten Dr. Light's capsule comes, if X
- * hasn't its armour yet; then the way opens. */
+/* RT-55J: stage 8's mid-boss. Boulders shut the way; it jumps, or throws its hand on a chain to catch X.
+ * Beaten, Dr. Light's capsule comes if X has no armour yet. */
 #include "enemy.h"
 
 extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */

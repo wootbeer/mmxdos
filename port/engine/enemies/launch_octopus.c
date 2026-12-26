@@ -1,8 +1,6 @@
 /* Made by tools/port_enemies.py from match/enemies/launch_octopus.c: not to be edited. */
-/* Launch Octopus: boss of stage 1. His legs, body, face and four arms are objects of their own, and so
- * are the two missile ports and the column of water he spins in. He fires from the ports or from his
- * arms, leaps at X, or swims up over him and spins, sucking him in: caught, X loses energy till he
- * shakes himself free or the octopus is hit. */
+/* Launch Octopus: boss of stage 1. Legs, body, face, arms, missile ports and the water column are objects of
+ * their own. Caught in his spin, X loses energy till he shakes free or the octopus is hit. */
 #include "enemy.h"
 
 extern int type_slots[];                /* objects in a group, by type */

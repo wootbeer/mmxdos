@@ -1,6 +1,4 @@
-/* The cannon lift: a plate on a column of seven more, with a Turn Cannon (0x1E) on it. It goes up and
- * down again on its script, and stops while the cannon fires. With the cannon gone it carries X: up
- * to the top if he stands on it, else down. */
+/* The cannon lift: a plate on a column, with a Turn Cannon (0x1E) on it. With the cannon gone it carries X. */
 #include "enemy.h"
 
 extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */

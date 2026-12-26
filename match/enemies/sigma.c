@@ -1,6 +1,5 @@
-/* Sigma, the last fight: three in a row, each with a full energy bar. First his dog Velguarder, as he
- * leaves; then Sigma himself, with his saber; then Wolf Sigma, a big head and two hands, woken by Sigma's
- * own head that flies into it. sigma_progress has which are beaten. */
+/* Sigma, the last fight: his dog Velguarder, Sigma with his saber, then Wolf Sigma (a head and two hands).
+ * sigma_progress has which are beaten. */
 #include "enemy.h"
 
 extern struct { unsigned short set, band; } type_bands[]; /* per type: its palette set and its band */

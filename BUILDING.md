@@ -1,6 +1,30 @@
 # Building
 
-The port (the program to play with): see [port/README.md](port/README.md).
+## The port
+**Linux:**
+```
+sudo apt install cmake gcc libsdl2-dev
+cmake -S port -B build/port
+cmake --build build/port
+```
+Put your game in `gamefiles/` here, or beside the program, and run `build/port/mmxdos`.
+
+**Windows:** the same in [MSYS2](https://www.msys2.org/) (MinGW-w64 and SDL2), or from Linux with
+`-DCMAKE_TOOLCHAIN_FILE=port/mingw.cmake`. `SDL2.dll` goes beside `mmxdos.exe`. Visual Studio's compiler isn't
+supported.
+
+**Android:** `android/build.sh`, with the SDK's own tools and SDL2's source; its top says what it needs. Without a `KEY`
+it signs with a test key. For releases, always use the same key of your own: Android only installs an update that's
+signed as the last one was.
+
+### Packages
+None has any of the game's files in it.
+```
+port/sdl.sh /path/to/SDL2-2.30.11 build/sdl
+SDL2_SO=build/sdl/libSDL2-2.0.so.0 port/package.sh linux build/port dist
+SDL2_DLL=/path/to/SDL2.dll port/package.sh windows build/win dist
+```
+The Linux package needs glibc 2.34 or newer, and `port/sdl.sh` builds the SDL2 in it to need no more than that.
 
 ## The decomp
 Needs Python 3, [NASM](https://www.nasm.us/) 2.15 or newer, the capstone module
@@ -30,9 +54,7 @@ the build again, or run `python tools/gen_asm.py gamefiles/MMXRUN.EXE` yourself.
 Names go in `decomp/symbols.txt` (`ADDRESS name ; note`). After a change there, delete
 `decomp/MMXRUN.ASM` and build again.
 
-Test rig and C
---------------
-
+## Test rig and C
 Needs Python 3, gcc and `pip install unicorn`.
 
 ```
@@ -43,9 +65,7 @@ builds `game/*.c` and checks every converted routine against the original (see
 [rig/README.md](rig/README.md)). To convert a routine: write it in `game/`, add it to the
 `ROUTINES` list in `game/mmx.h`, add a state maker for it in `rig/verify.py`, and run the check.
 
-Byte-matching C (Watcom)
-------------------------
-
+## Byte-matching C (Watcom)
 The game was compiled with Watcom C/C++ 10.0 (the EXE's run-time banner is of 1988-1994, and C
 written for 10.0a compiles to the same bytes; the game's
 C library is that of the first 10.0, see `match/README.md`). `match/` holds routines written that way;

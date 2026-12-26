@@ -1,13 +1,10 @@
-/* mmxdos-play: finds keys that play a stage through, and writes them as an input script:
+/* mmxdos-play: finds keys that play a stage through, and writes them as an input script.
  *
  *   mmxdos-play GAME_FOLDER START_SCRIPT FRAME OUT_SCRIPT [-s SECONDS] [-r SEED] [-g X,Y] [-p PPM]
  *
- * The start script is played to FRAME, in a stage. From there it explores: wherever X gets, a place at a
- * time (and in a fight, by what the boss has left), the state is kept, the one with the most energy left. It
- * goes back to those, the newer and less tried ones more often, and plays on with other keys. Losing a life
- * is a way not taken. No cheats: the script it writes plays the same in the game. -g makes for a place instead of
- * onward, and ends there: for a stage that doubles back. Exit code 0: the stage is won. If it isn't, the script
- * goes as far as it got, and can be the next run's start (OUT_SCRIPT.map lists the places seen). */
+ * From FRAME of the start script it explores: it keeps the best state at each place X reaches, and plays on
+ * from those with other keys. -g: to a place, not onward. Exit code 0: the stage is won; else the script goes
+ * as far as it got, and can be the next start. OUT_SCRIPT.map lists the places. */
 #include "script.h"
 #include "state.h"
 #include <stdlib.h>
@@ -463,7 +460,7 @@ static int explore(int k)
 static void write_out(const char *start, const char *path, int k)
 {
     FILE *in = fopen(start, "r"), *f = fopen(path, "w");
-    int *way = malloc((size_t)count * sizeof *way), n = 0, i, u, b, was = held_first;
+    int *path_back = malloc((size_t)count * sizeof *path_back), n = 0, i, u, b, was = held_first;
     char s[256];
 
     while (in && f && fgets(s, sizeof s, in))
@@ -471,13 +468,13 @@ static void write_out(const char *start, const char *path, int k)
     if (in)
         fclose(in);
     for (; k >= 0; k = nodes[k].parent)
-        way[n++] = k;
+        path_back[n++] = k;
     if (f)
         fprintf(f, "# Found by mmxdos-play from here on.\n");
     for (i = n - 2; f && i >= 0; i--)
-        for (u = 0; u < nodes[way[i]].units; u++) {
-            uint64_t at = nodes[way[i + 1]].frame + (uint64_t)u * UNIT + 1;
-            int m = nodes[way[i]].keys[u];
+        for (u = 0; u < nodes[path_back[i]].units; u++) {
+            uint64_t at = nodes[path_back[i + 1]].frame + (uint64_t)u * UNIT + 1;
+            int m = nodes[path_back[i]].keys[u];
             for (b = 0; b < KEYS; b++)
                 if ((m ^ was) >> b & 1)
                     fprintf(f, "%llu %s %s\n", (unsigned long long)at, m >> b & 1 ? "down" : "up", names[b]);
@@ -485,7 +482,7 @@ static void write_out(const char *start, const char *path, int k)
         }
     if (f)
         fclose(f);
-    free(way);
+    free(path_back);
 }
 
 static void picture(const char *path)

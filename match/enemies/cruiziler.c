@@ -1,6 +1,5 @@
-/* Cruiziler: a submarine, of eight objects, stage 1's first mid-boss. Its bridge is what X's shots hurt.
- * It throws bombs up from its deck and drops them from its bay, and lets out two Sky Claws (0x22). When
- * the bridge is gone it goes down, breaks through the ground, and comes to rest below. */
+/* Cruiziler: a submarine of eight objects, stage 1's first mid-boss. Only its bridge can be hurt. It throws
+ * bombs and lets out two Sky Claws (0x22); beaten, it breaks through the ground. */
 #include "enemy.h"
 
 extern int probe_w;                     /* layer_render's probe: w, then dx at 29F230, h 29F25C, dy 29F234 */

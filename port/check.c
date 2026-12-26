@@ -1,22 +1,18 @@
-/* mmxdos-check: the game without a window, for tests: runs an input script and writes what's left:
+/* mmxdos-check: the game without a window, for tests. Prints a hash of the screen, as rig/run.py does.
  *
- *   mmxdos-check GAME_FOLDER FRAMES [-i SCRIPT] [-c | -C | -v] [-t TIMES[,ROUTINE]] [-m MEMORY_FILE] [-A SOUND_LOG] [-p PICTURE.ppm]
- *       [-w | -a WIDE.ppm] [-W SOUND.wav] [-S FRAME STATE_FILE]
+ *   mmxdos-check GAME_FOLDER FRAMES [options]
  *
- * -c runs the routines that are C as C; -C but those that wait; -v checks each of their calls against the original.
- * -L writes the calls the game makes to a file: the same with -c and -C, but for how often it looks at a key.
- * -w draws the stages wide too, and compares the middle with the game's own.
- * -a is the same with the Wide mode's play: what's at the sides is active.
- * -S saves the state at a frame; at the end it loads that and plays on to the end again, also by
- * rewinding, and compares everything.
- * -X 0101... switches on extras (extras.h), in their order; -G FRAME STAGE goes to a stage, -1 to this one again.
- * -R WHICH VALUE sets a sound extra (rich.h), -M FOLDER has the music from files there (tracks.h), -F FOLDER
- * on the SoundFont there (midi.h).
- * -H N has the energy bars of -w's picture as wide.h has them. -I FILE: then the 120 pictures of the next
- * half second with smooth motion, 448 x 200 of three bytes a pixel.
- * -D FOLDER saves the art seen (pack.h); -P FOLDER FILE draws the last picture with the art there.
- * -V 0101... draws visual effects (visual.h), in their order: for -p and the hash.
- * It prints the same hash of the screen as rig/run.py for the same run. */
+ *   -i SCRIPT       input script
+ *   -c | -C | -v    the C routines; those that don't wait; each call checked against the original
+ *   -t TIMES[,NAME] try routines with random state      -m FILE  save the memory
+ *   -p PPM          the picture                         -L FILE  list the game's calls
+ *   -w PPM, -a PPM  widescreen, checked; with Wide play -H N     its energy bars (wide.h)
+ *   -I FILE         120 pictures of smooth motion       -V 01..  visual effects (visual.h)
+ *   -A LOG, -W WAV  the sound calls; the sound          -R N V   a sound extra (rich.h)
+ *   -M, -F FOLDER   your own music; a SoundFont         -X 01..  extras (extras.h)
+ *   -D FOLDER       save the art                        -P FOLDER PPM  draw with it
+ *   -G FRAME STAGE  go to a stage (-1: this one)
+ *   -S FRAME FILE   save a state, then load and rewind to it: the end must be the same */
 #include "script.h"
 #include "state.h"
 #include "wide.h"

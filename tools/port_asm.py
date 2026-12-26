@@ -3,10 +3,8 @@
   python3 tools/port_asm.py          writes port/engine/tries_enemies.inc (needs pycparser, capstone and MMXRUN.EXE)
   python3 tools/port_asm.py -p NAME  prints one as C
 
-The enemies and bosses (045000-070FFF). The compiler's code is regular enough to be read back: the stack becomes
-arguments and locals, the registers expressions, the jumps if, while and switch. The port ran this C before
-match/enemies/ was done; now it has that (tools/port_enemies.py), and this says what each routine takes, uses and
-compares with, from the original itself.
+What each routine at 045000-070FFF takes, uses and compares with, from the original itself. The port runs
+match/enemies/ (tools/port_enemies.py), not this C.
 """
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

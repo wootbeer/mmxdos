@@ -505,11 +505,9 @@ void energy_pickup_update(uint32_t obj)
     U16(obj + OBJ_GIVE)--;
 }
 
-/* Types 9 to 0xD: the items enemies drop (ITEM_KINDS, by type - 9: what it gives, how many
-   units, and its frames, each with flags: 0x20/0x10 run forward/back, 5 step). It falls; X (or
-   with weapon 7 one of his shots) takes it; it blinks from 0x28 frames before it's gone, after
-   0xC8. Taken, it gives a unit a frame: 2 energy (as the energy pickup), 4 weapon energy (the
-   weapon's, else the first below 0x1C), 8 a life (up to 10). */
+/* Types 9 to 0xD: the items enemies drop (ITEM_KINDS: what it gives, how many units, its frames). It falls,
+   blinks from 0x28 frames before its end and is gone after 0xC8. Taken, it gives a unit a frame: 2 energy,
+   4 weapon energy, 8 a life (up to 10). */
 /* The item's frame from its kind's table, and that frame's flags: which way its steps run. */
 static void item_frame(uint32_t obj, uint32_t *frame, uint16_t *flags)
 {
@@ -1098,10 +1096,7 @@ void object_3D_armadillo_shot(uint32_t obj)
     hurt_and_draw(obj, 2);
 }
 
-/* Type 0x3E: drifts in a zigzag for 60 to 109 frames (by rand): every fourth frame it moves
-   along an 8-step loop (2 or 5 pixels across, right for the first four steps and left for the
-   rest, sinking 0 to 3; facing left on steps 3 to 6), its frame from ZIGZAG_FRAMES. The loop
-   always has a step 0-7 here: its count stays above 0. */
+/* Type 0x3E: drifts down in a zigzag (an 8-step loop, ZIGZAG_FRAMES) for 60 to 109 frames. */
 void object_3E_leaf(uint32_t obj)
 {
     static const int8_t across[4] = {2, 5, 5, 2}, sink[4] = {0, 3, 2, 1};
@@ -1276,11 +1271,9 @@ void object_33_penguin_ice_bouncing(uint32_t obj)
     hurt_and_draw(obj, 1);
 }
 
-/* Type 0x30: a homing missile. Of 16 directions (AIM_DIRECTIONS), it turns one at a time
-   towards X every 5 frames, the shorter way round, and speeds up a pixel each time it holds
-   its heading, up to 0x20; its frame by its direction and facing (MISSILE_FRAMES). It spawns
-   type 0x31 at its start. It hurts X (2 units). Its aim's x is its direction, its aim's y its
-   speed, its steps its last direction. */
+/* Type 0x30: a homing missile. Turns one of 16 directions towards X every 5 frames, and speeds up while it
+   holds its heading. It hurts X (2 units). Its aim's x is its direction, its aim's y its speed, its steps
+   its last direction. */
 void object_30_octopus_missile(uint32_t obj)
 {
     int starting = !(U8(obj + OBJ_FLAGS) & ON_SCREEN);
@@ -1332,10 +1325,8 @@ void object_30_octopus_missile(uint32_t obj)
     hurt_and_draw(obj, 2);
 }
 
-/* Type 0x14: a grenade lobbed at X: 11 up, and across an eleventh of the way to him, plus
-   the rest as a fraction (1/256ths, carried in GRENADE_CARRY: a pixel more each time it
-   overflows); then it falls (the map's collision with gravity), its x speed running down by
-   0x10 a frame. Landing or hitting X it explodes (type 0x1F, its damage 4). Sound 0x41. */
+/* Type 0x14: a grenade lobbed at X, an eleventh of the way to him a frame (the fraction in GRENADE_CARRY).
+   Landing or hitting X it explodes (type 0x1F, damage 4). */
 void object_14_tortoise_grenade(uint32_t obj)
 {
     I32(PROBE_H) = 0x20;

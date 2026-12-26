@@ -2,23 +2,12 @@
 
   python3 tools/wmatch.py match/sound.c [match/ship.c ...] [-o "-3s -s -olsa"] [-v]
 
-Each file is compiled with wcc386: on Windows, or with Wine, Watcom's own Windows build of it
-(BINNT), else the DOS one in DOSBox; both give the same code. Every function in the object is then looked up by
-name in decomp/symbols.txt (sub_XXXXXX and data_, byte_, word_, dword_XXXXXX names are their own address), and its bytes are compared
-with the game's: the object's relocations are resolved first, to the addresses symbols.txt gives
-the names they refer to. -v prints both listings of a function that differs.
+Each function is looked up by name in decomp/symbols.txt (sub_, data_, byte_, word_ and dword_XXXXXX are their
+own address), its relocations are resolved, and its bytes compared with the game's. -v prints both listings of
+one that differs.
 
-Needs Watcom 10.0a, from your own copy: the folder that holds BINNT, BINB, BIN and H (on the
-10.0a CD it is WATCOM). Say where it is with WATCOM_DIR, or put it at watcom/ in the repo (it is
-not committed). Away from Windows it also needs Wine with 32-bit support (much the faster) or
-DOSBox (apt install dosbox).
-
-How the game was compiled, as far as the matches show: wcc386 -3s -s -olsa (stack calling, no
-stack checks, loop optimization, for size, relaxed aliasing: the size option is what gives the stack
-frames, ebp being the shorter way to the arguments, and enter). No instruction scheduling (-or),
-no -oe and no debug information (-d1+ turns the loop optimization off). Whether -oi and -om were
-on isn't settled: no matching routine so far compiles differently with them. The Miles sound library's
-AIL_ routines are __cdecl (they may change ebx). See match/mmx.h.
+Needs Watcom 10.0a from your own copy, at watcom/ or where WATCOM_DIR says, and away from Windows Wine or
+DOSBox. BUILDING.md has the details and what is known of the options.
 """
 import argparse, os, re, shutil, struct, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

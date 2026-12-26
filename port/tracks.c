@@ -1,6 +1,5 @@
-/* The player's own music. The game says which song it plays only by where it is in memory, so it's
- * known by its contents: the XMI files in the game's folder are compared with it. A file for it has the
- * song's name (snow.ogg for SNOW.XMI) or the stage's or screen's (chillpenguin.ogg). */
+/* Your own music. The game doesn't name the song it plays, so it's found by comparing it with the XMI
+ * files. A file has the song's name (snow.ogg) or the stage's (chillpenguin.ogg). */
 #include "log.h"
 #include "machine.h"
 #include "tracks.h"

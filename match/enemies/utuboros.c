@@ -1,6 +1,5 @@
-/* Utuboros: a sea serpent X can stand on. Its head swims about the arena and turns at its ends, up or down
- * by where X is; the six pieces of its body and its tail follow where the head was. Over a low floor it
- * burrows into it and comes up again at X's end of the arena. The head and the tail can be hurt. */
+/* Utuboros: a sea serpent X can stand on. The body follows where the head was; only head and tail can be
+ * hurt. Over a low floor it burrows. */
 #include "enemy.h"
 
 extern int probe_w;                     /* layer_render's probe: w, then dx at 29F230, h 29F25C, dy 29F234 */

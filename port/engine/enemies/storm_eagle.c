@@ -1,7 +1,5 @@
 /* Made by tools/port_enemies.py from match/enemies/storm_eagle.c: not to be edited. */
-/* Storm Eagle, the boss of stage 5: on the ground he blows X away with his wings or shoots a long
- * stream of wind; in the air he lays an egg, or climbs out of sight and dives across the screen
- * a few times. */
+/* Storm Eagle: boss of stage 5. Wind on the ground; in the air he lays an egg or dives across the screen. */
 #include "enemy.h"
 
 extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */

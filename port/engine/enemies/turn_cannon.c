@@ -1,7 +1,6 @@
 /* Made by tools/port_enemies.py from match/enemies/turn_cannon.c: not to be edited. */
-/* Turn Cannon: a cannon that turns a step at a time and fires two shots, left and right: level, or at a
- * slant away from what it stands on. 0x1F hangs from above. On a lift (0x2E, 0x54) it turns only as
- * that moves, and the lift stops while it fires. */
+/* Turn Cannon: turns a step at a time and fires two shots. 0x1F hangs from above. On a lift (0x2E, 0x54) the
+ * two move by turns. */
 #include "enemy.h"
 
 extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */

@@ -1,8 +1,5 @@
-/* The extras that change the game. Each is done at a few of the game's own calls (a byte over the
- * routine's first, as in wide.c), by changing its variables the way it would itself.
- *
- * What the cheats give isn't X's: it is noted in `given`, and taken back before the game saves and when
- * they are switched off. */
+/* Extras that change the game: hooks on a few of its routines. What the cheats give is noted in `given`,
+ * and taken back before the game saves or when they're switched off. */
 #include "machine.h"
 #include "extras.h"
 #include <string.h>

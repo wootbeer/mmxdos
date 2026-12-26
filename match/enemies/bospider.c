@@ -1,6 +1,5 @@
-/* Bospider: boss of Sigma 1, a spider that comes down one of its four strands, changing to the next one at
- * each thread between them, and goes back up. It can be hurt while its eye is open, on the floor and as it
- * starts; now and then it lets out four crawlers. */
+/* Bospider: boss of Sigma 1, a spider on four strands, crossing at the threads between them. It can be hurt
+ * while its eye is open. */
 #include "enemy.h"
 
 extern int type_slots[];                /* objects in a group, by type */

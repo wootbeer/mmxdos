@@ -1,6 +1,5 @@
-/* The screen filters, without shaders: the picture is drawn large, then darkened by a mask made
- * once for the window's size. The mask has for each of the window's pixels the average of what it
- * covers, so lines stay even at any size. */
+/* Screen filters without shaders: the picture is enlarged, then darkened by a mask made once per
+ * window size. */
 #include "filter.h"
 #include <math.h>
 #include <stdlib.h>
@@ -26,9 +25,7 @@ static uint32_t between(uint32_t a, uint32_t b, int n)     /* n of 16 parts of b
     return 0xFF000000u | x | y << 8;
 }
 
-/* The idea of Hyllian's xBR: at each corner of a pixel, is there an edge across it? Then the
- * corner takes the neighbour's colour, cut along a line of 45 degrees, or a flatter or a steeper
- * one where the edge goes on that way. */
+/* After Hyllian's xBR: where an edge crosses a pixel's corner, the corner takes the neighbour's colour. */
 void smooth(const uint32_t *in, int w, int h, uint32_t *out)
 {
     static uint8_t part[3][16];     /* how much of each 1/16 of the pixel is past the line, of 16;

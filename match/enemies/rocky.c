@@ -1,6 +1,5 @@
-/* Rocky: digs its way to the right through stage 3's earth, once X is down at its height: the blocks
- * at its spikes go, and those around get the tunnel's edges, in the map. Its spikes kill at once. It
- * blows up in a pit, or after 40 hits. */
+/* Rocky: digs to the right through stage 3's earth, changing the map. Its spikes kill at once. It blows up in
+ * a pit, or after 40 hits. */
 #include "enemy.h"
 
 extern int shake;                       /* the screen shakes this many frames */

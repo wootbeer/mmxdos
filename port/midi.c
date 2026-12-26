@@ -1,7 +1,5 @@
-/* Plays what music.c reads from the songs on a SoundFont, note for note, as the original sent it to a
- * General MIDI box (MPU401.MDI). The songs' drums are on ordinary channels, with the instruments
- * Taiko Drum, Melodic Tom and Synth Drum. Sound only: the chip plays on unheard, so that the game and
- * a saved state are the same either way. Or it sends the notes on to a MIDI device, which plays them itself. */
+/* The songs on a SoundFont, or sent on to a MIDI device. The OPL chip plays on unheard, so the game and
+ * its save states are the same either way. */
 #include "log.h"
 #include "midi.h"
 #include "decoders/tsf.h"

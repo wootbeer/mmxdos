@@ -1,10 +1,6 @@
 /* Made by tools/port_enemies.py from match/enemies/armored_armadillo.c: not to be edited. */
-/* Armored Armadillo: boss of stage 3.
- *
- * He crashes in through the ceiling, rolled up. Then he goes round: he jumps, curls up and rolls, bouncing off
- * the walls, the floor and the ceiling; stands on guard; fires from his head; stands on guard again. On guard,
- * a shot that comes near makes him hide behind his arms. A hit he wasn't guarded from knocks him back, and he
- * goes on with the roll or the shots. The Electric Spark takes his armor, and with it his guard. */
+/* Armored Armadillo: boss of stage 3. By turns he rolls round the room, stands on guard (hiding from shots)
+ * and fires from his head. The Electric Spark takes his armor, and with it his guard. */
 #include "enemy.h"
 
 extern unsigned short armadillo_armor;  /* Armored Armadillo has his armor (Electric Spark takes it) */

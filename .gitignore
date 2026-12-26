@@ -17,10 +17,22 @@ gamefiles/
 *.state
 *.zip
 
-# the game's art, as the port saves it, and packs made from it
-art/
-pack/
-screenshots/
+# what the port writes, and the player's own files
+/art/
+/pack/
+/music/
+/screenshots/
+mmxdos.ini
+mmxdos-*.txt
+portable.txt
+*.[Ss][Ff]2
+*.[Ss][Ff]3
+
+# made from the game by the tools and tests
+*.wav
+*.dro
+*.ppm
+*.map
 
 # the game's assembly: made from your game files by tools/build.py, never committed
 decomp/*.ASM
@@ -40,8 +52,14 @@ __pycache__/
 *.swp
 .DS_Store
 Thumbs.db
-watcom
 
-android/build/
+# packages and signing keys: never committed
 *.apk
+*.aab
+*.idsig
+*.tar.gz
 *.keystore
+*.jks
+
+# the game's compiler, from your own copy
+watcom

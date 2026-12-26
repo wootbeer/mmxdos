@@ -74,11 +74,9 @@ void bomb_update(uint32_t obj)
     object_set_frame(obj, U32(obj + OBJ_FRAME));
 }
 
-/* A group of parts run by an animation script (types 0x14 on: a script each, ANIM_SCRIPTS).
-   It waits until its spot comes into view (and sets the stage's palette band for its type);
-   then each frame anim_run (still the original's) steps the script, and the commands it leaves
-   (ANIM_CMD, with ANIM_PART, ANIM_FRAME and ANIM_DX) move or change one part, until a command
-   without the 0x8000 bit. */
+/* A group of parts run by an animation script (types 0x14 on, ANIM_SCRIPTS), once its spot is in view. Each
+   frame anim_run leaves commands (ANIM_CMD, ANIM_PART, ANIM_FRAME, ANIM_DX) that move or change a part, up
+   to one without the 0x8000 bit. */
 void scripted_group_update(uint32_t obj)
 {
     int32_t kind = (int32_t)U32(obj + OBJ_TYPE) - 0x14;
@@ -234,10 +232,8 @@ static void set_type_band(uint32_t obj)
     palette_set_band(U16(TYPE_BANDS + type * 4), U16(TYPE_BANDS + 2 + type * 4));
 }
 
-/* Enemy 0: a walker. It walks the way it faces (3 pixels a frame, 2 in the air), turning (a
-   hop, and 12 frames) at a ledge ahead (map attribute 0x80 past its edge). Down to its last
-   hit, it staggers forward for 0x18 frames; with none left it explodes and may drop an item.
-   It hurts X (2 units). Its energy: 3. */
+/* Enemy 0: a walker. Turns at a ledge (map attribute 0x80). At its last hit it staggers on for 0x18 frames;
+   with none left it explodes and may drop an item. Energy 3; it hurts X (2 units). */
 void enemy_00_spiky(uint32_t obj)
 {
     I32(PROBE_W) = 6;
@@ -330,10 +326,8 @@ void enemy_00_spiky(uint32_t obj)
 #define RUBBLE_BLOCKS   0x13BD68    /* the rubble's blocks (words) */
 #define RUBBLE_PIECES   0x13BDB8    /* ten pieces thrown: dx, dy, frame (dwords) */
 
-/* Enemy 0xB: a falling block, 14 parts. It falls (the map's collision) until it lands; then
-   the map takes rubble where it lands (three rows of blocks and two more), the screen shakes,
-   ten pieces fly (type 1), and for four frames it puffs smoke (type 4) at its two ends; then it's
-   gone. */
+/* Enemy 0xB: a falling block, 14 parts. Landing, it leaves rubble in the map, shakes the screen and throws
+   ten pieces (type 1). */
 void enemy_0B_falling_block(uint32_t obj)
 {
     uint32_t last = obj + (BLOCK_PARTS - 1) * OBJ_SIZE;
@@ -406,11 +400,8 @@ void enemy_0B_falling_block(uint32_t obj)
     }
 }
 
-/* Enemy 0xF: a bomber, five objects: its anchor (also its propeller, drawn on it), its body,
-   and three bombs (the next enemy type, the bomb). It flies on bobbing; X within 0x40 across,
-   it opens (3 frames), drops its bombs one by one (each thrown 9 pixels a frame further,
-   the next when the last has landed), closes, and flies on. Its energy: 4. It hurts X
-   (2 units). */
+/* Enemy 0xF: a bomber, five objects: its anchor (also the propeller), its body and three bombs. With X within
+   0x40 it opens and drops them one by one. Energy 4; it hurts X (2 units). */
 void enemy_0F_bomb_been(uint32_t obj)
 {
     uint32_t body = obj + OBJ_SIZE;
@@ -526,10 +517,8 @@ void enemy_0F_bomb_been(uint32_t obj)
 #define OBJ_RANGE_RIGHT 0x69        /* where it may roll to */
 #define OBJ_RANGE_LEFT  0x6D
 
-/* Enemy 0x12 (and 0x11, the same without its rider): a roller ridden by a gunner (the next
-   object, which is what's hit and what hurts). A script (anim_run) idles it until it says
-   roll (6) or turn (7). Rolling, it turns its wheel, a push every eight frames, until a wall
-   or its range's end, and if the ground goes it's gone. Turning takes 16 frames. */
+/* Enemy 0x12 (and 0x11, without its rider): a roller ridden by a gunner (the next object, hit and hurting).
+   Its script says roll (6) or turn (7); it rolls to a wall or its range's end. */
 /* Both gone (the roller's type left as the one to come back as: 0x11, on foot, when its state's
    high bit says it was; for the rider on foot, 0x12 unless it does). */
 static void roller_gone(uint32_t obj, uint32_t other)
@@ -692,11 +681,8 @@ static void crack_side(uint32_t obj, int32_t x, int32_t out, uint32_t table, int
         map_set_block(x, I32(obj + OBJ_BOTTOM) - 0xF, 1, (uint16_t)(above - 3));
 }
 
-/* Enemy 6: a crusher on a column of eight pieces (the eight objects before it), with a body
-   (the next object) that takes the hits. It drops (its speed, or the map's fall) and on landing
-   the screen shakes, the floor cracks under both its edges and four pieces fly (type 1); half
-   the time it goes on falling. Beaten, it explodes, then the column goes a piece a frame (type
-   5, rising), and it's gone. It hurts X. */
+/* Enemy 6: a crusher on a column of eight pieces (the objects before it), with a body (the next) that takes
+   the hits. It drops, shakes the screen and cracks the floor; beaten, the column goes a piece a frame. */
 void enemy_06_crusher(uint32_t obj)
 {
     uint32_t body = obj + OBJ_SIZE;
@@ -773,11 +759,8 @@ void enemy_06_crusher(uint32_t obj)
 
 #define SWOOPER_SET     0x29F15C    /* enemy 0xE's frames */
 
-/* Enemy 0xE: a swooper, its wings (the anchor) on its body (the next object, hit and hurting).
-   It aims at a spot beside X (0x18 out, a little above), fast (4) the first time, and dives
-   (state 2) or, after, climbs at him (4); then it backs off (8), and rises (0x10), hovers
-   flapping (1) and aims again. Touching X it rises and starts over. Out of its range (+0x69,
-   +0x6D) it flies up and away. Its energy: 2. */
+/* Enemy 0xE: a swooper, its wings (the anchor) on its body (the next object, hit and hurting). States: 2 dive,
+   4 climb, 8 back off, 0x10 rise, 1 hover and aim. Out of its range (+0x69, +0x6D) it flies away. Energy 2. */
 void enemy_0E_jamminger(uint32_t obj)
 {
     uint32_t body = obj + OBJ_SIZE;
@@ -909,11 +892,9 @@ static void object_clear(uint32_t obj)
 
 #define OBJ_WRECK_TIME  0x0F        /* (dword, the car) frames since it was wrecked */
 
-/* Enemy 2: a car, nine objects: a part (the first), another (+1), two wheels (+2, +3), the car
-   (+4, hit and hurting), three more (+5 to +7) and the one its wreck is thrown from (+8). It
-   drives on the way it faces, a pixel a frame (the map's push), and bounces (state 8); its
-   parts ride along. Driven off, it's gone; wrecked (4 hits), it bursts into five pieces
-   (type 2) and after 12 frames turns into the next type. It hurts X when he's no higher. */
+/* Enemy 2: a car, nine objects: parts (0, +1, +5 to +7), wheels (+2, +3), the car (+4, hit and hurting) and
+   where its wreck is thrown from (+8). Wrecked (4 hits), it bursts and after 12 frames turns into the next
+   type. */
 void enemy_02_car(uint32_t obj)
 {
     uint32_t a = obj + OBJ_SIZE, w1 = obj + 2 * OBJ_SIZE, w2 = obj + 3 * OBJ_SIZE;
@@ -1036,10 +1017,8 @@ void enemy_02_car(uint32_t obj)
 
 #define RIDER_SCRIPT    0x13CEA4
 
-/* Enemy 0x11: the roller's rider on foot (the next object; the first is the roller, here only
-   a frame he climbs into). A script (anim_run) says: drop (1), walk (2, 0x20 frames, two
-   pixels a frame), mount (3: the roller shows), settle (4, 5); then it's a roller (0x12).
-   Off the ground, he's gone. */
+/* Enemy 0x11: the roller's rider on foot (the next object; the first is the roller). Script: drop (1), walk (2),
+   mount (3), settle (4, 5); then it's a roller (0x12). */
 void enemy_11_ball_alone(uint32_t obj)
 {
     uint32_t rider = obj + OBJ_SIZE;
@@ -1177,13 +1156,9 @@ static int drop_block(uint16_t block)
     return 0;
 }
 
-/* Enemy 5: a crane carrying a crusher, 13 objects: its head (the first), a cable of eight
-   pieces, the crusher (+9, enemy 6), its body (+10, hit and hurting) and two claws (+11, +12).
-   It patrols between its range's ends bobbing; on a block boundary, now and then, if both its
-   edges are over drop blocks (looking down 0xA0), it lets go: it turns, opens its claws, the
-   crusher falls (state 2 then the crusher's own), the cable paying out after it (0x40 at
-   most); far enough down it hauls it back up (1) to where it started. Wrecked, it explodes and
-   the cable goes a piece a frame. Its energy: 4. */
+/* Enemy 5: a crane carrying a crusher, 13 objects: its head, eight pieces of cable, the crusher (+9, enemy 6),
+   its body (+10, hit and hurting) and two claws. It patrols its range, now and then lets the crusher fall
+   on drop blocks, and hauls it back up. Energy 4. */
 void enemy_05_crane(uint32_t obj)
 {
     uint32_t cable = obj + OBJ_SIZE, crusher = obj + 9 * OBJ_SIZE, crane = obj + 10 * OBJ_SIZE;
@@ -1407,11 +1382,8 @@ static void break_edge(int32_t x, int32_t to, int32_t y, uint32_t table, int n)
         }
 }
 
-/* Enemy 0xD: a floor that breaks, 0x20 wide and 0x40 deep, three objects (the first and the
-   next two) for its falling chunks. X on it (in its range, above it, not mid-move), it shakes
-   (sound 0x35): it puffs at both its sides (two frames, rows 0x20 apart), waits, crumbles
-   with pieces flying, waits; then the map loses it (its edges patched) and the chunks fall
-   until they're off the screen. */
+/* Enemy 0xD: a floor that breaks once X stands on it, 0x20 wide and 0x40 deep; the next two objects are its
+   falling chunks. */
 void enemy_0D_breaking_floor(uint32_t obj)
 {
     uint32_t p0 = obj, p1 = obj + OBJ_SIZE;
@@ -1500,12 +1472,9 @@ void enemy_0D_breaking_floor(uint32_t obj)
 
 #define GUNNER_STEPS    0x13D048    /* 6 dwords: the gunner's frames, a step each two frames */
 
-/* Enemy 1: an armoured car, nine objects: two body parts (the first, +1), two wheels (+2, +3),
-   the car (+4, hit and hurting), its turret (+5, turned toward X), a gunner (+6), his shot
-   (+7, type 4) and its exhaust (+8). It drives the way it faces; once X is 0x40 behind it, it
-   stops, turns (its parts hidden while it does) and drives off the other way. Now and then
-   with X ahead the gunner rises and fires. Wrecked, it bursts (the gunner thrown up, three
-   pieces) and after 12 frames turns into the next type. */
+/* Enemy 1: an armoured car, nine objects: body (0, +1), wheels (+2, +3), the car (+4, hit and hurting), turret
+   (+5), gunner (+6), his shot (+7) and exhaust (+8). It turns once X is 0x40 behind it. Wrecked, it bursts
+   and after 12 frames turns into the next type. */
 void enemy_01_gun_car(uint32_t obj)
 {
     uint32_t p1 = obj + OBJ_SIZE, w1 = obj + 2 * OBJ_SIZE, w2 = obj + 3 * OBJ_SIZE;
@@ -1711,12 +1680,9 @@ static void cannon_fire(uint32_t body, int muzzle, uint32_t type)
     object_spawn(SPAWNER, type);
 }
 
-/* Enemy 0x1A (and 0x67, the same in a wall that opens): a cannon of four objects: a hatch (the
-   first), the cannon (+1, hit and hurting), its barrel (+2) and its recoil (+3). Its script says
-   when it rises out of the hatch (state 1), opens it (2) or shuts it (0x10), recoils (4) and
-   settles (8), and fires: a shell (0x10) from a muzzle at random, or two bombs (0x11).
-   Destroyed (16 hits), it bursts and maybe drops an item; as 0x67 the wall around it then
-   opens, 0x10 to 0x30 blocks wider every 4 frames, with smoke at its edges. */
+/* Enemy 0x1A (and 0x67, in a wall that opens once it's destroyed): a cannon, four objects: hatch, cannon (+1,
+   hit and hurting), barrel (+2), recoil (+3). Script: rise (1), open (2), shut (0x10), recoil (4), settle
+   (8), fire a shell (0x10) or two bombs (0x11). 16 hits. */
 void enemy_1A_gun_volt(uint32_t obj)
 {
     uint32_t body = obj + OBJ_SIZE, barrel = obj + 2 * OBJ_SIZE, recoil = obj + 3 * OBJ_SIZE;
@@ -1941,14 +1907,10 @@ static void midboss_blocks(int32_t x0, int32_t y0, uint32_t table)
             map_set_block(x, y, 1, U16(table + 2 * n++));
 }
 
-/* Enemies 7 and 8: the intro's mid-boss, in arena 0 or 1: a carrier (the first, which carries
-   X when he's on it, enemy_0C_rotor), its body (+1, 32 hits, hurting), its shots (+2,
-   type 9, now and then; +3, type 0xA, ten at a time), two more it sends (+0x12 and +0x14, type
-   0x11, rarely) and a wall of 14 (+4 to +0x11, type 0xB). With X at the arena the camera
-   slides there and holds; it drops in from 0x40 above, and bobs between its limits (+0x71,
-   +0x75) firing. Hit, it's pushed back 3 pixels a hit. Beaten, it crashes through the floor
-   in four bounces (the hole, the rubble, debris, smoke) and the camera is let go; X under it
-   as it lands is crushed. */
+/* Enemies 7 and 8: the intro's mid-boss, in arena 0 or 1. Objects: the carrier, its body (+1, 32 hits, hurting),
+   its shots (+2, type 9; +3, type 0xA), a wall of 14 (+4 to +0x11, type 0xB) and two riders (+0x12, +0x14).
+   It holds the camera, and bobs between its limits (+0x71, +0x75). Beaten, it crashes through the floor in
+   four bounces. */
 void enemy_07_bee_blader(uint32_t obj)
 {
     uint32_t body = obj + OBJ_SIZE, shot = obj + 2 * OBJ_SIZE, burst = obj + 3 * OBJ_SIZE;
@@ -2395,13 +2357,9 @@ static void ship_hatch(uint32_t ship, uint32_t hatch, uint32_t deck, uint32_t ca
     }
 }
 
-/* Enemy 0x13: the battleship that ends the intro, drawn as the map's second layer (SENK.BLS,
-   SENK.SCS) and moved by its position (+0x25, +0x31). The first object is the ship, +1 its
-   hull's hatch (hit, hurting), +2 its deck; after them three armoured cars (type 1, nine each)
-   it lets out, a group of 0x17 and one of 0x18 (Vile and his ride). Once X passes its spot the
-   camera slides there and the screen shakes; then it loads and rises, rocking, and its script
-   runs it: opening the hatch, sending the cars and the rest, following X, sinking when done.
-   Every frame its deck and hatch follow it, and the layer is drawn where it is. */
+/* Enemy 0x13: the battleship that ends the intro, drawn as the map's second layer (SENK.BLS, SENK.SCS) at its
+   position (+0x25, +0x31). Objects: the ship, its hatch (+1, hit and hurting), its deck (+2), then what it
+   lets out: three cars (type 1), a group of 0x17 and one of 0x18 (Vile and his ride). */
 void enemy_13_battleship(uint32_t obj)
 {
     uint32_t ship = obj, hatch = obj + OBJ_SIZE, deck = obj + 2 * OBJ_SIZE;

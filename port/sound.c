@@ -1,6 +1,5 @@
-/* The sound library (Miles AIL 3.02) as the game uses it: eight samples and a song. The samples
- * are mixed here, the song is played by music.c on opl.c's chip, or it's a file of the player's (tracks.c). Everything goes by the game's
- * clock: a sound's end, which the game waits for, comes when it would have. */
+/* The sound library (Miles AIL 3.02) as the game uses it: eight samples and a song. All by the game's
+ * clock, as it waits for sounds to end. */
 #include "extras.h"
 #include "log.h"
 #include "machine.h"

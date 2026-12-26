@@ -1,6 +1,5 @@
-/* Reads the player's MMXRUN.EXE: a DOS/4GW bound LE program. Puts its two objects at their own
- * addresses (code 0x10000, data 0x80000) with the fixups applied, so an address in
- * decomp/symbols.txt is the address here. */
+/* Loads MMXRUN.EXE (a DOS/4GW bound LE program) at its own addresses, fixups applied, so an address
+ * in decomp/symbols.txt is the address here. */
 #include "machine.h"
 #include <stdio.h>
 #include <stdlib.h>

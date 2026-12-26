@@ -1,6 +1,5 @@
-/* Dr. Light's capsule. As X walks into its glass Dr. Light appears and talks; then X may step in,
- * and gets a part of the armor (in stage 3, once he has everything, the Hadouken). Afterwards he walks
- * out and shows what it does. In stage 8 the capsule comes up out of the ground, once RT-55J is beaten. */
+/* Dr. Light's capsule: he talks, X steps in and gets a part of the armor (in stage 3, with everything, the
+ * Hadouken). In stage 8 it comes up once RT-55J is beaten. */
 #include "enemy.h"
 
 extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */

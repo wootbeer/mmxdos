@@ -1,10 +1,5 @@
-/* Sting Chameleon: boss of stage 8.
- *
- * He comes in at the top of the room, unseen but for a flicker, and drops to the floor. Then, by chance, he
- * drops, lashes X with his tongue if he is near, leaps to the wall and swings from the ceiling by his tongue,
- * so that spikes fall; or fades out, comes up close to X and lashes at him; or fades out, goes up into the
- * corner on X's side and throws darts from his tail. A hit while he is open to it, or
- * the Boomerang Cutter, drops him. */
+/* Sting Chameleon: boss of stage 8. By chance he lashes with his tongue, swings from the ceiling so spikes
+ * fall, or fades out and throws darts. A hit while he is open, or the Boomerang Cutter, drops him. */
 #include "enemy.h"
 
 extern unsigned short anim_cmd;         /* the command of the script's step anim_run has come to */

@@ -1,7 +1,5 @@
-/* The visual effects: shake, flashes, sparks, blasts, light, bloom, shadows. Whenever the game shows a
- * finished picture, where things are in it is noted from its memory (vga_shown), and what has changed since
- * the last: a shot fired, something hit, something blown up. Then they're drawn over the picture, as many
- * times a second as the screen has. Nothing is written to the game. */
+/* The visual effects. visual_note looks at the game's memory at each finished picture for what has
+ * changed; visual_draw draws over the picture. Nothing is written to the game. */
 #include "machine.h"
 #include "visual.h"
 #include <math.h>
@@ -224,27 +222,11 @@ static void shade(uint32_t obj, float dx)
         }
 }
 
-void visual_note(void)
+static void note_enemies(int fresh)
 {
-    int i, count = whole(OBJECT_COUNT), hits, flags, stage, fresh;
-    uint32_t o, frames;
+    int i, count = whole(OBJECT_COUNT);
+    uint32_t o;
 
-    if (!visual_on())
-        return;
-    hits = word(PLAYER + HITS);
-    flags = whole(GAME_FLAGS);
-    stage = whole(STAGE);
-    frames = mem32(FRAMES_RUN);
-    if (stage != stage_was || frames < frames_was || frames > frames_was + 60)     /* a stage's start */
-        visual_forget();
-    fresh = !known;
-    many_lights = shadows = 0;
-    camera_dx = (int)back(camera_x, whole(CAMERA_X), !fresh);
-    camera_dy = (int)back(camera_y, whole(CAMERA_Y), !fresh);
-    camera_x = whole(CAMERA_X);
-    camera_y = whole(CAMERA_Y);
-    shaken_was = shaken;
-    shaken = whole(SHAKE_X);
     count = count < 0 ? 0 : count > MANY ? MANY : count;
     for (i = 0; i < count; i++) {
         uint32_t type, run;
@@ -277,6 +259,13 @@ void visual_note(void)
         was[i].used = (uint8_t)used;
         was[i].hurt = (uint8_t)hurt;
     }
+}
+
+static void note_explosions(int fresh)
+{
+    int i;
+    uint32_t o;
+
     for (i = 0; i < 32; i++) {
         uint32_t type, run;
         int boom, x, y;
@@ -292,6 +281,13 @@ void visual_note(void)
         boom_was[i].x = x;
         boom_was[i].y = y;
     }
+}
+
+static void note_shots(int fresh)
+{
+    int i;
+    uint32_t o;
+
     for (i = 0; i < 5; i++) {
         int kind, used, level;
         o = SHOTS + (uint32_t)i * SIZE;
@@ -316,6 +312,32 @@ void visual_note(void)
         shot_x[i] = whole(o + X);
         shot_y[i] = whole(o + Y);
     }
+}
+
+void visual_note(void)
+{
+    int i, hits, flags, stage, fresh;
+    uint32_t frames;
+
+    if (!visual_on())
+        return;
+    hits = word(PLAYER + HITS);
+    flags = whole(GAME_FLAGS);
+    stage = whole(STAGE);
+    frames = mem32(FRAMES_RUN);
+    if (stage != stage_was || frames < frames_was || frames > frames_was + 60)     /* a stage's start */
+        visual_forget();
+    fresh = !known;
+    many_lights = shadows = 0;
+    camera_dx = (int)back(camera_x, whole(CAMERA_X), !fresh);
+    camera_dy = (int)back(camera_y, whole(CAMERA_Y), !fresh);
+    camera_x = whole(CAMERA_X);
+    camera_y = whole(CAMERA_Y);
+    shaken_was = shaken;
+    shaken = whole(SHAKE_X);
+    note_enemies(fresh);
+    note_explosions(fresh);
+    note_shots(fresh);
     i = whole(CHARGE);
     if (M[STATUS] & 0x40 && i >= 1 && i <= 3)   /* the buster charging */
         light((float)whole(PLAYER + X), (float)whole(PLAYER + Y), back(player_x, whole(PLAYER + X), !fresh),
