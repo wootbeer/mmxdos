@@ -102,8 +102,8 @@ small 386 interpreter, so the whole game plays while the rest is converted.
 Taken from [mmdos-duo](https://github.com/wootbeer/mmdos-duo) and
 [opcarnagedecomp](https://github.com/wootbeer/opcarnagedecomp). Every one is off by default and
 in the settings, so the game looks, sounds and plays like the original until you turn it on.
-Settings in `mmxdos.ini`, every setting also on the command line (`--widescreen 1`), portable
-mode with `portable.txt`.
+Settings in `mmxdos.ini`, every setting also on the command line (`--widescreen 1`), kept beside the
+program, or in the user folder when that can't be written to.
 
 ### Settings menu
 - F12, Back/Select on a gamepad, Android's Back or MENU on touch. The game waits while it's open

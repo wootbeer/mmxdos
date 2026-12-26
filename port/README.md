@@ -235,10 +235,13 @@ itself to Windows' MIDI devices. On Linux the devices are the kernel's (`/dev/sn
 them is a port of ALSA's to join to a program with `aconnect`. Volume and Music set how loud it's told to play; the other sound settings don't reach it. Not on Android.
 
 ### Where they are kept
-They are kept in `mmxdos.ini`, in your user folder (Windows: `%APPDATA%\mmxdos`, Linux:
-`~/.local/share/mmxdos`). With a file named `portable.txt` beside the program, they are kept there
-instead. Every setting works on the command line too, for that run only: `mmxdos --aspect integer
---music 50`. `--help` lists them. Save states (`mmxdos-1.state` to `-9`) are beside `mmxdos.ini`; they hold
+They are kept in `mmxdos.ini`, beside the program, and so are save states, screenshots, best times and the log: the
+folder can be moved as it is, or kept on a stick. If that folder can't be written to (`Program Files`, say), they are in
+your user folder instead (Windows: `%APPDATA%\mmxdos`, Linux: `~/.local/share/mmxdos`). They stay there too if there are
+any from an earlier version; move them beside the program, or put an empty file named `portable.txt` there, to change
+that. On Android they are in the app's own folder. Every setting works on the command line too, for that run only: `mmxdos --aspect integer
+--music 50`. `--help` lists them. `--stage chillpenguin` (or its number, 0 to 12; `sigma.1` to `sigma.4`) starts a new
+game straight in that stage, and `--load 3` goes on from save state 3. Save states (`mmxdos-1.state` to `-9`) are beside `mmxdos.ini`; they hold
 the game's data, so don't share them.
 
 ## Checked against the original

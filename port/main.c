@@ -214,12 +214,22 @@ static void leave_off(void)
         note("can't keep where the game was");
 }
 
+static int load_slot, begin_stage = -1;        /* --load, --stage */
+
 static void carry_on(void)
 {
     char path[1300];
     const char *wrong;
     FILE *f;
 
+    if (load_slot) {
+        wanted = DO_LOAD;
+        return;
+    }
+    if (begin_stage >= 0) {
+        extras_begin(begin_stage);
+        return;
+    }
     settings_beside("mmxdos-last.state", path, sizeof path);
     if (!SET(CARRY_ON) || !(f = fopen(path, "rb")))
         return;
@@ -1192,6 +1202,8 @@ static const char help[] =
     "  --original      every routine from MMXRUN.EXE, none of the ones that are C\n"
     "  --script FILE   play an input script (tests/)\n"
     "  --mute          no sound\n"
+    "  --stage STAGE   a new game, straight in a stage: 0 to 12, highway, chillpenguin... sigma.4\n"
+    "  --load SLOT     go on from a save state: 1 to 9\n"
     "Settings, for this run only (F12 in the game changes them for good):\n";
 
 static void print_help(void)
@@ -1234,7 +1246,20 @@ int main(int argc, char **argv)
         if (!strcmp(a, "--original")) use_c = 0;
         else if (!strcmp(a, "--mute")) mute = 1;
         else if (!strcmp(a, "--game") && value) given = argv[++i];
-        else if (!strcmp(a, "--script") && value) {
+        else if (!strcmp(a, "--stage") && value) {
+            if ((begin_stage = stage_find(argv[++i])) < 0 && (value[strspn(value, "0123456789")] || !*value || atoi(value) > 12 || strlen(value) > 2)) {
+                fprintf(stderr, "mmxdos: there's no stage \"%s\" (0 to 12, highway, launchoctopus, chillpenguin... sigma.4)\n", value);
+                return 2;
+            }
+            begin_stage = begin_stage < 0 ? atoi(value) : begin_stage;
+        } else if (!strcmp(a, "--load") && value) {
+            if (value[0] < '1' || value[0] > '9' || value[1]) {
+                fprintf(stderr, "mmxdos: --load takes a slot, 1 to 9\n");
+                return 2;
+            }
+            SET(SLOT) = load_slot = value[0] - '0';
+            i++;
+        } else if (!strcmp(a, "--script") && value) {
             real_time = 0;                      /* the same game every time */
             if ((bad = script_load(argv[++i]))) {
                 fprintf(stderr, bad < 0 ? "no %s\n" : "%s: line %d is wrong\n", argv[i], bad);

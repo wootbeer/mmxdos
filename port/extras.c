@@ -12,6 +12,7 @@
 #define STAGE_SELECT    0x0134F0u
 #define MAVERICK_INTRO  0x0165EEu
 #define PICTURE_SHOW    0x029215u
+#define TITLE_MENU      0x0292DBu
 #define OPENING         0x029DBBu
 #define SAVE_SCREEN     0x02BEACu
 #define X_FRAMES_LOAD   0x033230u
@@ -27,7 +28,7 @@
 #define PALETTE_FADE_OUT 0x033C55u
 #define PLAYER_TYPES    0x082D92u   /* X's routine by what he does: one of them each frame */
 #define TYPES 22
-#define HOOKS (9 + TYPES)
+#define HOOKS (10 + TYPES)
 
 #define PLAYER          0x2AFE67u
 #define HITS            0x2AFE7Cu   /* word */
@@ -57,7 +58,7 @@ int extra[EXTRAS];
 
 static uint32_t hooked[HOOKS];
 static uint8_t first_byte[HOOKS];
-static int hooks, opening_skipped;
+static int hooks, opening_skipped, begin;    /* begin: stage + 1 to start a new game in */
 static struct {
     uint32_t upgrades, hearts, tanks;
     int32_t hits;                   /* his energy a frame ago */
@@ -311,13 +312,22 @@ static int called(uint32_t address)
     switch (address) {
     case GAME_LOOP:                 /* a new game, or a saved one: nothing in it is given */
         memset(&given, 0, sizeof given);
+        if (begin) {                /* a new game goes to the stage select first, and that is told the stage */
+            given.going = begin;
+            given.lives = 3;
+            begin = 0;
+        }
+        break;
+    case TITLE_MENU:
+        if (begin)
+            return leave(1);        /* start a new game */
         break;
     case PICTURE_SHOW:              /* the three before the title */
-        if (extra[X_SKIP] && !opening_skipped)
+        if ((extra[X_SKIP] || begin) && !opening_skipped)
             return leave(0);
         break;
     case OPENING:
-        if (extra[X_SKIP] && !opening_skipped) {        /* only at the start: the title goes on to it */
+        if ((extra[X_SKIP] || begin) && !opening_skipped) {        /* only at the start: the title goes on to it */
             opening_skipped = 1;
             return leave(0);
         }
@@ -420,6 +430,8 @@ int extras_go(int stage)
     return 1;
 }
 
+void extras_begin(int stage) { begin = stage + 1; }
+
 void extras_changed(void)
 {
     if (hooks)
@@ -436,6 +448,7 @@ void extras_start(void)
     hook(STAGE_SELECT);
     hook(MAVERICK_INTRO);
     hook(PICTURE_SHOW);
+    hook(TITLE_MENU);
     hook(OPENING);
     hook(SAVE_SCREEN);
     hook(WAIT_TICKS);

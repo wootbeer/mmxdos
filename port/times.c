@@ -10,6 +10,16 @@ static const char *const names[] = {
 #define STAGES ((int)(sizeof names / sizeof *names))
 static int best[STAGES];
 
+int stage_find(const char *name)
+{
+    int i;
+
+    for (i = 0; i < STAGES; i++)
+        if (!strcmp(name, names[i]))
+            return i;
+    return -1;
+}
+
 static FILE *file(const char *how)
 {
     char path[1300];

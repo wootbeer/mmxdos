@@ -1,11 +1,18 @@
-/* The settings and their file, mmxdos.ini. It is beside the program if there's a portable.txt (or
- * already an mmxdos.ini) there, else in the user's own folder. */
+/* The settings and their file, mmxdos.ini. It is beside the program, unless that can't be written to
+ * or there's one in the user's own folder already (a portable.txt beside the program says never to use that). */
 #include "log.h"
 #include "settings.h"
 #include <SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <direct.h>
+#define remove_folder(p) _rmdir(p)
+#else
+#include <unistd.h>
+#define remove_folder(p) rmdir(p)
+#endif
 
 static const char *const off_on[] = { "off", "on" };
 static const char *const rates[] = { "own", "60", "90", "120", "highest" };
@@ -199,6 +206,42 @@ static int exists(const char *name)
         fclose(f);
     return f != 0;
 }
+
+/* a file beside mmxdos.ini, wherever that is now */
+static int there(const char *name)
+{
+    char at[1300];
+
+    settings_beside(name, at, sizeof at);
+    return exists(at);
+}
+
+/* settings, times or save states are there */
+static int used(void)
+{
+    char name[30];
+    int i;
+
+    for (i = 1; i <= 9; i++) {
+        snprintf(name, sizeof name, "mmxdos-%d.state", i);
+        if (there(name))
+            return 1;
+    }
+    return there("mmxdos.ini") || there("mmxdos-times.txt") || there("mmxdos-last.state");
+}
+
+static int writable(const char *beside)
+{
+    char at[1300];
+    FILE *f;
+
+    snprintf(at, sizeof at, "%s.try", beside);
+    if (!(f = fopen(at, "wb")))
+        return 0;
+    fclose(f);
+    remove(at);
+    return 1;
+}
 #endif
 
 static void find_path(void)
@@ -210,12 +253,17 @@ static void find_path(void)
         files = SDL_AndroidGetInternalStoragePath();
     snprintf(path, sizeof path, "%s/mmxdos.ini", files ? files : ".");
 #else
-    char *base = SDL_GetBasePath(), *own, mark[1200];
+    char *base = SDL_GetBasePath(), *own;
 
     snprintf(path, sizeof path, "%smmxdos.ini", base ? base : "");
-    snprintf(mark, sizeof mark, "%sportable.txt", base ? base : "");
-    if (!exists(path) && !exists(mark) && (own = SDL_GetPrefPath(0, "mmxdos"))) {
+    if (!exists(path) && !there("portable.txt") && (own = SDL_GetPrefPath(0, "mmxdos"))) {
+        char beside[sizeof path];
+        snprintf(beside, sizeof beside, "%s", path);
         snprintf(path, sizeof path, "%smmxdos.ini", own);
+        if (!used() && writable(beside)) {
+            snprintf(path, sizeof path, "%s", beside);
+            remove_folder(own);                 /* SDL has made it; it stays if there's anything in it */
+        }
         SDL_free(own);
     }
     SDL_free(base);

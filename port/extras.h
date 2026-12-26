@@ -11,6 +11,7 @@ void extras_start(void);            /* after machine_start; without it the game 
 void extras_changed(void);          /* some of `extra` changed, or a state was loaded */
 void extras_weapon_back(void);    /* the weapon key, about to be pressed, goes to the weapon before */
 int extras_go(int stage);           /* to a stage's start, -1: this one's; 0: no stage is being played */
+void extras_begin(int stage);       /* before anything has run: a new game, straight in that stage */
 #define NOT_MINE -1
 #define LEFT_IT -2                  /* the routine isn't run: it has returned */
 int extras_hook(uint32_t address);  /* the byte that was there, or those */
