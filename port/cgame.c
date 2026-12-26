@@ -63,6 +63,8 @@ void c_start(void) { rig_asm = asm_call; }
 #define OTHERS      0x29F266u
 #define OTHERS_END  0x2AF790u
 #define SHOTS       0x2AFAACu
+#define EFFECTS     0x29D418u       /* explosions, items, the enemies' shots */
+#define EFFECTS_END (EFFECTS + 32 * OBJ_SIZE)
 static uint32_t maker(uint32_t i, uint32_t first)
 {
     static uint8_t *his;
@@ -80,6 +82,7 @@ static uint32_t maker(uint32_t i, uint32_t first)
     if (his && his[i])
         return PLAYER;
     if ((first >= OTHERS && first < OTHERS_END && (first - OTHERS) % OBJ_SIZE == 0) ||
+        (first >= EFFECTS && first < EFFECTS_END && (first - EFFECTS) % OBJ_SIZE == 0) ||
         (first >= SHOTS && first <= PLAYER && (first - SHOTS) % OBJ_SIZE == 0))
         return first;
     return sound_from;

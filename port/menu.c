@@ -1,5 +1,7 @@
 /* The settings menu: its pages, its letters (drawn for this, not the game's) and its picture. */
 #include "menu.h"
+#include "pack.h"
+#include "wide.h"
 #include "settings.h"
 #include "extras.h"
 #include "state.h"
@@ -517,6 +519,10 @@ void menu_draw(uint32_t *out)
         hint = "Starts where you were when it closed";
     else if (row(at) == QUICK)
         hint = "Around the bosses, weapons and menus";
+    else if (row(at) == HUD && SET(HUD) == WIDE_HUD_EDGES && !SET(WIDESCREEN))
+        hint = "The edges are farther out with Widescreen on";
+    else if (row(at) == UPSCALE && SET(UPSCALE) && SET(ART) && pack_files())
+        hint = "Your own art is shown in its place";
     else if (row(at) == ART || row(at) == SAVE_ART)
         hint = art_text(row(at) == SAVE_ART);
     centred(203, hint, GREY);

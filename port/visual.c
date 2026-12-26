@@ -10,7 +10,9 @@
 
 #define PLAYER    0x2AFE67u
 #define SHOTS     0x2AFAACu         /* X's five */
-#define OBJECTS   0x29F266u         /* everything else */
+#define OBJECTS   0x29F266u         /* the enemies, and the pickups */
+#define EFFECTS   0x29D418u         /* explosions, debris, the enemies' shots: 32 */
+#define EFFECT_TYPES 0x08346Au      /* the routine of each of their types */
 #define OBJECT_COUNT 0x29F00Cu
 #define OBJECT_TYPES 0x082E8Eu      /* the routine of each type */
 #define SIZE      0xBFu
@@ -53,9 +55,11 @@ static struct { float x, y, vx, vy, left, all, colour[3]; } spark[400];
 static struct { float x, y, age, size; int on; } blast[24];
 static float red, shaking, rumble, muzzle, muzzle_x, muzzle_y, muzzle_colour[3];
 
-static struct { uint8_t used, alive, hurt, boom; int x, top, hits, most, type; float dx, bar; } was[MANY];
+static struct { int on, x, y; } boom_was[32];
+static struct { uint8_t used, alive, hurt; int x, top, hits, most, type; float dx, bar; } was[MANY];
 static uint8_t shot_was[5];
 static int shot_x[5], shot_y[5], camera_dx, camera_dy, shaken_was, player_x, player_y;
+static int shades_known;            /* the shadows were noted too */
 static int known, hits_was, flags_was, stage_was;
 static uint32_t frames_was;
 static int cleared;
@@ -75,6 +79,8 @@ int visual_on(void)
             return 1;
     return 0;
 }
+
+int visual_ready(void) { return !visual_on() || (known && (shades_known || !visual[VISUAL_SHADOWS])); }
 
 void visual_forget(void)
 {
@@ -241,16 +247,13 @@ void visual_note(void)
     count = count < 0 ? 0 : count > MANY ? MANY : count;
     for (i = 0; i < count; i++) {
         uint32_t type, run;
-        int used, hurt, boom, alive;
+        int used, hurt, alive;
         o = OBJECTS + (uint32_t)i * SIZE;
         type = mem32(o + TYPE);
         run = type < 0x100 ? mem32(OBJECT_TYPES + 4 * type) : 0;
         used = (M[o + FLAGS] & IN_USE) != 0;
         alive = used || (M[o + FLAGS] & ON_SCREEN && run >= ENEMIES);   /* the large ones see to their hits themselves */
         hurt = alive && M[o + FLAGS] & HURT;
-        boom = used && (run == EXPLOSION || run == EXPLOSION_2 || run == BURST);
-        if (!fresh && boom && !was[i].boom)
-            blow((float)whole(o + X), (float)whole(o + Y), run == BURST ? 0.6f : 1);
         if (!fresh && hurt && !was[i].hurt && visual[VISUAL_SPARKS]) {
             static const float metal[3] = { 1, 0.95f, 0.7f };
             sparks((float)whole(o + X), (float)whole(o + Y), 7, 130, metal);
@@ -272,7 +275,21 @@ void visual_note(void)
         was[i].top = whole(o + TOP);
         was[i].used = (uint8_t)used;
         was[i].hurt = (uint8_t)hurt;
-        was[i].boom = (uint8_t)boom;
+    }
+    for (i = 0; i < 32; i++) {
+        uint32_t type, run;
+        int boom, x, y;
+        o = EFFECTS + (uint32_t)i * SIZE;
+        type = mem32(o + TYPE);
+        run = type < 0x60 ? mem32(EFFECT_TYPES + 4 * type) : 0;
+        boom = M[o + FLAGS] & IN_USE && (run == EXPLOSION || run == EXPLOSION_2 || run == BURST);
+        x = whole(o + X);
+        y = whole(o + Y);
+        if (!fresh && boom && (!boom_was[i].on || abs(x - boom_was[i].x) + abs(y - boom_was[i].y) > 16))
+            blow((float)x, (float)y, run == BURST ? 0.6f : 1);
+        boom_was[i].on = boom;
+        boom_was[i].x = x;
+        boom_was[i].y = y;
     }
     for (i = 0; i < 5; i++) {
         int kind, used, level;
@@ -320,6 +337,7 @@ void visual_note(void)
     flags_was = flags;
     stage_was = stage;
     frames_was = frames;
+    shades_known = visual[VISUAL_SHADOWS];
     known = 1;
 }
 
@@ -462,15 +480,15 @@ static void blasts(int w, float ox, float oy, float seconds)
             continue;
         }
         if (visual[VISUAL_LIGHT] || visual[VISUAL_BLASTS])
-            add_light(w, x, y, 75 * blast[i].size * (0.6f + a * 0.4f), fire, 1.3f * (1 - a) * calm);
+            add_light(w, x, y, 75 * blast[i].size * (0.6f + a * 0.4f), fire, 0.3f * (1 - a) * calm);
         if (visual[VISUAL_BLASTS] && near(w, x, y)) {
             float r = (8 + 42 * sqrtf(a)) * blast[i].size;
-            add_light(w, x, y, 26 * blast[i].size * (1 - a * 0.5f), white, 3 * (1 - a) * (1 - a) * calm);
+            add_light(w, x, y, 26 * blast[i].size * (1 - a * 0.5f), white, 0.6f * (1 - a) * (1 - a) * calm);
             for (n = 0; n < 200; n++) {
                 int px = (int)(x + cosf((float)n * 0.031416f) * r), py = (int)(y + sinf((float)n * 0.031416f) * r);
                 if (px >= 0 && px < w && py >= 0 && py < 200)
                     for (k = 0; k < 3; k++)
-                        glow[py][px][k] += white[k] * 2.2f * (1 - a) * (1 - a) * calm;
+                        glow[py][px][k] += white[k] * 0.6f * (1 - a) * (1 - a) * calm;
             }
         }
         blast[i].age += seconds;
@@ -555,6 +573,8 @@ void visual_draw(uint32_t *picture, int w, int side, int playing, float seconds)
     int i, j, k, dx = 0, dy = 0, lit;
 
     move_x = move_y = 0;
+    if (!visual_on() && known)                  /* it would be of long ago when one is switched on */
+        visual_forget();
     if (!visual_on() || w > WIDEST)
         return;
     if (playing && known) {
@@ -586,7 +606,7 @@ void visual_draw(uint32_t *picture, int w, int side, int playing, float seconds)
             bars_draw(picture, w, ox, oy, seconds);
         if (visual[VISUAL_CALM_MOTION])
             dx = (int)lroundf(shook);                        /* the game's own shake, taken back */
-        else if (visual[VISUAL_SHAKE] && shaking > 0.3f) {
+        else if (visual[VISUAL_SHAKE] && shaking > 0.3f && seconds > 0) {
             float most = shaking > 5 ? 5 : shaking;
             most *= visual[VISUAL_SHAKE] == 1 ? 0.6f : 1.2f;
             dx = (int)lroundf((chance() * 2 - 1) * most);

@@ -181,6 +181,7 @@ static void run_drawn(uint64_t end)
             drawn[i] = 0xFF000000u | (uint32_t)(c[0] * 255 / 63) << 16 | (uint32_t)(c[1] * 255 / 63) << 8 | c[2] * 255 / 63;
         }
         visual_draw(drawn, 320, 0, !machine_in_menu(), 1 / 60.0f);
+        visual_move(drawn, 320, 200, 1);
         visual_rumble();
     }
 }

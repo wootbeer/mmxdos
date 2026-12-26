@@ -7,6 +7,7 @@ enum { VISUAL_SHAKE, VISUAL_RUMBLE, VISUAL_FLASH, VISUAL_SPARKS, VISUAL_MUZZLE, 
        VISUAL_BLOOM, VISUAL_SHADOWS, VISUAL_BARS, VISUAL_CALM_FLASHES, VISUAL_CALM_MOTION, VISUALS };
 extern int visual[VISUALS];         /* the settings, in their order */
 int visual_on(void);                /* any of them */
+int visual_ready(void);            /* what's switched on has been noted for the picture shown, or it's all off */
 void visual_forget(void);           /* the game is somewhere else: a state was loaded */
 /* the 256 colours, 0xFFRRGGBB, before they're used: slowly from dark to light and back */
 void visual_calm(uint32_t *colour, float seconds);

@@ -214,6 +214,7 @@ static void leave_off(void)
         note("can't keep where the game was");
 }
 
+static int another;                 /* below */
 static int load_slot, begin_stage = -1;        /* --load, --stage */
 
 static void carry_on(void)
@@ -238,6 +239,7 @@ static void carry_on(void)
         note("can't carry on: %s", wrong);
     else
         keys_again();
+    another = !wrong;
     menu_say(wrong ? "Can't carry on: from the start" : "Where you left off");
 }
 
@@ -260,6 +262,7 @@ static void state_now(void)
         snprintf(text, sizeof text, "Slot %d: %s", SET(SLOT), wrong);
     else {
         keys_again();
+        another = 1;
         menu_open = 0;
         settings_save();
         snprintf(text, sizeof text, "Slot %d", SET(SLOT));
@@ -657,17 +660,22 @@ static void device_mind(void)
     waited = waits;
 }
 
-/* The settings are open and the game waits, but how its picture is drawn has changed, and what's kept of the
- * picture is too old for that: it goes on until it has made another, a 35th of a second */
+/* What the port knows of the picture shown, to draw it in its own way, isn't enough: how it's drawn has changed
+ * while the game waits for the settings, or the game is at another time. It goes on until it has made another
+ * picture, a 35th of a second, and isn't heard */
 static int another;
 
 static void another_picture(void)
 {
+    static int16_t unheard[2048][2];
+    uint32_t pictures = vga_pictures;
     int i;
 
     another = 0;
-    for (i = 0; i < 150 && !machine_in_menu() && !wide_ready(); i++)
+    for (i = 0; i < 150 && vga_pictures - pictures < 3 && !machine_in_menu() && !(wide_ready() && visual_ready()); i++)
         machine_run(now + IPS / 1000);
+    while (i && sound_take(unheard[0], 2048) > 0)
+        ;
 }
 
 static void art_set(void)
@@ -1002,6 +1010,7 @@ void setting_changed(int i)
     case SHAKE: case RUMBLE: case FLASH: case SPARKS: case MUZZLE: case BLASTS: case LIGHT: case BLOOM:
     case SHADOWS: case BARS: case CALM_FLASHES: case CALM_MOTION:
         visual[i - SHAKE] = SET(i);
+        another = 1;
         break;
     case CARD: case DEVICE:
         card_set();
@@ -1248,7 +1257,7 @@ int main(int argc, char **argv)
     const char *given = 0, *error;
     char folder[1024], message[1400], path[1200], own_folder[1400];
     int i, k, mute = 0, running = 1, bad;
-    uint64_t last, clock = 0;
+    uint64_t last, clock = 0, back_to = 0;
     SDL_AudioSpec want = { 0 };
 
     use_c = 1;
@@ -1466,29 +1475,32 @@ int main(int argc, char **argv)
         if (!menu_open && !(away && SET(AWAY))) {       /* the game waits while the settings are open */
             if (rewinding) {                    /* as fast back as it went forward */
                 clock = clock > passed * IPS / second ? clock - passed * IPS / second : 0;
-                if (now > clock) {
+                if (back_to > clock) {
                     while (rewind_back() && now > clock)
                         ;
+                    back_to = now;              /* the picture is of a moment later */
                     keys_again();
-                    if (now > clock)            /* no further */
-                        clock = now;
+                    another_picture();
+                    if (back_to > clock)        /* no further */
+                        clock = back_to;
                 }
             } else {
                 device_time(clock, at, (double)IPS * speed() / 100);
                 clock += passed * IPS / second;
                 machine_run(clock);
+                back_to = now;
             }
             if (SET(REWIND) && !rewinding)
                 rewind_keep();
             cleared();
         }
-        if (another && menu_open) {
-            another_picture();
-            clock = now;
-        }
         if (wanted) {
             state_now();
             clock = now;
+        }
+        if (another) {
+            another_picture();
+            clock = clock > now ? clock : now;
         }
         play();
         draw();
