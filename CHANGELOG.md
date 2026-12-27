@@ -50,7 +50,7 @@ New features. They are optional, and the game looks, sounds and plays as it did 
 **Controls**
 - Touch controls
 - A button for the previous weapon
-- Every gamepad button can be remapped, and every action can have a second key
+- Remappable gamepad buttons (all but the D-pad, Start and Back), and a second key for every action
 
 ### Changed
 - Modern gamepads work without setup. The original had joysticks and its own controller, set in its Options screen
