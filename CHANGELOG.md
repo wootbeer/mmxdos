@@ -1,8 +1,8 @@
 # Changelog
 
-For the first release, everything is compared with the original DOS game.
+The first release: everything here is compared with the original DOS game.
 
-## Unreleased
+## 1.0.0 - 2026-12-27
 
 ### Added
 All of this is off, or as in the original, until you change it.
@@ -44,7 +44,7 @@ All of this is off, or as in the original, until you change it.
 - Cheats: energy, lives, weapon energy, weapons, armour, tanks, Hadouken, go to any stage
 
 **Controls**
-- Gamepads with remappable buttons, a second key for every button, touch controls
+- Gamepads (any that's plugged in) with remappable buttons, a second key for every button, touch controls
 - A button or key for the weapon before
 
 ### Changed

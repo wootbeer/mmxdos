@@ -95,7 +95,7 @@ small 386 interpreter, so the whole game plays while the rest is converted.
 - [x] Play every stage through on the port (by `mmxdos-play`, `tests/play/`)
 - [ ] The same by a person, on Windows and on a phone
 - [x] Android: the app, with the folder picker (`android/`); runs on a phone
-- [ ] A Windows build and an Android APK to download. They build and pack from a fresh clone; the APK needs a signing key of
+- [x] A Windows build and an Android APK to download. They build and pack from a fresh clone; the APK needs a signing key of
       its own first, kept safe, as updates have to be signed with the same one
 
 ## 5. Extras
@@ -179,4 +179,4 @@ program, or in the user folder when that can't be written to.
 - [x] Windows, Linux, Steam Deck, Android APK with the folder picker launcher (`port/package.sh`, `android/build.sh`)
 - [x] The app's folder in Android's Files app, for music, art and saves
 - [x] About page with credits; a log to copy, or to share on Android
-- [ ] Releases to download (the packages, README, manual and changelog are ready), which Obtainium can follow for updates on Android
+- [x] Releases to download, which Obtainium can follow for updates on Android

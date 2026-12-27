@@ -24,6 +24,8 @@ port/sdl.sh /path/to/SDL2-2.30.11 build/sdl
 SDL2_SO=build/sdl/libSDL2-2.0.so.0 port/package.sh linux build/port dist
 SDL2_DLL=/path/to/SDL2.dll port/package.sh windows build/win dist
 ```
+The version is in `port/VERSION`; raise it, and add to `CHANGELOG.md`, for each release.
+
 The Linux package needs glibc 2.34 or newer, and `port/sdl.sh` builds the SDL2 in it to need no more than that.
 
 ## The decomp

@@ -11,7 +11,7 @@ jar=$ANDROID_HOME/platforms/android-35/android.jar
 ndk=$ANDROID_HOME/ndk/27.2.12479018
 out=build
 version=${VERSION:-$(git rev-list --count HEAD)}          # each has to be higher than the last, or it can't be installed over it
-name=$(git log -1 --format=%cd-%h --date=format:%Y.%m.%d)
+name=$(cat ../port/VERSION)
 [ $# -gt 0 ] || set -- arm64-v8a armeabi-v7a x86_64
 mkdir -p $out/classes $out/dex
 

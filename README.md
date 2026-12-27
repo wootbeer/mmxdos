@@ -27,8 +27,7 @@ All of it is explained in the [manual](docs/MANUAL.md). What's new or different 
 [changelog](CHANGELOG.md).
 
 ## Install
-Downloads are on the [Releases](https://github.com/wootbeer/mmxdos/releases) page, once there is a release.
-Until then, [build it](BUILDING.md).
+Download it from the [Releases](https://github.com/wootbeer/mmxdos/releases) page, or [build it](BUILDING.md).
 
 | | Needs | Install |
 |---|---|---|

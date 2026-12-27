@@ -34,11 +34,14 @@ target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 set(PROGRAM main.c filter.c menu.c settings.c times.c device.c touch.c)
 
-# what the About page says: the day and the commit
-execute_process(COMMAND git log -1 --format=%cd-%h --date=format:%Y.%m.%d WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-  OUTPUT_VARIABLE VERSION OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-if(NOT VERSION)
-  set(VERSION unknown)
+# what the About page says: the version and the commit
+file(STRINGS VERSION NUMBER LIMIT_COUNT 1)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS VERSION)
+execute_process(COMMAND git log -1 --format=%h WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+  OUTPUT_VARIABLE COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+set(VERSION ${NUMBER})
+if(COMMIT)                                              # not in a source archive
+  set(VERSION "${NUMBER} (${COMMIT})")
 endif()
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../.git/logs/HEAD)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../.git/logs/HEAD)
