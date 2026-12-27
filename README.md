@@ -3,28 +3,32 @@
 A decompilation of Mega Man X for DOS (Capcom / Rainbow Arts, 1995), and a native port of it for Windows,
 Linux, the Steam Deck and Android.
 
-Out of the box it looks, sounds and plays like the original. Everything else is optional and off until you
-switch it on.
+Out of the box it looks, sounds and plays like the original. The new features are optional and off until you
+switch them on.
 
 **No game files are included.** You need your own copy of the game. This is an unofficial fan project, not
 affiliated with or endorsed by Capcom.
 
 ## Features
-- **The whole game**, from the opening to the credits, with OPL3 music and the original's saves
-- **Picture:** 4:3, stretched or integer scaling, widescreen, CRT/LCD/scanline filters, upscaling, colour looks,
-  smooth motion for fast screens
+**From the original**
+- The whole game, from the opening to the credits, with its own saves and options
+- Its music for the Sound Blaster (OPL3), General MIDI (with a SoundFont) and the MT-32 (on a MIDI device)
+- Keyboard and gamepad. Modern gamepads work without setup
+
+**New, and optional**
+- **Picture:** widescreen, integer scaling, CRT, LCD and scanline filters, upscaling, colour looks, smooth motion for
+  fast screens, screenshots
 - **Effects:** screen shake, rumble, sparks, muzzle flash, light from shots, glow, shadows, energy over enemies,
   and settings to reduce flashing and motion
-- **Sound:** more channels, stereo, reverb, bass boost, separate volumes, General MIDI with a SoundFont, MIDI
-  devices (MT-32)
+- **Sound:** separate volumes, more sounds at once, stereo, reverb, bass boost
 - **Your own music and art:** OGG, FLAC, MP3 or WAV for any song; PNGs for sprites, stages and screens
 - **Play:** save states, rewind, fast forward, game speed, rapid or self-charging fire, stage restart, best times,
   damage settings, cheats, any stage
-- **Controls:** keyboard, gamepad and touch, with remappable keys and buttons
-- **Fixes** for nine of the original's bugs
+- **Controls:** touch, remappable gamepad buttons, a second key for every action
+- **Bug fixes:** nine of the original's bugs, with one switch
 
-All of it is explained in the [manual](docs/MANUAL.md). What's new or different from the original is in the
-[changelog](CHANGELOG.md).
+The [manual](docs/MANUAL.md) explains all of it. The [changelog](CHANGELOG.md) lists what's added, changed and
+fixed since the original.
 
 ## Install
 Download it from the [Releases](https://github.com/wootbeer/mmxdos/releases) page, or [build it](BUILDING.md).
