@@ -10,7 +10,7 @@ cmake --build build/port
 Put your game in `gamefiles/` here, or beside the program, and run `build/port/mmxdos`.
 
 **Windows:** the same in [MSYS2](https://www.msys2.org/) (MinGW-w64 and SDL2), or from Linux with
-`-DCMAKE_TOOLCHAIN_FILE=port/mingw.cmake`. `SDL2.dll` goes beside `mmxdos.exe`. Visual Studio's compiler isn't
+`-DCMAKE_TOOLCHAIN_FILE=mingw.cmake`. `SDL2.dll` goes beside `mmxdos.exe`. Visual Studio's compiler isn't
 supported.
 
 **Android:** `android/build.sh`, with the SDK's own tools and SDL2's source; its top says what it needs. Without a `KEY`

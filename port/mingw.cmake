@@ -1,4 +1,4 @@
-# Builds the Windows program on Linux: cmake -S port -B build/win -DCMAKE_TOOLCHAIN_FILE=port/mingw.cmake
+# Builds the Windows program on Linux: cmake -S port -B build/win -DCMAKE_TOOLCHAIN_FILE=mingw.cmake
 # -DSDL2_DIR=<SDL2-devel-...-mingw>/x86_64-w64-mingw32/lib/cmake/SDL2
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR x86_64)
