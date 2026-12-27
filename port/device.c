@@ -11,7 +11,7 @@
 #define LATER 0.03                  /* seconds: about what the sound effects take to be heard */
 
 static struct { uint64_t due; uint8_t bytes[3], size; } ring[RING];
-static SDL_atomic_t in, out, stopping;
+static SDL_atomic_t in, out, stopping, gone;
 static SDL_Thread *thread;
 static char name[80];
 static uint64_t game_at, real_at;
@@ -33,9 +33,11 @@ static int opened(int which)
     return midiOutOpen(&handle, (UINT)(which - 1), 0, 0, CALLBACK_NULL) == MMSYSERR_NOERROR;
 }
 
-static void send_now(const uint8_t *b, int size)
+static int send_now(const uint8_t *b, int size)
 {
-    midiOutShortMsg(handle, (DWORD)b[0] | (DWORD)b[1] << 8 | (size > 2 ? (DWORD)b[2] << 16 : 0));
+    MMRESULT m = midiOutShortMsg(handle, (DWORD)b[0] | (DWORD)b[1] << 8 | (size > 2 ? (DWORD)b[2] << 16 : 0));
+
+    return m == MMSYSERR_NOERROR || m == MIDIERR_NOTREADY || m == MIDIERR_BADOPENMODE;
 }
 
 static void closed(void)
@@ -46,10 +48,11 @@ static void closed(void)
 }
 #elif defined(__ANDROID__)
 static int opened(int which) { (void)which; return 0; }
-static void send_now(const uint8_t *b, int size) { (void)b; (void)size; }
+static int send_now(const uint8_t *b, int size) { (void)b; (void)size; return 1; }
 static void closed(void) { }
 #else
 /* the kernel's own, then a port of ALSA's that other programs can be joined to */
+#include <errno.h>
 #include <fcntl.h>
 #include <glob.h>
 #include <unistd.h>
@@ -89,12 +92,11 @@ static int opened(int which)
     return file >= 0 || port;
 }
 
-static void send_now(const uint8_t *b, int size)
+static int send_now(const uint8_t *b, int size)
 {
     if (port)
-        port_write(port, b, (size_t)size);
-    else if (write(file, b, (size_t)size) != size)
-        return;                                 /* it's full, or was pulled out */
+        return port_write(port, b, (size_t)size) != -ENODEV;
+    return write(file, b, (size_t)size) >= 0 || errno == EAGAIN || errno == EINTR;     /* else it was pulled out */
 }
 
 static void closed(void)
@@ -118,7 +120,8 @@ static int sender(void *none)
             if (SDL_AtomicGet(&stopping))
                 return 0;
         } else if (SDL_AtomicGet(&stopping) || SDL_GetPerformanceCounter() >= ring[o].due) {
-            send_now(ring[o].bytes, ring[o].size);
+            if (!SDL_AtomicGet(&gone) && !send_now(ring[o].bytes, ring[o].size))
+                SDL_AtomicSet(&gone, 1);
             SDL_AtomicSet(&out, (o + 1) % RING);
             continue;
         }
@@ -166,6 +169,7 @@ int device_open(int which)
     midi_send = 0;
     name[0] = 0;
     SDL_AtomicSet(&stopping, 0);
+    SDL_AtomicSet(&gone, 0);
     if (!which)
         return 0;
     if (!opened(which)) {
@@ -180,5 +184,7 @@ int device_open(int which)
     midi_send = put;
     return 1;
 }
+
+int device_gone(void) { return thread && SDL_AtomicGet(&gone); }
 
 const char *device_name(void) { return name; }

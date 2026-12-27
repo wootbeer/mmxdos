@@ -311,6 +311,32 @@ void settings_load(void)
         settings[i].filed = settings[i].value;
 }
 
+/* a file is written beside the old one, which goes only when the new one is whole: the disk may be full */
+FILE *file_renew(const char *name)
+{
+    char part[1400];
+
+    snprintf(part, sizeof part, "%s.part", name);
+    return fopen(part, "w");
+}
+
+int file_renewed(FILE *f, const char *name)
+{
+    char part[1400];
+    int good = !ferror(f);
+
+    snprintf(part, sizeof part, "%s.part", name);
+    good = fclose(f) == 0 && good;
+    if (good) {
+#ifdef _WIN32
+        remove(name);
+#endif
+        good = rename(part, name) == 0;
+    } else
+        remove(part);
+    return good;
+}
+
 void settings_save(void)
 {
     char text[100];
@@ -319,7 +345,7 @@ void settings_save(void)
 
     if (!changed)
         return;
-    f = fopen(path, "w");
+    f = file_renew(path);
     if (!f) {
         note("can't write %s", short_path(path));
         return;
@@ -329,6 +355,8 @@ void settings_save(void)
         settings_text(i, settings[i].filed, text, sizeof text);
         fprintf(f, "%s = %s\n", settings[i].name, text);
     }
-    fclose(f);
-    changed = 0;
+    if (file_renewed(f, path))
+        changed = 0;
+    else
+        note("can't write %s", short_path(path));
 }

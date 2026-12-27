@@ -20,20 +20,14 @@ int stage_find(const char *name)
     return -1;
 }
 
-static FILE *file(const char *how)
-{
-    char path[1300];
-
-    settings_beside("mmxdos-times.txt", path, sizeof path);
-    return fopen(path, how);
-}
-
 void times_load(void)
 {
-    char line[200], name[40];
+    char line[200], name[40], path[1300];
     int i, m, s, t;
-    FILE *f = file("r");
+    FILE *f;
 
+    settings_beside("mmxdos-times.txt", path, sizeof path);
+    f = fopen(path, "r");
     while (f && fgets(line, sizeof line, f))
         if (sscanf(line, "%39s %d:%d.%d", name, &m, &s, &t) == 4 && m >= 0 && m < 10000 && s >= 0 && s < 60 && t >= 0 && t < 100)
             for (i = 0; i < STAGES; i++)
@@ -47,17 +41,19 @@ int times_best(int stage) { return stage >= 0 && stage < STAGES ? best[stage] : 
 
 int times_new(int stage, int time)
 {
+    char path[1300];
     FILE *f;
     int i;
 
     if (stage < 0 || stage >= STAGES || time <= 0 || (best[stage] && best[stage] <= time))
         return 0;
     best[stage] = time;
-    if ((f = file("w"))) {
+    settings_beside("mmxdos-times.txt", path, sizeof path);
+    if ((f = file_renew(path))) {
         for (i = 0; i < STAGES; i++)
             if (best[i])                        /* hundredths, so that it's read back as the same time */
                 fprintf(f, "%s %d:%02d.%02d\n", names[i], best[i] / 7200, best[i] / 120 % 60, best[i] % 120 * 100 / 120);
-        fclose(f);
+        file_renewed(f, path);
     }
     return 1;
 }

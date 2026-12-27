@@ -55,6 +55,7 @@ static int fast, faster;            /* going forward fast, and the gamepad contr
 static int away;                    /* another window is in front, and the game waits */
 #define FAST 400
 static int speed(void) { return fast ? FAST : SET(SPEED); }
+static unsigned touched;            /* what the fingers hold */
 static int shot_wanted;             /* a screenshot */
 static int running = 1, mute;
 static uint64_t due;                /* the moment of the game that's to be reached */
@@ -161,6 +162,8 @@ static void let_go(void)
     int i;
 
     memset(held, 0, sizeof held);
+    touch_let_go();
+    touched = 0;
     for (i = 0; i < (int)sizeof keys_down; i++)
         key(i, 0);
 }
@@ -459,10 +462,16 @@ static void pad_control(int control, int on)
         hold(control, button_code(action >= WAY ? action - WAY : action - 1), 1);
 }
 
-static void pad_axis(int axis, int v)
+static void pad_axis(SDL_JoystickID which, int axis, int v)
 {
+    static SDL_JoystickID mover[SDL_CONTROLLER_AXIS_MAX];
     int x = SET(DEADZONE) * 32767 / 100, y = x + (32767 - x) / 5;   /* up and down take more */
 
+    if (axis < 0 || axis >= SDL_CONTROLLER_AXIS_MAX)
+        return;
+    if (mover[axis] != which && abs(v) < 12000)
+        return;                                 /* another gamepad's stick, lying there */
+    mover[axis] = which;
     if (axis == SDL_CONTROLLER_AXIS_LEFTX) {
         pad_control(STICK + 2, v < -x);
         pad_control(STICK + 3, v > x);
@@ -481,7 +490,6 @@ static void pad_axis(int axis, int v)
 #define TOUCH_FIRST 0
 #endif
 static int touching = TOUCH_FIRST;              /* a finger was the last to do something */
-static unsigned touched;
 static SDL_Rect menu_place;         /* of the menu in the window */
 
 static int touch_on(void) { return SET(TOUCH) == 1 || (SET(TOUCH) == 0 && touching); }
@@ -651,6 +659,11 @@ static void device_mind(void)
 
     if (SET(CARD) != MIDI_DEVICE)
         return;
+    if (device_gone()) {
+        note("the MIDI device is gone");
+        card_set();                             /* another in its place, or the Sound Blaster */
+        menu_say("The MIDI device is gone");
+    }
     if (covers != covered)
         midi_level(covers ? 0 : SET(VOLUME) * SET(MUSIC) / 100);
     covered = covers;
@@ -1418,8 +1431,29 @@ static void key_down(const SDL_KeyboardEvent *e)
         game_key(k, 1);
 }
 
+/* All that are plugged in can be played with */
+static void pad_gone(SDL_JoystickID which)
+{
+    SDL_GameController *gone = SDL_GameControllerFromInstanceID(which);
+    int i;
+
+    if (!gone)
+        return;
+    SDL_GameControllerClose(gone);
+    memset(pad_on, 0, sizeof pad_on);
+    rewinding = fast = 0;
+    let_go();
+    if (pad != gone)
+        return;
+    pad = 0;
+    for (i = 0; i < SDL_NumJoysticks() && !pad; i++)
+        pad = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
+}
+
 static void event(const SDL_Event *e)
 {
+    SDL_GameController *from;
+
     switch (e->type) {
     case SDL_QUIT:
         running = 0;
@@ -1445,8 +1479,11 @@ static void event(const SDL_Event *e)
             let_go();
             rewinding = fast = 0;
             away = 1;
-        } else if (e->window.event == SDL_WINDOWEVENT_FOCUS_GAINED)
+        } else if (e->window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
             away = 0;
+            if (SET(CARD) == MIDI_DEVICE && !midi_on())
+                card_set();                     /* it may have been switched on meanwhile */
+        }
         break;
     case SDL_AUDIODEVICEREMOVED:
         if (audio && !e->adevice.iscapture && e->adevice.which == audio && !sound_lost) {
@@ -1459,26 +1496,22 @@ static void event(const SDL_Event *e)
             sound_lost = 1;                     /* there was none before */
         break;
     case SDL_CONTROLLERDEVICEADDED:
-        if (!pad)
-            pad = SDL_GameControllerOpen(e->cdevice.which);
+        if ((from = SDL_GameControllerOpen(e->cdevice.which)) && !pad)
+            pad = from;
         break;
     case SDL_CONTROLLERDEVICEREMOVED:
-        if (pad && e->cdevice.which ==
-            SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad))) {
-            SDL_GameControllerClose(pad);
-            memset(pad_on, 0, sizeof pad_on);
-            rewinding = fast = 0;
-            pad = SDL_NumJoysticks() ? SDL_GameControllerOpen(0) : 0;
-            let_go();
-        }
+        pad_gone(e->cdevice.which);
         break;
     case SDL_CONTROLLERBUTTONDOWN:
+        if ((from = SDL_GameControllerFromInstanceID(e->cbutton.which)))
+            pad = from;                         /* the one played with is the one that shakes */
+        /* fall through */
     case SDL_CONTROLLERBUTTONUP:
         touching = 0;
         pad_control(PAD + e->cbutton.button, e->type == SDL_CONTROLLERBUTTONDOWN);
         break;
     case SDL_CONTROLLERAXISMOTION:
-        pad_axis(e->caxis.axis, e->caxis.value);
+        pad_axis(e->caxis.which, e->caxis.axis, e->caxis.value);
         break;
     case SDL_RENDER_TARGETS_RESET:
     case SDL_RENDER_DEVICE_RESET:
@@ -1544,6 +1577,10 @@ static void frame(void)
         due = due > now ? due : now;
     }
     play();
+    if (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) {
+        SDL_Delay(8);                           /* nobody sees it */
+        return;
+    }
     draw();
     if (SDL_GetPerformanceCounter() - at < second / 500)
         SDL_Delay(2);                       /* no vsync (or a minimized window) */

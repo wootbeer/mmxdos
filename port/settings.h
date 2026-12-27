@@ -2,6 +2,7 @@
 #ifndef SETTINGS_H
 #define SETTINGS_H
 #include <stddef.h>
+#include <stdio.h>
 
 /* the game's buttons, in the order of its own table of keys */
 enum { FIRE, JUMP, DASH, WEAPON, STATUS, UP, DOWN, LEFT, RIGHT, BUTTONS };
@@ -46,4 +47,6 @@ int settings_find(const char *name);                    /* -1: no such setting *
 int settings_read(int i, const char *text);             /* 0: not a value of it */
 void settings_text(int i, int value, char *out, size_t size);
 void settings_beside(const char *name, char *out, size_t size);  /* a file next to mmxdos.ini */
+FILE *file_renew(const char *name);                     /* to write a text file anew, and once it's written: */
+int file_renewed(FILE *f, const char *name);            /* 0: it couldn't be, and the old one is still there */
 #endif
