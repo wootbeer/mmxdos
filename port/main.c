@@ -56,7 +56,7 @@ static int away;                    /* another window is in front, and the game 
 #define FAST 400
 static int speed(void) { return fast ? FAST : SET(SPEED); }
 static int shot_wanted;             /* a screenshot */
-static int running = 1;
+static int running = 1, mute;
 static uint64_t due;                /* the moment of the game that's to be reached */
 static int tone;                    /* samples left of the sound page's */
 
@@ -1079,6 +1079,47 @@ const char *art_text(int saving)
     return text;
 }
 
+static int sound_lost;              /* the device is gone, or has stopped: another is to be opened */
+
+static int open_sound(void)
+{
+    SDL_AudioSpec want = { 0 };
+
+    if (audio)
+        SDL_CloseAudioDevice(audio);
+    want.freq = SOUND_RATE;
+    want.format = AUDIO_S16SYS;
+    want.channels = 2;
+    want.samples = 512;
+    audio = SDL_OpenAudioDevice(0, 0, &want, 0, 0);
+    if (audio)
+        SDL_PauseAudioDevice(audio, 0);
+    return audio != 0;
+}
+
+/* Changing the screen's mode or the headphones can take the sound device away: tries every second until there's one */
+static void sound_back(void)
+{
+    static uint32_t tried, moved, was, called;
+    uint32_t t = SDL_GetTicks(), queued = audio ? SDL_GetQueuedAudioSize(audio) : 0;
+
+    if (queued != was || !queued || t - called > 500)       /* or the program itself stood still */
+        moved = t;
+    called = t;
+    was = queued;
+    if (audio && t - moved > 1000 && !sound_lost) {
+        note("the sound device has stopped");
+        sound_lost = 1;
+    }
+    if (!sound_lost || t - tried < 1000)
+        return;
+    tried = moved = t;
+    if (open_sound()) {
+        sound_lost = 0;
+        note("sound again");
+    }
+}
+
 static void queue(const int16_t *out, int n)
 {
     uint32_t queued = SDL_GetQueuedAudioSize(audio) / 4;
@@ -1098,6 +1139,7 @@ static void play(void)
     static int before;
     int n, k;
 
+    sound_back();
     if (before != speed())
         stretch_forget();
     before = speed();
@@ -1264,14 +1306,14 @@ static int stage_named(const char *s)
 }
 
 /* The command line. -1: go on; else the program's exit code */
-static int read_arguments(int argc, char **argv, const char **given, int *mute)
+static int read_arguments(int argc, char **argv, const char **given)
 {
     int i, k, bad;
 
     for (i = 1; i < argc; i++) {
         const char *a = argv[i], *value = i + 1 < argc ? argv[i + 1] : 0;
         if (!strcmp(a, "--original")) use_c = 0;
-        else if (!strcmp(a, "--mute")) *mute = 1;
+        else if (!strcmp(a, "--mute")) mute = 1;
         else if (!strcmp(a, "--game") && value) *given = argv[++i];
         else if (!strcmp(a, "--stage") && value) {
             if ((begin_stage = stage_named(argv[++i])) < 0) {
@@ -1330,21 +1372,6 @@ static int open_window(void)
         full_screen(1);
     screen_rate();
     return 1;
-}
-
-static void open_sound(void)
-{
-    SDL_AudioSpec want = { 0 };
-
-    want.freq = SOUND_RATE;
-    want.format = AUDIO_S16SYS;
-    want.channels = 2;
-    want.samples = 512;
-    audio = SDL_OpenAudioDevice(0, 0, &want, 0, 0);
-    if (audio)
-        SDL_PauseAudioDevice(audio, 0);
-    else
-        note("no sound: %s", SDL_GetError());
 }
 
 /* the folders of the player's own files: beside the settings, or in the game's */
@@ -1420,6 +1447,16 @@ static void event(const SDL_Event *e)
             away = 1;
         } else if (e->window.event == SDL_WINDOWEVENT_FOCUS_GAINED)
             away = 0;
+        break;
+    case SDL_AUDIODEVICEREMOVED:
+        if (audio && !e->adevice.iscapture && e->adevice.which == audio && !sound_lost) {
+            note("the sound device is gone");
+            sound_lost = 1;
+        }
+        break;
+    case SDL_AUDIODEVICEADDED:
+        if (!audio && !mute && !e->adevice.iscapture)
+            sound_lost = 1;                     /* there was none before */
         break;
     case SDL_CONTROLLERDEVICEADDED:
         if (!pad)
@@ -1517,7 +1554,7 @@ int main(int argc, char **argv)
 {
     const char *given = 0, *error;
     char folder[1024], message[1400];
-    int i, mute = 0, code;
+    int i, code;
     SDL_Event e;
 
     use_c = 1;
@@ -1526,7 +1563,7 @@ int main(int argc, char **argv)
     if (!M)
         return 1;
     settings_load();
-    if ((code = read_arguments(argc, argv, &given, &mute)) >= 0)
+    if ((code = read_arguments(argc, argv, &given)) >= 0)
         return code;
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
@@ -1543,8 +1580,8 @@ int main(int argc, char **argv)
     }
     if (!open_window())
         return failed(SDL_GetError());
-    if (!mute)
-        open_sound();
+    if (!mute && !open_sound())
+        note("no sound: %s", SDL_GetError());
     machine_start(folder);
     for (i = 0; i < 3; i++)
         sound_level[i] = SET(VOLUME + i);
