@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 - not released yet
+
+### Added
+- Touch controls can be laid out your way: drag each button to its place and set its size (Settings, Touch controls)
+
 ## 1.0.0 - 2026-12-27
 
 The first release, so this one is compared with the original DOS game: **Added** is what the original didn't have,

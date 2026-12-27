@@ -90,7 +90,8 @@ takes out all shaking, the game's own sideways shake too.
   previous weapon, which the original doesn't have
 - **Keyboard:** a second key for each button. The game's own keys go on working
 - **Touch controls:** `auto` shows them until a key or gamepad is used. Tap the settings to change them: a row, then the left
-  or right of its value
+  or right of its value. **Move and size the buttons:** drag a button to its new place, or tap it and use `-` and `+`. `RESET`
+  puts all of them back
 
 ### Save states
 Nine slots, apart from the game's own saves. **Rewind** keeps up to 128 MB, a minute or more. **Carry on next time** starts

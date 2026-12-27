@@ -39,6 +39,7 @@ static const char *const huds[] = { "original", "edges", "small", "off" };
 #define LEVEL(name, label) { name, label, 100, 0, 100, 10, 0, "%", 0, 0 }
 #define PAD(name, label, usual) { name, label, usual, 0, DO_BACK, 1, actions, 0, 0, 0 }
 #define SWITCH(name, label) { name, label, 0, 0, 1, 1, off_on, 0, 0, 0 }
+#define SPOT(name, label) { name, label, 0, 0, PLACED(1000, 1000, MOST_SIZE), 0, 0, 0, 0, 0 }
 #define KEY(name, label) { name, label, 0, 0, SDL_NUM_SCANCODES - 1, 0, 0, 0, 0, 0 }
 
 struct setting settings[SETTINGS] = {
@@ -98,6 +99,13 @@ struct setting settings[SETTINGS] = {
     { "touch", "Touch controls", 0, 0, 2, 1, touches, 0, 0, 0 },
     { "touchsize", "Their size", 100, 60, 150, 10, 0, "%", 0, 0 },
     { "touchopacity", "How solid they are", 50, 10, 100, 10, 0, "%", 0, 0 },
+    SPOT("touch_fire", "Fire on the screen"),
+    SPOT("touch_jump", "Jump on the screen"),
+    SPOT("touch_dash", "Dash on the screen"),
+    SPOT("touch_weapon", "Weapon on the screen"),
+    SPOT("touch_status", "Status on the screen"),
+    SPOT("touch_pad", "Pad on the screen"),
+    SPOT("touch_menu", "Menu on the screen"),
     { "slot", "Slot", 1, 1, 9, 1, 0, 0, 0, 0 },
     SWITCH("statekeys", "Quick keys"),
     SWITCH("rewind", "Rewind"),
@@ -136,6 +144,11 @@ static int is_key(int i)
     return i >= KEY_FIRE;
 }
 
+static int is_spot(int i)
+{
+    return i >= PLACE_FIRE && i <= PLACE_MENU;
+}
+
 int settings_find(const char *name)
 {
     int i;
@@ -152,6 +165,10 @@ void settings_text(int i, int value, char *out, size_t size)
 
     if (is_key(i))
         snprintf(out, size, "%s", value ? SDL_GetScancodeName((SDL_Scancode)value) : "none");
+    else if (is_spot(i) && value)
+        snprintf(out, size, "%d,%d,%d", PLACED_X(value), PLACED_Y(value), PLACED_SIZE(value));
+    else if (is_spot(i))
+        snprintf(out, size, "usual");
     else if (s->words)
         snprintf(out, size, "%s", s->words[value]);
     else
@@ -169,6 +186,18 @@ int settings_read(int i, const char *text)
         if (!n && SDL_strcasecmp(text, "none"))
             return 0;
         s->value = (int)n;
+        return 1;
+    }
+    if (is_spot(i)) {
+        int x, y, big, used = 0;
+
+        if (!SDL_strcasecmp(text, "usual"))
+            s->value = 0;
+        else if (sscanf(text, "%d ,%d ,%d%n", &x, &y, &big, &used) == 3 && !text[used] && x >= 0 && x <= 1000 &&
+                 y >= 0 && y <= 1000 && big >= LEAST_SIZE && big <= MOST_SIZE)
+            s->value = PLACED(x, y, big);
+        else
+            return 0;
         return 1;
     }
     for (n = 0; s->words && n <= s->high; n++)

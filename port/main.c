@@ -499,6 +499,11 @@ static void touch_event(const SDL_TouchFingerEvent *f, int down)
     int first = !touch_on(), w, h, x, y;
 
     touching = 1;
+    if (menu_open && touch_moving) {
+        SDL_GetRendererOutputSize(renderer, &w, &h);
+        touch_move(f->fingerId, f->x, f->y, f->type, w, h);
+        return;
+    }
     if (SET(TOUCH) == 2)
         return;
     if (menu_open) {
@@ -513,6 +518,37 @@ static void touch_event(const SDL_TouchFingerEvent *f, int down)
             settings_save();
     } else if (!first || !down)                 /* the first only brings them up */
         touch_finger(f->fingerId, f->x, f->y, down);
+}
+
+/* the mouse moves the buttons as a finger does */
+static void mouse_event(const SDL_Event *e)
+{
+    int button = e->type != SDL_MOUSEMOTION, x = button ? e->button.x : e->motion.x, y = button ? e->button.y : e->motion.y;
+    int w, h, out_w, out_h;
+
+    if (!menu_open || !touch_moving || (button ? e->button.which : e->motion.which) == SDL_TOUCH_MOUSEID ||
+        (button && e->button.button != SDL_BUTTON_LEFT))
+        return;
+    SDL_GetWindowSize(window, &w, &h);
+    SDL_GetRendererOutputSize(renderer, &out_w, &out_h);
+    if (w && h)
+        touch_move(-1, (float)x / (float)w, (float)y / (float)h, e->type == SDL_MOUSEBUTTONDOWN ? SDL_FINGERDOWN :
+                   button ? SDL_FINGERUP : SDL_FINGERMOTION, out_w, out_h);
+}
+
+/* the cursor is there while the buttons are moved, and they're kept after */
+static void moving_ends(void)
+{
+    static int was;
+
+    if (!menu_open)
+        touch_moving = 0;
+    if (touch_moving == was)
+        return;
+    was = touch_moving;
+    SDL_ShowCursor(was || !SET(FULLSCREEN) ? SDL_ENABLE : SDL_DISABLE);
+    if (!was)
+        settings_save();
 }
 
 /* what the fingers hold now, each frame: they slide from one to the next */
@@ -903,6 +939,8 @@ static void draw(void)
     filter_draw(renderer, picture, all, 200, SET(FILTER), SET(UPSCALE), large, pack_large(), to, SET(ASPECT) == AS_INTEGER);
     if (touch_on() && !menu_open)
         touch_draw(renderer, w, h, SET(TOUCH_SIZE), SET(TOUCH_SHOWN), machine_in_menu(), touched);
+    if (menu_open && touch_moving)
+        touch_move_draw(renderer, w, h);
     rate();
     if (menu_open || menu_saying() || menu_corner[0])
         draw_menu(w, h);
@@ -1297,6 +1335,8 @@ static void print_help(void)
         const struct setting *s = &settings[i];
         if (i >= KEY_FIRE)
             snprintf(values, sizeof values, "a key's name");
+        else if (i >= PLACE_FIRE && i <= PLACE_MENU)
+            snprintf(values, sizeof values, "X,Y,SIZE");
         else if (s->words)
             for (k = 0, values[0] = 0; k <= s->high; k++)
                 snprintf(values + strlen(values), sizeof values - strlen(values), "%s%s",
@@ -1461,6 +1501,9 @@ static void event(const SDL_Event *e)
     case SDL_FINGERDOWN: case SDL_FINGERMOTION: case SDL_FINGERUP:
         touch_event(&e->tfinger, e->type != SDL_FINGERUP);
         break;
+    case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP: case SDL_MOUSEMOTION:
+        mouse_event(e);
+        break;
     case SDL_KEYDOWN:
         key_down(&e->key);
         break;
@@ -1556,6 +1599,7 @@ static void frame(void)
     static uint64_t last;
     uint64_t at, passed, second = SDL_GetPerformanceFrequency();
 
+    moving_ends();
     touch_now();
     at = SDL_GetPerformanceCounter();
     passed = last ? at - last : 0;

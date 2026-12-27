@@ -21,6 +21,7 @@ enum {
     DEADZONE, PAD_A, PAD_B, PAD_X, PAD_Y, PAD_LEFT, PAD_RIGHT, PAD_LEFT_TRIGGER, PAD_RIGHT_TRIGGER,
     PAD_LEFT_STICK, PAD_RIGHT_STICK,
     TOUCH, TOUCH_SIZE, TOUCH_SHOWN,
+    PLACE_FIRE, PLACE_JUMP, PLACE_DASH, PLACE_WEAPON, PLACE_STATUS, PLACE_PAD, PLACE_MENU,
     SLOT, STATE_KEYS, REWIND, CARRY_ON,
     SPEED, AWAY, SKIP_INTRO, QUICK, FIRE_BUTTON, DAMAGE, MENDS_IT,                /* from here in the order of extras.h */
     CHEAT_ENERGY, CHEAT_LIVES, CHEAT_WEAPON_ENERGY, CHEAT_WEAPONS, CHEAT_ARMOUR, CHEAT_TANKS, CHEAT_HADOUKEN,
@@ -39,6 +40,14 @@ struct setting {
 };
 extern struct setting settings[SETTINGS];
 #define SET(i) (settings[i].value)
+
+/* where a touch button is: its middle in thousandths of the window, its size in percent; 0 for the usual */
+#define PLACED(x, y, size) ((size) << 20 | (y) << 10 | (x))
+#define PLACED_X(v) ((v) & 1023)
+#define PLACED_Y(v) ((v) >> 10 & 1023)
+#define PLACED_SIZE(v) ((v) >> 20)
+#define LEAST_SIZE 50
+#define MOST_SIZE 200
 
 void settings_load(void);
 void settings_save(void);           /* if they have changed */

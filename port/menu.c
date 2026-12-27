@@ -6,6 +6,7 @@
 #include "extras.h"
 #include "state.h"
 #include "times.h"
+#include "touch.h"
 #include <SDL.h>
 #include <stdio.h>
 #include <string.h>
@@ -15,7 +16,7 @@ int menu_open, menu_quit;
 char menu_corner[60];
 
 enum { MAIN, GAME, DISPLAY, VIDEO, EFFECTS_PAGE, SOUND, SOUND_MORE, GAMEPAD, KEYBOARD, STATES, CHEATS, TIMES, TOUCH_PAGE, ABOUT, PAGES };
-enum { RESUME = -1, QUIT = -2, USUAL = -3, SAVE = -4, LOAD = -5, AGAIN = -6, GO = -7, SHARE = -8, PAGE = -10 };   /* rows that aren't a setting */
+enum { RESUME = -1, QUIT = -2, USUAL = -3, SAVE = -4, LOAD = -5, AGAIN = -6, GO = -7, SHARE = -8, ARRANGE = -9, PAGE = -10 };   /* rows that aren't a setting */
 
 static const struct page {
     const char *title;
@@ -42,7 +43,7 @@ static const int state_rows[] = { SLOT, SAVE, LOAD, STATE_KEYS, REWIND, CARRY_ON
 #define MAIN_ROWS ((int)(sizeof main_rows / sizeof *main_rows))
 
 /* a row there before the page's last */
-static const int more[PAGES] = { [GAME] = AGAIN, [CHEATS] = GO };
+static const int more[PAGES] = { [GAME] = AGAIN, [CHEATS] = GO, [TOUCH_PAGE] = ARRANGE };
 static const char *const stages[] = {
     "Highway", "Launch Octopus", "Chill Penguin", "Armored Armadillo", "Flame Mammoth", "Storm Eagle",
     "Boomer Kuwanger", "Spark Mandrill", "Sting Chameleon", "Sigma 1", "Sigma 2", "Sigma 3", "Sigma 4",
@@ -86,7 +87,7 @@ void menu_show(void)
     menu_open = 1;
     menu_slot_changed();
     page = MAIN;
-    at = main_at = waiting = sure = 0;
+    at = main_at = waiting = sure = touch_moving = 0;
 }
 
 static void back(void)
@@ -120,11 +121,13 @@ static void pick(int r)
         menu_quit = sure;
         sure = 1;
     } else if (r == USUAL) {
-        for (i = pages[page].first; i <= pages[page].last; i++)
+        for (i = pages[page].first; i <= (page == TOUCH_PAGE ? PLACE_MENU : pages[page].last); i++)
             if (settings[i].value != settings[i].usual || settings[i].filed != settings[i].usual)
                 change(i, settings[i].usual);
     } else if (r == SAVE || r == LOAD)
         state_do(r == SAVE ? DO_SAVE : DO_LOAD);
+    else if (r == ARRANGE)
+        touch_move_start();
     else if (r == SHARE)
         log_share();
     else if (r == AGAIN || r == GO) {
@@ -146,6 +149,11 @@ void menu_press(int what)
 {
     int n = rows(), r = n ? row(at) : RESUME;
 
+    if (touch_moving) {
+        if (what == MENU_BACK || what == MENU_PICK)
+            touch_moving = 0;
+        return;
+    }
     if (what != MENU_PICK)
         sure = 0;
     if (waiting) {
@@ -381,6 +389,8 @@ static void draw_row(int i, int y, int lit)
 #else
         write_at(LEFT_EDGE, y, "Copy the log", colour, 1);
 #endif
+    else if (r == ARRANGE)
+        write_at(LEFT_EDGE, y, "Move and size the buttons", colour, 1);
     else if (r == AGAIN)
         write_at(LEFT_EDGE, y, "Start this stage again", colour, 1);
     else if (r == GO) {
@@ -468,7 +478,7 @@ void menu_draw(uint32_t *out)
         box(MENU_W - width(menu_corner) - 7, 0, width(menu_corner) + 7, 12, 0xFF0A1230u);
         write_at(MENU_W - width(menu_corner) - 3, 3, menu_corner, WHITE, 1);
     }
-    if (!menu_open)
+    if (!menu_open || touch_moving)
         return;
     box(24, 14, 272, 212, 0xFF78BEFFu);
     box(25, 15, 270, 210, 0xF20A1230u);
@@ -500,6 +510,8 @@ void menu_draw(uint32_t *out)
     else if (row(at) == SCREEN_RATE)
         hint = SET(SCREEN_RATE) == 4 ? "The most the screen can" : SET(SCREEN_RATE) ? "Pictures a second, if the screen can" :
                "As the screen is set";
+    else if (row(at) == ARRANGE)
+        hint = "By finger or mouse";
     else if (row(at) == GO)
         hint = "Left/Right: which   Enter or A: go";
     else if (row(at) == OWN_MUSIC)
