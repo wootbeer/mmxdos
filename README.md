@@ -70,6 +70,7 @@ Found a bug? Open an [issue](https://github.com/wootbeer/mmxdos/issues) with the
 - [Manual](docs/MANUAL.md): controls, settings, your own music and art
 - [Changelog](CHANGELOG.md)
 - [Building](BUILDING.md): the port, the packages and the decompilation
+- [What was left in the game](docs/SECRETS.md): its makers' cheat codes, unused screens
 - [How the port works](port/README.md), and [how it's tested](docs/TESTING.md)
 - [Plan](docs/PLAN.md), [the EXE](docs/EXE.md), [file formats](docs/FORMATS.md), [enemies](docs/ENEMIES.md)
 

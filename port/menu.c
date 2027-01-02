@@ -15,8 +15,8 @@
 int menu_open, menu_quit;
 char menu_corner[60];
 
-enum { MAIN, GAME, DISPLAY, VIDEO, EFFECTS_PAGE, SOUND, SOUND_MORE, GAMEPAD, KEYBOARD, STATES, CHEATS, TIMES, TOUCH_PAGE, ABOUT, PAGES };
-enum { RESUME = -1, QUIT = -2, USUAL = -3, SAVE = -4, LOAD = -5, AGAIN = -6, GO = -7, SHARE = -8, ARRANGE = -9, PAGE = -10 };   /* rows that aren't a setting */
+enum { MAIN, GAME, DISPLAY, VIDEO, EFFECTS_PAGE, SOUND, SOUND_MORE, GAMEPAD, KEYBOARD, STATES, CHEATS, TIMES, TOUCH_PAGE, ABOUT, CODE_PAGE, PAGES };
+enum { RESUME = -1, QUIT = -2, USUAL = -3, SAVE = -4, LOAD = -5, AGAIN = -6, GO = -7, SHARE = -8, ARRANGE = -9, PAGE = -10, CODE = -100 };   /* rows that aren't a setting */
 
 static const struct page {
     const char *title;
@@ -36,14 +36,34 @@ static const struct page {
     { "Best times", 0, -1 },
     { "Touch controls", TOUCH, TOUCH_SHOWN },
     { "About", 0, -1 },
+    { "The game's own", 0, -1 },
 };
 static const int main_rows[] = { RESUME, PAGE - GAME, PAGE - DISPLAY, PAGE - VIDEO, PAGE - EFFECTS_PAGE, PAGE - SOUND, PAGE - SOUND_MORE, PAGE - GAMEPAD,
                                  PAGE - KEYBOARD, PAGE - TOUCH_PAGE, PAGE - STATES, PAGE - CHEATS, PAGE - TIMES, PAGE - ABOUT, QUIT };
 static const int state_rows[] = { SLOT, SAVE, LOAD, STATE_KEYS, REWIND, CARRY_ON, USUAL };
+static const int cheat_rows[] = { CHEAT_ENERGY, CHEAT_LIVES, CHEAT_WEAPON_ENERGY, CHEAT_WEAPONS, CHEAT_ARMOUR, CHEAT_TANKS, CHEAT_HADOUKEN,
+                                  GO, PAGE - CODE_PAGE, USUAL };
+#define OWN_ROW 8                   /* of those, the page of codes */
+
+/* the original's cheat codes, in the order they're shown */
+static const struct { int code; const char *typed, *what, *hint; } codes[] = {
+    { CODE_ALL, "XSTUF", "Everything", "All weapons, parts and tanks, 10 lives" },
+    { CODE_FILL, "XPOWR", "Fill it all up", "Energy, weapons and tanks" },
+    { CODE_UNBEATABLE, "XINVL", "Energy comes back", "Full again when it runs out. On and off" },
+    { CODE_HELMET, "XBOD1", "Helmet", "On and off" },
+    { CODE_LEGS, "XBOD2", "Legs", "On and off" },
+    { CODE_BODY, "XBOD3", "Body", "On and off" },
+    { CODE_ARMS, "XBOD4", "Arms", "On and off" },
+    { CODE_HADOUKEN, "XBOD5", "Hadouken", "On and off; on, it gives the arms too" },
+    { CODE_HALFWAY, "XSTTM", "To the halfway mark", "Not in the last three stages" },
+    { CODE_BOSS, "XSTTB", "To the boss", "The last place to start again from" },
+    { CODE_WIN, "XLVLF", "Win this stage", "As if its boss was beaten" },
+    { CODE_LEAVE, "XLVLX", "Leave this stage", "To the save screen" },
+};
 #define MAIN_ROWS ((int)(sizeof main_rows / sizeof *main_rows))
 
 /* a row there before the page's last */
-static const int more[PAGES] = { [GAME] = AGAIN, [CHEATS] = GO, [TOUCH_PAGE] = ARRANGE };
+static const int more[PAGES] = { [GAME] = AGAIN, [TOUCH_PAGE] = ARRANGE };
 static const char *const stages[] = {
     "Highway", "Launch Octopus", "Chill Penguin", "Armored Armadillo", "Flame Mammoth", "Storm Eagle",
     "Boomer Kuwanger", "Spark Mandrill", "Sting Chameleon", "Sigma 1", "Sigma 2", "Sigma 3", "Sigma 4",
@@ -58,6 +78,10 @@ static int rows(void)
 {
     if (page == STATES)
         return (int)(sizeof state_rows / sizeof *state_rows);
+    if (page == CHEATS)
+        return (int)(sizeof cheat_rows / sizeof *cheat_rows);
+    if (page == CODE_PAGE)
+        return CODES;
     return page == MAIN ? MAIN_ROWS : page == ABOUT ? 1 : page == TIMES ? 0 : pages[page].last - pages[page].first + 2 + (more[page] != 0);
 }
 
@@ -67,6 +91,10 @@ static int row(int i)
         return main_rows[i];
     if (page == STATES)
         return state_rows[i];
+    if (page == CHEATS)
+        return cheat_rows[i];
+    if (page == CODE_PAGE)
+        return CODE - i;
     if (page == ABOUT)
         return SHARE;
     if (more[page] && i == rows() - 2)
@@ -94,8 +122,8 @@ static void back(void)
 {
     if (page == MAIN)
         menu_open = 0;
-    page = MAIN;
-    at = main_at;
+    at = page == CODE_PAGE ? OWN_ROW : main_at;
+    page = page == CODE_PAGE ? CHEATS : MAIN;
 }
 
 static void step(int i, int by)
@@ -117,7 +145,12 @@ static void pick(int r)
 
     if (r == RESUME)
         menu_open = 0;
-    else if (r == QUIT) {
+    else if (r <= CODE) {
+        if (extras_code(codes[CODE - r].code))
+            menu_open = 0;
+        else
+            menu_say("Only while you play a stage");
+    } else if (r == QUIT) {
         menu_quit = sure;
         sure = 1;
     } else if (r == USUAL) {
@@ -136,7 +169,7 @@ static void pick(int r)
         else
             menu_say("Only while you play a stage");
     } else if (r <= PAGE) {
-        main_at = at;
+        main_at = page == MAIN ? at : main_at;
         page = PAGE - r;
         at = 0;
     } else if (page == KEYBOARD)
@@ -376,7 +409,12 @@ static void draw_row(int i, int y, int lit)
     }
     if (r == RESUME)
         write_at(LEFT_EDGE, y, "Resume", colour, 1);
-    else if (r == QUIT)
+    else if (r <= CODE) {
+        int on = extras_code_on(codes[CODE - r].code);
+        write_at(LEFT_EDGE, y, codes[CODE - r].what, colour, 1);
+        snprintf(shown, sizeof shown, "%s%s", on < 0 ? "" : on ? "on   " : "off   ", codes[CODE - r].typed);
+        write_at(RIGHT_EDGE - width(shown), y, shown, lit ? WHITE : BLUE, 1);
+    } else if (r == QUIT)
         write_at(LEFT_EDGE, y, sure ? "Really quit? Pick again" : "Quit the game",
                  sure ? RED : colour, 1);
     else if (r == USUAL)
@@ -398,7 +436,7 @@ static void draw_row(int i, int y, int lit)
         snprintf(shown, sizeof shown, lit ? "< %s >" : "%s", stages[stage]);
         write_at(RIGHT_EDGE - width(shown), y, shown, lit ? WHITE : BLUE, 1);
     } else if (r <= PAGE)
-        write_at(LEFT_EDGE, y, pages[PAGE - r].title, colour, 1);
+        write_at(LEFT_EDGE, y, r == PAGE - CODE_PAGE ? "The game's own cheats" : pages[PAGE - r].title, colour, 1);
     else {
         write_at(LEFT_EDGE, y, settings[r].label, colour, 1);
         if (page == KEYBOARD) {
@@ -510,6 +548,10 @@ void menu_draw(uint32_t *out)
     else if (row(at) == SCREEN_RATE)
         hint = SET(SCREEN_RATE) == 4 ? "The most the screen can" : SET(SCREEN_RATE) ? "Pictures a second, if the screen can" :
                "As the screen is set";
+    else if (page == CODE_PAGE)
+        hint = codes[at].hint;
+    else if (row(at) == PAGE - CODE_PAGE)
+        hint = "The codes its makers left in";
     else if (row(at) == ARRANGE)
         hint = "By finger or mouse";
     else if (row(at) == GO)

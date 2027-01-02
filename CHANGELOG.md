@@ -4,6 +4,7 @@
 
 ### Added
 - Touch controls can be laid out your way: drag each button to its place and set its size (Settings, Touch controls)
+- The original's twelve cheat codes, found in its program, in a menu (Settings, Cheats, The game's own cheats)
 
 ## 1.0.0 - 2026-12-27
 

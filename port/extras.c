@@ -50,6 +50,10 @@
 #define ALL_HEARTS 0x1FEu
 #define ALL_TANKS  0x0B8u
 #define HOOK 0xF1
+#define PLAYING 3                   /* player.type: the game reads what's typed only then */
+#define SCAN_CODE 0x09291Bu
+#define CHEATS 0x083B0Au            /* CODES of them, 5 scan codes and a 0 each */
+#define BACKSPACE 0x0E              /* forgets what was typed before */
 
 int extra[EXTRAS];
 
@@ -209,6 +213,20 @@ static void damage_change(int32_t type)
     set16(HITS, (uint32_t)(hits < 0 ? 0 : hits));
 }
 
+static int code_asked, code_typed;  /* code + 1, and how much of it, with the backspace */
+
+/* A letter a frame. The game looks at it after X's turn, this is before */
+static void code_type(int32_t type)
+{
+    if (!code_asked || type != PLAYING)
+        return;
+    M[SCAN_CODE] = code_typed ? M[CHEATS + 6 * (uint32_t)(code_asked - 1) + (uint32_t)code_typed - 1] : BACKSPACE;
+    if (++code_typed == 6) {
+        code_asked = 0;
+        counts.helped = 1;
+    }
+}
+
 static uint64_t frame_when;
 
 /* X's routine is about to run: the enemies have had their turn, and he hasn't looked at his energy */
@@ -222,6 +240,7 @@ static void frame(void)
     if (passed < 60)                /* not a life's start, a screen between, or another state */
         given.time += (int32_t)passed;
     frame_when = now;
+    code_type(type);
     fire_keys(type);
     damage_change(type);
     armour_set(1);
@@ -309,6 +328,7 @@ static int called(uint32_t address)
     switch (address) {
     case GAME_LOOP:                 /* a new game, or a saved one: nothing in it is given */
         memset(&given, 0, sizeof given);
+        code_asked = 0;
         if (begin) {                /* a new game goes to the stage select first, and that is told the stage */
             given.going = begin;
             given.lives = 3;
@@ -416,11 +436,30 @@ void extras_timer(int before)
         set16(HITS, kept);
 }
 
+static int stage_played(void)
+{
+    return hooks && !machine_in_menu() && mem32(PLAYER) < TYPES && (int32_t)mem32(LIVES) > 0;
+}
+
+int extras_code(int code)
+{
+    if (!stage_played())
+        return 0;
+    code_asked = code + 1;
+    code_typed = 0;
+    return 1;
+}
+
+int extras_code_on(int code)
+{
+    int bit = code == CODE_HADOUKEN ? 4 : code;
+
+    return bit > 4 || (code == CODE_WIN) ? -1 : (int)(get16(UPGRADES) >> bit & 1);
+}
+
 int extras_go(int stage)
 {
-    uint32_t type = mem32(PLAYER);
-
-    if (!hooks || machine_in_menu() || type >= TYPES || !mem32(LIVES) || (int32_t)mem32(LIVES) < 0)
+    if (!stage_played())
         return 0;
     given.again = stage < 0;
     given.going = (stage < 0 ? (int)mem32(STAGE) : stage) + 1;
@@ -462,6 +501,7 @@ void extras_state(state_part *part, int loading)
     part(&counts, sizeof counts);
     if (loading) {
         opening_skipped = 1;
+        code_asked = 0;
         extras_changed();
     }
 }
