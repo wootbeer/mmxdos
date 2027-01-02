@@ -28,7 +28,8 @@ same keys, so they do the same.
 | `XLVLF` | Out of the stage, which counts as won |
 | `XLVLX` | Out of the stage |
 
-- What they give is X's from then on, and goes into the game's saves.
+- `XSTUF`, the `XBOD` ones and `XLVLF` are for good: what they do goes into the game's saves. The port's menu asks before
+  those.
 - `XSTUF` marks the eight Mavericks as beaten: that is how the game knows which weapons X has.
 - `XSTTM` and `XSTTB` take X's life to start him again there, and give a life back for it.
 

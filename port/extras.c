@@ -436,18 +436,15 @@ void extras_timer(int before)
         set16(HITS, kept);
 }
 
-static int stage_played(void)
+int extras_playing(void)
 {
     return hooks && !machine_in_menu() && mem32(PLAYER) < TYPES && (int32_t)mem32(LIVES) > 0;
 }
 
-int extras_code(int code)
+void extras_code(int code)
 {
-    if (!stage_played())
-        return 0;
     code_asked = code + 1;
     code_typed = 0;
-    return 1;
 }
 
 int extras_code_on(int code)
@@ -459,7 +456,7 @@ int extras_code_on(int code)
 
 int extras_go(int stage)
 {
-    if (!stage_played())
+    if (!extras_playing())
         return 0;
     given.again = stage < 0;
     given.going = (stage < 0 ? (int)mem32(STAGE) : stage) + 1;

@@ -11,11 +11,11 @@ void extras_start(void);            /* after machine_start; without it the game 
 void extras_changed(void);          /* some of `extra` changed, or a state was loaded */
 void extras_weapon_back(void);    /* the weapon key, about to be pressed, goes to the weapon before */
 int extras_go(int stage);           /* to a stage's start, -1: this one's; 0: no stage is being played */
-/* The original's own cheat codes (docs/SECRETS.md), by their place in its table: typed for the player. 0: no stage is
- * being played */
+/* The original's own cheat codes (docs/SECRETS.md), by their place in its table: typed for the player */
 enum { CODE_HELMET, CODE_LEGS, CODE_BODY, CODE_ARMS, CODE_WIN, CODE_LEAVE, CODE_FILL, CODE_HALFWAY, CODE_BOSS, CODE_UNBEATABLE,
        CODE_ALL, CODE_HADOUKEN, CODES };
-int extras_code(int code);
+int extras_playing(void);           /* a stage, so a code can be typed */
+void extras_code(int code);
 int extras_code_on(int code);       /* X has that part, or the Hadouken; -1: it isn't one of those */
 void extras_begin(int stage);       /* before anything has run: a new game, straight in that stage */
 #define NOT_MINE -1

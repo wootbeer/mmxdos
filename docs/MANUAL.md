@@ -102,9 +102,10 @@ Never lose energy (falling still costs a life) or lives; full weapon energy; all
 Hadouken at any energy. What they give is gone when you switch them off, and isn't in the game's saves. While a part or
 tank is given, the real one can't be found. **Go to** starts any stage; what you win there is kept.
 
-**The game's own cheats** are twelve codes its makers left in, here without typing: everything at once, full energy, each
-armour part, the halfway mark, the boss, and winning or leaving the stage. Unlike the cheats above, what they give stays, and
-goes into the game's saves. With a keyboard they can be typed too: Backspace, then the code.
+**The game's own cheats** are twelve codes its makers left in, here without typing: everything at once, full energy,
+each armour part, the halfway mark, the boss, and winning or leaving the stage. Parts, the Hadouken, everything at
+once and a win are for good: they go into the game's saves, so those ask first. With a keyboard they can be typed too:
+Backspace, then the code.
 
 ### About
 The version, and a log to copy or share when you report a problem. It has your settings and hardware, but no names or

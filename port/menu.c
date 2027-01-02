@@ -45,20 +45,20 @@ static const int cheat_rows[] = { CHEAT_ENERGY, CHEAT_LIVES, CHEAT_WEAPON_ENERGY
                                   GO, PAGE - CODE_PAGE, USUAL };
 #define OWN_ROW 8                   /* of those, the page of codes */
 
-/* the original's cheat codes, in the order they're shown */
-static const struct { int code; const char *typed, *what, *hint; } codes[] = {
-    { CODE_ALL, "XSTUF", "Everything", "All weapons, parts and tanks, 10 lives" },
-    { CODE_FILL, "XPOWR", "Fill it all up", "Energy, weapons and tanks" },
-    { CODE_UNBEATABLE, "XINVL", "Energy comes back", "Full again when it runs out. On and off" },
-    { CODE_HELMET, "XBOD1", "Helmet", "On and off" },
-    { CODE_LEGS, "XBOD2", "Legs", "On and off" },
-    { CODE_BODY, "XBOD3", "Body", "On and off" },
-    { CODE_ARMS, "XBOD4", "Arms", "On and off" },
-    { CODE_HADOUKEN, "XBOD5", "Hadouken", "On and off; on, it gives the arms too" },
-    { CODE_HALFWAY, "XSTTM", "To the halfway mark", "Not in the last three stages" },
-    { CODE_BOSS, "XSTTB", "To the boss", "The last place to start again from" },
-    { CODE_WIN, "XLVLF", "Win this stage", "As if its boss was beaten" },
-    { CODE_LEAVE, "XLVLX", "Leave this stage", "To the save screen" },
+/* the original's cheat codes, in the order they're shown; `stays`: what it does goes into the game's saves */
+static const struct { int code; const char *typed, *what, *hint; int stays; } codes[] = {
+    { CODE_ALL, "XSTUF", "Everything", "All weapons, parts and tanks, 10 lives", 1 },
+    { CODE_FILL, "XPOWR", "Fill it all up", "Energy, weapons and tanks", 0 },
+    { CODE_UNBEATABLE, "XINVL", "Energy comes back", "Full again when it runs out. On and off", 0 },
+    { CODE_HELMET, "XBOD1", "Helmet", "On and off", 1 },
+    { CODE_LEGS, "XBOD2", "Legs", "On and off", 1 },
+    { CODE_BODY, "XBOD3", "Body", "On and off", 1 },
+    { CODE_ARMS, "XBOD4", "Arms", "On and off", 1 },
+    { CODE_HADOUKEN, "XBOD5", "Hadouken", "On and off; on, it gives the arms too", 1 },
+    { CODE_HALFWAY, "XSTTM", "To the halfway mark", "Not in the last three stages", 0 },
+    { CODE_BOSS, "XSTTB", "To the boss", "The last place to start again from", 0 },
+    { CODE_WIN, "XLVLF", "Win this stage", "As if its boss was beaten", 1 },
+    { CODE_LEAVE, "XLVLX", "Leave this stage", "To the save screen", 0 },
 };
 #define MAIN_ROWS ((int)(sizeof main_rows / sizeof *main_rows))
 
@@ -146,10 +146,14 @@ static void pick(int r)
     if (r == RESUME)
         menu_open = 0;
     else if (r <= CODE) {
-        if (extras_code(codes[CODE - r].code))
-            menu_open = 0;
-        else
+        if (!extras_playing())
             menu_say("Only while you play a stage");
+        else if (codes[CODE - r].stays && !sure)
+            sure = 1;
+        else {
+            extras_code(codes[CODE - r].code);
+            menu_open = sure = 0;
+        }
     } else if (r == QUIT) {
         menu_quit = sure;
         sure = 1;
@@ -411,7 +415,7 @@ static void draw_row(int i, int y, int lit)
         write_at(LEFT_EDGE, y, "Resume", colour, 1);
     else if (r <= CODE) {
         int on = extras_code_on(codes[CODE - r].code);
-        write_at(LEFT_EDGE, y, codes[CODE - r].what, colour, 1);
+        write_at(LEFT_EDGE, y, lit && sure ? "Sure? Pick again" : codes[CODE - r].what, lit && sure ? RED : colour, 1);
         snprintf(shown, sizeof shown, "%s%s", on < 0 ? "" : on ? "on   " : "off   ", codes[CODE - r].typed);
         write_at(RIGHT_EDGE - width(shown), y, shown, lit ? WHITE : BLUE, 1);
     } else if (r == QUIT)
@@ -549,7 +553,7 @@ void menu_draw(uint32_t *out)
         hint = SET(SCREEN_RATE) == 4 ? "The most the screen can" : SET(SCREEN_RATE) ? "Pictures a second, if the screen can" :
                "As the screen is set";
     else if (page == CODE_PAGE)
-        hint = codes[at].hint;
+        hint = sure ? "It goes into your saved games" : codes[at].hint;
     else if (row(at) == PAGE - CODE_PAGE)
         hint = "The codes its makers left in";
     else if (row(at) == ARRANGE)
