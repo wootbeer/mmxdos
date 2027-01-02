@@ -24,7 +24,7 @@ affiliated with or endorsed by Capcom.
 - **Your own music and art:** OGG, FLAC, MP3 or WAV for any song; PNGs for sprites, stages and screens
 - **Play:** save states, rewind, fast forward, game speed, rapid or self-charging fire, stage restart, best times,
   damage settings, cheats, any stage
-- **Controls:** touch, remappable gamepad buttons, a second key for every action
+- **Controls:** touch, with a layout of your own, remappable gamepad buttons, a second key for every action
 - **Bug fixes:** nine of the original's bugs, with one switch
 
 The [manual](docs/MANUAL.md) explains all of it. The [changelog](CHANGELOG.md) lists what's added, changed and

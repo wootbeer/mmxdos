@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 - not released yet
+## 1.1.0 - 2027-01-02
 
 ### Added
 - Touch controls can be laid out your way: drag each button to its place and set its size (Settings, Touch controls)
